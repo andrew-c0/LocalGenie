@@ -1,0 +1,20 @@
+/* A setup step's page: one centred column that fills the space the guide's layout gives it. */
+.setup-page {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: var(--spacingVerticalXL) var(--spacingHorizontalL);
+}
+
+.setup-page__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalL);
+  width: 100%;
+  max-width: 760px;
+}
+
+/* The column's parts keep their full height: the page scrolls instead of squeezing them into each other. */
+.setup-page__inner > * {
+  flex-shrink: 0;
+}

@@ -1,0 +1,11 @@
+/* The setup model card: the facts row keeps the size, the file and the RAM verdict on one line. */
+.setup-model-card__fact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacingHorizontalXXS);
+  color: var(--colorNeutralForeground3);
+}
+
+.setup-model-card__body {
+  min-width: 0;
+}

@@ -5,7 +5,8 @@ import { ROUTES, type RouteMeta } from "./routes";
 
 /**
  * Paths Navigation.tsx declares with no route-table entry: the catch-all, the redirects from the old benchmark
- * URLs and the redirects from the three old Playground audio URLs to the Audio tool. Each must still be declared,
+ * URLs and the redirects from the three old Playground audio URLs to the Audio tool, and the first-run setup
+ * guide (not a section of the shell, so it has no sidebar item or landing card). Each must still be declared,
  * so this list cannot keep a path Navigation has dropped.
  */
 const NAVIGATION_ONLY_PATHS = [
@@ -15,6 +16,10 @@ const NAVIGATION_ONLY_PATHS = [
   "/playground/speech-to-text",
   "/playground/text-to-speech",
   "/playground/audio-to-audio",
+  "/setup",
+  "/setup/welcome",
+  "/setup/runtime",
+  "/setup/model",
 ];
 
 /** Every `path="..."` attribute in Navigation.tsx, in source order. */

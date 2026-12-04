@@ -1,0 +1,18 @@
+/* A feature tile on the welcome step: a bordered card with a tinted icon square. */
+.welcome-feature-tile {
+  padding: var(--spacingVerticalM) var(--spacingHorizontalM);
+  border-radius: var(--borderRadiusLarge);
+  border: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground3);
+}
+
+.welcome-feature-tile__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorBrandForeground1);
+  background-color: var(--colorBrandBackground2);
+}

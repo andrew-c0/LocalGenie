@@ -8,10 +8,11 @@ import {
   Text,
 } from "@fluentui/react-components";
 import { DismissRegular } from "@fluentui/react-icons";
-import { isDownloadActive } from "../../../stores/downloadStore";
+import { useOnlineStatus } from "../../../hooks/useOnlineStatus";
+import { isDownloadActive, useDownloadStore } from "../../../stores/downloadStore";
 import { DownloadItemCard } from "./DownloadItemCard/DownloadItemCard";
 import { resumeDownload } from "./resumeDownload";
-import { useDownloadManager } from "./useDownloadManager";
+import { useDownloadCancel } from "./useDownloadCancel";
 import "./DownloadDrawer.css";
 
 interface Props {
@@ -20,11 +21,15 @@ interface Props {
 }
 
 /**
- * Right-side drawer listing active, finished and cancelled downloads. It also owns the download
- * pipeline (see `useDownloadManager`); other components only enqueue downloads in the store.
+ * Right-side drawer listing active, finished and cancelled downloads. The pipeline runs in `DownloadRuntime`;
+ * the drawer reads the store, and other components only enqueue downloads in it.
  */
 export default function DownloadDrawer({ open, onClose }: Props) {
-  const { downloads, cancelling, online, cancel, remove, clearFinished } = useDownloadManager();
+  const downloads = useDownloadStore((s) => s.downloads);
+  const remove = useDownloadStore((s) => s.remove);
+  const clearFinished = useDownloadStore((s) => s.clearFinished);
+  const online = useOnlineStatus();
+  const { cancelling, cancel } = useDownloadCancel();
 
   /** A queued entry has no backend download yet, so cancelling it just removes it. */
   const handleCancel = (id: string) => {

@@ -1,0 +1,18 @@
+/* The bottom bar of the setup guide: Skip setup on the left, Back and Next on the right. It is pinned: the layout's
+   body scrolls above it, and flex-shrink 0 keeps it at its height when the page is tall or the window is short. */
+.setup-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacingHorizontalM);
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border-top: 1px solid var(--colorNeutralStroke2);
+  background-color: var(--colorNeutralBackground1);
+}
+
+.setup-footer__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+}

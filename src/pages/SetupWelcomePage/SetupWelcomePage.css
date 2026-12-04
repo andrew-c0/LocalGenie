@@ -1,0 +1,31 @@
+/* The welcome step's feature tiles: two per row, one per row in a narrow window. */
+.setup-welcome__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacingHorizontalM);
+}
+
+@media (max-width: 640px) {
+  .setup-welcome__tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* What the setup does: a full-width panel under the tiles, its steps numbered. */
+.setup-welcome__plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border-radius: var(--borderRadiusLarge);
+  border: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground3);
+}
+
+.setup-welcome__plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+  margin: 0;
+  padding-left: var(--spacingHorizontalXL);
+}

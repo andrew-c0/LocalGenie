@@ -3,6 +3,9 @@ import { useModelStore } from "../../../stores/modelStore";
 import { BenchmarkRuntime } from "../../benchmark/BenchmarkRuntime/BenchmarkRuntime";
 import { ChatRuntime } from "../../chat/ChatRuntime/ChatRuntime";
 import { PlaygroundRuntime } from "../../playground/PlaygroundRuntime/PlaygroundRuntime";
+import { SetupFooter } from "../../setup/SetupFooter/SetupFooter";
+import { SetupStepIndicator } from "../../setup/SetupStepIndicator/SetupStepIndicator";
+import { useSetupFlow } from "../../setup/useSetupFlow";
 import { ToolApprovalDialog } from "../../ToolApprovalDialog/ToolApprovalDialog";
 import { Breadcrumbs } from "../../ui/Breadcrumbs/Breadcrumbs";
 import { AppUpdateRuntime } from "../AppUpdateRuntime/AppUpdateRuntime";
@@ -58,6 +61,28 @@ export function MainLayout() {
       <AppUpdateRuntime />
       <McpRuntime />
       <TrayStatusRuntime />
+    </div>
+  );
+}
+
+/**
+ * The first-run setup guide's layout: full screen, no sidebar or header. The step indicator sits at the top, the
+ * step page fills the middle, and the bottom bar holds Skip, Back and Next (Finish on the last step). The close
+ * and exit guards stay, so a running download is still confirmed before the window closes.
+ */
+export function SetupLayout() {
+  const flow = useSetupFlow();
+
+  return (
+    <div className="layout setup-layout">
+      <TitleBar />
+      <SetupStepIndicator steps={flow.steps} current={flow.stepIndex} />
+      <div className="setup-layout__body">
+        <Outlet />
+      </div>
+      <SetupFooter flow={flow} />
+      <CloseGuard />
+      <ExitGuard />
     </div>
   );
 }

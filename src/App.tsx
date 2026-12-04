@@ -1,6 +1,7 @@
 ﻿import { makeStaticStyles, Toaster, tokens } from "@fluentui/react-components";
 import { MemoryRouter } from "react-router-dom";
 import AppBootstrap from "./components/AppBootstrap";
+import { DownloadRuntime } from "./components/shell/DownloadDrawer/DownloadRuntime";
 import { APP_TOASTER_ID, ToastRegistrar } from "./components/ToastRegistrar";
 import Navigation from "./Navigation";
 
@@ -52,6 +53,8 @@ export default function App() {
         <Navigation />
         <Toaster toasterId={APP_TOASTER_ID} />
         <ToastRegistrar />
+        {/* Runs downloads and runtime installs on every layout, the setup guide included. */}
+        <DownloadRuntime />
       </AppBootstrap>
     </MemoryRouter>
   );

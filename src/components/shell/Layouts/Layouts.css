@@ -14,6 +14,15 @@
   background-color: var(--colorNeutralBackground2);
 }
 
+/* The setup guide: the page fills the space between the step indicator and the bottom bar, and scrolls inside it. */
+.setup-layout__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
 .layout__main {
   position: relative;
   flex: 1;

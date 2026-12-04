@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTauriEvent } from "../../../hooks";
 import { useOnlineStatus } from "../../../hooks/useOnlineStatus";
-import { cancelDownload } from "../../../services/download";
 import { RUNTIME_PROGRESS_EVENT } from "../../../services/runtimes";
 import {
   importTargetOf,
@@ -27,21 +26,17 @@ import { useDownloadAutoRetry } from "./useDownloadAutoRetry";
 const runtimeSpeeds = new Map<string, SpeedSample>();
 
 /**
- * Owns the download pipeline while the drawer is mounted (the header keeps it mounted for the
- * whole app session). It starts queued entries, maps backend events onto the download store,
- * retries failed downloads that hit a network error, and exposes cancel/remove actions for the drawer UI.
+ * Runs the download pipeline for the whole app: starts queued entries, maps backend events onto the
+ * download store, and retries failed downloads that hit a network error. It is mounted once, in
+ * `DownloadRuntime`, so it runs on every page, the setup guide included. The drawer only reads the store.
  */
-export function useDownloadManager() {
+export function useDownloadPipeline(): void {
   const downloads = useDownloadStore((s) => s.downloads);
   const upsert = useDownloadStore((s) => s.upsert);
   const patchProgress = useDownloadStore((s) => s.patchProgress);
   const setStatus = useDownloadStore((s) => s.setStatus);
   const setImportingProgress = useDownloadStore((s) => s.setImportingProgress);
-  const remove = useDownloadStore((s) => s.remove);
-  const clearFinished = useDownloadStore((s) => s.clearFinished);
   const online = useOnlineStatus();
-  /** Entries with a cancel request in flight. */
-  const [cancelling, setCancelling] = useState<Set<string>>(new Set());
 
   useDownloadAutoRetry(online);
 
@@ -139,19 +134,4 @@ export function useDownloadManager() {
       runtimeSpeeds.delete(id);
     }
   });
-
-  const cancel = useCallback(async (id: string) => {
-    setCancelling((prev) => new Set(prev).add(id));
-    try {
-      await cancelDownload(id).catch(() => undefined);
-    } finally {
-      setCancelling((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }
-  }, []);
-
-  return { downloads, cancelling, online, cancel, remove, clearFinished };
 }

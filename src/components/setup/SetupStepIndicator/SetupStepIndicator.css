@@ -1,0 +1,36 @@
+/* The step indicator across the top of the setup guide. A plain list: each step is a number and a label. */
+.setup-steps {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacingHorizontalXXL);
+  margin: 0;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  list-style: none;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  background-color: var(--colorNeutralBackground1);
+}
+
+.setup-steps__item {
+  display: flex;
+  align-items: center;
+}
+
+.setup-steps__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--borderRadiusCircular);
+  border: 1px solid var(--colorNeutralStroke1);
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+}
+
+.setup-steps__item--active .setup-steps__number {
+  border-color: var(--colorBrandStroke1);
+  background-color: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+}

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { MainLayout } from "./components/shell/Layouts/Layouts";
+import { MainLayout, SetupLayout } from "./components/shell/Layouts/Layouts";
+import SetupGuard from "./components/shell/SetupGuard";
 import AihubModelsPage from "./pages/AihubModelsPage/AihubModelsPage";
 import BenchmarkPage from "./pages/BenchmarkPage/BenchmarkPage";
 import BenchmarksLandingPage from "./pages/BenchmarksLandingPage/BenchmarksLandingPage";
@@ -26,6 +27,9 @@ import PlaygroundModelsPage from "./pages/PlaygroundModelsPage/PlaygroundModelsP
 import PlaygroundSectionPage from "./pages/PlaygroundSectionPage/PlaygroundSectionPage";
 import SettingsLandingPage from "./pages/SettingsLandingPage/SettingsLandingPage";
 import SettingsSectionPage from "./pages/SettingsSectionPage/SettingsSectionPage";
+import SetupModelPage from "./pages/SetupModelPage/SetupModelPage";
+import SetupRuntimePage from "./pages/SetupRuntimePage/SetupRuntimePage";
+import SetupWelcomePage from "./pages/SetupWelcomePage/SetupWelcomePage";
 import { audioTaskUrl } from "./utils/audioTask";
 
 /**
@@ -47,96 +51,112 @@ import { audioTaskUrl } from "./utils/audioTask";
  * - `/benchmarks` landing, `/benchmarks/prompts|suites|run|runs|compare` (benchmark sub-pages share one frame),
  *   `/benchmarks/prompts/new|:promptId`, `/benchmarks/suites/new|:suiteId`, `/benchmarks/run/:suiteId`,
  *   `/benchmarks/runs/:runId` (one item each)
+ * - `/setup` redirects to `/setup/welcome`; the first-run guide's steps `/setup/welcome|runtime|model` share a full-screen layout outside the shell
  * Route paths are absolute, even under a parent path: `navigation/routePaths.test.ts` compares them with
  * the route table as written.
  */
 export default function Navigation() {
   return (
     <Routes>
-      <Route element={<MainLayout />}>
-        <Route path="/" element={<OverviewPage />} />
-        {/* The pages below open without the GenieX CLI. The actions that need it (load, download, delete, run, send) are disabled on them. */}
-        <Route path="/models" element={<ModelsLandingPage />} />
-        <Route path="/models/playground" element={<PlaygroundModelsPage />} />
-        <Route path="/models/playground/:group/:modelId" element={<PlaygroundModelDetail />} />
-        <Route path="/models/local" element={<LocalModelsBrowserPage />} />
-        <Route path="/models/local/:repoId" element={<HubModelDetail isLocal />} />
-        <Route path="/models/huggingface" element={<HubModelsPage />} />
-        <Route path="/models/huggingface/:repoId" element={<HubModelDetail isLocal={false} />} />
-        <Route path="/models/aihub" element={<AihubModelsPage />} />
-        <Route path="/models/aihub/:id" element={<AihubModelDetail />} />
-        <Route path="/chat" element={<ChatPage />} />
-        <Route path="/chat/:sessionId" element={<ChatPage />} />
-        <Route path="/dispatch" element={<DispatchPage />} />
-        <Route path="/dispatch/:taskId" element={<DispatchPage />} />
-        <Route path="/benchmarks">
-          <Route index element={<BenchmarksLandingPage />} />
-          {/* The sub-pages share one frame (padding, scrolling); the landing sits outside it. */}
-          <Route element={<BenchmarkPage />}>
-            <Route path="/benchmarks/prompts" element={<BenchmarkPrompts />} />
-            {/* One item page for both: `new` has no id, so its params are empty. */}
-            <Route path="/benchmarks/prompts/new" element={<BenchmarkPromptItem />} />
-            <Route path="/benchmarks/prompts/:promptId" element={<BenchmarkPromptItem />} />
-            <Route path="/benchmarks/suites" element={<BenchmarkSuites />} />
-            <Route path="/benchmarks/suites/new" element={<BenchmarkSuiteItem />} />
-            <Route path="/benchmarks/suites/:suiteId" element={<BenchmarkSuiteItem />} />
-            <Route path="/benchmarks/run" element={<BenchmarkRun />} />
-            <Route path="/benchmarks/run/:suiteId" element={<BenchmarkRunItem />} />
-            <Route path="/benchmarks/runs" element={<BenchmarkRuns />} />
-            <Route path="/benchmarks/runs/:runId" element={<BenchmarkRunDetail />} />
-            <Route path="/benchmarks/compare" element={<BenchmarkCompare />} />
+      <Route path="/setup" element={<Navigate to="/setup/welcome" replace />} />
+      <Route element={<SetupLayout />}>
+        <Route path="/setup/welcome" element={<SetupWelcomePage />} />
+        <Route path="/setup/runtime" element={<SetupRuntimePage />} />
+        <Route path="/setup/model" element={<SetupModelPage />} />
+      </Route>
+      {/* The shell opens only once the first-run check has run: the setup guide comes first when it is due. */}
+      <Route element={<SetupGuard />}>
+        <Route element={<MainLayout />}>
+          <Route path="/" element={<OverviewPage />} />
+          {/* The pages below open without the GenieX CLI. The actions that need it (load, download, delete, run, send) are disabled on them. */}
+          <Route path="/models" element={<ModelsLandingPage />} />
+          <Route path="/models/playground" element={<PlaygroundModelsPage />} />
+          <Route path="/models/playground/:group/:modelId" element={<PlaygroundModelDetail />} />
+          <Route path="/models/local" element={<LocalModelsBrowserPage />} />
+          <Route path="/models/local/:repoId" element={<HubModelDetail isLocal />} />
+          <Route path="/models/huggingface" element={<HubModelsPage />} />
+          <Route path="/models/huggingface/:repoId" element={<HubModelDetail isLocal={false} />} />
+          <Route path="/models/aihub" element={<AihubModelsPage />} />
+          <Route path="/models/aihub/:id" element={<AihubModelDetail />} />
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/chat/:sessionId" element={<ChatPage />} />
+          <Route path="/dispatch" element={<DispatchPage />} />
+          <Route path="/dispatch/:taskId" element={<DispatchPage />} />
+          <Route path="/benchmarks">
+            <Route index element={<BenchmarksLandingPage />} />
+            {/* The sub-pages share one frame (padding, scrolling); the landing sits outside it. */}
+            <Route element={<BenchmarkPage />}>
+              <Route path="/benchmarks/prompts" element={<BenchmarkPrompts />} />
+              {/* One item page for both: `new` has no id, so its params are empty. */}
+              <Route path="/benchmarks/prompts/new" element={<BenchmarkPromptItem />} />
+              <Route path="/benchmarks/prompts/:promptId" element={<BenchmarkPromptItem />} />
+              <Route path="/benchmarks/suites" element={<BenchmarkSuites />} />
+              <Route path="/benchmarks/suites/new" element={<BenchmarkSuiteItem />} />
+              <Route path="/benchmarks/suites/:suiteId" element={<BenchmarkSuiteItem />} />
+              <Route path="/benchmarks/run" element={<BenchmarkRun />} />
+              <Route path="/benchmarks/run/:suiteId" element={<BenchmarkRunItem />} />
+              <Route path="/benchmarks/runs" element={<BenchmarkRuns />} />
+              <Route path="/benchmarks/runs/:runId" element={<BenchmarkRunDetail />} />
+              <Route path="/benchmarks/compare" element={<BenchmarkCompare />} />
+            </Route>
           </Route>
+          <Route path="/playground" element={<PlaygroundLandingPage />} />
+          <Route
+            path="/playground/text-to-image"
+            element={<PlaygroundSectionPage routeId="playground-text-to-image" />}
+          />
+          <Route
+            path="/playground/image-to-image"
+            element={<PlaygroundSectionPage routeId="playground-image-to-image" />}
+          />
+          <Route
+            path="/playground/image-upscaling"
+            element={<PlaygroundSectionPage routeId="playground-image-upscaling" />}
+          />
+          <Route
+            path="/playground/ocr"
+            element={<PlaygroundSectionPage routeId="playground-ocr" />}
+          />
+          <Route
+            path="/playground/audio"
+            element={<PlaygroundSectionPage routeId="playground-audio" />}
+          />
+          {/* The three audio tools before the Audio tool: each opens it on its task. */}
+          <Route
+            path="/playground/speech-to-text"
+            element={<Navigate to={audioTaskUrl("transcribe")} replace />}
+          />
+          <Route
+            path="/playground/text-to-speech"
+            element={<Navigate to={audioTaskUrl("speak")} replace />}
+          />
+          <Route
+            path="/playground/audio-to-audio"
+            element={<Navigate to={audioTaskUrl("enhance")} replace />}
+          />
+          <Route path="/benchmark" element={<Navigate to="/benchmarks" replace />} />
+          <Route path="/prompt-benchmark/*" element={<Navigate to="/benchmarks" replace />} />
+          <Route path="/settings" element={<SettingsLandingPage />} />
+          <Route path="/settings/app" element={<SettingsSectionPage routeId="settings-app" />} />
+          <Route
+            path="/settings/runtimes"
+            element={<SettingsSectionPage routeId="settings-runtimes" />}
+          />
+          <Route
+            path="/settings/inference"
+            element={<SettingsSectionPage routeId="settings-inference" />}
+          />
+          <Route
+            path="/settings/tools"
+            element={<SettingsSectionPage routeId="settings-tools" />}
+          />
+          <Route path="/settings/logs" element={<SettingsSectionPage routeId="settings-logs" />} />
+          <Route
+            path="/settings/about"
+            element={<SettingsSectionPage routeId="settings-about" />}
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
-        <Route path="/playground" element={<PlaygroundLandingPage />} />
-        <Route
-          path="/playground/text-to-image"
-          element={<PlaygroundSectionPage routeId="playground-text-to-image" />}
-        />
-        <Route
-          path="/playground/image-to-image"
-          element={<PlaygroundSectionPage routeId="playground-image-to-image" />}
-        />
-        <Route
-          path="/playground/image-upscaling"
-          element={<PlaygroundSectionPage routeId="playground-image-upscaling" />}
-        />
-        <Route
-          path="/playground/ocr"
-          element={<PlaygroundSectionPage routeId="playground-ocr" />}
-        />
-        <Route
-          path="/playground/audio"
-          element={<PlaygroundSectionPage routeId="playground-audio" />}
-        />
-        {/* The three audio tools before the Audio tool: each opens it on its task. */}
-        <Route
-          path="/playground/speech-to-text"
-          element={<Navigate to={audioTaskUrl("transcribe")} replace />}
-        />
-        <Route
-          path="/playground/text-to-speech"
-          element={<Navigate to={audioTaskUrl("speak")} replace />}
-        />
-        <Route
-          path="/playground/audio-to-audio"
-          element={<Navigate to={audioTaskUrl("enhance")} replace />}
-        />
-        <Route path="/benchmark" element={<Navigate to="/benchmarks" replace />} />
-        <Route path="/prompt-benchmark/*" element={<Navigate to="/benchmarks" replace />} />
-        <Route path="/settings" element={<SettingsLandingPage />} />
-        <Route path="/settings/app" element={<SettingsSectionPage routeId="settings-app" />} />
-        <Route
-          path="/settings/runtimes"
-          element={<SettingsSectionPage routeId="settings-runtimes" />}
-        />
-        <Route
-          path="/settings/inference"
-          element={<SettingsSectionPage routeId="settings-inference" />}
-        />
-        <Route path="/settings/tools" element={<SettingsSectionPage routeId="settings-tools" />} />
-        <Route path="/settings/logs" element={<SettingsSectionPage routeId="settings-logs" />} />
-        <Route path="/settings/about" element={<SettingsSectionPage routeId="settings-about" />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   );

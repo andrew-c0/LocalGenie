@@ -317,7 +317,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - Per-response stats (TTFT, total time, token count, prompt chars) are saved with the message (`messages` columns from `m20261022_000002`; `database.rs`, `services/database.ts`), so they survive a reload. Stats are computed in `useChatStream.ts`.
 - Failed sends are saved as `chat_errors` rows (`ChatInput/ChatInput.tsx` -> `save_chat_error`; migration `m20261022_000001`), so they survive a reload. Whether a failed send is still sent as context on the next turn was not re-checked.
 - Download cancel, resume and duplicate guard are keyed by repo id (`downloadStore.enqueue`, `download.rs` `cancel_download`/`register`, `downloadPipeline.ts`). Partial files are `.part` and renamed on success.
-- Downloads are started only by the drawer pipeline (`useDownloadManager`), so a second request for an active repo is ignored by `enqueue`.
+- Downloads are started only by the download pipeline (`useDownloadPipeline`, mounted by `DownloadRuntime`), so a second request for an active repo is ignored by `enqueue`.
 - README fetch failure no longer fails an import (`import.rs`, `match` instead of `?`).
 - Session persistence saves every changed session (`ChatRuntime/useSessionPersistence.ts`).
 - `useTauriEvent` subscribes once per event name (`hooks/index.ts`).
