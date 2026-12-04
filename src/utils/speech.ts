@@ -1,4 +1,5 @@
 import type {
+  AudioTask,
   PlaygroundSpeechDone,
   SpeechAudioInput,
   SpeechForm,
@@ -20,6 +21,9 @@ export const SHERPA_NAME = "sherpa-onnx";
 
 /** Sample rate the speech to text models read. Recordings are resampled to it before they are saved. */
 export const STT_SAMPLE_RATE = 16000;
+
+/** Sample rate of a voice to copy clip. Pocket TTS works at 24 kHz, so a clip saved at 16 kHz would lose the top of the voice. */
+export const CLONE_SAMPLE_RATE = 24000;
 
 export const SPEED_MIN = 0.5;
 export const SPEED_MAX = 2;
@@ -148,6 +152,16 @@ export function isWavPath(path: string): boolean {
 /** The file name at the end of a path, for either slash style. */
 export function fileNameOf(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
+}
+
+/**
+ * The rate a recording is saved at, for the task it is the input of. The voice to copy (speak task) saves at
+ * CLONE_SAMPLE_RATE; every other task saves at STT_SAMPLE_RATE. A capture slower than the target keeps its own
+ * rate: upsampling adds no detail.
+ */
+export function recordingSampleRate(task: AudioTask, captureRate: number): number {
+  const target = task === "speak" ? CLONE_SAMPLE_RATE : STT_SAMPLE_RATE;
+  return Math.min(target, captureRate);
 }
 
 /** The name of a recording in the panel: "Recording (0:12)" for a recording of 12 seconds. */

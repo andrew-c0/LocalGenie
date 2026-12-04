@@ -14,11 +14,12 @@ import {
   continueAction,
   FINISHED_REPORT_MAX_CHARS,
   finalAnswerOf,
+  incompleteLastReply,
 } from "../../utils/dispatchContinue";
 import { turnRefusal } from "../../utils/dispatchStart";
 import { canContinue, cutChars } from "../../utils/dispatchTask";
 import { startOrQueue } from "./queue";
-import { recordEnd, userMessage } from "./records";
+import { dropIncompleteReply, recordEnd, userMessage } from "./records";
 import {
   currentTurn,
   isQueued,
@@ -69,7 +70,8 @@ export async function sendMessage(taskId: string, text: string): Promise<void> {
  * Continues a stopped or interrupted conversation from its stored messages, without a new message. The model it
  * recorded is loaded first when another is loaded. A conversation behind a running turn is queued. Rejects with
  * the reason when it cannot continue; it then keeps its status. A conversation whose last reply already answers it
- * is only ended as done: no request is made, the model is not loaded and no notice is sent.
+ * is only ended as done: no request is made, the model is not loaded and no notice is sent. A cut-off last reply is
+ * removed first, so the turn answers again from the history rather than continuing a half sentence.
  */
 export async function continueTask(taskId: string): Promise<void> {
   const task = taskNamed(taskId);
@@ -92,6 +94,8 @@ export async function continueTask(taskId: string): Promise<void> {
     ...loadableState(task),
   });
   if (refusal) throw new Error(refusal);
+  const incomplete = incompleteLastReply(messages);
+  if (incomplete) dropIncompleteReply(task.sessionId, incomplete);
   await startOrQueue(task, { prompt: null, loadsRecordedModel: true });
 }
 

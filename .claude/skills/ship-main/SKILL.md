@@ -1,6 +1,6 @@
 ---
-name: ship
-description: Runs LocalGenie's usual finish-a-change routine on the current working tree - verify, knowledge-sync, commit, push. Use only when the user types /ship (or asks to "sync, commit and push").
+name: ship-main
+description: Runs LocalGenie's usual finish-a-change routine on the current working tree - verify, knowledge-sync, commit, push. Use only when the user types /ship-main (or asks to "sync, commit and push").
 disable-model-invocation: true
 ---
 # Ship the current changes

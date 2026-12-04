@@ -1,4 +1,4 @@
-import { useChatStore } from "../../stores/chatStore";
+import { messagesOf, useChatStore } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import type { Message } from "../../types";
 import { patchForEnd, type TurnEnd, taskWithEnd } from "../../utils/dispatchTask";
@@ -12,6 +12,20 @@ export function addMessage(sessionId: string, message: Message): void {
   useChatStore.getState().addMessage(sessionId, message);
   db.saveMessage(sessionId, message).catch((err: unknown) => {
     console.warn("[dispatch] Could not save a message:", err);
+  });
+}
+
+/**
+ * Removes an incomplete reply (cut off before its end) and everything after it, in the store and the database, so
+ * the turn that continues the conversation answers again from the history. The store refuses to remove a message
+ * a summary covers; then the database keeps it too, so the two stay the same. A failed delete is logged.
+ */
+export function dropIncompleteReply(sessionId: string, message: Message): void {
+  useChatStore.getState().removeMessagesFrom(sessionId, message.id);
+  const stillShown = messagesOf(sessionId).some((m) => m.id === message.id);
+  if (stillShown) return;
+  db.deleteMessage(message.id).catch((err: unknown) => {
+    console.warn("[dispatch] Could not delete an incomplete reply:", err);
   });
 }
 

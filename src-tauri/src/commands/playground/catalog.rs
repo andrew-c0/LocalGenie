@@ -123,7 +123,7 @@ const T5XXL_FP8: ModelFile = ModelFile {
     role: ModelRole::T5xxl,
 };
 
-/// The Qwen3 4B text encoder used by FLUX.2 klein 4B, Z-Image Turbo and Z-Image. One copy on disk.
+/// The Qwen3 4B text encoder used by FLUX.2 klein 4B and Z-Image Turbo. One copy on disk.
 const QWEN3_4B_LLM: ModelFile = ModelFile {
     repo: "unsloth/Qwen3-4B-GGUF",
     path_in_repo: "Qwen3-4B-Q4_K_M.gguf",
@@ -139,7 +139,7 @@ const QWEN3_8B_LLM: ModelFile = ModelFile {
     role: ModelRole::Llm,
 };
 
-/// The VAE used by Z-Image Turbo and Z-Image. One copy on disk.
+/// The VAE used by Z-Image Turbo.
 const Z_IMAGE_VAE: ModelFile = ModelFile {
     repo: "wbruna/Z-Image-Turbo-sdcpp-GGUF",
     path_in_repo: "ae-f16.gguf",
@@ -392,43 +392,6 @@ const Z_IMAGE_TURBO_Q4: ImageRecipe = ImageRecipe {
     },
 };
 
-const Z_IMAGE_Q4: ImageRecipe = ImageRecipe {
-    id: "z-image-q4",
-    name: "Z-Image (Q4)",
-    description: "The undistilled Z-Image base model, quantised to 4 bits, for varied images with a negative prompt and adjustable CFG; slower than Turbo, at about 6.8 GB to download and roughly 8 GB of RAM.",
-    license: "Apache-2.0",
-    license_url: APACHE_LICENSE_URL,
-    files: &[
-        ModelFile {
-            repo: "unsloth/Z-Image-GGUF",
-            path_in_repo: "z-image-Q4_0.gguf",
-            size_bytes: 4_585_244_736,
-            role: ModelRole::Model,
-        },
-        Z_IMAGE_VAE,
-        QWEN3_4B_LLM,
-    ],
-    flags: &[
-        ("--diffusion-model", ModelRole::Model),
-        ("--vae", ModelRole::Vae),
-        ("--llm", ModelRole::Llm),
-    ],
-    defaults: ImageDefaults {
-        width: 512,
-        height: 512,
-        steps: 28,
-        cfg_scale: 5.0,
-    },
-    supports_negative_prompt: true,
-    cfg_adjustable: true,
-    image_input: ImageInput::None,
-    links: ModelLinks {
-        card_repo: Some("Tongyi-MAI/Z-Image"),
-        source_url: "https://huggingface.co/unsloth/Z-Image-GGUF",
-        docs_url: Some("https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/z_image.md"),
-    },
-};
-
 const FLUX1_SCHNELL_Q4: ImageRecipe = ImageRecipe {
     id: "flux1-schnell-q4",
     name: "FLUX.1 schnell (Q4)",
@@ -477,7 +440,6 @@ pub(super) const RECIPES: &[ImageRecipe] = &[
     FLUX2_KLEIN_4B_Q4,
     FLUX2_KLEIN_9B_Q4,
     Z_IMAGE_TURBO_Q4,
-    Z_IMAGE_Q4,
     FLUX1_SCHNELL_Q4,
 ];
 
@@ -702,19 +664,18 @@ mod tests {
     }
 
     #[test]
-    fn z_image_base_shares_the_turbo_vae_and_encoder() {
+    fn qwen3_encoder_is_shared_by_klein_4b_and_z_image_turbo() {
+        let klein = find_recipe("flux2-klein-4b-q4").expect("klein 4b");
         let turbo = find_recipe("z-image-turbo-q4").expect("turbo");
-        let base = find_recipe("z-image-q4").expect("base");
-        for role in [ModelRole::Vae, ModelRole::Llm] {
-            let path_of = |recipe: &ImageRecipe| {
-                recipe
-                    .local_paths(Path::new("models"))
-                    .into_iter()
-                    .find(|(r, _)| *r == role)
-                    .map(|(_, path)| path)
-            };
-            assert_eq!(path_of(turbo), path_of(base), "{role:?}");
-        }
+        let path_of = |recipe: &ImageRecipe| {
+            recipe
+                .local_paths(Path::new("models"))
+                .into_iter()
+                .find(|(r, _)| *r == ModelRole::Llm)
+                .map(|(_, path)| path)
+        };
+        assert!(path_of(klein).is_some());
+        assert_eq!(path_of(klein), path_of(turbo));
     }
 
     #[test]
@@ -791,7 +752,6 @@ mod tests {
             ("flux2-klein-4b-q4", ImageInput::Reference),
             ("flux2-klein-9b-q4", ImageInput::Reference),
             ("z-image-turbo-q4", ImageInput::None),
-            ("z-image-q4", ImageInput::None),
             ("flux1-schnell-q4", ImageInput::None),
         ];
         for (id, input) in expected {
@@ -820,7 +780,7 @@ mod tests {
             assert!(!recipe.supports_negative_prompt, "{id}");
             assert!(!recipe.cfg_adjustable, "{id}");
         }
-        for id in ["sd15-q4", "sdxl-base-q4", "z-image-q4"] {
+        for id in ["sd15-q4", "sdxl-base-q4"] {
             let recipe = find_recipe(id).expect("undistilled recipe");
             assert!(recipe.supports_negative_prompt, "{id}");
             assert!(recipe.cfg_adjustable, "{id}");

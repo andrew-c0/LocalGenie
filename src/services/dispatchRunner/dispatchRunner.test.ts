@@ -67,9 +67,11 @@ vi.mock("../compaction", () => ({
   getCompactionSettings: () => Promise.resolve({ enabled: false, thresholdPercent: 70 }),
 }));
 
+const deleteMessage = vi.fn((_id: string) => Promise.resolve());
 vi.mock("../database", () => ({
   saveMessage: () => Promise.resolve(),
   setPreference: () => Promise.resolve(),
+  deleteMessage: (id: string) => deleteMessage(id),
 }));
 
 let endWriteFailure: Error | null = null;
@@ -741,6 +743,8 @@ describe("continueTask", () => {
       role: "assistant",
       content: "Here it is.",
       timestamp: 2,
+      finishReason: "stop",
+      stats: { timeToFirstToken: 10, totalTime: 900, tokenCount: 40, promptChars: 9 },
     });
 
     await continueTask("t1");
@@ -766,6 +770,8 @@ describe("continueTask", () => {
       role: "assistant",
       content: long,
       timestamp: 2,
+      finishReason: "stop",
+      stats: { timeToFirstToken: 10, totalTime: 900, tokenCount: 40, promptChars: 9 },
     });
 
     await continueTask("t1");
@@ -773,6 +779,51 @@ describe("continueTask", () => {
 
     expect(streamReply).not.toHaveBeenCalled();
     expect(savedTask().report).toBe("a".repeat(200));
+  });
+
+  it("removes a cut-off last reply and runs the turn again from the history, on the recorded model", async () => {
+    setUp({ status: "interrupted" });
+    recordModelOn("s1", "other");
+    useChatStore.getState().addMessage("s1", {
+      id: "u",
+      role: "user",
+      content: "Write it",
+      timestamp: 1,
+    });
+    useChatStore.getState().addMessage("s1", {
+      id: "cut",
+      role: "assistant",
+      content: "Here it",
+      timestamp: 2,
+    });
+    script = [reply([], "Whole answer.")];
+
+    await continueTask("t1");
+    await settle();
+
+    expect(activateModelMock).toHaveBeenCalledWith("other");
+    expect(histories[0]).toEqual([{ role: "user", content: "Write it" }]);
+    expect(messagesOf("s1").map((m) => m.content)).toEqual(["Write it", "Whole answer."]);
+    expect(deleteMessage).toHaveBeenCalledWith("cut");
+    expect(savedTask()).toMatchObject({ status: "done", report: "Whole answer." });
+  });
+
+  it("keeps a cut-off last reply when the continue is refused", async () => {
+    setUp({ status: "interrupted" });
+    useModelStore.setState({
+      activeModelId: null,
+      serverStatus: { running: false, port: 8080, models: [] },
+    });
+    useChatStore.getState().addMessage("s1", {
+      id: "cut",
+      role: "assistant",
+      content: "Here it",
+      timestamp: 2,
+    });
+
+    await expect(continueTask("t1")).rejects.toThrow("Start the GenieX server");
+    expect(messagesOf("s1").map((m) => m.id)).toEqual(["cut"]);
+    expect(deleteMessage).not.toHaveBeenCalled();
   });
 });
 

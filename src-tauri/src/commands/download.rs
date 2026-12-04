@@ -160,7 +160,7 @@ pub(super) enum Transfer {
 
 /// Streams `url` into `partial`, resuming from the file's length with an HTTP Range request when
 /// the file already exists. `on_progress` is called at most every 1 MiB or 500 ms. `cancel`, when
-/// given, is checked between chunks. The caller renames `partial` once the transfer has finished.
+/// given, is checked between chunks. Once the transfer has finished, pass it to `finish_transfer`.
 pub(super) async fn stream_to_partial(
     client: &reqwest::Client,
     url: &str,
@@ -262,6 +262,27 @@ pub(super) async fn stream_to_partial(
     }))
 }
 
+/// Moves a finished transfer's `partial` file to `target`. When the server stated a length, the bytes
+/// received must match it: a short transfer deletes the partial file, so the next attempt starts
+/// again. A transfer with no stated length is accepted as it is. The catalogue's size is not checked.
+pub(super) async fn finish_transfer(
+    partial: &Path,
+    target: &Path,
+    file_name: &str,
+    finished: TransferProgress,
+) -> Result<(), String> {
+    if let Some(total) = finished.total.filter(|&total| finished.received != total) {
+        let _ = tokio::fs::remove_file(partial).await;
+        return Err(format!(
+            "{file_name} download was incomplete: got {} of {total} bytes. Try again.",
+            finished.received
+        ));
+    }
+    tokio::fs::rename(partial, target)
+        .await
+        .map_err(|e| format!("Failed to finish {file_name}: {e}"))
+}
+
 async fn run_download(
     app: &AppHandle,
     client: &reqwest::Client,
@@ -329,7 +350,94 @@ pub(crate) fn download_dir() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_file_name;
+    use std::path::{Path, PathBuf};
+
+    use super::{finish_transfer, validate_file_name, TransferProgress};
+
+    /// A fresh folder under the system temp dir, removed when dropped.
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(name: &str) -> Self {
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            let dir = std::env::temp_dir().join(format!(
+                "localgenie-download-{name}-{}-{nanos}",
+                std::process::id()
+            ));
+            std::fs::create_dir_all(&dir).expect("temp dir");
+            Self(dir)
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn progress(received: u64, total: Option<u64>) -> TransferProgress {
+        TransferProgress {
+            received,
+            total,
+            speed_bps: 0,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_transfer_with_the_announced_length_is_renamed_into_place() {
+        let dir = TempDir::new("finish-match");
+        let target = dir.path().join("model.bin");
+        let partial = dir.path().join("model.bin.part");
+        std::fs::write(&partial, b"12345").expect("partial");
+
+        finish_transfer(&partial, &target, "model.bin", progress(5, Some(5)))
+            .await
+            .expect("matching length");
+
+        assert!(target.is_file());
+        assert!(!partial.exists());
+    }
+
+    #[tokio::test]
+    async fn a_short_transfer_is_an_error_and_its_partial_file_is_deleted() {
+        let dir = TempDir::new("finish-short");
+        let target = dir.path().join("model.bin");
+        let partial = dir.path().join("model.bin.part");
+        std::fs::write(&partial, b"123").expect("partial");
+
+        let error = finish_transfer(&partial, &target, "model.bin", progress(3, Some(5)))
+            .await
+            .expect_err("short transfer");
+
+        assert_eq!(
+            error,
+            "model.bin download was incomplete: got 3 of 5 bytes. Try again."
+        );
+        assert!(!partial.exists());
+        assert!(!target.exists());
+    }
+
+    #[tokio::test]
+    async fn a_transfer_with_no_stated_length_is_accepted_as_it_is() {
+        let dir = TempDir::new("finish-unknown");
+        let target = dir.path().join("model.bin");
+        let partial = dir.path().join("model.bin.part");
+        std::fs::write(&partial, b"123").expect("partial");
+
+        finish_transfer(&partial, &target, "model.bin", progress(3, None))
+            .await
+            .expect("no length to check");
+
+        assert!(target.is_file());
+        assert!(!partial.exists());
+    }
 
     #[test]
     fn accepts_bare_file_names() {

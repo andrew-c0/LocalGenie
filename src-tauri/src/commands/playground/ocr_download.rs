@@ -44,7 +44,6 @@ impl OcrDownload<'_> {
             let source = FileSource {
                 url: recipe.file_url(file),
                 name: file.name,
-                size_bytes: file.size_bytes,
                 folder: &folder,
             };
             let end = fetch_to_folder(

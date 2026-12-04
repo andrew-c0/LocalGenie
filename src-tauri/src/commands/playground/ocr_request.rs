@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use super::ocr_catalog::{OcrMode, TableFormat};
+use super::ocr_catalog::{OcrMode, OcrRecipe, TableFormat};
 use super::ocr_table;
 use crate::commands::chat_helpers::{apply_load_params, strip_think, ModelLoadParams};
 use crate::commands::constants::DEFAULT_PORT;
@@ -140,15 +140,45 @@ pub(super) fn reply_text(body: &serde_json::Value) -> Result<String, String> {
         .ok_or_else(|| "The server sent no text.".to_string())
 }
 
-/// The text the webview shows for a reply: thinking removed and trimmed. Tables become markdown
-/// tables: PaddleOCR's tags in Table mode, and HTML tables in either mode for the models that write
-/// HTML (GLM-OCR, Qwen3-VL, DeepSeek-OCR), which may write one in a text page. Everything else is
-/// shown as the model wrote it.
+/// The vision device a request sends. A model whose picture encoder gives garbage on the NPU
+/// (`vision_cpu_only`, DeepSeek-OCR with GenieX 0.12.0) always runs it on the CPU; the others use
+/// the webview's choice.
+pub(super) fn vision_compute_for(recipe: &OcrRecipe, requested: VisionCompute) -> VisionCompute {
+    if recipe.vision_cpu_only {
+        VisionCompute::Cpu
+    } else {
+        requested
+    }
+}
+
+/// Removes the special tokens a model ends its reply with, such as `<|endofassistant|>` or
+/// `<|im_end|>`: llama.cpp keeps them in the content. Only the run at the end is removed, with the
+/// whitespace around it; a token elsewhere in the text stays.
+fn strip_trailing_special_tokens(text: &str) -> &str {
+    let mut rest = text.trim_end();
+    while let Some(before_close) = rest.strip_suffix("|>") {
+        let Some(start) = before_close.rfind("<|") else {
+            break;
+        };
+        let name = &before_close[start + 2..];
+        if name.is_empty() || name.chars().any(char::is_whitespace) {
+            break;
+        }
+        rest = rest[..start].trim_end();
+    }
+    rest
+}
+
+/// The text the webview shows for a reply: thinking and trailing special tokens removed, then
+/// trimmed. Tables become markdown tables: PaddleOCR's tags in Table mode, and HTML tables in either
+/// mode for the models that write HTML (GLM-OCR, Qwen3-VL, DeepSeek-OCR), which may write one in a
+/// text page. Everything else is shown as the model wrote it.
 pub(super) fn finish_text(mode: OcrMode, table_format: TableFormat, reply: &str) -> String {
     let text = strip_think(reply);
+    let text = strip_trailing_special_tokens(&text);
     match (mode, table_format) {
-        (OcrMode::Table, TableFormat::PaddleTags) => ocr_table::table_to_markdown(&text),
-        (_, TableFormat::HtmlOrMarkdown) => ocr_table::html_tables_to_markdown(&text),
+        (OcrMode::Table, TableFormat::PaddleTags) => ocr_table::table_to_markdown(text),
+        (_, TableFormat::HtmlOrMarkdown) => ocr_table::html_tables_to_markdown(text),
         (OcrMode::Text, _) | (OcrMode::Table, TableFormat::AsIs) => text.trim().to_string(),
     }
 }
@@ -387,6 +417,87 @@ mod tests {
             "Invoice\n\n| Item |\n| --- |\n| Cable |\n\nTotal: 9"
         );
         assert_eq!(finish_text(OcrMode::Text, TableFormat::AsIs, reply), reply);
+    }
+
+    #[test]
+    fn deepseek_ocr_encodes_the_picture_on_the_cpu_whatever_the_webview_asks() {
+        for recipe in RECIPES {
+            let requested = vision_compute_for(recipe, VisionCompute::Npu);
+            let expected = if recipe.id == "deepseek-ocr" {
+                VisionCompute::Cpu
+            } else {
+                VisionCompute::Npu
+            };
+            assert_eq!(requested, expected, "{}", recipe.id);
+        }
+        assert_eq!(
+            vision_compute_for(find_recipe("deepseek-ocr").expect("d"), VisionCompute::Cpu),
+            VisionCompute::Cpu
+        );
+
+        let deepseek = find_recipe("deepseek-ocr").expect("deepseek");
+        let body = build_body(BodyParts {
+            vision_compute: vision_compute_for(deepseek, VisionCompute::Npu),
+            compute: Compute::Npu,
+            ..parts_of("deepseek-ocr")
+        });
+        assert_eq!(body["vit_compute"], "CPU");
+        assert_eq!(body["compute"], "npu");
+
+        let dots = build_body(BodyParts {
+            vision_compute: vision_compute_for(
+                find_recipe("dots-ocr").expect("dots"),
+                VisionCompute::Npu,
+            ),
+            ..parts_of("dots-ocr")
+        });
+        assert_eq!(dots["vit_compute"], "HTP0");
+    }
+
+    #[test]
+    fn trailing_special_tokens_are_removed_with_the_whitespace_around_them() {
+        assert_eq!(
+            strip_trailing_special_tokens("Hello world<|endofassistant|>"),
+            "Hello world"
+        );
+        assert_eq!(strip_trailing_special_tokens("Hi <|im_end|>\n"), "Hi");
+        assert_eq!(
+            strip_trailing_special_tokens("Line\n<|im_end|> <|endofassistant|>  \n"),
+            "Line"
+        );
+        assert_eq!(strip_trailing_special_tokens("Plain text\n"), "Plain text");
+        assert_eq!(strip_trailing_special_tokens("  "), "");
+    }
+
+    #[test]
+    fn a_token_in_the_middle_or_a_lone_marker_is_kept() {
+        let middle = "Before <|im_end|> after";
+        assert_eq!(strip_trailing_special_tokens(middle), middle);
+        let spaced = "Price <| 9 |> total";
+        assert_eq!(strip_trailing_special_tokens(spaced), spaced);
+        assert_eq!(strip_trailing_special_tokens("a |> b"), "a |> b");
+        assert_eq!(strip_trailing_special_tokens("odd <||>"), "odd <||>");
+        assert_eq!(strip_trailing_special_tokens("x <|>"), "x <|>");
+    }
+
+    #[test]
+    fn the_reply_of_dots_ocr_loses_its_end_token() {
+        assert_eq!(
+            finish_text(
+                OcrMode::Text,
+                TableFormat::AsIs,
+                "Invoice 42\nTotal 9<|endofassistant|>"
+            ),
+            "Invoice 42\nTotal 9"
+        );
+        assert_eq!(
+            finish_text(
+                OcrMode::Text,
+                TableFormat::AsIs,
+                "<think>plan</think>Text<|im_end|>\n"
+            ),
+            "Text"
+        );
     }
 
     #[test]

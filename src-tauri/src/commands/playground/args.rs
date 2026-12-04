@@ -530,8 +530,8 @@ mod tests {
     }
 
     #[test]
-    fn z_image_base_passes_the_requested_cfg_and_negative_prompt() {
-        let recipe = find_recipe("z-image-q4").expect("z-image base");
+    fn sdxl_base_passes_the_requested_cfg_and_negative_prompt() {
+        let recipe = find_recipe("sdxl-base-q4").expect("sdxl base");
         let mut request = request_for(recipe.id);
         request.negative_prompt = Some("blurry".to_string());
         request.cfg_scale = 3.5;
@@ -545,7 +545,7 @@ mod tests {
         );
         assert_eq!(value_after(&args, "-n"), Some("blurry"));
         assert_eq!(value_after(&args, "--cfg-scale"), Some("3.5"));
-        assert_eq!(value_after(&args, "--steps"), Some("28"));
+        assert_eq!(value_after(&args, "--steps"), Some("20"));
         assert!(value_after(&args, "-i").is_none());
         assert!(value_after(&args, "-r").is_none());
     }
@@ -816,12 +816,7 @@ mod tests {
             ])
         );
 
-        for model_id in [
-            "flux2-klein-4b-q4",
-            "flux2-klein-9b-q4",
-            "z-image-turbo-q4",
-            "z-image-q4",
-        ] {
+        for model_id in ["flux2-klein-4b-q4", "flux2-klein-9b-q4", "z-image-turbo-q4"] {
             let recipe = find_recipe(model_id).expect("recipe");
             let steps = recipe.defaults.steps.to_string();
             let cfg = recipe.defaults.cfg_scale.to_string();

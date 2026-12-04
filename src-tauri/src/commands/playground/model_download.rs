@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter};
 use super::catalog::{self, ImageRecipe, ModelFile};
 use super::JobStatus;
 use crate::commands::download::{
-    stream_to_partial, validate_file_name, Transfer, TransferProgress,
+    finish_transfer, stream_to_partial, validate_file_name, Transfer, TransferProgress,
 };
 
 const MODEL_PROGRESS_EVENT: &str = "playground-download-progress";
@@ -94,7 +94,6 @@ impl RecipeDownload<'_> {
             &FileSource {
                 url: catalog::download_url(file),
                 name: file.file_name(),
-                size_bytes: file.size_bytes,
                 folder: &dir,
             },
         )
@@ -102,17 +101,15 @@ impl RecipeDownload<'_> {
     }
 }
 
-/// A file to download: where it comes from, its name and size, and the folder it goes to.
+/// A file to download: where it comes from, its name, and the folder it goes to.
 pub(super) struct FileSource<'a> {
     pub url: String,
     pub name: &'a str,
-    /// The size the catalogue expects. A different download is refused.
-    pub size_bytes: u64,
     pub folder: &'a Path,
 }
 
-/// Download one file into its folder through `<name>.part`, reporting progress, then check its size
-/// and rename it. A cancelled download keeps the `.part` file for a resume.
+/// Download one file into its folder through `<name>.part`, reporting progress, then check that the
+/// transfer is complete and rename it. A cancelled download keeps the `.part` file for a resume.
 pub(super) async fn fetch_to_folder(
     app: &AppHandle,
     client: &reqwest::Client,
@@ -147,16 +144,7 @@ pub(super) async fn fetch_to_folder(
             Transfer::Finished(progress) => progress,
         };
 
-    if finished.received != file.size_bytes {
-        let _ = tokio::fs::remove_file(&partial).await;
-        return Err(format!(
-            "{name} is {} bytes, but the catalogue expects {}. The catalogue may be out of date.",
-            finished.received, file.size_bytes
-        ));
-    }
-    tokio::fs::rename(&partial, &target)
-        .await
-        .map_err(|e| format!("Failed to finish {name}: {e}"))?;
+    finish_transfer(&partial, &target, name, finished).await?;
     Ok(DownloadEnd::Finished)
 }
 

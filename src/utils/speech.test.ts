@@ -11,6 +11,7 @@ import {
   audioJobBlockedReason,
   buildSynthesizeRequest,
   buildTranscribeRequest,
+  CLONE_SAMPLE_RATE,
   canSynthesize,
   clearDeletedSelection,
   failedSpeechResult,
@@ -18,7 +19,9 @@ import {
   isWavPath,
   keepSpeechSelection,
   recordingName,
+  recordingSampleRate,
   resolveVoiceId,
+  STT_SAMPLE_RATE,
   shownSpeechResult,
   sortVoices,
   speechModelsOfKind,
@@ -480,5 +483,27 @@ describe("speechResultOf", () => {
       elapsedSeconds: null,
       error: null,
     });
+  });
+});
+
+describe("recordingSampleRate", () => {
+  it("saves a voice to copy at the clone rate when the device captures faster", () => {
+    expect(CLONE_SAMPLE_RATE).toBe(24000);
+    expect(recordingSampleRate("speak", 48000)).toBe(24000);
+  });
+
+  it("saves speech to text at 16 kHz", () => {
+    expect(STT_SAMPLE_RATE).toBe(16000);
+    expect(recordingSampleRate("transcribe", 48000)).toBe(16000);
+  });
+
+  it("keeps the speech to text rate for the other audio tasks", () => {
+    expect(recordingSampleRate("enhance", 48000)).toBe(16000);
+  });
+
+  it("never upsamples a capture below the target", () => {
+    expect(recordingSampleRate("speak", 16000)).toBe(16000);
+    expect(recordingSampleRate("transcribe", 8000)).toBe(8000);
+    expect(recordingSampleRate("speak", 24000)).toBe(24000);
   });
 });

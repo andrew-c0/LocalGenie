@@ -165,7 +165,7 @@ async fn send_request(client: &reqwest::Client, job: &OcrJob) -> Result<String, 
         max_tokens: job.recipe.max_tokens,
         context_tokens: job.recipe.context_tokens,
         compute: job.compute,
-        vision_compute: job.vision_compute,
+        vision_compute: ocr_request::vision_compute_for(job.recipe, job.vision_compute),
     });
     let url = format!("{}/v1/chat/completions", job.base_url);
     let response = client

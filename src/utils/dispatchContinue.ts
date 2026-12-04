@@ -24,7 +24,26 @@ export function finalAnswerOf(messages: readonly Message[]): string {
   const last = lastSpokenMessage(messages);
   if (!last || !isReplyMessage(last)) return "";
   if ((last.toolCalls?.length ?? 0) > 0) return "";
+  if (isIncompleteReply(last)) return "";
   return parseThinking(last.content).answer.trim();
+}
+
+/**
+ * True for a reply that was cut off: no tool call, and either cancelled, or with neither a finish reason nor stats.
+ * A reply that finished normally has both. A reply cut off by closing the app is stored with neither, since its
+ * stream never reported the end.
+ */
+export function isIncompleteReply(message: Message): boolean {
+  if (!isReplyMessage(message)) return false;
+  if ((message.toolCalls?.length ?? 0) > 0) return false;
+  if (message.finishReason === "cancelled") return true;
+  return message.finishReason === undefined && message.stats === undefined;
+}
+
+/** The last spoken message when it is an incomplete reply (see `isIncompleteReply`), else undefined. */
+export function incompleteLastReply(messages: readonly Message[]): Message | undefined {
+  const last = lastSpokenMessage(messages);
+  return last && isIncompleteReply(last) ? last : undefined;
 }
 
 /** The newest message that is not a system line, or undefined. */

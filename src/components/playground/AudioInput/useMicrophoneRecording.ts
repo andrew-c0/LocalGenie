@@ -4,7 +4,7 @@ import { storeAudio } from "../../../services/playground";
 import { useSpeechStore } from "../../../stores/speechStore";
 import type { AudioTask } from "../../../types";
 import { errorMessage } from "../../../utils/errorMessage";
-import { recordingName, STT_SAMPLE_RATE } from "../../../utils/speech";
+import { recordingName, recordingSampleRate } from "../../../utils/speech";
 import { EMPTY_RECORDING_MESSAGE, microphoneErrorMessage } from "../../../utils/speechText";
 import { encodeResampledWav } from "../../../utils/wav";
 
@@ -20,7 +20,8 @@ export interface MicrophoneRecording {
 }
 
 /**
- * Records from the microphone and saves the recording as a 16 kHz WAV, which becomes the input of the task given.
+ * Records from the microphone and saves the recording as a WAV, which becomes the input of the task given.
+ * The saved rate depends on the task (see `recordingSampleRate`).
  * The task is the one that was open when the recording stopped, so a switch while it saves does not move it.
  * Leaving the tab stops a recording still running, so the microphone is released.
  */
@@ -61,7 +62,8 @@ export function useMicrophoneRecording(task: AudioTask): MicrophoneRecording {
       setError(EMPTY_RECORDING_MESSAGE);
       return;
     }
-    const wav = encodeResampledWav(recorded.samples, recorded.sampleRate, STT_SAMPLE_RATE);
+    const targetRate = recordingSampleRate(task, recorded.sampleRate);
+    const wav = encodeResampledWav(recorded.samples, recorded.sampleRate, targetRate);
 
     setIsSaving(true);
     storeAudio(Array.from(wav), "wav")

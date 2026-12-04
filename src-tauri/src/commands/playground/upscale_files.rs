@@ -1,6 +1,6 @@
 //! Downloads and deletes an upscaler's `.pth` file. Progress goes out as the same
 //! `playground-download-progress` events the image models use. The file is written to `<name>.part`
-//! and renamed when its size matches, so a cancelled download resumes on the next attempt.
+//! and renamed once the transfer is complete, so a cancelled download resumes on the next attempt.
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -11,7 +11,7 @@ use super::model_delete::{partial_path, ModelDeletion};
 use super::model_download::{emit_progress, DownloadEnd, DownloadProgressEvent};
 use super::paths;
 use super::upscale_catalog::{self, UpscaleRecipe};
-use crate::commands::download::{stream_to_partial, Transfer, TransferProgress};
+use crate::commands::download::{finish_transfer, stream_to_partial, Transfer, TransferProgress};
 
 /// Download `recipe` into `models_root`. Does nothing when the file is already on disk. Stops at
 /// once when `cancel` is set, and then returns `Cancelled`.
@@ -43,29 +43,8 @@ pub(super) async fn download_upscale_model(
             Transfer::Cancelled => return Ok(DownloadEnd::Cancelled),
             Transfer::Finished(progress) => progress,
         };
-    finish_download(&partial, &target, recipe, finished.received).await?;
+    finish_transfer(&partial, &target, recipe.file_name(), finished).await?;
     Ok(DownloadEnd::Finished)
-}
-
-/// Check the downloaded bytes against the catalogue's size, then move the partial file to the
-/// target's name. A file of the wrong size is deleted, so it is downloaded again next time.
-async fn finish_download(
-    partial: &Path,
-    target: &Path,
-    recipe: &UpscaleRecipe,
-    received: u64,
-) -> Result<(), String> {
-    let name = recipe.file_name();
-    if received != recipe.size_bytes {
-        let _ = tokio::fs::remove_file(partial).await;
-        return Err(format!(
-            "{name} is {received} bytes, but the catalogue expects {}. The catalogue may be out of date.",
-            recipe.size_bytes
-        ));
-    }
-    tokio::fs::rename(partial, target)
-        .await
-        .map_err(|e| format!("Failed to finish {name}: {e}"))
 }
 
 /// The progress event for the download. An upscaler is one file, so its position is 0 of 1.
@@ -137,33 +116,45 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_file_of_the_right_size_is_renamed_into_place() {
+    async fn a_complete_transfer_is_renamed_into_place() {
         let scratch = Scratch::new("upscale-finish");
-        let recipe = nomos();
         let target = scratch.path().join("m.pth");
         let partial = partial_path(&target);
         std::fs::write(&partial, b"pth").expect("partial");
+        let finished = TransferProgress {
+            received: 3,
+            total: Some(3),
+            speed_bps: 0,
+        };
 
-        finish_download(&partial, &target, recipe, recipe.size_bytes)
+        finish_transfer(&partial, &target, nomos().file_name(), finished)
             .await
-            .expect("right size");
+            .expect("complete");
 
         assert!(target.is_file());
         assert!(!partial.exists());
     }
 
     #[tokio::test]
-    async fn a_file_of_the_wrong_size_is_deleted_and_not_kept() {
-        let scratch = Scratch::new("upscale-wrong-size");
+    async fn an_incomplete_transfer_is_deleted_and_not_kept() {
+        let scratch = Scratch::new("upscale-short");
         let target = scratch.path().join("m.pth");
         let partial = partial_path(&target);
-        std::fs::write(&partial, b"short").expect("partial");
+        std::fs::write(&partial, b"sh").expect("partial");
+        let finished = TransferProgress {
+            received: 2,
+            total: Some(5),
+            speed_bps: 0,
+        };
 
-        let error = finish_download(&partial, &target, nomos(), 5)
+        let error = finish_transfer(&partial, &target, nomos().file_name(), finished)
             .await
-            .expect_err("wrong size");
+            .expect_err("incomplete");
 
-        assert!(error.contains("4xNomos2_hq_mosr.pth is 5 bytes"), "{error}");
+        assert!(
+            error.contains("4xNomos2_hq_mosr.pth download was incomplete"),
+            "{error}"
+        );
         assert!(!partial.exists() && !target.exists());
     }
 

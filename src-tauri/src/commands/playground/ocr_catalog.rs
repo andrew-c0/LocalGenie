@@ -71,6 +71,9 @@ pub(super) struct OcrRecipe {
     pub context_tokens: u32,
     pub modes: &'static [ModeRecipe],
     pub table_format: TableFormat,
+    /// True when the vision encoder must run on the CPU whatever the webview asks: on the NPU it
+    /// gives garbage with GenieX 0.12.0.
+    pub vision_cpu_only: bool,
     /// Where the model comes from, and where its card is.
     pub links: ModelLinks,
 }
@@ -152,6 +155,7 @@ const PADDLEOCR_VL: OcrRecipe = OcrRecipe {
         },
     ],
     table_format: TableFormat::PaddleTags,
+    vision_cpu_only: false,
     links: ModelLinks {
         card_repo: Some("PaddlePaddle/PaddleOCR-VL-1.6"),
         source_url: "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6-GGUF",
@@ -193,6 +197,7 @@ const GLM_OCR: OcrRecipe = OcrRecipe {
         },
     ],
     table_format: TableFormat::HtmlOrMarkdown,
+    vision_cpu_only: false,
     links: ModelLinks {
         card_repo: Some("zai-org/GLM-OCR"),
         source_url: "https://huggingface.co/ggml-org/GLM-OCR-GGUF",
@@ -226,6 +231,7 @@ const MINICPM_OCR: OcrRecipe = OcrRecipe {
         prompt: "Read all text in this image.",
     }],
     table_format: TableFormat::AsIs,
+    vision_cpu_only: false,
     links: ModelLinks {
         card_repo: Some("openbmb/MiniCPM-OCR-1.0"),
         source_url: "https://huggingface.co/openbmb/MiniCPM-OCR-1.0-gguf",
@@ -267,6 +273,7 @@ const QWEN3_VL: OcrRecipe = OcrRecipe {
         },
     ],
     table_format: TableFormat::HtmlOrMarkdown,
+    vision_cpu_only: false,
     links: ModelLinks {
         card_repo: Some("Qwen/Qwen3-VL-2B-Instruct"),
         source_url: "https://huggingface.co/ggml-org/Qwen3-VL-2B-Instruct-GGUF",
@@ -302,6 +309,7 @@ const DOTS_OCR: OcrRecipe = OcrRecipe {
         prompt: "Extract the text content from this image.",
     }],
     table_format: TableFormat::AsIs,
+    vision_cpu_only: false,
     links: ModelLinks {
         card_repo: Some("rednote-hilab/dots.ocr"),
         source_url: "https://huggingface.co/ggml-org/dots.ocr-GGUF",
@@ -312,7 +320,7 @@ const DOTS_OCR: OcrRecipe = OcrRecipe {
 const DEEPSEEK_OCR: OcrRecipe = OcrRecipe {
     id: "deepseek-ocr",
     name: "DeepSeek-OCR",
-    description: "Balanced: DeepSeek's document model, which reads a page as plain text or converts it to markdown, with a 3.6 GB download.",
+    description: "Balanced: DeepSeek's document model, which reads a page as plain text or converts it to markdown, with a 3.6 GB download. Its picture encoder runs on the CPU.",
     best_for: "Documents turned into markdown",
     license: "MIT",
     license_repo: "deepseek-ai/DeepSeek-OCR",
@@ -344,6 +352,7 @@ const DEEPSEEK_OCR: OcrRecipe = OcrRecipe {
         },
     ],
     table_format: TableFormat::HtmlOrMarkdown,
+    vision_cpu_only: true,
     links: ModelLinks {
         card_repo: Some("deepseek-ai/DeepSeek-OCR"),
         source_url: "https://huggingface.co/ggml-org/DeepSeek-OCR-GGUF",
@@ -451,6 +460,22 @@ mod tests {
                 pair[1].id
             );
         }
+    }
+
+    #[test]
+    fn only_deepseek_ocr_runs_its_picture_encoder_on_the_cpu() {
+        for recipe in RECIPES {
+            assert_eq!(
+                recipe.vision_cpu_only,
+                recipe.id == "deepseek-ocr",
+                "{}",
+                recipe.id
+            );
+        }
+        let deepseek = find_recipe("deepseek-ocr").expect("deepseek");
+        assert!(deepseek
+            .description
+            .ends_with("Its picture encoder runs on the CPU."));
     }
 
     #[test]

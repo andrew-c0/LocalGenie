@@ -1,6 +1,6 @@
-//! Downloads a speech model from its GitHub release, checks its size, and puts it in the model's
-//! folder: an archive is unpacked there, a single file is saved there as it is. A model with a
-//! companion file (a Matcha vocoder, or a Kitten lexicon, each a separate release asset) fetches
+//! Downloads a speech model from its GitHub release, checks that each transfer is complete, and puts
+//! it in the model's folder: an archive is unpacked there, a single file is saved there as it is. A
+//! model with a companion file (a Matcha vocoder, or a Kitten lexicon, each a separate release asset) fetches
 //! that file into its folder after the archive, and only the files that are missing are fetched.
 //! Progress goes out as the same `playground-download-progress` events the image
 //! models use. A cancelled download keeps its partial file, so the next attempt resumes it. An
@@ -16,15 +16,14 @@ use tokio::sync::{Mutex, MutexGuard};
 use super::model_delete::partial_path;
 use super::model_download::{emit_progress, DownloadEnd, DownloadProgressEvent};
 use super::speech_catalog::{self, Delivery, SpeechRecipe};
-use crate::commands::download::{stream_to_partial, Transfer, TransferProgress};
+use crate::commands::download::{finish_transfer, stream_to_partial, Transfer, TransferProgress};
 use crate::commands::runtimes::archive::extract_tar_bz2;
 
-/// One release asset of a model: where it comes from, where it is saved and the size it must be.
+/// One release asset of a model: where it comes from, and where it is saved.
 struct Asset {
     url: String,
     file_name: &'static str,
     target: PathBuf,
-    size_bytes: u64,
 }
 
 /// Download `recipe` into `models_root`. Does nothing when the model is already on disk. Stops at
@@ -49,7 +48,6 @@ pub(super) async fn download_speech_model(
             url: speech_catalog::download_url(recipe),
             file_name: recipe.asset_name(),
             target: speech_catalog::download_target(models_root, recipe),
-            size_bytes: recipe.size_bytes,
         };
         if matches!(
             fetch_asset(app, client, recipe, &main, cancel, (position, count)).await?,
@@ -67,7 +65,6 @@ pub(super) async fn download_speech_model(
             url: speech_catalog::companion_url(companion),
             file_name: companion.file_name,
             target: folder.join(companion.file_name),
-            size_bytes: companion.size_bytes,
         };
         if matches!(
             fetch_asset(app, client, recipe, &asset, cancel, (position, count)).await?,
@@ -133,14 +130,13 @@ async fn fetch_shared_file(
         .ok()
         .filter(|meta| meta.is_file())
         .map(|meta| meta.len());
-    if !needs_fetch(on_disk, shared.size_bytes) {
+    if !needs_fetch(on_disk) {
         return Ok(DownloadEnd::Finished);
     }
     let asset = Asset {
         url: speech_catalog::companion_url(shared),
         file_name: shared.file_name,
         target,
-        size_bytes: shared.size_bytes,
     };
     fetch_asset(app, client, recipe, &asset, cancel, position).await
 }
@@ -158,10 +154,11 @@ async fn wait_for_shared_lock(cancel: &AtomicBool) -> Option<MutexGuard<'static,
     }
 }
 
-/// True when a file must be fetched: it is not on disk (`on_disk` is None), or its size is not the
-/// catalogue's. A file of the right size is complete, because it is only renamed into place then.
-fn needs_fetch(on_disk: Option<u64>, expected_bytes: u64) -> bool {
-    on_disk != Some(expected_bytes)
+/// True when a shared file must be fetched: it is missing, or it is empty (`on_disk` is the file's
+/// length, None when there is no file). A file with bytes counts as present. It is only renamed into
+/// place after a complete download, so its size is not checked against the catalogue.
+fn needs_fetch(on_disk: Option<u64>) -> bool {
+    on_disk.unwrap_or(0) == 0
 }
 
 /// Which of a model's downloads are still needed: the main asset, unless its files are on disk; the
@@ -197,8 +194,8 @@ fn missing_downloads(recipe: &SpeechRecipe, models_root: &Path) -> MissingDownlo
     }
 }
 
-/// Fetch one release asset through its partial file, then move it to its target once its size is
-/// the catalogue's. `position` is the file's place in the model's downloads, for the progress event.
+/// Fetch one release asset through its partial file, then move it to its target once the transfer is
+/// complete. `position` is the file's place in the model's downloads, for the progress event.
 async fn fetch_asset(
     app: &AppHandle,
     client: &reqwest::Client,
@@ -228,35 +225,8 @@ async fn fetch_asset(
             Transfer::Cancelled => return Ok(DownloadEnd::Cancelled),
             Transfer::Finished(progress) => progress,
         };
-    check_size_and_finish(
-        &partial,
-        &asset.target,
-        asset.file_name,
-        asset.size_bytes,
-        finished.received,
-    )
-    .await?;
+    finish_transfer(&partial, &asset.target, asset.file_name, finished).await?;
     Ok(DownloadEnd::Finished)
-}
-
-/// Check the downloaded bytes against the catalogue's size, then move the partial file to the
-/// target's name. A file of the wrong size is deleted, so it is downloaded again next time.
-async fn check_size_and_finish(
-    partial: &Path,
-    target: &Path,
-    file_name: &str,
-    expected_bytes: u64,
-    received: u64,
-) -> Result<(), String> {
-    if received != expected_bytes {
-        let _ = tokio::fs::remove_file(partial).await;
-        return Err(format!(
-            "{file_name} is {received} bytes, but the catalogue expects {expected_bytes}. The catalogue may be out of date."
-        ));
-    }
-    tokio::fs::rename(partial, target)
-        .await
-        .map_err(|e| format!("Failed to finish {file_name}: {e}"))
 }
 
 /// Unpack `archive` into `folder` on a blocking thread, then delete the archive. A failed unpack
@@ -464,12 +434,16 @@ mod tests {
     }
 
     #[test]
-    fn a_shared_file_is_fetched_only_when_it_is_missing_or_the_wrong_size() {
-        assert!(needs_fetch(None, 6_305_773), "missing");
-        assert!(needs_fetch(Some(5), 6_305_773), "a partial-sized file");
+    fn a_shared_file_is_fetched_only_when_it_is_missing_or_empty() {
+        assert!(needs_fetch(None), "missing");
+        assert!(needs_fetch(Some(0)), "empty");
         assert!(
-            !needs_fetch(Some(6_305_773), 6_305_773),
-            "complete after another model waited for the lock: skip"
+            !needs_fetch(Some(6_305_773)),
+            "present: another model fetched it while this one waited for the lock"
+        );
+        assert!(
+            !needs_fetch(Some(5)),
+            "present: a file with bytes is only renamed in once complete"
         );
     }
 
@@ -485,43 +459,70 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_single_file_is_renamed_into_place_when_its_size_matches() {
+    async fn a_single_file_is_renamed_into_place_when_its_transfer_is_complete() {
         let scratch = Scratch::new("speech-single-file");
         let recipe = speech_catalog::find_recipe("gtcrn-simple").expect("recipe");
         let target = scratch.path().join("gtcrn_simple.onnx");
         let partial = partial_path(&target);
-        std::fs::write(&partial, vec![0u8; recipe.size_bytes as usize]).expect("partial");
+        std::fs::write(&partial, b"model").expect("partial");
+        let finished = TransferProgress {
+            received: 5,
+            total: Some(5),
+            speed_bps: 0,
+        };
 
-        check_size_and_finish(
-            &partial,
-            &target,
-            recipe.asset_name(),
-            recipe.size_bytes,
-            recipe.size_bytes,
-        )
-        .await
-        .expect("right size");
+        finish_transfer(&partial, &target, recipe.asset_name(), finished)
+            .await
+            .expect("complete");
 
         assert!(target.is_file());
         assert!(!partial.exists());
     }
 
     #[tokio::test]
-    async fn a_file_of_the_wrong_size_is_deleted_and_not_kept() {
-        let scratch = Scratch::new("speech-wrong-size");
+    async fn an_incomplete_single_file_is_deleted_and_not_kept() {
+        let scratch = Scratch::new("speech-short");
         let recipe = speech_catalog::find_recipe("gtcrn-simple").expect("recipe");
         let target = scratch.path().join("gtcrn_simple.onnx");
         let partial = partial_path(&target);
         std::fs::write(&partial, b"short").expect("partial");
+        let finished = TransferProgress {
+            received: 5,
+            total: Some(9),
+            speed_bps: 0,
+        };
 
-        let error =
-            check_size_and_finish(&partial, &target, recipe.asset_name(), recipe.size_bytes, 5)
-                .await
-                .expect_err("wrong size");
+        let error = finish_transfer(&partial, &target, recipe.asset_name(), finished)
+            .await
+            .expect_err("incomplete");
 
-        assert!(error.contains("gtcrn_simple.onnx is 5 bytes"), "{error}");
+        assert!(
+            error.contains("gtcrn_simple.onnx download was incomplete: got 5 of 9 bytes"),
+            "{error}"
+        );
         assert!(!partial.exists());
         assert!(!target.exists());
+    }
+
+    #[tokio::test]
+    async fn a_single_file_with_no_stated_length_is_renamed_into_place() {
+        let scratch = Scratch::new("speech-unknown-length");
+        let recipe = speech_catalog::find_recipe("gtcrn-simple").expect("recipe");
+        let target = scratch.path().join("gtcrn_simple.onnx");
+        let partial = partial_path(&target);
+        std::fs::write(&partial, b"model").expect("partial");
+        let finished = TransferProgress {
+            received: 5,
+            total: None,
+            speed_bps: 0,
+        };
+
+        finish_transfer(&partial, &target, recipe.asset_name(), finished)
+            .await
+            .expect("no length to check");
+
+        assert!(target.is_file());
+        assert!(!partial.exists());
     }
 
     #[tokio::test]

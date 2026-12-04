@@ -660,7 +660,7 @@ const PARAKEET_TDT_V3_INT8: SpeechRecipe = SpeechRecipe {
         archive_name: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
     },
     release_tag: SPEECH_RECOGNITION_TAG,
-    size_bytes: 487_170_055,
+    size_bytes: 487_211_443,
     languages: &[
         "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt",
         "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
@@ -746,7 +746,7 @@ const POCKET_TTS_INT8: SpeechRecipe = SpeechRecipe {
         archive_name: "sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2",
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
-    size_bytes: 98_336_520,
+    size_bytes: 98_337_865,
     languages: &["en"],
     engine: Engine::Tts(TtsEngine::PocketTts {
         lm_flow: "lm_flow.int8.onnx",
@@ -851,7 +851,7 @@ const MATCHA_LJSPEECH: SpeechRecipe = SpeechRecipe {
         archive_name: "matcha-icefall-en_US-ljspeech.tar.bz2",
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
-    size_bytes: 76_757_969,
+    size_bytes: 76_764_067,
     languages: &["en-US"],
     engine: Engine::Tts(TtsEngine::Matcha {
         acoustic_model: "model-steps-3.onnx",
@@ -1479,7 +1479,7 @@ mod tests {
             }
         );
         assert_eq!(PARAKEET_TDT_V3_INT8.release_tag, SPEECH_RECOGNITION_TAG);
-        assert_eq!(PARAKEET_TDT_V3_INT8.size_bytes, 487_170_055);
+        assert_eq!(PARAKEET_TDT_V3_INT8.size_bytes, 487_211_443);
         assert_eq!(PARAKEET_TDT_V3_INT8.languages.len(), 25);
         assert!(PARAKEET_TDT_V3_INT8.languages.contains(&"en"));
         assert_eq!(PARAKEET_TDT_V3_INT8.license, "CC-BY-4.0");
@@ -1636,7 +1636,7 @@ mod tests {
         assert_eq!(PIPER_LESSAC_MEDIUM.size_bytes, 67_230_653);
         assert_eq!(PIPER_GLADOS.size_bytes, 67_208_137);
         assert_eq!(PIPER_LIBRITTS_R_MEDIUM.size_bytes, 82_038_311);
-        assert_eq!(MATCHA_LJSPEECH.size_bytes, 76_757_969);
+        assert_eq!(MATCHA_LJSPEECH.size_bytes, 76_764_067);
         assert_eq!(KITTEN_NANO_V02_FP16.size_bytes, 26_586_708);
         assert_eq!(LEXICON_EN_US.size_bytes, 6_305_773);
         for recipe in [
@@ -1721,7 +1721,7 @@ mod tests {
         assert_eq!(PIPER_LESSAC_MEDIUM.download_bytes(), 73_536_426);
         assert_eq!(PIPER_GLADOS.download_bytes(), 73_513_910);
         assert_eq!(PIPER_LIBRITTS_R_MEDIUM.download_bytes(), 88_344_084);
-        assert_eq!(MATCHA_LJSPEECH.download_bytes(), 136_947_766);
+        assert_eq!(MATCHA_LJSPEECH.download_bytes(), 136_953_864);
         assert_eq!(KOKORO_MULTI_V1.download_bytes(), 132_353_410);
         assert!(KITTEN_NANO_V02_FP16.description.contains("about 33 MB"));
         assert!(!KITTEN_NANO_V02_FP16.description.contains("27 MB"));
@@ -1736,7 +1736,7 @@ mod tests {
         let kitten = describe(&KITTEN_NANO_V02_FP16, scratch.path());
         assert_eq!(kitten.size_bytes, 32_892_481);
         let matcha = describe(&MATCHA_LJSPEECH, scratch.path());
-        assert_eq!(matcha.size_bytes, 136_947_766);
+        assert_eq!(matcha.size_bytes, 136_953_864);
         let kokoro = describe(&KOKORO_MULTI_V1, scratch.path());
         assert_eq!(kokoro.size_bytes, 132_353_410);
     }
@@ -1871,7 +1871,7 @@ mod tests {
         assert_eq!(POCKET_TTS_INT8.engine.entries().len(), 7);
         let json = serde_json::to_value(describe(&POCKET_TTS_INT8, scratch.path())).expect("json");
         assert_eq!(json["id"], "pocket-tts-int8");
-        assert_eq!(json["sizeBytes"], 98_336_520u64);
+        assert_eq!(json["sizeBytes"], 98_337_865u64);
         assert_eq!(json["needsReference"], true);
         assert_eq!(json["voices"], serde_json::json!([]));
         assert_eq!(
