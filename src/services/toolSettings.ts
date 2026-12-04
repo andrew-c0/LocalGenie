@@ -1,4 +1,5 @@
 import {
+  defaultChatState,
   dispatchToolStateKey,
   parseAllowedFolders,
   parseToolState,
@@ -15,14 +16,15 @@ import {
 import * as db from "./database";
 
 /**
- * The saved state of each named tool. A tool with nothing saved, or an invalid value, is off. A read
- * that fails rejects, so the caller does not treat a broken read as "all off".
+ * The saved state of each named tool. A tool with nothing saved takes its chat default (see `defaultChatState`);
+ * an invalid saved value is off. A read that fails rejects, so the caller does not treat a broken read as "all off".
  */
 export async function loadToolStates(names: string[]): Promise<Record<string, ToolState>> {
   const entries = await Promise.all(
     names.map(async (name) => {
       const raw = await db.getPreference<string>(toolStateKey(name));
-      return [name, parseToolState(raw)] as const;
+      const state = raw === null ? defaultChatState(name) : parseToolState(raw);
+      return [name, state] as const;
     }),
   );
   return Object.fromEntries(entries);

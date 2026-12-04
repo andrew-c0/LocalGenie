@@ -1,17 +1,9 @@
-import { Button, Caption1, Checkbox, Textarea, Tooltip } from "@fluentui/react-components";
+import { Button, Caption1, Textarea, Tooltip } from "@fluentui/react-components";
 import { DeleteRegular, DocumentRegular, TextAddRegular } from "@fluentui/react-icons";
 import { useEffect, useRef, useState } from "react";
 import * as systemService from "../../../services/system";
-import { useModelStore } from "../../../stores/modelStore";
-import type { PlatformInfo, SystemPromptBlock } from "../../../types";
-import {
-  dateTimeSentence,
-  estimateTokens,
-  formatSize,
-  localTimeZone,
-  type PlatformSnapshot,
-  platformLine,
-} from "../../../utils/systemPrompt";
+import type { SystemPromptBlock } from "../../../types";
+import { estimateTokens, formatSize } from "../../../utils/systemPrompt";
 import { toast } from "../../../utils/toast";
 import "./SystemPromptEditor.css";
 
@@ -33,39 +25,20 @@ interface SystemPromptEditorProps {
 }
 
 /**
- * System prompt blocks. Date & time and platform are on/off checkboxes that show their value on
- * hover. Text is added once. Each file is one row.
+ * System prompt blocks: one text block and any number of files. Each file is one row. The date and the
+ * system details are not part of the prompt; the model gets them from the `system_info` tool.
  */
 export default function SystemPromptEditor({
   blocks,
   onChange,
   contextWindow,
 }: SystemPromptEditorProps) {
-  const chipset = useModelStore((s) => s.chipset);
-  const [platform, setPlatform] = useState<PlatformInfo | null>(null);
   const [fileInfo, setFileInfo] = useState<Record<string, FileInfo>>({});
-  const [now, setNow] = useState(() => new Date());
 
   // Files are read when the editor opens. Attaching a file reads it at that point instead.
   const openingBlocks = useRef(blocks).current;
 
-  const hasDateTime = blocks.some((b) => b.kind === "datetime");
-  const hasPlatform = blocks.some((b) => b.kind === "platform");
   const hasText = blocks.some((b) => b.kind === "text");
-
-  useEffect(() => {
-    systemService
-      .getPlatformInfo()
-      .then(setPlatform)
-      .catch(() => setPlatform(null));
-  }, []);
-
-  // Keep the date tooltip current while the block is on.
-  useEffect(() => {
-    if (!hasDateTime) return;
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, [hasDateTime]);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,23 +60,12 @@ export default function SystemPromptEditor({
     };
   }, [openingBlocks]);
 
-  const platformSnapshot: PlatformSnapshot | null = platform ? { ...platform, chipset } : null;
-
   const updateBlock = (id: string, patch: Partial<SystemPromptBlock>) => {
     onChange(blocks.map((b) => (b.id === id ? ({ ...b, ...patch } as SystemPromptBlock) : b)));
   };
 
   const removeBlock = (id: string) => {
     onChange(blocks.filter((b) => b.id !== id));
-  };
-
-  /** Turns a checkbox block on (appended) or off (removed). */
-  const setToggle = (kind: "datetime" | "platform", on: boolean) => {
-    if (on) {
-      onChange([...blocks, { id: crypto.randomUUID(), kind }]);
-    } else {
-      onChange(blocks.filter((b) => b.kind !== kind));
-    }
   };
 
   const addText = () => {
@@ -125,21 +87,10 @@ export default function SystemPromptEditor({
     }
   };
 
-  const datetimeValue = dateTimeSentence(now, localTimeZone());
-  const platformValue = platformLine(platformSnapshot);
-
-  /** Tokens a block adds. Checked date and platform blocks count the text they resolve to now. */
+  /** Tokens a block adds: the text's estimate, or the file's contents when it was read. */
   const tokensOf = (block: SystemPromptBlock): number => {
-    switch (block.kind) {
-      case "text":
-        return estimateTokens(block.text);
-      case "file":
-        return fileInfo[block.id]?.tokens ?? 0;
-      case "datetime":
-        return estimateTokens(datetimeValue);
-      case "platform":
-        return estimateTokens(platformValue ?? "");
-    }
+    if (block.kind === "text") return estimateTokens(block.text);
+    return fileInfo[block.id]?.tokens ?? 0;
   };
   const totalTokens = blocks.reduce((sum, block) => sum + tokensOf(block), 0);
   // Share of the context window, up to two decimals. Recalculated when the window changes.
@@ -149,30 +100,6 @@ export default function SystemPromptEditor({
 
   return (
     <div className="system-prompt-editor">
-      <div className="system-prompt-editor__toggles">
-        <Checkbox
-          label={
-            <Tooltip content={datetimeValue} relationship="description">
-              <span>Date & time</span>
-            </Tooltip>
-          }
-          checked={hasDateTime}
-          onChange={(_, data) => setToggle("datetime", !!data.checked)}
-        />
-        <Checkbox
-          label={
-            <Tooltip
-              content={platformValue ?? "Platform details are not available."}
-              relationship="description"
-            >
-              <span>Platform & hardware</span>
-            </Tooltip>
-          }
-          checked={hasPlatform}
-          onChange={(_, data) => setToggle("platform", !!data.checked)}
-        />
-      </div>
-
       <div className="system-prompt-editor__toolbar">
         <Button size="small" icon={<TextAddRegular />} disabled={hasText} onClick={addText}>
           Text
@@ -206,32 +133,27 @@ export default function SystemPromptEditor({
           );
         }
 
-        if (block.kind === "file") {
-          const missing = fileInfo[block.id]?.error;
-          const title = missing
-            ? `${block.path}: could not be read.`
-            : `${block.path} (${formatSize(block.size ?? 0)})`;
-          return (
-            <div key={block.id} className="system-prompt-editor__file-row">
-              <Tooltip content={title} relationship="description">
-                <Caption1 tabIndex={0} className="system-prompt-editor__file-name">
-                  {block.name}
-                </Caption1>
-              </Tooltip>
-              {missing && <Caption1 className="system-prompt-editor__missing">Not found</Caption1>}
-              <Button
-                appearance="subtle"
-                size="small"
-                icon={<DeleteRegular />}
-                aria-label={`Remove ${block.name}`}
-                onClick={() => removeBlock(block.id)}
-              />
-            </div>
-          );
-        }
-
-        // Date & time and platform are shown as checkboxes above, not as rows.
-        return null;
+        const missing = fileInfo[block.id]?.error;
+        const title = missing
+          ? `${block.path}: could not be read.`
+          : `${block.path} (${formatSize(block.size ?? 0)})`;
+        return (
+          <div key={block.id} className="system-prompt-editor__file-row">
+            <Tooltip content={title} relationship="description">
+              <Caption1 tabIndex={0} className="system-prompt-editor__file-name">
+                {block.name}
+              </Caption1>
+            </Tooltip>
+            {missing && <Caption1 className="system-prompt-editor__missing">Not found</Caption1>}
+            <Button
+              appearance="subtle"
+              size="small"
+              icon={<DeleteRegular />}
+              aria-label={`Remove ${block.name}`}
+              onClick={() => removeBlock(block.id)}
+            />
+          </div>
+        );
       })}
 
       {blocks.length === 0 && (
@@ -242,7 +164,7 @@ export default function SystemPromptEditor({
 
       <Caption1 className="system-prompt-editor__footer">
         About {totalTokens} tokens
-        {percentOfContext != null && ` (${percentOfContext}%)`} of text, files and checked blocks
+        {percentOfContext != null && ` (${percentOfContext}%)`} of text and files
         {contextWindow != null && `, against a context window of ${contextWindow} tokens`}.
         {contextWindow != null &&
           totalTokens > contextWindow &&

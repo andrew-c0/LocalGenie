@@ -1,19 +1,8 @@
-import type { PlatformInfo, SessionKind, StoredModelSettings, SystemPromptBlock } from "../types";
-
-/** Platform details for the platform block: the OS probe plus the chipset from startup. */
-export interface PlatformSnapshot extends PlatformInfo {
-  /** Chipset name, or null when the probe failed or returned nothing useful. */
-  chipset: string | null;
-}
+import type { StoredModelSettings, SystemPromptBlock } from "../types";
 
 /** Inputs that change between sends. Passed in so composition stays testable. */
 export interface PromptContext {
-  now: Date;
-  timeZone: string;
-  platform: PlatformSnapshot | null;
   readFile: (path: string) => Promise<string>;
-  /** The date block names the day only, with no clock time. Dispatch uses it so its prompt stays the same all day. */
-  dateOnly?: boolean;
 }
 
 export interface ComposedPrompt {
@@ -22,6 +11,9 @@ export interface ComposedPrompt {
   /** Names of attached files that could not be read. Those blocks are left out. */
   skipped: string[];
 }
+
+/** The block kinds this version knows. Any other kind (such as the removed date and platform blocks) is dropped. */
+const KNOWN_BLOCK_KINDS: readonly string[] = ["text", "file"];
 
 /** Rough token count from text length, about 4 characters per token. */
 export function estimateTokens(text: string): number {
@@ -35,68 +27,22 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Current local date and time, for example "Thursday 22 October 2026 at 14:05:09". */
-function formatDateTime(now: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-    timeZone,
-  }).format(now);
-}
-
-/** The IANA time zone of this machine, for example "Europe/Bucharest". */
-export function localTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+function isKnownBlock(block: unknown): block is SystemPromptBlock {
+  return (
+    typeof block === "object" &&
+    block !== null &&
+    "kind" in block &&
+    typeof block.kind === "string" &&
+    KNOWN_BLOCK_KINDS.includes(block.kind)
+  );
 }
 
 /**
- * The time a date block shows for a request. A Dispatch conversation uses the start of the local day, so its
- * system prompt is the same all day and the server keeps the prompt's cached prefix. A chat uses the exact time.
+ * The blocks this version can use. Saved settings may still hold blocks of a kind that was removed; they are
+ * dropped here, so old prompts keep working without them and nothing is migrated in the database.
  */
-export function promptTimeFor(kind: SessionKind, now: Date): Date {
-  if (kind !== "dispatch") return now;
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-}
-
-/** The date and time sentence sent for a date block. */
-export function dateTimeSentence(now: Date, timeZone: string): string {
-  return `Current date and time: ${formatDateTime(now, timeZone)} (${timeZone}).`;
-}
-
-/** The date-only sentence sent for a date block when the clock time is left out, for example "Current date: Thursday, 22 October 2026 (Europe/Bucharest)." */
-export function dateSentence(now: Date, timeZone: string): string {
-  const day = new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone,
-  }).format(now);
-  return `Current date: ${day} (${timeZone}).`;
-}
-
-/**
- * The platform sentence sent for a platform block, or null when there is no platform info. The
- * chipset part is omitted when it is unknown.
- */
-export function platformLine(platform: PlatformSnapshot | null): string | null {
-  if (!platform) return null;
-  const osLabel = platform.osVersion.includes(platform.os)
-    ? platform.osVersion
-    : [platform.os, platform.osVersion].filter(Boolean).join(" ");
-  const parts = [osLabel, platform.arch];
-  if (platform.totalMemoryBytes > 0) {
-    parts.push(`${Math.round(platform.totalMemoryBytes / 1024 ** 3)} GB RAM`);
-  }
-  const chipset = platform.chipset?.trim();
-  if (chipset && chipset.toLowerCase() !== "unknown") parts.push(`chipset ${chipset}`);
-  return `Platform: ${parts.join(", ")}.`;
+export function knownBlocks(blocks: readonly unknown[]): SystemPromptBlock[] {
+  return blocks.filter(isKnownBlock);
 }
 
 /** Wraps a file's contents with delimiters so the model can tell where the file starts and ends. */
@@ -114,23 +60,11 @@ export async function composeSystemPrompt(
 ): Promise<ComposedPrompt> {
   const parts: string[] = [];
   const skipped: string[] = [];
-  for (const block of blocks) {
+  for (const block of knownBlocks(blocks)) {
     switch (block.kind) {
       case "text":
         if (block.text.trim()) parts.push(block.text.trim());
         break;
-      case "datetime":
-        parts.push(
-          ctx.dateOnly
-            ? dateSentence(ctx.now, ctx.timeZone)
-            : dateTimeSentence(ctx.now, ctx.timeZone),
-        );
-        break;
-      case "platform": {
-        const line = platformLine(ctx.platform);
-        if (line) parts.push(line);
-        break;
-      }
       case "file":
         try {
           parts.push(fileSection(block.name, await ctx.readFile(block.path)));
@@ -145,10 +79,10 @@ export async function composeSystemPrompt(
 
 /**
  * The blocks a model's settings describe. Saved settings from before blocks existed hold one
- * `systemPrompt` string, which becomes a single text block.
+ * `systemPrompt` string, which becomes a single text block. Blocks of a removed kind are dropped.
  */
 export function blocksOf(settings: Pick<StoredModelSettings, "systemPrompt" | "systemBlocks">) {
-  if (settings.systemBlocks) return settings.systemBlocks;
+  if (settings.systemBlocks) return knownBlocks(settings.systemBlocks);
   if (settings.systemPrompt?.trim()) {
     return [{ id: "legacy-text", kind: "text" as const, text: settings.systemPrompt }];
   }

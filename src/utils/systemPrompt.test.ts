@@ -3,27 +3,12 @@ import type { SystemPromptBlock } from "../types";
 import {
   blocksOf,
   composeSystemPrompt,
-  dateSentence,
-  dateTimeSentence,
   estimateTokens,
   fileSection,
   formatSize,
-  localTimeZone,
-  type PlatformSnapshot,
-  platformLine,
-  promptTimeFor,
+  knownBlocks,
   withSystemBlocks,
 } from "./systemPrompt";
-
-const NOW = new Date(Date.UTC(2026, 9, 22, 14, 5, 9));
-
-const PLATFORM: PlatformSnapshot = {
-  os: "Windows",
-  osVersion: "Windows 11 Pro",
-  arch: "aarch64",
-  totalMemoryBytes: 32 * 1024 ** 3,
-  chipset: "Snapdragon X Elite",
-};
 
 /** Reads succeed for known paths and fail for everything else. */
 const files: Record<string, string> = { "C:/notes/persona.md": "  Be terse.  " };
@@ -32,9 +17,15 @@ const readFile = async (path: string) => {
   throw new Error("not found");
 };
 
-function compose(blocks: SystemPromptBlock[], platform: PlatformSnapshot | null = PLATFORM) {
-  return composeSystemPrompt(blocks, { now: NOW, timeZone: "UTC", platform, readFile });
+function compose(blocks: SystemPromptBlock[]) {
+  return composeSystemPrompt(blocks, { readFile });
 }
+
+/** Blocks saved by an older version: the removed kinds the type no longer has. */
+const OLD_BLOCKS = [
+  { id: "d", kind: "datetime" },
+  { id: "p", kind: "platform" },
+] as unknown as SystemPromptBlock[];
 
 describe("composeSystemPrompt", () => {
   it("joins blocks in order with a blank line", async () => {
@@ -55,18 +46,16 @@ describe("composeSystemPrompt", () => {
     expect(result.prompt).toBe("Keep this.");
   });
 
-  it("resolves the date block from the given time and zone", async () => {
-    const result = await compose([{ id: "1", kind: "datetime" }]);
-    expect(result.prompt).toContain("22 October 2026");
-    expect(result.prompt).toContain("14:05:09");
-    expect(result.prompt).toContain("(UTC)");
+  it("adds no date, time or platform line", async () => {
+    const result = await compose([{ id: "1", kind: "text", text: "Base." }]);
+    expect(result.prompt).toBe("Base.");
+    expect(result.prompt).not.toMatch(/\d{4}/);
+    expect(result.prompt).not.toMatch(/Current date|Platform:/);
   });
 
-  it("resolves the platform block, including the chipset", async () => {
-    const result = await compose([{ id: "1", kind: "platform" }]);
-    expect(result.prompt).toBe(
-      "Platform: Windows 11 Pro, aarch64, 32 GB RAM, chipset Snapdragon X Elite.",
-    );
+  it("drops saved date and platform blocks from the prompt", async () => {
+    const result = await compose([{ id: "1", kind: "text", text: "Base." }, ...OLD_BLOCKS]);
+    expect(result.prompt).toBe("Base.");
   });
 
   it("wraps file contents in delimiters and reads them on every send", async () => {
@@ -86,19 +75,36 @@ describe("composeSystemPrompt", () => {
   });
 });
 
-describe("platformLine", () => {
-  it("omits the chipset when it is unknown", () => {
-    expect(platformLine({ ...PLATFORM, chipset: "unknown" })).toBe(
-      "Platform: Windows 11 Pro, aarch64, 32 GB RAM.",
-    );
+describe("saved blocks of a removed kind", () => {
+  it("drops blocks whose kind is no longer known and keeps the rest in order", () => {
+    const blocks = [
+      { id: "a", kind: "text", text: "Hi." },
+      { id: "d", kind: "datetime" },
+      { id: "p", kind: "platform" },
+      { id: "f", kind: "file", path: "C:/a.md", name: "a.md" },
+    ];
+    expect(knownBlocks(blocks)).toEqual([
+      { id: "a", kind: "text", text: "Hi." },
+      { id: "f", kind: "file", path: "C:/a.md", name: "a.md" },
+    ]);
   });
 
-  it("omits the chipset when the probe returned nothing", () => {
-    expect(platformLine({ ...PLATFORM, chipset: null })).not.toContain("chipset");
+  it("drops anything that is not a block object", () => {
+    expect(knownBlocks([null, "text", 3, { id: "x" }])).toEqual([]);
   });
 
-  it("returns null when platform info is not available", () => {
-    expect(platformLine(null)).toBeNull();
+  it("drops the removed kinds from saved blocks", () => {
+    expect(blocksOf({ systemBlocks: OLD_BLOCKS })).toEqual([]);
+  });
+
+  it("keeps the text block next to a removed one when settings are read", () => {
+    const blocks: SystemPromptBlock[] = [
+      { id: "t", kind: "text", text: "Be brief." },
+      ...OLD_BLOCKS,
+    ];
+    expect(withSystemBlocks({ systemBlocks: blocks, temperature: 0.2 }).systemBlocks).toEqual([
+      { id: "t", kind: "text", text: "Be brief." },
+    ]);
   });
 });
 
@@ -114,7 +120,7 @@ describe("legacy system prompt", () => {
   });
 
   it("prefers saved blocks over the legacy field", () => {
-    const blocks: SystemPromptBlock[] = [{ id: "a", kind: "datetime" }];
+    const blocks: SystemPromptBlock[] = [{ id: "a", kind: "text", text: "new" }];
     expect(blocksOf({ systemPrompt: "old", systemBlocks: blocks })).toEqual(blocks);
   });
 
@@ -139,55 +145,5 @@ describe("helpers", () => {
 
   it("builds the file section", () => {
     expect(fileSection("a.md", "x\n")).toBe("--- file: a.md ---\nx\n--- end of file ---");
-  });
-});
-
-describe("promptTimeFor", () => {
-  const morning = new Date(2026, 9, 22, 8, 15, 0);
-  const lateEvening = new Date(2026, 9, 22, 23, 59, 30);
-
-  it("keeps the exact time for a chat", () => {
-    expect(promptTimeFor("chat", morning)).toBe(morning);
-  });
-
-  it("rounds a Dispatch conversation down to the start of the local day", () => {
-    expect(promptTimeFor("dispatch", morning)).toEqual(new Date(2026, 9, 22, 0, 0, 0));
-  });
-
-  it("gives a Dispatch date sentence that is the same at every time of the day", () => {
-    const zone = localTimeZone();
-    expect(dateTimeSentence(promptTimeFor("dispatch", morning), zone)).toBe(
-      dateTimeSentence(promptTimeFor("dispatch", lateEvening), zone),
-    );
-  });
-
-  it("changes the Dispatch date sentence on the next day", () => {
-    const zone = localTimeZone();
-    const nextDay = new Date(2026, 9, 23, 0, 0, 1);
-    expect(dateTimeSentence(promptTimeFor("dispatch", nextDay), zone)).not.toBe(
-      dateTimeSentence(promptTimeFor("dispatch", morning), zone),
-    );
-  });
-});
-
-describe("dateSentence", () => {
-  const zone = "Europe/Bucharest";
-
-  it("names the day and the time zone, with no clock time", () => {
-    const sentence = dateSentence(new Date(Date.UTC(2026, 9, 22, 14, 5, 9)), zone);
-    expect(sentence).toBe("Current date: Thursday, 22 October 2026 (Europe/Bucharest).");
-    expect(sentence).not.toMatch(/\d{2}:\d{2}/);
-  });
-
-  it("is used for a date block when the context asks for the date only", async () => {
-    const blocks: SystemPromptBlock[] = [{ id: "d", kind: "datetime" }];
-    const composed = await composeSystemPrompt(blocks, {
-      now: NOW,
-      timeZone: zone,
-      platform: null,
-      readFile: async () => "",
-      dateOnly: true,
-    });
-    expect(composed.prompt).toBe(dateSentence(NOW, zone));
   });
 });

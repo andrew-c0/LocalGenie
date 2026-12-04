@@ -1,5 +1,5 @@
 import type { ChatToolCall, ToolDefinition, ToolSpec } from "../types";
-import type { ToolState } from "./toolAccess";
+import { readsFiles, type ToolState } from "./toolAccess";
 import { parseJsonObject } from "./toolRecords";
 
 export const DISPATCH_NOTES = "dispatch_notes";
@@ -111,12 +111,15 @@ export function allowedToolNames(
     .map((tool) => tool.name);
 }
 
-/** True when the names include a read tool and a network tool. The conversation then shows the warning. */
+/**
+ * True when the names include a tool that reads files and a network tool. The conversation then shows the warning.
+ * A "read" tool that reads no files (see `readsFiles`) does not count.
+ */
 export function riskWarning(tools: readonly ToolSpec[], offered: readonly string[]): boolean {
-  const risks = new Set(
-    tools.filter((tool) => offered.includes(tool.name)).map((tool) => tool.risk),
-  );
-  return risks.has("read") && risks.has("network");
+  const offeredTools = tools.filter((tool) => offered.includes(tool.name));
+  const readsAFile = offeredTools.some(readsFiles);
+  const reachesNetwork = offeredTools.some((tool) => tool.risk === "network");
+  return readsAFile && reachesNetwork;
 }
 
 /** The tools popup's title count, for example "Tools for this conversation, 3 active". */

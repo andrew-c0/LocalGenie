@@ -1,4 +1,10 @@
-import { ChevronDownRegular, ChevronUpRegular, WrenchRegular } from "@fluentui/react-icons";
+import type { FluentIcon } from "@fluentui/react-icons";
+import {
+  ChevronDownRegular,
+  ChevronUpRegular,
+  ClockRegular,
+  WrenchRegular,
+} from "@fluentui/react-icons";
 import { useId, useState } from "react";
 import { useToolStore } from "../../stores/toolStore";
 import type { Message } from "../../types";
@@ -6,7 +12,7 @@ import { toolRowImage } from "../../utils/toolImage";
 import {
   approvalText,
   prettyArguments,
-  toolLabel,
+  toolLineText,
   toolStatusText,
   toolTargetSummary,
 } from "../../utils/toolLines";
@@ -24,6 +30,14 @@ interface ToolCallLineProps {
 /** Label of a row whose record is missing or damaged. Its result still shows in the details. */
 const UNKNOWN_TOOL = "Tool result";
 
+/** The icon of a tool's line, for the tools that have their own. Every other tool shows the wrench. */
+const TOOL_ICONS = new Map<string, FluentIcon>([["system_info", ClockRegular]]);
+
+/** The icon of a tool's line: its own icon, else the wrench. */
+function toolIconOf(name: string): FluentIcon {
+  return TOOL_ICONS.get(name) ?? WrenchRegular;
+}
+
 /**
  * A muted line for one tool call, between the messages. It shows the tool, what it worked on and the
  * outcome. Collapsed by default; opening it shows the exact arguments, how the call was approved and the
@@ -38,10 +52,11 @@ export default function ToolCallLine({ message, inDispatch = false }: ToolCallLi
     record ? s.tools.find((tool) => tool.name === record.name)?.serverName : undefined,
   );
 
-  const label = record ? toolLabel(record.name, serverName) : UNKNOWN_TOOL;
+  const label = record ? toolLineText(record.name, serverName) : UNKNOWN_TOOL;
   const target = record ? toolTargetSummary(record.arguments) : null;
   const status = record ? toolStatusText(record.status, record.durationMs) : null;
   const image = toolRowImage(message);
+  const ToolIcon = toolIconOf(record?.name ?? "");
 
   return (
     <div className="tool-call">
@@ -52,7 +67,7 @@ export default function ToolCallLine({ message, inDispatch = false }: ToolCallLi
         aria-controls={detailId}
         onClick={() => setExpanded((open) => !open)}
       >
-        <WrenchRegular className="tool-call__icon" aria-hidden />
+        <ToolIcon className="tool-call__icon" aria-hidden />
         <Meta>{label}</Meta>
         {target && <Meta className="tool-call__target">{target}</Meta>}
         {status && (

@@ -1,3 +1,3 @@
-last_synced_commit=6c60cfb59375b2db9f27409bb7988901d542069e
+last_synced_commit=48cd561b7d4414db0b90b00b87300377d5ade5fb
 last_synced_date=2026-12-04
-note=Cursor at 6c60cfb (its content was written from the working tree by the previous sync). Working-tree changes reflected: read_text_file start and text_window, web client without proxies, robots.txt charset (decode_plain_text), MCP output redaction (redact.rs), earlier-reply thinking share in the context ring (earlierReply.ts). Unit-tested only, not run in the app. tasks.md, tasks-ordered.md and manual-checklist.md are local files and are not synced.
+note=Cursor at 48cd561. Working-tree changes reflected: native tool system_info (tools/system_info.rs; chipset from geniex config get chipset, cached once read; time zone via iana-time-zone); the system prompt's date and platform blocks removed (knownBlocks drops them); chat tool defaults (system_info on, the rest off); readsFiles for the Dispatch riskWarning and the approval note. Checks passed (tsc, biome, vitest, clippy, cargo test); the user tested it in the app. tasks.md, tasks-ordered.md and manual-checklist.md are local files and are not synced.

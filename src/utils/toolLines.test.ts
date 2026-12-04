@@ -7,6 +7,7 @@ import {
   prettyArguments,
   TARGET_MAX_LENGTH,
   toolLabel,
+  toolLineText,
   toolStatusText,
   toolTargetSummary,
   truncateText,
@@ -20,12 +21,27 @@ describe("toolLabel", () => {
     expect(toolLabel("web_fetch")).toBe("Fetched page");
   });
 
+  it("labels the system info tool for settings, the chip and the approval dialog", () => {
+    expect(toolLabel("system_info")).toBe("System info");
+  });
+
   it("shows the raw name for a tool it does not know", () => {
     expect(toolLabel("make_coffee")).toBe("make_coffee");
   });
 
   it("labels the Dispatch notes tool", () => {
     expect(toolLabel("dispatch_notes")).toBe("Updated notes");
+  });
+});
+
+describe("toolLineText", () => {
+  it("gives the system info tool its own line sentence", () => {
+    expect(toolLineText("system_info")).toBe("Checked the date and system info");
+  });
+
+  it("reads the label on the line for a tool without a line sentence", () => {
+    expect(toolLineText("read_text_file")).toBe("Read file");
+    expect(toolLineText("make_coffee")).toBe("make_coffee");
   });
 });
 
@@ -143,6 +159,10 @@ describe("approvalNote", () => {
     expect(approvalNote("list_directory", "read", "{}", [])).toBe(
       "This tool can read files in the folders you allowed.",
     );
+  });
+
+  it("adds no file note for system info, which has read risk but reads no files", () => {
+    expect(approvalNote("system_info", "read", "{}", [])).toBeNull();
   });
 
   it("says a page fetch downloads the page from the internet", () => {

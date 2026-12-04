@@ -17,7 +17,7 @@ export default function SystemPromptSection({ form }: Props) {
       <Subtitle1>System Prompt</Subtitle1>
       <SettingField
         label="System Prompt"
-        info="Instructions sent before every conversation. Add text, the current date and time, platform details, or a .txt or .md file read on every send."
+        info="Instructions sent before every conversation. Add text, or a .txt or .md file read on every send."
       >
         <SystemPromptEditor
           blocks={settings.systemBlocks ?? []}

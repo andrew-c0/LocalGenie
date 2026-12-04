@@ -29,6 +29,8 @@ tokio = { version = "1", features = ["full"] }
 tar = "0.4"
 futures-util = "0.3"
 chrono = { version = "0.4", features = ["serde"] }
+# system_info tool: the IANA zone name (already in the lockfile through chrono's clock feature).
+iana-time-zone = "0.1"
 urlencoding = "2"
 # Web tools: URL parsing and query encoding (already in the lockfile through reqwest).
 url = "2"

@@ -135,7 +135,7 @@ pub(super) async fn get_installed_version_timeout(secs: u64) -> Option<String> {
 }
 
 /// Run a `geniex config` style command with a timeout and return its stdout.
-async fn run_config(args: &[&str], secs: u64, what: &str) -> Result<String, String> {
+pub(super) async fn run_config(args: &[&str], secs: u64, what: &str) -> Result<String, String> {
     let mut command = Command::new(resolve_geniex_executable());
     command.args(args);
     hide_console_tokio(&mut command);

@@ -11,6 +11,8 @@ pub const READ_IMAGE: &str = "read_image";
 pub const WEB_FETCH: &str = "web_fetch";
 /// Name of the tool that searches the public sources.
 pub const WEB_SEARCH: &str = "web_search";
+/// Name of the tool that reports the date, the time and facts about this computer.
+pub const SYSTEM_INFO: &str = "system_info";
 
 /// How much a tool can do. File tools only read; web tools reach the network; tools of MCP servers
 /// are external and their effect is up to the server.
@@ -156,6 +158,14 @@ fn web_search_parameters(source_ids: &[&str]) -> serde_json::Value {
     })
 }
 
+/// Schema of `system_info`: no arguments. Any the model sends are ignored.
+fn system_info_parameters() -> serde_json::Value {
+    serde_json::json!({
+        "type": "object",
+        "properties": {}
+    })
+}
+
 /// Every native tool, in the order the UI lists them.
 pub(super) fn registry() -> Vec<ToolSpec> {
     vec![
@@ -192,6 +202,12 @@ pub(super) fn registry() -> Vec<ToolSpec> {
             "Search public sources: Wikipedia, Hacker News, Stack Overflow, npm and crates.io. It is not a general web search; for news and general questions it often finds nothing. When the DuckDuckGo source is turned on, it adds general web results.",
             web_search_parameters(&search::source_ids()),
         ),
+        ToolSpec::native(
+            SYSTEM_INFO,
+            ToolRisk::Read,
+            "Get the current local date and time, the time zone, and facts about this computer: operating system, processor architecture, chipset and memory (total and free). Call it whenever you need today's date or the time: your own idea of the date is out of date. Values are read when you call it.",
+            system_info_parameters(),
+        ),
     ]
 }
 
@@ -221,7 +237,7 @@ mod tests {
     }
 
     #[test]
-    fn registry_lists_the_file_tools_then_the_web_tools() {
+    fn registry_lists_the_file_tools_then_the_web_tools_then_system_info() {
         let specs = registry();
         let names: Vec<&str> = specs.iter().map(|spec| spec.name.as_str()).collect();
         assert_eq!(
@@ -231,7 +247,8 @@ mod tests {
                 READ_TEXT_FILE,
                 READ_IMAGE,
                 WEB_FETCH,
-                WEB_SEARCH
+                WEB_SEARCH,
+                SYSTEM_INFO
             ]
         );
         for spec in &specs {
@@ -242,12 +259,23 @@ mod tests {
 
     #[test]
     fn file_tools_are_read_and_web_tools_are_network() {
-        for name in [LIST_DIRECTORY, READ_TEXT_FILE, READ_IMAGE] {
+        for name in [LIST_DIRECTORY, READ_TEXT_FILE, READ_IMAGE, SYSTEM_INFO] {
             assert_eq!(spec_named(name).risk, ToolRisk::Read, "{name}");
         }
         for name in [WEB_FETCH, WEB_SEARCH] {
             assert_eq!(spec_named(name).risk, ToolRisk::Network, "{name}");
         }
+    }
+
+    #[test]
+    fn system_info_takes_no_arguments() {
+        let info = spec_named(SYSTEM_INFO);
+        assert!(required_of(&info).is_empty());
+        assert_eq!(info.parameters["type"], "object");
+        assert_eq!(info.parameters["properties"], serde_json::json!({}));
+        assert!(info
+            .description
+            .starts_with("Get the current local date and time"));
     }
 
     #[test]

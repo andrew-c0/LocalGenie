@@ -1,17 +1,46 @@
 import { describe, expect, it } from "vitest";
 import {
   addAllowedFolder,
+  defaultChatState,
   folderDraftProblem,
   isAbsoluteFolderPath,
   normalizeFolderPath,
   offeredToolNames,
   parseAllowedFolders,
   parseToolState,
+  readsFiles,
   removeAllowedFolder,
   serializeAllowedFolders,
   toolAccess,
   toolStateKey,
 } from "./toolAccess";
+
+describe("readsFiles", () => {
+  it("is true for a read tool that reads files", () => {
+    expect(readsFiles({ name: "read_text_file", risk: "read" })).toBe(true);
+    expect(readsFiles({ name: "list_directory", risk: "read" })).toBe(true);
+  });
+
+  it("is false for system info, which has read risk but reads no files", () => {
+    expect(readsFiles({ name: "system_info", risk: "read" })).toBe(false);
+  });
+
+  it("is false for a network or external tool", () => {
+    expect(readsFiles({ name: "web_fetch", risk: "network" })).toBe(false);
+    expect(readsFiles({ name: "mcp__x__y", risk: "external" })).toBe(false);
+  });
+});
+
+describe("defaultChatState", () => {
+  it("turns system_info on in chats", () => {
+    expect(defaultChatState("system_info")).toBe("on");
+  });
+
+  it("leaves every other tool off in chats until the user sets it", () => {
+    expect(defaultChatState("read_text_file")).toBe("off");
+    expect(defaultChatState("web_fetch")).toBe("off");
+  });
+});
 
 describe("parseToolState", () => {
   it("keeps the three valid states", () => {

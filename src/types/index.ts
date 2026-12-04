@@ -228,11 +228,9 @@ export interface GenerationSettings {
   systemBlocks?: SystemPromptBlock[];
 }
 
-/** One part of a system prompt. Date, platform and file blocks are resolved at send time. */
+/** One part of a system prompt. File blocks are read at send time. */
 export type SystemPromptBlock =
   | { id: string; kind: "text"; text: string }
-  | { id: string; kind: "datetime" }
-  | { id: string; kind: "platform" }
   | { id: string; kind: "file"; path: string; name: string; size?: number };
 
 /** Host details from the Rust `get_platform_info` command. */

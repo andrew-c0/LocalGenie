@@ -1,6 +1,7 @@
 import type { SearchSourceInfo, ToolApproval, ToolRisk, ToolStatus } from "../types";
 import { formatDuration } from "./format";
 import { mcpDisplayName } from "./mcpTools";
+import { readsFiles } from "./toolAccess";
 import { parseJsonObject } from "./toolRecords";
 
 /** Human labels of the built-in tools. A tool not listed here shows its raw name. */
@@ -11,6 +12,15 @@ const TOOL_LABELS = new Map<string, string>([
   ["web_search", "Searched the web"],
   ["web_fetch", "Fetched page"],
   ["dispatch_notes", "Updated notes"],
+  ["system_info", "System info"],
+]);
+
+/**
+ * The sentence a tool line shows for a call, for the tools whose line reads better than their label. The settings,
+ * the tools chip and the approval dialog use `toolLabel`; a tool not listed here reads its label on the line.
+ */
+const TOOL_LINE_TEXT = new Map<string, string>([
+  ["system_info", "Checked the date and system info"],
 ]);
 
 /** Argument keys that name what a call worked on, in the order they are preferred. */
@@ -25,6 +35,11 @@ export const TARGET_MAX_LENGTH = 80;
  */
 export function toolLabel(name: string, serverName?: string): string {
   return TOOL_LABELS.get(name) ?? mcpDisplayName(name, serverName) ?? name;
+}
+
+/** The text of a tool's line in the conversation: its line sentence when it has one, else its label. */
+export function toolLineText(name: string, serverName?: string): string {
+  return TOOL_LINE_TEXT.get(name) ?? toolLabel(name, serverName);
 }
 
 /** Cuts `text` to `max` characters, ending with an ellipsis when it is cut. */
@@ -120,7 +135,7 @@ export function approvalNote(
 ): string | null {
   if (toolName === "web_fetch") return FETCH_NOTE;
   if (toolName === "web_search") return searchNote(args, activeSources);
-  if (risk === "read") return READ_NOTE;
+  if (risk === "read" && readsFiles({ name: toolName, risk })) return READ_NOTE;
   return null;
 }
 

@@ -140,6 +140,12 @@ describe("riskWarning", () => {
     expect(riskWarning(tools, ["read_file", "list"])).toBe(false);
     expect(riskWarning(tools, ["fetch"])).toBe(false);
   });
+
+  it("is not shown for system info with a web tool, since it reads no files", () => {
+    const withSystem = [...tools, spec("system_info", "read")];
+    expect(riskWarning(withSystem, ["system_info", "fetch"])).toBe(false);
+    expect(riskWarning(withSystem, ["system_info", "read_file", "fetch"])).toBe(true);
+  });
 });
 
 describe("conversationToolsLabel", () => {

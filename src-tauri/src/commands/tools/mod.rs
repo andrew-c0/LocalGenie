@@ -9,6 +9,7 @@ pub mod mcp;
 mod output;
 mod paths;
 mod spec;
+mod system_info;
 #[cfg(test)]
 mod test_support;
 mod web;
@@ -18,7 +19,9 @@ use limits::{
 };
 use mcp::McpManager;
 use serde::Serialize;
-use spec::{ToolSpec, LIST_DIRECTORY, READ_IMAGE, READ_TEXT_FILE, WEB_FETCH, WEB_SEARCH};
+use spec::{
+    ToolSpec, LIST_DIRECTORY, READ_IMAGE, READ_TEXT_FILE, SYSTEM_INFO, WEB_FETCH, WEB_SEARCH,
+};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tauri::State;
@@ -162,6 +165,7 @@ async fn run_call(
         LIST_DIRECTORY | READ_TEXT_FILE | READ_IMAGE => {
             run_file_call(name, arguments, allowed_folders, max_chars).await
         }
+        SYSTEM_INFO => system_info::run().await,
         WEB_FETCH => web::fetch_tool(arguments, max_chars).await,
         WEB_SEARCH => web::search_tool(arguments, enabled_sources, max_chars).await,
         other if mcp::is_mcp_name(other) => {
@@ -233,7 +237,7 @@ fn list_call(
 
 fn unknown_tool(name: &str) -> String {
     format!(
-        "Unknown tool '{name}'. The tools are {LIST_DIRECTORY}, {READ_TEXT_FILE}, {READ_IMAGE}, {WEB_FETCH} and {WEB_SEARCH}."
+        "Unknown tool '{name}'. The tools are {LIST_DIRECTORY}, {READ_TEXT_FILE}, {READ_IMAGE}, {WEB_FETCH}, {WEB_SEARCH} and {SYSTEM_INFO}."
     )
 }
 
@@ -371,7 +375,7 @@ mod tests {
     }
 
     #[test]
-    fn tool_list_returns_the_file_tools_then_the_web_tools() {
+    fn tool_list_returns_the_file_tools_then_the_web_tools_then_system_info() {
         let specs = list_specs(&McpManager::default()).expect("list");
         let names: Vec<&str> = specs.iter().map(|spec| spec.name.as_str()).collect();
         assert_eq!(
@@ -381,9 +385,27 @@ mod tests {
                 "read_text_file",
                 "read_image",
                 "web_fetch",
-                "web_search"
+                "web_search",
+                "system_info"
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn system_info_runs_without_allowed_folders_and_ignores_arguments() {
+        for arguments in ["", "{}", r#"{"verbose": true}"#] {
+            let result = execute("system_info", arguments, vec![]).await;
+            assert!(result.ok, "{arguments}: {}", result.content);
+            assert!(!result.truncated);
+            for label in ["Date: ", "Time: ", "Operating system: ", "Memory: "] {
+                assert!(
+                    result.content.contains(label),
+                    "{label}: {}",
+                    result.content
+                );
+            }
+            assert!(!result.content.contains("No folders are allowed"));
+        }
     }
 
     #[tokio::test]
@@ -521,7 +543,7 @@ mod tests {
         assert!(!result.ok);
         assert_eq!(
             result.content,
-            "Unknown tool 'delete_everything'. The tools are list_directory, read_text_file, read_image, web_fetch and web_search."
+            "Unknown tool 'delete_everything'. The tools are list_directory, read_text_file, read_image, web_fetch, web_search and system_info."
         );
     }
 

@@ -19,13 +19,7 @@ import {
   modelSettingsKey,
   resolveLoadParams,
 } from "../utils/modelSettings";
-import {
-  composeSystemPrompt,
-  localTimeZone,
-  type PlatformSnapshot,
-  promptTimeFor,
-  withSystemBlocks,
-} from "../utils/systemPrompt";
+import { composeSystemPrompt, knownBlocks, withSystemBlocks } from "../utils/systemPrompt";
 import { toast } from "../utils/toast";
 import { isReplyMessage } from "../utils/toolRecords";
 import * as db from "./database";
@@ -49,16 +43,6 @@ export interface ModelRun {
 export interface SendFailure {
   error: string;
   reply?: Message;
-}
-
-/** Platform details for a send: the OS probe plus the startup chipset. Null when the probe fails. */
-async function platformForSend(): Promise<PlatformSnapshot | null> {
-  try {
-    const info = await systemService.getPlatformInfo();
-    return { ...info, chipset: useModelStore.getState().chipset };
-  } catch {
-    return null;
-  }
 }
 
 /** Last message in a session, read from the store. */
@@ -107,23 +91,18 @@ export async function resolveModelRun(sessionId: string): Promise<ModelRun> {
     modelId,
     settings: chatSettingsFor(stored, engine, compute, nativeContext),
     load: resolveLoadParams(stored, engine, compute, nativeContext),
-    systemBlocks: stored.systemBlocks ?? [],
+    systemBlocks: knownBlocks(stored.systemBlocks ?? []),
     contextWindow: contextWindowFor(saved, nativeContext),
   };
 }
 
 /**
  * The settings of one request: the run's settings with the system prompt. The prompt is composed from
- * the model's blocks, with the newest summary of the conversation as its own block. The date block's time is
- * rounded to the day for a Dispatch conversation (see `promptTimeFor`).
+ * the model's blocks, with the newest summary of the conversation as its own block. The date and the
+ * system details are not in the prompt: the model asks for them with the `system_info` tool.
  */
 async function requestSettingsFor(sessionId: string, run: ModelRun): Promise<ChatSettings> {
-  const kind = kindOf(sessionId);
   const composed = await composeSystemPrompt(run.systemBlocks, {
-    now: promptTimeFor(kind, new Date()),
-    dateOnly: kind === "dispatch",
-    timeZone: localTimeZone(),
-    platform: await platformForSend(),
     readFile: systemService.readTextFile,
   });
   if (composed.skipped.length > 0) {

@@ -20,7 +20,7 @@ pub async fn get_system_memory() -> Result<SystemMemoryInfo, String> {
 
 /// Read total and available memory. sysinfo reads /proc or calls GlobalMemoryStatusEx, which is
 /// quick, but it still runs off the async runtime thread.
-async fn read_system_memory() -> Result<SystemMemoryInfo, String> {
+pub(super) async fn read_system_memory() -> Result<SystemMemoryInfo, String> {
     tokio::task::spawn_blocking(|| {
         let mut sys = sysinfo::System::new();
         sys.refresh_memory();

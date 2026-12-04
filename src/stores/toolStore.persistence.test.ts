@@ -118,6 +118,26 @@ describe("tool states across a restart", () => {
     expect(useToolStore.getState().dispatchStates).toEqual({ list_directory: "on" });
   });
 
+  it("loads system info On in chats when nothing is saved, and a saved choice wins", async () => {
+    const systemSpec: ToolSpec = {
+      id: "system_info",
+      name: "system_info",
+      description: "Date, time and system details.",
+      parameters: {},
+      risk: "read",
+      source: "native",
+    };
+    listTools.mockResolvedValue([...specs, systemSpec]);
+    await useToolStore.getState().load();
+    expect(useToolStore.getState().states.system_info).toBe("on");
+    expect(useToolStore.getState().dispatchStates.system_info).toBeUndefined();
+
+    await useToolStore.getState().setState("system_info", "off");
+    useToolStore.setState(initialState);
+    await useToolStore.getState().load();
+    expect(useToolStore.getState().states.system_info).toBe("off");
+  });
+
   it("keeps a chat state set while the load is still reading the saved ones", async () => {
     const hold = holdReads();
     const loading = useToolStore.getState().load();
