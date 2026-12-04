@@ -22,6 +22,7 @@ use tokio::time::timeout;
 
 use super::config::{self, McpServerConfig, McpTransport};
 use super::program;
+use super::redact::Redaction;
 use super::stderr::StderrTail;
 use crate::commands::server;
 
@@ -102,7 +103,7 @@ impl Session {
 
 /// Start a server and list its tools. The session is returned open; the caller shuts it down.
 pub async fn connect_session(config: &McpServerConfig) -> Result<Session, String> {
-    let stderr = StderrTail::new(secret_values(config));
+    let stderr = StderrTail::new(Redaction::for_config(config));
     match timeout(
         Duration::from_secs(CONNECT_TIMEOUT_SECS),
         start_and_list(config, &stderr),
@@ -231,16 +232,6 @@ fn chain_answered(error: &(dyn Error + 'static)) -> bool {
         current = link.source();
     }
     false
-}
-
-/// The environment and header values of a server. They are blanked out of any text shown.
-fn secret_values(config: &McpServerConfig) -> Vec<String> {
-    config
-        .env
-        .values()
-        .chain(config.headers.values())
-        .cloned()
-        .collect()
 }
 
 impl From<Tool> for McpTool {

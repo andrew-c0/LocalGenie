@@ -6,7 +6,7 @@ use super::client::{self, check_destination};
 use super::markdown::html_page_text;
 use super::robots::RobotsCache;
 use crate::commands::tools::limits::{FETCH_MAX_BYTES, MAX_REDIRECTS};
-use crate::commands::tools::output::shorten_chars;
+use crate::commands::tools::output::{shorten_chars, text_window, NOTE_RESERVE};
 use crate::commands::tools::ToolOutput;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, Response, StatusCode};
@@ -17,8 +17,6 @@ const TOO_MANY_REDIRECTS: &str = "The page redirected more than 5 times, so it i
 const NO_TEXT: &str = "(the page has no readable text)";
 /// Most characters of the `Source:` address kept in the header, so a long link cannot crowd out the text.
 const SOURCE_MAX_CHARS: usize = 1000;
-/// Room kept at the end of a window for the truncation note.
-const NOTE_RESERVE: usize = 160;
 /// The `Source:` address may take at most a quarter of the window, so a small window keeps its text.
 const SOURCE_SHARE_DIVISOR: usize = 4;
 
@@ -135,12 +133,6 @@ fn page_output(
     start: usize,
     max_chars: usize,
 ) -> Result<ToolOutput, String> {
-    let total = text.chars().count();
-    if start > 0 && start >= total {
-        return Err(format!(
-            "start is past the end of the page, which has {total} characters."
-        ));
-    }
     let source_limit = SOURCE_MAX_CHARS.min(max_chars / SOURCE_SHARE_DIVISOR);
     let mut header = format!(
         "Source: {}\nStatus: {status}\n",
@@ -150,24 +142,21 @@ fn page_output(
         header.push_str("Note: only the first 2 MiB of the page was read.\n");
     }
     header.push('\n');
-    if total == 0 {
+
+    let budget = max_chars.saturating_sub(header.chars().count() + NOTE_RESERVE);
+    let window = text_window(text, start, budget, "page")?;
+    if window.total == 0 {
         return Ok(ToolOutput {
             content: format!("{header}{NO_TEXT}"),
             truncated: cut,
             attachment: None,
         });
     }
-
-    let budget = max_chars.saturating_sub(header.chars().count() + NOTE_RESERVE);
-    let window: String = text.chars().skip(start).take(budget).collect();
-    let end = start + window.chars().count();
-    let more = end < total;
-    let mut content = format!("{header}{window}");
-    if more {
-        content.push_str(&format!(
-            "\n[truncated: showing characters {}-{end} of {total}; call again with start={end} to read on]",
-            start + 1
-        ));
+    let note = window.note();
+    let more = note.is_some();
+    let mut content = format!("{header}{}", window.body);
+    if let Some(note) = note {
+        content.push_str(&note);
     }
     Ok(ToolOutput {
         content,

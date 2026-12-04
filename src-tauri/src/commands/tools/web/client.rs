@@ -1,7 +1,8 @@
 //! The HTTP client of the web tools and the rules for where it may connect: http and https only,
 //! no credentials, public addresses only (checked again when the name is resolved, so DNS tricks
 //! and redirects cannot reach a private network). Redirects are never followed here; callers
-//! check each hop and call `send_get` for it.
+//! check each hop and call `send_get` for it. Proxies are ignored on purpose, so the resolver check
+//! holds; a user who can only reach the internet through a proxy cannot use the web tools.
 use crate::commands::tools::limits::WEB_REQUEST_TIMEOUT_SECS;
 use flate2::read::GzDecoder;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
@@ -75,6 +76,7 @@ pub(super) fn web_client() -> Result<Client, String> {
 
 fn build_client() -> Result<Client, String> {
     Client::builder()
+        .no_proxy()
         .user_agent(USER_AGENT)
         .timeout(Duration::from_secs(WEB_REQUEST_TIMEOUT_SECS))
         .redirect(reqwest::redirect::Policy::none())
@@ -93,9 +95,7 @@ impl Resolve for PublicOnlyResolver {
 }
 
 async fn resolve_public(host: String) -> Result<Addrs, Box<dyn std::error::Error + Send + Sync>> {
-    let found: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), 0))
-        .await?
-        .collect();
+    let found: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
     if found.is_empty() {
         let message = format!("No address was found for {host}");
         return Err(io::Error::new(io::ErrorKind::NotFound, message).into());
@@ -108,9 +108,7 @@ async fn resolve_public(host: String) -> Result<Addrs, Box<dyn std::error::Error
 }
 
 /// The addresses that are public web addresses, in their order.
-pub(super) fn public_addresses(
-    addresses: impl IntoIterator<Item = SocketAddr>,
-) -> Vec<SocketAddr> {
+pub(super) fn public_addresses(addresses: impl IntoIterator<Item = SocketAddr>) -> Vec<SocketAddr> {
     addresses
         .into_iter()
         .filter(|address| is_public_ip(address.ip()))
@@ -229,10 +227,7 @@ pub(super) async fn send_form(
 }
 
 /// The next URL of a redirect response, or `None` when the response is the final one.
-pub(super) fn redirect_target(
-    current: &Url,
-    response: &Response,
-) -> Result<Option<Url>, WebError> {
+pub(super) fn redirect_target(current: &Url, response: &Response) -> Result<Option<Url>, WebError> {
     let location = response
         .headers()
         .get(LOCATION)
@@ -293,10 +288,7 @@ fn source_messages(error: &reqwest::Error) -> Vec<String> {
 
 /// Read a response body up to `cap` bytes, then stop reading. A gzip body is unpacked after the
 /// read, still capped. The bytes are never buffered past the cap.
-pub(super) async fn read_body(
-    mut response: Response,
-    cap: usize,
-) -> Result<Body, WebError> {
+pub(super) async fn read_body(mut response: Response, cap: usize) -> Result<Body, WebError> {
     let gzipped = response
         .headers()
         .get(CONTENT_ENCODING)
@@ -423,7 +415,10 @@ mod tests {
             ("https://user@example.com/", "username or password"),
             ("http://127.0.0.1/", NON_PUBLIC_ADDRESS),
             ("http://[::1]/", NON_PUBLIC_ADDRESS),
-            ("http://169.254.169.254/latest/meta-data", NON_PUBLIC_ADDRESS),
+            (
+                "http://169.254.169.254/latest/meta-data",
+                NON_PUBLIC_ADDRESS,
+            ),
             ("http://10.0.0.5/", NON_PUBLIC_ADDRESS),
             ("http://[::ffff:192.168.0.1]/", NON_PUBLIC_ADDRESS),
         ];
@@ -501,7 +496,10 @@ mod tests {
         let current = Url::parse("https://example.com/").expect("url");
         let refusal =
             next_location(&current, StatusCode::SEE_OTHER, None).expect_err("no location");
-        assert_eq!(refusal, "The site redirected without a new address (HTTP 303).");
+        assert_eq!(
+            refusal,
+            "The site redirected without a new address (HTTP 303)."
+        );
         assert!(next_location(&current, StatusCode::FOUND, Some("http://[bad")).is_err());
     }
 

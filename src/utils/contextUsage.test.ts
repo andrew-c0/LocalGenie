@@ -138,6 +138,67 @@ describe("contextUsageOf", () => {
     expect(usage.fileTokens).toBe(usage.total);
   });
 
+  describe("thinking in earlier replies", () => {
+    // 600 characters of thinking (inside the tags) and 185 of answer: 800 characters in all.
+    const longThinking = `<think>${"t".repeat(600)}</think>${"a".repeat(185)}`;
+
+    it("counts a reply with a long think block less than its completion tokens", () => {
+      // The next request sends only the 185-character answer, so a quarter of the reply is kept.
+      const messages = [
+        user("u1", 40),
+        reply("r1", { promptTokens: 50, completionTokens: 400 }, longThinking),
+      ];
+      expect(contextUsageOf(messages).total).toBe(10 + 100);
+    });
+
+    it("counts a reply with a long think block by its text when it has no counts", () => {
+      // 800 characters less 600 of thinking, at four per token.
+      expect(contextUsageOf([reply("r1", undefined, longThinking)]).total).toBe(50);
+    });
+
+    it("counts a reply with tool calls without the thinking of its empty answer", () => {
+      // The request sends the reply with empty text, so only the 15 characters outside the think block remain.
+      const toolReply: Message = {
+        id: "r1",
+        role: "assistant",
+        content: `<think>${"t".repeat(85)}</think>`,
+        timestamp: 2,
+        usage: { promptTokens: 10, completionTokens: 40 },
+        toolCalls: [{ id: "c1", name: "read_text_file", arguments: "y".repeat(400) }],
+      };
+      expect(contextUsageOf([toolReply]).total).toBe(6);
+    });
+
+    it("keeps the thinking of a reply with no answer and no calls, since its text is sent whole", () => {
+      const thinkingOnly = `<think>${"t".repeat(200)}</think>`;
+      expect(
+        contextUsageOf([reply("r1", { promptTokens: 10, completionTokens: 80 }, thinkingOnly)])
+          .total,
+      ).toBe(80);
+    });
+
+    it("leaves a reply without thinking unchanged", () => {
+      const messages = [reply("r1", { promptTokens: 10, completionTokens: 300 }, "plain answer")];
+      expect(contextUsageOf(messages).total).toBe(300);
+    });
+
+    it("counts a reply's thinking share as stripped after a summary too", () => {
+      const messages = [
+        {
+          id: "s",
+          role: "system" as const,
+          kind: "system" as const,
+          systemType: "summary" as const,
+          content: "x".repeat(40),
+          timestamp: 1,
+          coversThroughId: "r0",
+        },
+        reply("r1", { promptTokens: 10, completionTokens: 400 }, longThinking),
+      ];
+      expect(contextUsageOf(messages).total).toBe(10 + 100);
+    });
+  });
+
   describe("tool calls and results", () => {
     const call = (id: string, args: string) => ({ id, name: "read_text_file", arguments: args });
 

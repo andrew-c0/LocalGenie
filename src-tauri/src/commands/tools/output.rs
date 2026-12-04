@@ -36,6 +36,74 @@ pub(super) fn capped_output(text: &str, max_chars: usize, already_cut: bool) -> 
     }
 }
 
+/// Characters kept free at the end of a window for its truncation note.
+pub(super) const NOTE_RESERVE: usize = 160;
+
+/// A window of a text read from a character offset: `body` is the text from `start` to `end`, out
+/// of `total` characters. Offsets count characters, never bytes.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Window {
+    pub(super) body: String,
+    start: usize,
+    end: usize,
+    pub(super) total: usize,
+}
+
+impl Window {
+    /// The note that says where to read on, or `None` when the window reaches the end of the text.
+    pub(super) fn note(&self) -> Option<String> {
+        (self.end < self.total).then(|| {
+            format!(
+                "\n[truncated: showing characters {}-{} of {}; call again with start={} to read on]",
+                self.start + 1,
+                self.end,
+                self.total,
+                self.end
+            )
+        })
+    }
+
+    /// The window as tool output: its body, then the note when text remains.
+    pub(super) fn into_output(self) -> ToolOutput {
+        let note = self.note();
+        let truncated = note.is_some();
+        let content = match note {
+            Some(note) => format!("{}{note}", self.body),
+            None => self.body,
+        };
+        ToolOutput {
+            content,
+            truncated,
+            attachment: None,
+        }
+    }
+}
+
+/// The window of `text` that starts `start` characters in and holds at most `budget` characters.
+/// A `start` past the end of a non-empty text is refused; `subject` names the text in that
+/// refusal ("file" or "page").
+pub(super) fn text_window(
+    text: &str,
+    start: usize,
+    budget: usize,
+    subject: &str,
+) -> Result<Window, String> {
+    let total = text.chars().count();
+    if start > 0 && start >= total {
+        return Err(format!(
+            "start is past the end of the {subject}, which has {total} characters."
+        ));
+    }
+    let body: String = text.chars().skip(start).take(budget).collect();
+    let end = start + body.chars().count();
+    Ok(Window {
+        body,
+        start,
+        end,
+        total,
+    })
+}
+
 /// `text` cut to at most `max` characters. A cut ends with "..." inside that limit.
 pub(super) fn shorten_chars(text: &str, max: usize) -> String {
     if text.chars().count() <= max {

@@ -197,12 +197,21 @@ fn file_call(
 ) -> Result<ToolOutput, String> {
     match name {
         LIST_DIRECTORY => list_call(arguments, allowed_folders, max_chars),
-        READ_TEXT_FILE => {
-            file_tools::read_text_file(&target_path(arguments, allowed_folders)?, max_chars)
-        }
+        READ_TEXT_FILE => read_text_call(arguments, allowed_folders, max_chars),
         READ_IMAGE => file_tools::read_image(&target_path(arguments, allowed_folders)?),
         other => Err(unknown_tool(other)),
     }
+}
+
+/// `read_text_file`: the file named by `path`, from the character `start`.
+fn read_text_call(
+    arguments: &str,
+    allowed_folders: &[String],
+    max_chars: usize,
+) -> Result<ToolOutput, String> {
+    let path = target_path(arguments, allowed_folders)?;
+    let start = start_argument(&parse_arguments(arguments)?)?;
+    file_tools::read_text_file(&path, start, max_chars)
 }
 
 /// `list_directory`: the folder named by `path`, or the allowed folders when no path is given.
@@ -251,6 +260,17 @@ fn timed_out_message(name: &str) -> String {
 fn target_path(arguments: &str, allowed_folders: &[String]) -> Result<PathBuf, String> {
     let path = path_argument(arguments)?.ok_or_else(|| PATH_REQUIRED.to_string())?;
     paths::resolve_allowed(&path, allowed_folders)
+}
+
+/// The `start` argument of the tools that read in windows: a character offset, 0 when not given.
+fn start_argument(args: &serde_json::Value) -> Result<usize, String> {
+    match args.get("start") {
+        None | Some(serde_json::Value::Null) => Ok(0),
+        Some(value) => value
+            .as_u64()
+            .and_then(|number| usize::try_from(number).ok())
+            .ok_or_else(|| "The argument 'start' must be a whole number, 0 or more.".into()),
+    }
 }
 
 /// The `path` argument as text: `None` when it is left out. A non-string value is an error.
@@ -319,10 +339,16 @@ mod tests {
         let cases = [
             (
                 Some(1200),
-                "\n[truncated: showing 1200 of 40000 characters]",
+                "\n[truncated: showing characters 1-1040 of 40000; call again with start=1040 to read on]",
             ),
-            (Some(10), "\n[truncated: showing 1000 of 40000 characters]"),
-            (None, "\n[truncated: showing 8000 of 40000 characters]"),
+            (
+                Some(10),
+                "\n[truncated: showing characters 1-840 of 40000; call again with start=840 to read on]",
+            ),
+            (
+                None,
+                "\n[truncated: showing characters 1-7840 of 40000; call again with start=7840 to read on]",
+            ),
         ];
         for (budget, note) in cases {
             let result = execute_tool(
@@ -412,6 +438,37 @@ mod tests {
         let null = execute("read_image", "{\"path\": null}", allowed).await;
         assert!(!null.ok);
         assert!(null.content.contains("'path' is required"));
+    }
+
+    #[tokio::test]
+    async fn read_text_file_reads_from_the_start_argument() {
+        let tree = TempTree::new("exec-start");
+        let file = tree.file("digits.txt", b"0123456789");
+        let allowed = vec![tree.path().to_string_lossy().into_owned()];
+        let read_from = |start: serde_json::Value| {
+            serde_json::json!({ "path": file, "start": start }).to_string()
+        };
+
+        let rest = execute("read_text_file", &read_from(4.into()), allowed.clone()).await;
+        assert!(rest.ok);
+        assert_eq!(rest.content, "456789");
+        assert!(!rest.truncated);
+
+        for bad in [serde_json::json!(-1), serde_json::json!(1.5), "3".into()] {
+            let refused = execute("read_text_file", &read_from(bad.clone()), allowed.clone()).await;
+            assert!(!refused.ok, "{bad}");
+            assert_eq!(
+                refused.content, "The argument 'start' must be a whole number, 0 or more.",
+                "{bad}"
+            );
+        }
+
+        let past = execute("read_text_file", &read_from(10.into()), allowed).await;
+        assert!(!past.ok);
+        assert_eq!(
+            past.content,
+            "start is past the end of the file, which has 10 characters."
+        );
     }
 
     #[tokio::test]

@@ -1,7 +1,7 @@
 import type { AttachmentRef, Message } from "../types";
 import { type PendingAttachment, userMessageContent } from "../utils/attachments";
 import { messagesAfterSummary } from "../utils/compaction";
-import { parseThinking } from "../utils/thinking";
+import { earlierReplyView } from "../utils/earlierReply";
 import { toast } from "../utils/toast";
 import { pairedToolHistory } from "../utils/toolHistory";
 import { isToolMessage } from "../utils/toolRecords";
@@ -106,17 +106,6 @@ async function chatMessageFor(
 }
 
 /**
- * The text an earlier reply is sent with: its answer, without its thinking. A reply with no answer and no
- * calls keeps its text, so no empty assistant message is sent. A reply with calls and no answer is sent
- * with empty text, since its calls and results carry the turn.
- */
-function earlierReplyContent(m: Message): string {
-  const answer = parseThinking(m.content).answer;
-  if (answer || (m.toolCalls?.length ?? 0) > 0) return answer;
-  return m.content;
-}
-
-/**
  * Ids of the assistant replies before the last user message, which are the earlier turns. The current
  * turn (the last user message and the replies after it, tool rounds included) is not in this set.
  */
@@ -137,7 +126,7 @@ function earlierReplyIds(messages: Message[]): Set<string> {
  * message; that message is not stored or shown.
  *
  * Thinking is sent only for the current turn. An earlier reply goes out as its answer (see
- * `earlierReplyContent`). This changes the prefix the server cached for the earlier turns, so the server
+ * `earlierReplyView`). This changes the prefix the server cached for the earlier turns, so the server
  * may read that earlier history again on the next request.
  */
 export async function historyFor(
@@ -167,7 +156,7 @@ export async function historyFor(
       await pushToolImages(history, unavailable, toolImages);
       toolImages = [];
     }
-    const outgoing = earlier.has(m.id) ? { ...m, content: earlierReplyContent(m) } : m;
+    const outgoing = earlier.has(m.id) ? { ...m, content: earlierReplyView(m).content } : m;
     history.push(await chatMessageFor(outgoing, unavailable, fresh));
   }
   if (toolImages.length > 0) await pushToolImages(history, unavailable, toolImages);

@@ -1,10 +1,12 @@
 //! robots.txt: a small parser for the rules that apply to LocalGenie, and an in-memory cache per
 //! origin. A missing, unreadable or unparseable robots.txt allows the page. Only a read that gave
 //! an answer is cached; a failed read is asked again next time.
+use super::charset::decode_plain_text;
 use super::client::{self, check_destination};
 use crate::commands::tools::limits::{
     MAX_REDIRECTS, ROBOTS_CACHE_SECS, ROBOTS_MAX_BYTES, ROBOTS_TIMEOUT_SECS,
 };
+use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, StatusCode};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -285,8 +287,16 @@ async fn read_rules(client: &Client, start: Url) -> Fetched {
 async fn read_final(response: reqwest::Response) -> Fetched {
     let status = response.status();
     if status.is_success() {
+        let content_type = response
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
         return match client::read_body(response, ROBOTS_MAX_BYTES).await {
-            Ok(body) => Fetched::Rules(Robots::parse(&String::from_utf8_lossy(&body.bytes))),
+            Ok(body) => Fetched::Rules(Robots::parse(&decode_plain_text(
+                &body.bytes,
+                content_type.as_deref(),
+            ))),
             Err(_) => Fetched::Unknown,
         };
     }
@@ -307,9 +317,8 @@ mod tests {
 
     #[test]
     fn the_localgenie_group_wins_over_the_wildcard_group() {
-        let robots = parsed(
-            "User-agent: *\nDisallow: /\n\nUser-agent: LocalGenie\nDisallow: /private\n",
-        );
+        let robots =
+            parsed("User-agent: *\nDisallow: /\n\nUser-agent: LocalGenie\nDisallow: /private\n");
         assert!(robots.allows("/public"));
         assert!(!robots.allows("/private/x"));
     }
@@ -425,6 +434,15 @@ mod tests {
     }
 
     #[test]
+    fn a_windows_1252_robots_file_is_decoded_with_its_header_charset() {
+        let body = b"User-agent: LocalGenie\nDisallow: /caf\xE9/\n";
+        let text = decode_plain_text(body, Some("text/plain; charset=windows-1252"));
+        let robots = parsed(&text);
+        assert!(!robots.allows("/café/menu"));
+        assert!(robots.allows("/cafe/menu"));
+    }
+
+    #[test]
     fn path_and_query_keeps_the_query() {
         let url = Url::parse("https://example.com/a/b?x=1").expect("url");
         assert_eq!(path_and_query(&url), "/a/b?x=1");
@@ -445,10 +463,16 @@ mod tests {
             .expect("store");
 
         let within = start + Duration::from_secs(ROBOTS_CACHE_SECS - 1);
-        assert_eq!(cache.cached_decision("https://example.com", "/x", within), Ok(Some(false)));
+        assert_eq!(
+            cache.cached_decision("https://example.com", "/x", within),
+            Ok(Some(false))
+        );
 
         let expired = start + Duration::from_secs(ROBOTS_CACHE_SECS);
-        assert_eq!(cache.cached_decision("https://example.com", "/x", expired), Ok(None));
+        assert_eq!(
+            cache.cached_decision("https://example.com", "/x", expired),
+            Ok(None)
+        );
     }
 
     #[test]
@@ -458,9 +482,18 @@ mod tests {
         cache
             .store("https://a.example".into(), Robots::default(), now)
             .expect("store");
-        assert_eq!(cache.cached_decision("https://a.example", "/", now), Ok(Some(true)));
-        assert_eq!(cache.cached_decision("https://b.example", "/", now), Ok(None));
-        assert_eq!(cache.cached_decision("http://a.example", "/", now), Ok(None));
+        assert_eq!(
+            cache.cached_decision("https://a.example", "/", now),
+            Ok(Some(true))
+        );
+        assert_eq!(
+            cache.cached_decision("https://b.example", "/", now),
+            Ok(None)
+        );
+        assert_eq!(
+            cache.cached_decision("http://a.example", "/", now),
+            Ok(None)
+        );
     }
 
     #[test]
@@ -474,7 +507,13 @@ mod tests {
         cache
             .store("https://new.example".into(), Robots::default(), later)
             .expect("store");
-        assert_eq!(cache.cached_decision("https://old.example", "/", later), Ok(None));
-        assert_eq!(cache.cached_decision("https://new.example", "/", later), Ok(Some(true)));
+        assert_eq!(
+            cache.cached_decision("https://old.example", "/", later),
+            Ok(None)
+        );
+        assert_eq!(
+            cache.cached_decision("https://new.example", "/", later),
+            Ok(Some(true))
+        );
     }
 }

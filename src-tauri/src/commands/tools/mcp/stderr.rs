@@ -1,7 +1,7 @@
 //! The last lines a stdio server wrote to stderr, so a failure can show the server's own message. A
 //! background task reads the stream until it ends, so a chatty server never blocks on a full pipe.
 //! The tail is bounded (the last lines, each cut at a byte limit, and a total byte cap), and the
-//! values of the server's environment and headers are blanked out before any text leaves here.
+//! server's secrets are blanked out (`redact`) before any text leaves here.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -12,6 +12,8 @@ use tokio::process::ChildStderr;
 use tokio::sync::watch;
 use tokio::time::timeout;
 
+use super::redact::Redaction;
+
 /// Most lines kept in the tail.
 const TAIL_MAX_LINES: usize = 20;
 /// Longest line kept. A longer line is cut into several lines.
@@ -19,30 +21,26 @@ const LINE_MAX_BYTES: usize = 512;
 /// Most bytes of output shown in an error.
 const TAIL_MAX_BYTES: usize = 4 * 1024;
 const READ_CHUNK_BYTES: usize = 1024;
-/// Shortest secret value that is blanked out. A shorter value (`1`, `true`) would blank ordinary
-/// text, so it is left alone.
-const SECRET_MIN_CHARS: usize = 6;
-const REDACTED: &str = "[redacted]";
 
 /// The stderr output of one server. Clones share the same buffer.
 #[derive(Clone)]
 pub struct StderrTail(Arc<Shared>);
 
 struct Shared {
-    /// Environment and header values to blank out of any text shown.
-    secrets: Vec<String>,
+    /// The values to blank out of any text shown.
+    redaction: Redaction,
     lines: Mutex<TailBuffer>,
     /// Becomes true when the stream has ended, because the server closed it or exited.
     ended: watch::Sender<bool>,
 }
 
 impl StderrTail {
-    /// An empty tail that blanks out `secrets`. Nothing is read until `read_from`; until then the
-    /// tail counts as ended.
-    pub fn new(secrets: Vec<String>) -> Self {
+    /// An empty tail that blanks out the secrets of `redaction`. Nothing is read until `read_from`;
+    /// until then the tail counts as ended.
+    pub fn new(redaction: Redaction) -> Self {
         let (ended, _) = watch::channel(true);
         Self(Arc::new(Shared {
-            secrets,
+            redaction,
             lines: Mutex::default(),
             ended,
         }))
@@ -67,7 +65,7 @@ impl StderrTail {
     /// `message`, followed by the server's last output when it wrote any. Secrets are blanked out
     /// of both.
     pub fn with_output(&self, message: &str) -> String {
-        let message = self.redact(message);
+        let message = self.0.redaction.apply(message);
         let output = self.text();
         if output.is_empty() {
             message
@@ -79,21 +77,11 @@ impl StderrTail {
     /// The bounded tail of the output, with secrets blanked out. Empty when nothing was written.
     pub fn text(&self) -> String {
         let shown = match self.0.lines.lock() {
-            Ok(lines) => lines.render(),
+            Ok(lines) => lines.render(&self.0.redaction),
             Err(_) => String::new(),
         };
-        let redacted = self.redact(&shown);
+        let redacted = self.0.redaction.apply(&shown);
         bounded_tail(&redacted, TAIL_MAX_BYTES).to_string()
-    }
-
-    fn redact(&self, text: &str) -> String {
-        self.0
-            .secrets
-            .iter()
-            .filter(|secret| secret.chars().count() >= SECRET_MIN_CHARS)
-            .fold(text.to_string(), |text, secret| {
-                text.replace(secret.as_str(), REDACTED)
-            })
     }
 }
 
@@ -112,11 +100,17 @@ async fn copy_into(mut stream: ChildStderr, lines: &Mutex<TailBuffer>) {
     }
 }
 
+/// One finished line. `cut` is set when the line limit ended it rather than a line break.
+struct Line {
+    text: String,
+    cut: bool,
+}
+
 /// The last lines written, and the line still being written. Its memory is bounded by the line and
 /// count limits.
 #[derive(Default)]
 struct TailBuffer {
-    lines: VecDeque<String>,
+    lines: VecDeque<Line>,
     partial: Vec<u8>,
 }
 
@@ -124,33 +118,44 @@ impl TailBuffer {
     fn push(&mut self, bytes: &[u8]) {
         for &byte in bytes {
             if byte == b'\n' {
-                self.end_line();
+                self.end_line(false);
                 continue;
             }
             self.partial.push(byte);
             if self.partial.len() >= LINE_MAX_BYTES {
-                self.end_line();
+                self.end_line(true);
             }
         }
     }
 
-    fn end_line(&mut self) {
+    fn end_line(&mut self, cut: bool) {
         let raw = std::mem::take(&mut self.partial);
-        let line = String::from_utf8_lossy(&raw)
+        let text = String::from_utf8_lossy(&raw)
             .trim_end_matches('\r')
             .to_string();
-        if line.is_empty() {
+        if text.is_empty() {
             return;
         }
-        self.lines.push_back(line);
+        self.lines.push_back(Line { text, cut });
         if self.lines.len() > TAIL_MAX_LINES {
             self.lines.pop_front();
         }
     }
 
-    /// The kept lines and the line in progress, joined with newlines.
-    fn render(&self) -> String {
-        let mut parts: Vec<String> = self.lines.iter().cloned().collect();
+    /// The kept lines and the line in progress, joined with newlines. A line the limit cut has its
+    /// end blanked when it ends with a secret's prefix. The other secrets are blanked by the caller.
+    fn render(&self, redaction: &Redaction) -> String {
+        let mut parts: Vec<String> = self
+            .lines
+            .iter()
+            .map(|line| {
+                if line.cut {
+                    redaction.blank_cut_end(&line.text)
+                } else {
+                    line.text.clone()
+                }
+            })
+            .collect();
         if !self.partial.is_empty() {
             parts.push(String::from_utf8_lossy(&self.partial).into_owned());
         }
@@ -175,8 +180,8 @@ mod tests {
     use super::*;
 
     /// A tail that already holds `output`, as if the server had written it.
-    fn tail_with(secrets: &[&str], output: &[u8]) -> StderrTail {
-        let tail = StderrTail::new(secrets.iter().map(|s| s.to_string()).collect());
+    fn tail_with(env: &[(&str, &str)], output: &[u8]) -> StderrTail {
+        let tail = StderrTail::new(Redaction::for_env(env));
         if let Ok(mut lines) = tail.0.lines.lock() {
             lines.push(output);
         }
@@ -189,7 +194,7 @@ mod tests {
         for number in 1..=30 {
             buffer.push(format!("line {number}\n").as_bytes());
         }
-        let rendered = buffer.render();
+        let rendered = buffer.render(&Redaction::default());
         assert_eq!(rendered.lines().count(), TAIL_MAX_LINES);
         assert!(rendered.starts_with("line 11\n"));
         assert!(rendered.ends_with("line 30"));
@@ -199,7 +204,7 @@ mod tests {
     fn a_long_line_is_cut_at_the_line_limit() {
         let mut buffer = TailBuffer::default();
         buffer.push(format!("{}\n", "a".repeat(2000)).as_bytes());
-        let rendered = buffer.render();
+        let rendered = buffer.render(&Redaction::default());
         assert!(rendered.lines().all(|line| line.len() <= LINE_MAX_BYTES));
         assert_eq!(rendered.replace('\n', "").len(), 2000);
     }
@@ -208,7 +213,7 @@ mod tests {
     fn a_line_still_being_written_is_shown_and_kept_within_the_limit() {
         let mut buffer = TailBuffer::default();
         buffer.push(b"half a line");
-        assert_eq!(buffer.render(), "half a line");
+        assert_eq!(buffer.render(&Redaction::default()), "half a line");
         buffer.push(&vec![b'x'; LINE_MAX_BYTES * 3]);
         assert!(buffer.partial.len() < LINE_MAX_BYTES);
     }
@@ -217,7 +222,7 @@ mod tests {
     fn carriage_returns_and_blank_lines_are_dropped() {
         let mut buffer = TailBuffer::default();
         buffer.push(b"first\r\n\n\nsecond\n");
-        assert_eq!(buffer.render(), "first\nsecond");
+        assert_eq!(buffer.render(&Redaction::default()), "first\nsecond");
     }
 
     #[test]
@@ -235,18 +240,41 @@ mod tests {
     }
 
     #[test]
-    fn secret_values_are_blanked_and_short_values_are_kept() {
-        let tail = tail_with(&["hunter22", "1"], b"login hunter22 with 1 token\n");
+    fn secret_values_are_blanked_and_plain_short_values_are_kept() {
+        let tail = tail_with(
+            &[("API_TOKEN", "hunter22"), ("LEVEL", "1")],
+            b"login hunter22 with 1 token\n",
+        );
         assert_eq!(tail.text(), "login [redacted] with 1 token");
     }
 
     #[test]
+    fn a_short_secret_is_blanked_only_as_a_whole_token() {
+        let tail = tail_with(&[("API_KEY", "abc")], b"abcdef abc\n");
+        assert_eq!(tail.text(), "abcdef [redacted]");
+    }
+
+    #[test]
     fn a_secret_in_the_message_is_blanked_too() {
-        let tail = tail_with(&["hunter22"], b"");
+        let tail = tail_with(&[("API_TOKEN", "hunter22")], b"");
         assert_eq!(
             tail.with_output("The token hunter22 was refused."),
             "The token [redacted] was refused."
         );
+    }
+
+    #[test]
+    fn a_secret_cut_by_the_line_limit_has_its_prefix_blanked() {
+        // The first line is cut at 512 bytes, after the first six characters of the secret.
+        let line = format!("{}abcdef", "a".repeat(LINE_MAX_BYTES - 6));
+        let output = format!("{line}gh1234 next\n");
+        let tail = tail_with(&[("API_TOKEN", "abcdefgh1234")], output.as_bytes());
+        let text = tail.text();
+        assert!(
+            text.starts_with(&format!("{}[redacted]\n", "a".repeat(LINE_MAX_BYTES - 6))),
+            "{text}"
+        );
+        assert!(!text.contains("abcdef"), "{text}");
     }
 
     #[test]
@@ -285,7 +313,7 @@ mod tests {
     #[tokio::test]
     async fn the_output_of_a_child_is_read_until_it_ends() {
         let mut child = child_writing("echo boom 1>&2");
-        let tail = StderrTail::new(Vec::new());
+        let tail = StderrTail::new(Redaction::default());
         tail.read_from(child.stderr.take().expect("piped stderr"));
         tail.wait_ended(Duration::from_secs(10)).await;
         assert!(tail.text().contains("boom"), "{:?}", tail.text());
@@ -299,7 +327,7 @@ mod tests {
             "i=1; while [ $i -le 5000 ]; do echo line $i >&2; i=$((i+1)); done"
         };
         let mut child = child_writing(script);
-        let tail = StderrTail::new(Vec::new());
+        let tail = StderrTail::new(Redaction::default());
         tail.read_from(child.stderr.take().expect("piped stderr"));
         tail.wait_ended(Duration::from_secs(30)).await;
         let _ = child.wait().await;
@@ -312,7 +340,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_empty_tail_has_ended_already() {
-        let tail = StderrTail::new(Vec::new());
+        let tail = StderrTail::new(Redaction::default());
         tail.wait_ended(Duration::from_millis(1)).await;
         assert_eq!(tail.text(), "");
     }

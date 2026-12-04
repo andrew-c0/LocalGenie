@@ -10,7 +10,7 @@ mod robots;
 pub(super) mod search;
 
 use super::limits::{QUERY_MAX_CHARS, SEARCH_LIMIT_DEFAULT, SEARCH_LIMIT_MAX, SEARCH_LIMIT_MIN};
-use super::{parse_arguments, ToolOutput};
+use super::{parse_arguments, start_argument, ToolOutput};
 use serde_json::Value;
 
 /// `web_fetch`: the page at the `url` argument, from the `start` character, in windows of
@@ -36,8 +36,7 @@ pub(super) async fn search_tool(
     let source = optional_string_argument(&args, "source")?;
     let sources = search::plan(source.as_deref(), enabled)?;
     let client = client::web_client()?;
-    let outcomes =
-        search::search_all(&sources, |source| source.ask(&client, &query, limit)).await;
+    let outcomes = search::search_all(&sources, |source| source.ask(&client, &query, limit)).await;
     search::merged_output(&outcomes, max_chars)
 }
 
@@ -62,17 +61,6 @@ fn optional_string_argument(args: &Value, name: &str) -> Result<Option<String>, 
             .as_str()
             .map(|text| Some(text.trim().to_string()).filter(|text| !text.is_empty()))
             .ok_or_else(|| format!("The argument '{name}' must be a string")),
-    }
-}
-
-/// The `start` argument of `web_fetch`: a character offset, 0 when not given.
-fn start_argument(args: &Value) -> Result<usize, String> {
-    match args.get("start") {
-        None | Some(Value::Null) => Ok(0),
-        Some(value) => value
-            .as_u64()
-            .and_then(|number| usize::try_from(number).ok())
-            .ok_or_else(|| "The argument 'start' must be a whole number, 0 or more.".into()),
     }
 }
 
@@ -118,16 +106,26 @@ mod tests {
         assert_eq!(start_argument(&json!({})), Ok(0));
         assert_eq!(start_argument(&json!({ "start": null })), Ok(0));
         assert_eq!(start_argument(&json!({ "start": 7000 })), Ok(7000));
-        for bad in [json!({ "start": -1 }), json!({ "start": "3" }), json!({ "start": 1.5 })] {
+        for bad in [
+            json!({ "start": -1 }),
+            json!({ "start": "3" }),
+            json!({ "start": 1.5 }),
+        ] {
             let refusal = start_argument(&bad).expect_err("bad start");
-            assert_eq!(refusal, "The argument 'start' must be a whole number, 0 or more.");
+            assert_eq!(
+                refusal,
+                "The argument 'start' must be a whole number, 0 or more."
+            );
         }
     }
 
     #[test]
     fn url_and_query_are_required_strings() {
         let missing = string_argument(&json!({}), "url").expect_err("missing");
-        assert_eq!(missing, "The argument 'url' is required and must be a string");
+        assert_eq!(
+            missing,
+            "The argument 'url' is required and must be a string"
+        );
         assert!(string_argument(&json!({ "url": 3 }), "url").is_err());
         assert_eq!(
             string_argument(&json!({ "url": "https://a.example" }), "url").as_deref(),
@@ -137,7 +135,10 @@ mod tests {
 
     #[test]
     fn query_is_trimmed_and_checked_for_length() {
-        assert_eq!(query_argument(&json!({ "query": "  rust  " })), Ok("rust".into()));
+        assert_eq!(
+            query_argument(&json!({ "query": "  rust  " })),
+            Ok("rust".into())
+        );
         assert_eq!(
             query_argument(&json!({ "query": "   " })).expect_err("blank"),
             "The argument 'query' is empty."
@@ -155,7 +156,11 @@ mod tests {
         assert_eq!(limit_argument(&json!({})), Ok(5));
         assert_eq!(limit_argument(&json!({ "limit": 1 })), Ok(1));
         assert_eq!(limit_argument(&json!({ "limit": 10 })), Ok(10));
-        for bad in [json!({ "limit": 0 }), json!({ "limit": 11 }), json!({ "limit": "4" })] {
+        for bad in [
+            json!({ "limit": 0 }),
+            json!({ "limit": 11 }),
+            json!({ "limit": "4" }),
+        ] {
             let refusal = limit_argument(&bad).expect_err("bad limit");
             assert_eq!(
                 refusal,
@@ -167,7 +172,10 @@ mod tests {
     #[test]
     fn a_blank_source_is_the_same_as_none_and_a_non_string_is_refused() {
         assert_eq!(optional_string_argument(&json!({}), "source"), Ok(None));
-        assert_eq!(optional_string_argument(&json!({ "source": " " }), "source"), Ok(None));
+        assert_eq!(
+            optional_string_argument(&json!({ "source": " " }), "source"),
+            Ok(None)
+        );
         assert_eq!(
             optional_string_argument(&json!({ "source": " npm " }), "source"),
             Ok(Some("npm".into()))
@@ -211,7 +219,10 @@ mod tests {
         )
         .await
         .expect_err("npm off");
-        assert_eq!(off, "The source 'npm' is not turned on. Turned on: wikipedia.");
+        assert_eq!(
+            off,
+            "The source 'npm' is not turned on. Turned on: wikipedia."
+        );
 
         let bad_limit = search_tool(
             r#"{"query":"rust","limit":50}"#,

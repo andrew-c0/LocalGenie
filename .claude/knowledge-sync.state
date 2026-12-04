@@ -1,3 +1,3 @@
-last_synced_commit=97599b9aa93f1d6bf9883c78c5bdc524799759b5
+last_synced_commit=6c60cfb59375b2db9f27409bb7988901d542069e
 last_synced_date=2026-12-04
-note=Cursor at 97599b9 (Kitten/Piper/Matcha lexicon and audio toast, committed). Working-tree changes reflected: Dispatch notes memory and cut-off reply resume, DeepSeek-OCR CPU encoder and special-token strip, Z-Image base removed (8 text-to-image), mic rates 24/16 kHz, download length checks, /ship-main rename. tasks.md, tasks-ordered.md and manual-checklist.md are local files and are not synced.
+note=Cursor at 6c60cfb (its content was written from the working tree by the previous sync). Working-tree changes reflected: read_text_file start and text_window, web client without proxies, robots.txt charset (decode_plain_text), MCP output redaction (redact.rs), earlier-reply thinking share in the context ring (earlierReply.ts). Unit-tested only, not run in the app. tasks.md, tasks-ordered.md and manual-checklist.md are local files and are not synced.

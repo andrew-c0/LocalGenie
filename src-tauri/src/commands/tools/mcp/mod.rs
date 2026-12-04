@@ -2,7 +2,8 @@
 //! tools in `tool_list` and run through `tool_execute`. `store` keeps the settings in the database,
 //! `manager` runs the servers, `naming` gives the tool names the model sees, `program` and `connect`
 //! start a server, `result` turns a result into text, `stderr` keeps a server's last output,
-//! `probe` tests a server before it is saved, and `commands` is the IPC surface.
+//! `probe` tests a server before it is saved, `redact` holds the secrets of a server that are blanked
+//! out of the text shown, and `commands` is the IPC surface.
 
 pub mod commands;
 mod config;
@@ -11,6 +12,7 @@ mod manager;
 mod naming;
 mod probe;
 mod program;
+mod redact;
 mod result;
 mod stderr;
 mod store;

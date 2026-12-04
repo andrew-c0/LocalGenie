@@ -1,22 +1,41 @@
 import type { Message } from "../types";
 import { latestSummaryIndex } from "./compaction";
+import { earlierReplyView } from "./earlierReply";
 import { isSystemEvent } from "./systemEvents";
 
 /** Rough characters-per-token ratio used to estimate how much of the window the chat fills. */
 const CHARS_PER_TOKEN = 4;
 
 /**
+ * Tokens one sent reply adds to the context. The next request sends each earlier reply without its
+ * thinking (see `earlierReplyView`), so the reported completion tokens lose the thinking's share of the
+ * reply's characters, by proportion. A reply that keeps its thinking is not changed.
+ */
+function replyTokensOf(message: Message, completionTokens: number, strippedChars: number): number {
+  if (strippedChars === 0 || message.content.length === 0) return completionTokens;
+  const keptShare = 1 - strippedChars / message.content.length;
+  return Math.round(completionTokens * keptShare);
+}
+
+/**
  * Tokens one sent message adds to the context. A reply with a reported usage counts its completion
- * tokens, which already include any tool call it made. Any other message is estimated from its text,
- * plus the arguments of its tool calls (a tool row's text is its result).
+ * tokens, less the thinking the next request leaves out; they already include any tool call it made.
+ * Any other message is estimated from its text, plus the arguments of its tool calls (a tool row's text
+ * is its result). A reply's estimate leaves out the thinking the request leaves out too.
  */
 function sentTokensOf(message: Message): number {
-  if (message.role === "assistant" && message.usage) return message.usage.completionTokens;
   const argumentChars = (message.toolCalls ?? []).reduce(
     (sum, call) => sum + call.arguments.length,
     0,
   );
-  return Math.round((message.content.length + argumentChars) / CHARS_PER_TOKEN);
+  if (message.role !== "assistant") {
+    return Math.round((message.content.length + argumentChars) / CHARS_PER_TOKEN);
+  }
+  const { strippedChars } = earlierReplyView(message);
+  if (message.usage) {
+    return replyTokensOf(message, message.usage.completionTokens, strippedChars);
+  }
+  return Math.round((message.content.length - strippedChars + argumentChars) / CHARS_PER_TOKEN);
 }
 
 /**
@@ -48,12 +67,11 @@ export interface ContextUsage {
 }
 
 /**
- * Context in use: everything the next request carries, from the newest summary on. A reply counts
- * the completion tokens the server reported for it, thinking included. Only the current turn sends
- * its thinking back (earlier replies go out as their answers, see `historyFor`), so this can count
- * more than is sent. Every other message is estimated from its text. The server's prompt count is not
- * used: it only covers the tokens processed for that request, and a reused KV cache leaves the
- * earlier messages out, so it is far below the real context.
+ * Context in use: everything the next request carries, from the newest summary on. The next request
+ * comes after every message here, so each reply is an earlier reply: it counts its completion tokens
+ * less the thinking share the request leaves out (see `replyTokensOf`). Every other message is estimated
+ * from its text. The server's prompt count is not used: it only covers the tokens processed for that
+ * request, and a reused KV cache leaves the earlier messages out, so it is far below the real context.
  *
  * With a summary, the context is the summary plus the messages after it. Messages before it are no
  * longer sent. System lines and error lines are not sent either, so they add nothing.

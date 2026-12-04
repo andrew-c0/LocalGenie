@@ -1,5 +1,5 @@
 use super::limits::{IMAGE_MAX_BYTES, LIST_MAX_ENTRIES, READ_MAX_BYTES};
-use super::output::capped_output;
+use super::output::{capped_output, text_window, NOTE_RESERVE};
 use super::paths::{display_path, is_hidden_or_system};
 use super::{ToolAttachment, ToolOutput};
 use std::io::Read;
@@ -66,9 +66,14 @@ pub(super) fn list_allowed_folders(folders: &[PathBuf], max_chars: usize) -> Too
     capped_output(&lines.join("\n"), max_chars, false)
 }
 
-/// Read a text file. Folders, files over `READ_MAX_BYTES`, binary and non-UTF-8 files are refused.
-/// A UTF-8 byte order mark is dropped. The text is capped at `max_chars`.
-pub(super) fn read_text_file(file: &Path, max_chars: usize) -> Result<ToolOutput, String> {
+/// Read a text file from the character `start`. Folders, files over `READ_MAX_BYTES`, binary and
+/// non-UTF-8 files are refused. A UTF-8 byte order mark is dropped. The text is read in windows of
+/// at most `max_chars` characters; a window that stops early says where to read on.
+pub(super) fn read_text_file(
+    file: &Path,
+    start: usize,
+    max_chars: usize,
+) -> Result<ToolOutput, String> {
     if file.is_dir() {
         return Err(FOLDER_NOT_FILE.into());
     }
@@ -87,14 +92,21 @@ pub(super) fn read_text_file(file: &Path, max_chars: usize) -> Result<ToolOutput
     }
     let bytes = std::fs::read(file).map_err(|e| format!("Could not read the file: {e}"))?;
     let text = decode_text(&bytes)?;
-    if text.is_empty() {
+    // The note is kept room only when the text goes on past the window.
+    let budget = if text.chars().count() <= max_chars {
+        max_chars
+    } else {
+        max_chars.saturating_sub(NOTE_RESERVE)
+    };
+    let window = text_window(text, start, budget, "file")?;
+    if window.total == 0 {
         return Ok(ToolOutput {
             content: EMPTY_FILE.into(),
             truncated: false,
             attachment: None,
         });
     }
-    Ok(capped_output(text, max_chars, false))
+    Ok(window.into_output())
 }
 
 /// Check an image and hand it on as an attachment. `file` must already be canonical, as
@@ -261,7 +273,7 @@ mod tests {
     use crate::commands::tools::limits::{
         CONTENT_MAX_CHARS, IMAGE_MAX_BYTES, LIST_MAX_ENTRIES, READ_MAX_BYTES,
     };
-    use crate::commands::tools::output::capped_output;
+    use crate::commands::tools::output::{capped_output, NOTE_RESERVE};
     use crate::commands::tools::paths::display_path;
     use crate::commands::tools::test_support::TempTree;
 
@@ -434,7 +446,7 @@ mod tests {
     fn reads_a_small_text_file() {
         let tree = TempTree::new("read-small");
         let file = tree.file("notes.txt", "hello there".as_bytes());
-        let output = read_text_file(&file, CONTENT_MAX_CHARS).expect("read");
+        let output = read_text_file(&file, 0, CONTENT_MAX_CHARS).expect("read");
         assert_eq!(output.content, "hello there");
         assert!(!output.truncated);
     }
@@ -443,7 +455,7 @@ mod tests {
     fn reads_an_empty_file_as_a_marker() {
         let tree = TempTree::new("read-empty");
         let file = tree.file("empty.txt", b"");
-        let output = read_text_file(&file, CONTENT_MAX_CHARS).expect("read");
+        let output = read_text_file(&file, 0, CONTENT_MAX_CHARS).expect("read");
         assert_eq!(output.content, "(empty file)");
     }
 
@@ -453,14 +465,15 @@ mod tests {
         let text = "é".repeat(CONTENT_MAX_CHARS + 500);
         let file = tree.file("long.txt", text.as_bytes());
 
-        let output = read_text_file(&file, CONTENT_MAX_CHARS).expect("read");
+        let output = read_text_file(&file, 0, CONTENT_MAX_CHARS).expect("read");
         assert!(output.truncated);
+        let kept = CONTENT_MAX_CHARS - NOTE_RESERVE;
         let note = format!(
-            "\n[truncated: showing {CONTENT_MAX_CHARS} of {} characters]",
+            "\n[truncated: showing characters 1-{kept} of {}; call again with start={kept} to read on]",
             CONTENT_MAX_CHARS + 500
         );
         let body = output.content.strip_suffix(&note).expect("final note");
-        assert_eq!(body.chars().count(), CONTENT_MAX_CHARS);
+        assert_eq!(body.chars().count(), kept);
         assert!(body.chars().all(|c| c == 'é'));
     }
 
@@ -469,15 +482,102 @@ mod tests {
         let tree = TempTree::new("read-budget");
         let file = tree.file("long.txt", "a".repeat(3000).as_bytes());
 
-        let output = read_text_file(&file, 1200).expect("read");
+        let output = read_text_file(&file, 0, 1200).expect("read");
         assert!(output.truncated);
-        let note = "\n[truncated: showing 1200 of 3000 characters]";
-        let body = output.content.strip_suffix(note).expect("final note");
-        assert_eq!(body.chars().count(), 1200);
+        let kept = 1200 - NOTE_RESERVE;
+        let note = format!(
+            "\n[truncated: showing characters 1-{kept} of 3000; call again with start={kept} to read on]"
+        );
+        let body = output.content.strip_suffix(&note).expect("final note");
+        assert_eq!(body.chars().count(), kept);
 
-        let whole = read_text_file(&tree.file("short.txt", b"0123456789"), 1000).expect("read");
+        let whole = read_text_file(&tree.file("short.txt", b"0123456789"), 0, 1000).expect("read");
         assert_eq!(whole.content, "0123456789");
         assert!(!whole.truncated);
+    }
+
+    /// The `start` offset named by a window's note, such as `start=1040`.
+    fn next_start_in_note(content: &str) -> usize {
+        content
+            .rsplit("start=")
+            .next()
+            .and_then(|rest| rest.split(' ').next())
+            .and_then(|digits| digits.trim_end_matches(']').parse::<usize>().ok())
+            .expect("next start in the note")
+    }
+
+    #[test]
+    fn a_start_from_the_note_reads_on_from_that_character() {
+        let tree = TempTree::new("read-start");
+        let text: String = (0..6000)
+            .map(|index| char::from(b'a' + u8::try_from(index % 26).unwrap_or(0)))
+            .collect();
+        let file = tree.file("long.txt", text.as_bytes());
+
+        let first = read_text_file(&file, 0, 1500).expect("first");
+        assert!(first.truncated);
+        let next = next_start_in_note(&first.content);
+        assert_eq!(next, 1500 - NOTE_RESERVE);
+
+        let second = read_text_file(&file, next, 1500).expect("second");
+        let expected: String = text.chars().skip(next).take(20).collect();
+        assert!(second.content.starts_with(&expected), "{}", second.content);
+        assert!(second
+            .content
+            .contains(&format!("showing characters {}-", next + 1)));
+    }
+
+    #[test]
+    fn the_last_window_is_whole_and_has_no_note() {
+        let tree = TempTree::new("read-last");
+        let file = tree.file("tail.txt", "x".repeat(100).as_bytes());
+        let output = read_text_file(&file, 90, CONTENT_MAX_CHARS).expect("tail");
+        assert_eq!(output.content, "x".repeat(10));
+        assert!(!output.truncated);
+        assert!(!output.content.contains("[truncated"));
+    }
+
+    #[test]
+    fn a_start_past_the_end_is_a_readable_failure() {
+        let tree = TempTree::new("read-past-end");
+        let file = tree.file("short.txt", b"short");
+        assert_eq!(
+            read_text_file(&file, 5, CONTENT_MAX_CHARS).unwrap_err(),
+            "start is past the end of the file, which has 5 characters."
+        );
+        let empty = tree.file("empty.txt", b"");
+        assert_eq!(
+            read_text_file(&empty, 0, CONTENT_MAX_CHARS)
+                .expect("empty")
+                .content,
+            "(empty file)"
+        );
+        assert!(read_text_file(&empty, 1, CONTENT_MAX_CHARS).is_err());
+    }
+
+    #[test]
+    fn multi_byte_text_is_windowed_by_characters() {
+        let tree = TempTree::new("read-multibyte");
+        let unit = "日本語é😀";
+        let text = unit.repeat(600);
+        let file = tree.file("cjk.txt", text.as_bytes());
+
+        let first = read_text_file(&file, 0, 1000).expect("first");
+        assert!(first.truncated);
+        let kept = 1000 - NOTE_RESERVE;
+        let body = first
+            .content
+            .split("\n[truncated")
+            .next()
+            .expect("body before the note");
+        assert_eq!(body.chars().count(), kept);
+        assert!(body.chars().all(|c| unit.contains(c)));
+
+        let next = next_start_in_note(&first.content);
+        assert_eq!(next, kept);
+        let second = read_text_file(&file, next, 1000).expect("second");
+        let expected: String = text.chars().skip(next).take(12).collect();
+        assert!(second.content.starts_with(&expected), "{}", second.content);
     }
 
     #[test]
@@ -492,7 +592,7 @@ mod tests {
         let tree = TempTree::new("read-binary");
         let file = tree.file("image.bin", &[0x89, b'P', b'N', b'G', 0, 1, 2]);
         assert_eq!(
-            read_text_file(&file, CONTENT_MAX_CHARS).unwrap_err(),
+            read_text_file(&file, 0, CONTENT_MAX_CHARS).unwrap_err(),
             "not a text file"
         );
     }
@@ -502,7 +602,7 @@ mod tests {
         let tree = TempTree::new("read-latin1");
         let file = tree.file("latin.txt", &[0x63, 0x61, 0x66, 0xe9]);
         assert_eq!(
-            read_text_file(&file, CONTENT_MAX_CHARS).unwrap_err(),
+            read_text_file(&file, 0, CONTENT_MAX_CHARS).unwrap_err(),
             "not a text file"
         );
     }
@@ -512,7 +612,7 @@ mod tests {
         let tree = TempTree::new("read-large");
         let size = READ_MAX_BYTES as usize + 1;
         let file = tree.file("big.txt", &vec![b'a'; size]);
-        let error = read_text_file(&file, CONTENT_MAX_CHARS).unwrap_err();
+        let error = read_text_file(&file, 0, CONTENT_MAX_CHARS).unwrap_err();
         assert!(error.contains("too large to read"), "{error}");
         assert!(error.contains(&size.to_string()), "{error}");
     }
@@ -521,7 +621,7 @@ mod tests {
     fn utf8_byte_order_mark_is_dropped() {
         let tree = TempTree::new("read-bom");
         let file = tree.file("bom.txt", b"\xEF\xBB\xBFhi");
-        let output = read_text_file(&file, CONTENT_MAX_CHARS).expect("read");
+        let output = read_text_file(&file, 0, CONTENT_MAX_CHARS).expect("read");
         assert_eq!(output.content, "hi");
     }
 
@@ -529,7 +629,7 @@ mod tests {
     fn reading_a_folder_is_refused() {
         let tree = TempTree::new("read-folder");
         let folder = tree.folder("docs");
-        assert!(read_text_file(&folder, CONTENT_MAX_CHARS).is_err());
+        assert!(read_text_file(&folder, 0, CONTENT_MAX_CHARS).is_err());
     }
 
     #[test]
@@ -537,7 +637,7 @@ mod tests {
         let tree = TempTree::new("read-image");
         let file = tree.file("photo.PNG", PNG_HEADER);
         assert_eq!(
-            read_text_file(&file, CONTENT_MAX_CHARS).unwrap_err(),
+            read_text_file(&file, 0, CONTENT_MAX_CHARS).unwrap_err(),
             "This is an image. Use read_image to look at it."
         );
     }

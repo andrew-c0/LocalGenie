@@ -98,6 +98,16 @@ fn path_parameters(path_description: &str, required: &[&str]) -> serde_json::Val
     })
 }
 
+/// The optional `start` argument of the tools that read in windows: a character offset.
+fn start_property() -> serde_json::Value {
+    serde_json::json!({
+        "type": "integer",
+        "minimum": 0,
+        "default": 0,
+        "description": "Character offset to start reading from. Use the start value the last result gave to read on."
+    })
+}
+
 /// Schema of `web_fetch`: a `url` and an optional character offset.
 fn web_fetch_parameters() -> serde_json::Value {
     serde_json::json!({
@@ -107,15 +117,17 @@ fn web_fetch_parameters() -> serde_json::Value {
                 "type": "string",
                 "description": "The full http or https address of the page or text file."
             },
-            "start": {
-                "type": "integer",
-                "minimum": 0,
-                "default": 0,
-                "description": "Character offset to start reading from. Use the start value the last result gave to read on."
-            }
+            "start": start_property()
         },
         "required": ["url"]
     })
+}
+
+/// Schema of `read_text_file`: a `path` and an optional character offset.
+fn read_text_file_parameters() -> serde_json::Value {
+    let mut parameters = path_parameters("The full path of the text file to read.", &["path"]);
+    parameters["properties"]["start"] = start_property();
+    parameters
 }
 
 /// Schema of `web_search`. `source` lists every source id; the caller narrows it to the enabled ones.
@@ -159,8 +171,8 @@ pub(super) fn registry() -> Vec<ToolSpec> {
         ToolSpec::native(
             READ_TEXT_FILE,
             ToolRisk::Read,
-            "Read a text file from a folder the user allowed. Returns the file text; long files are cut.",
-            path_parameters("The full path of the text file to read.", &["path"]),
+            "Read a text file from a folder the user allowed. Returns the file text; long files are cut. Use `start` to continue a long file.",
+            read_text_file_parameters(),
         ),
         ToolSpec::native(
             READ_IMAGE,
@@ -253,6 +265,20 @@ mod tests {
         assert!(list.parameters["properties"]["path"]["description"]
             .as_str()
             .is_some_and(|text| text.contains("Leave out to list the folders you may read.")));
+    }
+
+    #[test]
+    fn read_text_file_lists_start_and_does_not_require_it() {
+        let read = spec_named(READ_TEXT_FILE);
+        assert_eq!(required_of(&read), ["path"]);
+        let start = &read.parameters["properties"]["start"];
+        assert_eq!(start["type"], "integer");
+        assert_eq!(start["minimum"], 0);
+        assert_eq!(
+            start["description"],
+            "Character offset to start reading from. Use the start value the last result gave to read on."
+        );
+        assert!(read.description.contains("`start`"));
     }
 
     #[test]

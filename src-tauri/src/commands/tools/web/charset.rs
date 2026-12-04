@@ -1,5 +1,6 @@
-//! Page text decoding. The charset comes from the first of: a UTF-8 byte order mark, the
-//! `charset=` of the Content-Type header, a `<meta>` tag in the first bytes of the body, and UTF-8.
+//! Text decoding. The charset comes from the first of: a UTF-8 byte order mark, the `charset=` of
+//! the Content-Type header, a `<meta>` tag in the first bytes of the body, and UTF-8. Plain text
+//! (robots.txt) uses the same rules without the `<meta>` step.
 use encoding_rs::{Encoding, UTF_8};
 
 /// How far into the body a `<meta>` charset is looked for.
@@ -8,19 +9,35 @@ const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
 
 /// Decode a page body to text. Invalid bytes become U+FFFD; an unknown label reads as UTF-8.
 pub(super) fn decode_text(bytes: &[u8], content_type: Option<&str>) -> String {
-    if let Some(rest) = bytes.strip_prefix(UTF8_BOM) {
-        return UTF_8.decode_without_bom_handling(rest).0.into_owned();
-    }
     let prefix = &bytes[..bytes.len().min(META_SNIFF_BYTES)];
-    let encoding = declared_encoding(content_type, prefix);
-    encoding.decode_without_bom_handling(bytes).0.into_owned()
+    decode_body(bytes, || declared_encoding(content_type, prefix))
+}
+
+/// Decode a plain-text body (such as robots.txt) with the page rules, minus the `<meta>` step.
+pub(super) fn decode_plain_text(bytes: &[u8], content_type: Option<&str>) -> String {
+    decode_body(bytes, || header_encoding(content_type).unwrap_or(UTF_8))
+}
+
+/// Strip a UTF-8 byte order mark, or decode with the encoding `fallback` gives when there is none.
+fn decode_body(bytes: &[u8], fallback: impl FnOnce() -> &'static Encoding) -> String {
+    match bytes.strip_prefix(UTF8_BOM) {
+        Some(rest) => UTF_8.decode_without_bom_handling(rest).0.into_owned(),
+        None => fallback().decode_without_bom_handling(bytes).0.into_owned(),
+    }
+}
+
+/// The encoding the Content-Type header names, when it has a `charset=`. An unknown label is UTF-8.
+fn header_encoding(content_type: Option<&str>) -> Option<&'static Encoding> {
+    content_type
+        .and_then(charset_label)
+        .map(|label| Encoding::for_label(label.as_bytes()).unwrap_or(UTF_8))
 }
 
 /// The encoding a page declares. The header is authoritative when it has a `charset=`. A `<meta>`
 /// that names an ASCII-incompatible encoding (UTF-16) is ignored, since its own bytes are ASCII.
 fn declared_encoding(content_type: Option<&str>, prefix: &[u8]) -> &'static Encoding {
-    if let Some(label) = content_type.and_then(charset_label) {
-        return Encoding::for_label(label.as_bytes()).unwrap_or(UTF_8);
+    if let Some(encoding) = header_encoding(content_type) {
+        return encoding;
     }
     meta_charset(&String::from_utf8_lossy(prefix))
         .and_then(|label| Encoding::for_label(label.as_bytes()))
@@ -59,7 +76,7 @@ fn charset_label(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::decode_text;
+    use super::{decode_plain_text, decode_text};
 
     /// `café` in windows-1252: the é is the single byte 0xE9.
     const CAFE_1252: &[u8] = b"caf\xE9";
@@ -128,6 +145,26 @@ mod tests {
     fn a_page_without_a_declared_charset_is_utf8() {
         let text = decode_text("café".as_bytes(), Some("text/html"));
         assert_eq!(text, "café");
+    }
+
+    #[test]
+    fn plain_text_uses_the_header_charset_and_ignores_a_meta_tag() {
+        let body = b"caf\xE9 <meta charset=\"utf-8\">";
+        assert_eq!(
+            decode_plain_text(body, Some("text/plain; charset=windows-1252")),
+            "café <meta charset=\"utf-8\">"
+        );
+        assert!(decode_plain_text(b"caf\xE9", None).contains('\u{FFFD}'));
+    }
+
+    #[test]
+    fn plain_text_drops_a_utf8_bom() {
+        let mut body = vec![0xEF, 0xBB, 0xBF];
+        body.extend_from_slice(b"User-agent: *");
+        assert_eq!(
+            decode_plain_text(&body, Some("text/plain")),
+            "User-agent: *"
+        );
     }
 
     #[test]
