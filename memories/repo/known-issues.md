@@ -260,7 +260,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 ## Native tools (2026-11-11 working tree, phases 1-3; code-read and unit tests written, not run with a model or a real site)
 - Nothing ran with a real tool-capable model or the real GenieX server. The request shape, the streamed call and the tool-reply pairing come from the GenieX source and LocalGenie's tests (`geniex-server-behaviour.md`, "Tool calls").
 - Live sites: the user fetched a Wikipedia page as Markdown and ran a DuckDuckGo search in the app (2026-11-18). The other `web_search` sources and the rest of `web_fetch` are unrun against live sites; the adapters are tested on saved responses.
-- The UI was not rendered by the sync agent. The user tested the approval dialog and the Tools list (reported 2026-11-11) and the image preview on the tool line (reported 2026-11-12). The per-chat tools chip is not confirmed yet (popover, switch, "Tool settings", delete, the off message); the other items are unticked in `manual-checklist.md`.
+- The UI was not rendered by the sync agent. The user tested the approval dialog and the Tools list (reported 2026-11-11) and the image preview on the tool row (reported 2026-11-12). The per-chat tools chip is not confirmed yet (popover, switch, "Tool settings", delete, the off message); the other items are unticked in `manual-checklist.md`.
 - The per-chat tool switches (`chatDisabled`) are in memory only: a restart turns them back on.
 - The allowed folders come from the webview with each call. Rust canonicalises the paths it is given and does not check them against the saved list.
 - Approval is per tool, not per folder: "Allow for this chat" covers the tool for any folder.

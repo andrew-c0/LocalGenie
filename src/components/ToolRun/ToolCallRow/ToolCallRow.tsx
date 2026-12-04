@@ -6,21 +6,21 @@ import {
   WrenchRegular,
 } from "@fluentui/react-icons";
 import { useId, useState } from "react";
-import { useToolStore } from "../../stores/toolStore";
-import type { Message } from "../../types";
-import { toolRowImage } from "../../utils/toolImage";
+import { useToolStore } from "../../../stores/toolStore";
+import type { Message } from "../../../types";
+import { toolRowImage } from "../../../utils/toolImage";
 import {
   approvalText,
   prettyArguments,
   toolLineText,
   toolStatusText,
   toolTargetSummary,
-} from "../../utils/toolLines";
-import { Meta } from "../ui/Typography/Typography";
-import { ToolImagePreview } from "./ToolImagePreview/ToolImagePreview";
-import "./ToolCallLine.css";
+} from "../../../utils/toolLines";
+import { Meta } from "../../ui/Typography/Typography";
+import { ToolImagePreview } from "../ToolImagePreview/ToolImagePreview";
+import "./ToolCallRow.css";
 
-interface ToolCallLineProps {
+interface ToolCallRowProps {
   /** A `tool` row: the result of one tool call, with its record. */
   message: Message;
   /** The row is in a Dispatch conversation, so an approval for the rest of it names the conversation. */
@@ -30,20 +30,20 @@ interface ToolCallLineProps {
 /** Label of a row whose record is missing or damaged. Its result still shows in the details. */
 const UNKNOWN_TOOL = "Tool result";
 
-/** The icon of a tool's line, for the tools that have their own. Every other tool shows the wrench. */
+/** The icon of a call, for the tools that have their own. Every other tool shows the wrench. */
 const TOOL_ICONS = new Map<string, FluentIcon>([["system_info", ClockRegular]]);
 
-/** The icon of a tool's line: its own icon, else the wrench. */
+/** The icon of a call: its own icon, else the wrench. */
 function toolIconOf(name: string): FluentIcon {
   return TOOL_ICONS.get(name) ?? WrenchRegular;
 }
 
 /**
- * A muted line for one tool call, between the messages. It shows the tool, what it worked on and the
- * outcome. Collapsed by default; opening it shows the exact arguments, how the call was approved and the
- * result. A tool line has no actions: it cannot be copied, retried or deleted on its own.
+ * One call inside a tool run block: the tool, what it worked on and the outcome. Collapsed by default;
+ * opening it shows the exact arguments, how the call was approved, the result and any image it looked at.
+ * A row has no actions: it cannot be copied, retried or deleted on its own.
  */
-export default function ToolCallLine({ message, inDispatch = false }: ToolCallLineProps) {
+export default function ToolCallRow({ message, inDispatch = false }: ToolCallRowProps) {
   const [expanded, setExpanded] = useState(false);
   const detailId = useId();
   const record = message.toolRecord;
@@ -59,21 +59,23 @@ export default function ToolCallLine({ message, inDispatch = false }: ToolCallLi
   const ToolIcon = toolIconOf(record?.name ?? "");
 
   return (
-    <div className="tool-call">
+    <div className="tool-call-row">
       <button
         type="button"
-        className="tool-call__toggle"
+        className="tool-call-row__toggle"
         aria-expanded={expanded}
         aria-controls={detailId}
         onClick={() => setExpanded((open) => !open)}
       >
-        <ToolIcon className="tool-call__icon" aria-hidden />
-        <Meta>{label}</Meta>
-        {target && <Meta className="tool-call__target">{target}</Meta>}
+        <ToolIcon className="tool-call-row__icon" aria-hidden />
+        <Meta className="tool-call-row__label">{label}</Meta>
+        {target && <Meta className="tool-call-row__target">{target}</Meta>}
         {status && (
           <Meta
             className={
-              status.warning ? "tool-call__status tool-call__status--warning" : "tool-call__status"
+              status.warning
+                ? "tool-call-row__status tool-call-row__status--warning"
+                : "tool-call-row__status"
             }
           >
             {status.text}
@@ -83,17 +85,17 @@ export default function ToolCallLine({ message, inDispatch = false }: ToolCallLi
       </button>
 
       {expanded && (
-        <div id={detailId} className="tool-call__details">
+        <div id={detailId} className="tool-call-row__details">
           {image && <ToolImagePreview image={image} />}
           {record && (
             <>
               <Meta>Arguments</Meta>
-              <pre className="tool-call__code">{prettyArguments(record.arguments)}</pre>
+              <pre className="tool-call-row__code">{prettyArguments(record.arguments)}</pre>
               <Meta>Approval: {approvalText(record.approval, inDispatch)}</Meta>
             </>
           )}
           <Meta>Result</Meta>
-          <pre className="tool-call__code tool-call__result">{message.content}</pre>
+          <pre className="tool-call-row__code tool-call-row__result">{message.content}</pre>
           {record?.truncated && <Meta>The result was cut short to fit the size limit.</Meta>}
         </div>
       )}

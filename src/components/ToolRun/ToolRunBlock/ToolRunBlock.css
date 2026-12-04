@@ -1,0 +1,75 @@
+/*
+ * The card sits in the thread on the left, in the same column as the text of an AI bubble: the bubble's
+ * avatar is 32px wide with a gap of spacingHorizontalS, so the card starts after that. No avatar of its own.
+ */
+.tool-run {
+  display: flex;
+  flex-direction: column;
+  max-width: 80%;
+  min-width: 0;
+  margin-left: calc(32px + var(--spacingHorizontalS));
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground1);
+}
+
+/* Closed, the card is only as wide as its header; open, it takes the full width for the calls. */
+.tool-run--collapsed {
+  align-self: flex-start;
+  width: fit-content;
+}
+
+.tool-run__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalM);
+  border: none;
+  border-radius: var(--borderRadiusMedium);
+  background: none;
+  color: var(--colorNeutralForeground2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tool-run__toggle:hover {
+  background-color: var(--colorNeutralBackground1Hover);
+}
+
+.tool-run__toggle:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.tool-run__icon {
+  flex: 0 0 auto;
+  color: var(--colorNeutralForeground3);
+}
+
+.tool-run__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* The status sits at the far end of the header; it is in the warning colour when a call did not complete. */
+.tool-run__status {
+  margin-left: auto;
+}
+
+.tool-run__status--warning {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}
+
+/* The calls open under the header, divided from it by a rule. Each row keeps its own padding. */
+.tool-run__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXXS);
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalXS) var(--spacingVerticalS);
+  border-top: 1px solid var(--colorNeutralStroke2);
+}

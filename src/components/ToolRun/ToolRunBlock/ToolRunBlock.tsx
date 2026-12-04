@@ -1,0 +1,99 @@
+import { Spinner } from "@fluentui/react-components";
+import { ChevronDownRegular, ChevronUpRegular, WrenchRegular } from "@fluentui/react-icons";
+import { Fragment, useId, useState } from "react";
+import type { Message } from "../../../types";
+import { formatDuration } from "../../../utils/format";
+import { parseThinking } from "../../../utils/thinking";
+import {
+  type ToolRound,
+  type ToolRun,
+  toolRunCallCount,
+  toolRunDurationMs,
+  toolRunHeaderText,
+  toolRunProblem,
+} from "../../../utils/toolRuns";
+import { ThinkingBlock } from "../../chat/ThinkingBlock/ThinkingBlock";
+import { Meta, Secondary } from "../../ui/Typography/Typography";
+import ToolCallRow from "../ToolCallRow/ToolCallRow";
+import "./ToolRunBlock.css";
+
+interface ToolRunBlockProps {
+  run: ToolRun;
+  /** The run is in a Dispatch conversation, so an approval for the rest of it names the conversation. */
+  inDispatch?: boolean;
+  /** The conversation is streaming the next step of this run. Shows a spinner in the header. */
+  live?: boolean;
+}
+
+/**
+ * The tool calls of a run of turns, drawn as one compact card under the conversation. The header says how
+ * many tools were used, their total time and any call that did not complete. Collapsed by default; opening
+ * it shows each round's reasoning and one row per call.
+ */
+export default function ToolRunBlock({ run, inDispatch = false, live = false }: ToolRunBlockProps) {
+  const [expanded, setExpanded] = useState(false);
+  const bodyId = useId();
+
+  const callCount = toolRunCallCount(run);
+  const durationMs = toolRunDurationMs(run);
+  const problem = toolRunProblem(run);
+
+  return (
+    <div className={expanded ? "tool-run" : "tool-run tool-run--collapsed"}>
+      <button
+        type="button"
+        className="tool-run__toggle"
+        aria-expanded={expanded}
+        aria-controls={bodyId}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        <WrenchRegular className="tool-run__icon" aria-hidden />
+        <Secondary className="tool-run__title">{toolRunHeaderText(callCount)}</Secondary>
+        {durationMs !== undefined && <Meta>{formatDuration(durationMs)}</Meta>}
+        {problem && (
+          <Meta className="tool-run__status tool-run__status--warning">{problem.text}</Meta>
+        )}
+        {live && <Spinner size="tiny" />}
+        {expanded ? <ChevronUpRegular aria-hidden /> : <ChevronDownRegular aria-hidden />}
+      </button>
+
+      {expanded && (
+        <div id={bodyId} className="tool-run__body">
+          {run.rounds.map((round) => (
+            <RoundContent
+              key={round.calling?.id ?? round.rows[0]?.id}
+              round={round}
+              inDispatch={inDispatch}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface RoundContentProps {
+  round: ToolRound;
+  inDispatch: boolean;
+}
+
+/**
+ * One round of the run: the reasoning of its turn, then one row per call that has a result.
+ */
+function RoundContent({ round, inDispatch }: RoundContentProps) {
+  return (
+    <Fragment>
+      {round.calling && <RoundThinking calling={round.calling} />}
+      {round.rows.map((row) => (
+        <ToolCallRow key={row.id} message={row} inDispatch={inDispatch} />
+      ))}
+    </Fragment>
+  );
+}
+
+/** The reasoning of a calling turn. Empty when the turn has none. */
+function RoundThinking({ calling }: { calling: Message }) {
+  const reply = parseThinking(calling.content);
+  if (!reply.thinking && !reply.thinkingOpen) return null;
+  return <ThinkingBlock text={reply.thinking} live={reply.thinkingOpen} />;
+}

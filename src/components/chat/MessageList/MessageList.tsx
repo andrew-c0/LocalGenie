@@ -1,13 +1,14 @@
 import { Caption1, Spinner } from "@fluentui/react-components";
+import type { ReactNode } from "react";
 import { useFollowBottom } from "../../../hooks/useFollowBottom";
 import type { Message } from "../../../types";
 import { coveredMessageIds } from "../../../utils/compaction";
 import { streamingStatusLabel } from "../../../utils/streamingStatus";
 import { isSystemEvent } from "../../../utils/systemEvents";
-import { isToolMessage } from "../../../utils/toolRecords";
+import { groupToolRuns } from "../../../utils/toolRuns";
 import MessageBubble from "../../MessageBubble/MessageBubble";
 import SystemEventLine from "../../SystemEventLine/SystemEventLine";
-import ToolCallLine from "../../ToolCallLine/ToolCallLine";
+import ToolRunBlock from "../../ToolRun/ToolRunBlock/ToolRunBlock";
 import "./MessageList.css";
 
 export interface MessageListProps {
@@ -66,22 +67,35 @@ export default function MessageList({
   const lastUserMsgId = findLast(messages, (message) => message.role === "user")?.id;
   const lastMsgId = last?.id;
 
+  const renderMessage = (msg: Message): ReactNode => {
+    if (isSystemEvent(msg)) return <SystemEventLine key={msg.id} message={msg} />;
+    return (
+      <MessageBubble
+        key={msg.id}
+        message={msg}
+        isLastUserMessage={msg.role === "user" && msg.id === lastUserMsgId}
+        isStreaming={isStreaming}
+        isLive={isStreaming && msg.id === lastMsgId}
+        isCovered={coveredIds.has(msg.id)}
+        readOnly={readOnly}
+      />
+    );
+  };
+
+  const items = groupToolRuns(messages);
+  const lastItemIndex = items.length - 1;
+
   return (
     <div className={className} onScroll={onScroll}>
       <div className="message-list__items">
-        {messages.map((msg) => {
-          if (isSystemEvent(msg)) return <SystemEventLine key={msg.id} message={msg} />;
-          if (isToolMessage(msg))
-            return <ToolCallLine key={msg.id} message={msg} inDispatch={inDispatch} />;
+        {items.map((item, index) => {
+          if (item.kind === "message") return renderMessage(item.message);
           return (
-            <MessageBubble
-              key={msg.id}
-              message={msg}
-              isLastUserMessage={msg.role === "user" && msg.id === lastUserMsgId}
-              isStreaming={isStreaming}
-              isLive={isStreaming && msg.id === lastMsgId}
-              isCovered={coveredIds.has(msg.id)}
-              readOnly={readOnly}
+            <ToolRunBlock
+              key={item.key}
+              run={item}
+              inDispatch={inDispatch}
+              live={isStreaming && replyOwned && index === lastItemIndex}
             />
           );
         })}

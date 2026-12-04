@@ -1,0 +1,91 @@
+/* One call inside the tool run block: a full-width row, muted, that opens its details under it. */
+.tool-call-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tool-call-row__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalS);
+  border: none;
+  border-radius: var(--borderRadiusSmall);
+  background: none;
+  color: var(--colorNeutralForeground2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tool-call-row__toggle:hover {
+  background-color: var(--colorNeutralBackground1Hover);
+}
+
+.tool-call-row__toggle:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.tool-call-row__icon {
+  flex: 0 0 auto;
+}
+
+.tool-call-row__label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The argument summary is the one part that can be long, so it takes the room left and shortens first. */
+.tool-call-row__target {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyMonospace);
+}
+
+.tool-call-row__status {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--colorNeutralForeground3);
+}
+
+/* A call that did not complete: the same muted row, in the warning colour. */
+.tool-call-row__status--warning {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}
+
+/* The details open under the row. They scroll when long, so a big result cannot push the thread. */
+.tool-call-row__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+  margin: 0 var(--spacingHorizontalS) var(--spacingVerticalS);
+  padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground3);
+}
+
+.tool-call-row__code {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalS);
+  border-radius: var(--borderRadiusSmall);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font-family: var(--fontFamilyMonospace);
+  font-size: var(--fontSizeBase200);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
