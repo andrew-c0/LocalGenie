@@ -1,4 +1,5 @@
 import type { Message, ToolRecord } from "../types";
+import { type AskCall, isAskTool, parseAskCall } from "./askUser";
 import { parseThinking } from "./thinking";
 import { type ToolStatusText, toolStatusText } from "./toolLines";
 import { isReplyMessage, isToolMessage } from "./toolRecords";
@@ -26,7 +27,16 @@ export interface PlainMessageItem {
   message: Message;
 }
 
-export type MessageItem = PlainMessageItem | ToolRun;
+/** A question the model asked the user (an `ask_user` row). It is drawn as its own item, with its answers. */
+export interface QuestionItem {
+  kind: "question";
+  /** The id of the row. Stable as the list grows. */
+  key: string;
+  message: Message;
+  ask: AskCall;
+}
+
+export type MessageItem = PlainMessageItem | ToolRun | QuestionItem;
 
 /** True for an assistant turn that made tool calls. Errors and system lines never count. */
 export function isCallingTurn(message: Pick<Message, "role" | "kind" | "isError" | "toolCalls">) {
@@ -39,11 +49,12 @@ export function hasAnswerText(message: Pick<Message, "content">): boolean {
 }
 
 /**
- * Groups the messages into plain items and tool runs, keeping their order. A run starts at a calling
+ * Groups the messages into plain items, tool runs and questions, keeping their order. A run starts at a calling
  * turn without answer text or a tool row, and continues over every following such turn and tool row.
  * A calling turn with answer text is a plain message: it ends the run, is drawn as its bubble in place,
- * and its tool rows start a new run. Any other message (a user message, a final answer, a system line
- * or a summary) also ends the run.
+ * and its tool rows start a new run. An answered `ask_user` row is a question: it ends the run and is its own
+ * item. A run left with no tool row when a question ends it is dropped. Any other message (a user message,
+ * a final answer, a system line or a summary) also ends the run.
  */
 export function groupToolRuns(messages: Message[]): MessageItem[] {
   const items: MessageItem[] = [];
@@ -53,15 +64,42 @@ export function groupToolRuns(messages: Message[]): MessageItem[] {
     if (isCallingTurn(message) && !hasAnswerText(message)) {
       run = openRun(items, run, message);
       run.rounds.push({ calling: message, rows: [] });
-    } else if (isToolMessage(message)) {
-      run = openRun(items, run, message);
-      appendRow(run, message);
-    } else {
-      run = null;
-      items.push({ kind: "message", message });
+      continue;
     }
+    if (isToolMessage(message)) {
+      const ask = askCallOf(message);
+      if (ask) {
+        dropEmptyRun(items, run);
+        run = null;
+        items.push({ kind: "question", key: message.id, message, ask });
+      } else {
+        run = openRun(items, run, message);
+        appendRow(run, message);
+      }
+      continue;
+    }
+    run = null;
+    items.push({ kind: "message", message });
   }
   return items;
+}
+
+/**
+ * The question of an answered `ask_user` row, or null. A row is a question only when its record names the tool, ran
+ * (status ok) and its arguments parse. Any other row, a damaged one included, is a normal tool row.
+ */
+function askCallOf(message: Message): AskCall | null {
+  const record = message.toolRecord;
+  if (record?.status !== "ok" || !isAskTool(record.name)) return null;
+  const parsed = parseAskCall({ arguments: record.arguments });
+  return parsed.ok ? parsed.ask : null;
+}
+
+/** Removes the run from `items` when it holds no tool row: a question that follows it leaves nothing to fold. */
+function dropEmptyRun(items: MessageItem[], run: ToolRun | null): void {
+  if (!run || toolRunCallCount(run) > 0) return;
+  const at = items.indexOf(run);
+  if (at >= 0) items.splice(at, 1);
 }
 
 /** The open run, or a new one added to `items` when there is none. */

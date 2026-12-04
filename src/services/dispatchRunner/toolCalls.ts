@@ -1,6 +1,7 @@
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useToolStore } from "../../stores/toolStore";
 import type { ChatToolCall, ToolDefinition } from "../../types";
+import { ASK_NOT_RUN_TEXT } from "../../utils/askUser";
 import { judgeCall, judgeResult, NOT_RUN_TEXT } from "../../utils/dispatchGuards";
 import type { TurnEnd } from "../../utils/dispatchTask";
 import {
@@ -19,12 +20,15 @@ import {
   cancelledOutcome,
   failedOutcome,
   NO_CALL_LIMIT,
+  notRunOutcome,
   offeredTools,
   splitCalls,
   type ToolOutcome,
 } from "../../utils/toolLoop";
 import {
   answerPendingCalls,
+  askHaltOf,
+  type BatchHalt,
   type CallStep,
   outcomeForCall,
   runCallsInOrder,
@@ -59,7 +63,8 @@ export function conversationTools(sessionId: string): ToolDefinition[] {
  * call the stall guard judges it: a call the model keeps repeating is not run, and its row carries the nudge. After
  * each call that ran, the guard counts a streak of errors. A user stop ends the calls with a cancelled result, so
  * each call still has a row. A guard stop ends the calls with a not-run result and the turn with the guard's reason.
- * `resultMaxChars` caps each registry tool result. Resolves with the turn's end when the guard stops it, else null.
+ * An `ask_user` call that runs ends the turn as done with its question, and the calls after it get a not-run result.
+ * `resultMaxChars` caps each registry tool result. Resolves with the turn's end when a halt ends it, else null.
  */
 export async function runCalls(
   turn: Turn,
@@ -73,7 +78,7 @@ export async function runCalls(
     () => turn.stopRequested,
     (call) => guardedStep(turn, call, resultMaxChars),
   );
-  if (end.kind === "halted") return stoppedByGuard(turn, end.reason);
+  if (end.kind === "halted") return endByHalt(turn, end.halt);
   if (end.kind === "stopped") answerPendingCalls(turn.sessionId, cancelledOutcome());
   return null;
 }
@@ -90,23 +95,31 @@ async function guardedStep(
   const judgement = judgeCall(turn.guard, call);
   turn.guard = judgement.state;
   if (judgement.kind === "repeat") {
-    return { outcome: notRunOutcome(judgement.nudge), halt: judgement.stop };
+    return { outcome: notRunOutcome(judgement.nudge), halt: guardHalt(judgement.stop) };
   }
   const outcome = await resultOf(turn, call, resultMaxChars);
   const judged = judgeResult(turn.guard, outcome.status, outcome.content);
   turn.guard = judged.state;
-  return { outcome, halt: judged.stop };
+  return { outcome, halt: askHaltOf(call, outcome) ?? guardHalt(judged.stop) };
 }
 
-/** The end of a turn the guard stopped: the calls still without a result get a not-run result, then the failure. */
-function stoppedByGuard(turn: Turn, reason: string): TurnEnd {
+/** The halt of a guard stop message, or null when the guard does not stop the turn. */
+function guardHalt(stop: string | null): BatchHalt | null {
+  return stop === null ? null : { kind: "failed", reason: stop };
+}
+
+/**
+ * The end of a turn a batch halted. The calls still without a result get a not-run result. A guard stop ends the
+ * turn as failed with its reason; a question ends it as done, its answer being the question, so the notice and the
+ * status show what the model asked.
+ */
+function endByHalt(turn: Turn, halt: BatchHalt): TurnEnd {
+  if (halt.kind === "asked") {
+    answerPendingCalls(turn.sessionId, notRunOutcome(ASK_NOT_RUN_TEXT));
+    return { status: "done", answer: halt.question };
+  }
   answerPendingCalls(turn.sessionId, notRunOutcome(NOT_RUN_TEXT));
-  return { status: "failed", error: reason };
-}
-
-/** A call the guard did not run. It counts as denied, with the text the model reads. No approval step applies. */
-function notRunOutcome(content: string): ToolOutcome {
-  return { status: "denied", content, approval: "auto" };
+  return { status: "failed", error: halt.reason };
 }
 
 function resultOf(

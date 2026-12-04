@@ -1,3 +1,4 @@
+import { useChatAnswers } from "../../hooks/useChatAnswers";
 import { useChatStore } from "../../stores/chatStore";
 import { streamBelongsTo, summaryBelongsTo } from "../../utils/streamOwner";
 import MessageList from "../chat/MessageList/MessageList";
@@ -10,6 +11,7 @@ export default function ChatArea() {
   const compacting = useChatStore((s) => s.compacting);
   const activeStream = useChatStore((s) => s.activeStream);
   const compactingSessionId = useChatStore((s) => s.compactingSessionId);
+  const answers = useChatAnswers();
 
   const session = sessions.find((s) => s.id === activeSessionId);
   if (!session) return null;
@@ -22,6 +24,7 @@ export default function ChatArea() {
       compacting={compacting}
       replyOwned={streamBelongsTo(activeStream, session.id)}
       summaryOwned={summaryBelongsTo(compactingSessionId, session.id)}
+      quickReplies={answers}
       className="conversation-canvas__transcript"
     />
   );

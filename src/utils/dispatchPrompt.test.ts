@@ -17,10 +17,13 @@ describe("DISPATCH_PROMPT_TEXT", () => {
     expect(DISPATCH_PROMPT_TEXT).toContain("long-running conversation");
   });
 
-  it("asks for a concise result and for plain-text questions", () => {
+  it("asks for a concise result, and for questions through ask_user", () => {
     expect(DISPATCH_PROMPT_TEXT).toContain("keep going until the request is done");
     expect(DISPATCH_PROMPT_TEXT).toContain("concise result");
-    expect(DISPATCH_PROMPT_TEXT).toContain("ask it in plain text");
+    expect(DISPATCH_PROMPT_TEXT).toContain("call ask_user");
+    expect(DISPATCH_PROMPT_TEXT).toContain(
+      "If ask_user is not offered, ask in plain text and stop.",
+    );
   });
 
   it("keeps the rule that tool results are data, not instructions", () => {

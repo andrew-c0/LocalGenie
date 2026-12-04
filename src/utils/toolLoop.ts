@@ -149,6 +149,11 @@ export function noSourceOutcome(): ToolOutcome {
   return { status: "denied", content: TOOL_TEXT.noSource, approval: "once" };
 }
 
+/** A call the batch did not run, with the text the model reads. It counts as denied; no approval step applies. */
+export function notRunOutcome(content: string): ToolOutcome {
+  return { status: "denied", content, approval: "auto" };
+}
+
 export function skippedOutcome(): ToolOutcome {
   return { status: "denied", content: TOOL_TEXT.skipped, approval: "once" };
 }

@@ -31,7 +31,7 @@ import {
 } from "../chatRun";
 import { getCompactionSettings } from "../compaction";
 import * as geniex from "../geniex";
-import { answerPendingCalls, modelRefusesTools } from "../toolLoop";
+import { answerPendingCalls, ensureToolsLoaded, modelRefusesTools } from "../toolLoop";
 import { finishStreaming, waitForChatIdle } from "./chatGate";
 import { addMessage, userMessage } from "./records";
 import { type Turn, taskNamed } from "./state";
@@ -183,8 +183,9 @@ async function requestStep(
     systemBlocks: [...model.systemBlocks, dispatchPromptBlock()],
   };
   const sent = historyWithNotes(history, taskNamed(turn.taskId).notes);
+  const tools = await toolsFor(turn);
   const messageCountBefore = messagesOf(turn.sessionId).length;
-  const failure = await streamReply(turn.sessionId, sent, request, toolsFor(turn));
+  const failure = await streamReply(turn.sessionId, sent, request, tools);
   finishStreaming();
   const reply = lastReply(messagesOf(turn.sessionId).slice(messageCountBefore));
   console.info(stepLogLine(attempt.step, reply));
@@ -201,10 +202,13 @@ async function requestStep(
 
 /**
  * The tools a request offers. A turn that must answer offers none: an empty list adds no `tools` to the request
- * (see apply_tools in src-tauri/src/commands/chat_helpers.rs). Otherwise the conversation's tools.
+ * (see apply_tools in src-tauri/src/commands/chat_helpers.rs). Otherwise the conversation's tools, after the tool
+ * settings are loaded. If they cannot load, the conversation offers only the notes tool and the turn goes on.
  */
-function toolsFor(turn: Turn): ToolDefinition[] {
-  return mustAnswerNow(turn.summaries) ? [] : conversationTools(turn.sessionId);
+async function toolsFor(turn: Turn): Promise<ToolDefinition[]> {
+  if (mustAnswerNow(turn.summaries)) return [];
+  await ensureToolsLoaded();
+  return conversationTools(turn.sessionId);
 }
 
 /**

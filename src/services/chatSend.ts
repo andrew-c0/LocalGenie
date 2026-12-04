@@ -2,7 +2,7 @@ import { messagesOf, overridesOf, useChatStore } from "../stores/chatStore";
 import { useModelStore } from "../stores/modelStore";
 import type { AttachmentKind, Message } from "../types";
 import type { PendingAttachment } from "../utils/attachments";
-import { attachmentKindLabel, blockedKinds } from "../utils/attachments";
+import { attachmentKindLabel, attachmentRef, blockedKinds } from "../utils/attachments";
 import { isContextOverflow } from "../utils/chatError";
 import { canRemoveFrom } from "../utils/compaction";
 import { effectiveCompaction } from "../utils/compactionSettings";
@@ -61,6 +61,36 @@ export async function historyForNewPrompt(
     toast.error("Message not sent", String(err));
     return null;
   }
+}
+
+/** The user's message as the composer sends it: its text, and the files it carries (none, for a quick reply). */
+export function userPrompt(content: string, files: PendingAttachment[]): Message {
+  return {
+    id: crypto.randomUUID(),
+    role: "user",
+    content,
+    timestamp: Date.now(),
+    attachments: files.length > 0 ? files.map(attachmentRef) : undefined,
+  };
+}
+
+/**
+ * Sends a new message to a chat: the history is built first, so a file that cannot be sent keeps the message out.
+ * `onAccepted` runs once the history is ready, before the message is recorded (the composer clears its draft there).
+ * Resolves to false when the message was not sent; the reason is shown.
+ */
+export async function submitPrompt(
+  sessionId: string,
+  prompt: Message,
+  files: PendingAttachment[],
+  onAccepted?: () => void,
+): Promise<boolean> {
+  const history = await historyForNewPrompt(sessionId, prompt, files);
+  if (!history) return false;
+  onAccepted?.();
+  await recordPrompt(sessionId, prompt);
+  await sendPrompt(sessionId, prompt, history, files);
+  return true;
 }
 
 /**

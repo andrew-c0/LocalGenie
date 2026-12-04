@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { pickAttachment, readAttachment } from "../services/attachments";
 import { stopSummary } from "../services/chatCompaction";
-import { historyForNewPrompt, recordPrompt, retryPrompt, sendPrompt } from "../services/chatSend";
+import { retryPrompt, submitPrompt, userPrompt } from "../services/chatSend";
 import * as geniex from "../services/geniex";
 import { abortToolLoop } from "../services/toolLoop";
 import { useChatStore } from "../stores/chatStore";
 import { useDispatchStore } from "../stores/dispatchStore";
 import { useModelStore } from "../stores/modelStore";
-import type { AttachmentKind, CapabilityEntry, Message } from "../types";
-import {
-  attachmentRef,
-  MAX_ATTACHMENTS_PER_MESSAGE,
-  type PendingAttachment,
-} from "../utils/attachments";
+import type { AttachmentKind, CapabilityEntry } from "../types";
+import { MAX_ATTACHMENTS_PER_MESSAGE, type PendingAttachment } from "../utils/attachments";
+import { canSubmitChat } from "../utils/chatSubmit";
 import { replyBelongsTo, summaryBelongsTo } from "../utils/streamOwner";
 import { toast } from "../utils/toast";
 import { useActiveModelEntries } from "./useActiveModelEntries";
@@ -77,16 +74,18 @@ export function useChatSend(): ChatSend {
   /** A Dispatch turn uses the model. The input stays off until that turn ends. */
   const dispatchRunning = useDispatchStore((s) => s.runningTaskId !== null);
   const locked = busy || dispatchRunning;
+  const submitReady = canSubmitChat({
+    busy,
+    dispatchRunning,
+    cliLock,
+    serverRunning: serverStatus.running,
+  });
   /** Stop is offered only for work this chat owns: its reply (or its tool run) or its summary. */
   const ownsReply = replyBelongsTo(activeStream, toolRunSessionId, activeSessionId);
   const ownsSummary =
     activeSessionId !== null && summaryBelongsTo(compactingSessionId, activeSessionId);
   const showStop = ownsReply || ownsSummary;
-  const canSend =
-    (text.trim() !== "" || pending.length > 0) &&
-    !locked &&
-    cliLock === null &&
-    serverStatus.running;
+  const canSend = (text.trim() !== "" || pending.length > 0) && submitReady;
 
   const attach = useCallback(
     async (kind: AttachmentKind) => {
@@ -115,25 +114,12 @@ export function useChatSend(): ChatSend {
 
   const send = useCallback(async () => {
     const content = text.trim();
-    if ((!content && pending.length === 0) || !activeSessionId || locked || cliLock) return;
-    if (!serverStatus.running) return;
-
-    const files = pending;
-    const prompt: Message = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content,
-      timestamp: Date.now(),
-      attachments: files.length > 0 ? files.map(attachmentRef) : undefined,
-    };
-    const history = await historyForNewPrompt(activeSessionId, prompt, files);
-    if (!history) return;
-
-    setText("");
-    setPending([]);
-    await recordPrompt(activeSessionId, prompt);
-    await sendPrompt(activeSessionId, prompt, history, files);
-  }, [text, pending, activeSessionId, locked, cliLock, serverStatus.running]);
+    if ((!content && pending.length === 0) || !activeSessionId || !submitReady) return;
+    await submitPrompt(activeSessionId, userPrompt(content, pending), pending, () => {
+      setText("");
+      setPending([]);
+    });
+  }, [text, pending, activeSessionId, submitReady]);
 
   /**
    * The ownership is read from the store now, so a stream of another conversation (a Dispatch turn, or another

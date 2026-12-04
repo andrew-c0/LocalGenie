@@ -12,6 +12,7 @@ const TOOL_LABELS = new Map<string, string>([
   ["web_search", "Searched the web"],
   ["web_fetch", "Fetched page"],
   ["dispatch_notes", "Updated notes"],
+  ["ask_user", "Ask the user"],
   ["system_info", "System info"],
 ]);
 

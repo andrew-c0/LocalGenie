@@ -14,6 +14,8 @@ import type {
   ToolDefinition,
   ToolSpec,
 } from "../../types";
+import { ASK_USER_SPEC } from "../../utils/appTools";
+import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT } from "../../utils/askUser";
 import { CYCLE_NUDGE_TEXT, REPEAT_NUDGE_TEXT } from "../../utils/dispatchGuards";
 import { CONTINUATION_LEAD, DISPATCH_BLOCK_ID, NOTES_HEADING } from "../../utils/dispatchPrompt";
 import type { TurnEnd } from "../../utils/dispatchTask";
@@ -93,8 +95,24 @@ vi.mock("../geniex", () => ({
 
 // The tool itself: the real tool loop runs each call through this executor.
 const executeTool = vi.fn();
+const listTools = vi.fn();
+const listSearchSources = vi.fn();
 vi.mock("../tools", () => ({
   executeTool: (...args: unknown[]) => executeTool(...args),
+  listTools: () => listTools(),
+  listSearchSources: () => listSearchSources(),
+}));
+
+// The tool settings, read when the store is not loaded (see the "registry tools" tests).
+vi.mock("../toolSettings", () => ({
+  loadAllowedFolders: () => Promise.resolve([]),
+  loadSearchSourceIds: () => Promise.resolve([]),
+  loadToolStates: () => Promise.resolve({}),
+  loadDispatchToolStates: () => Promise.resolve({}),
+  saveAllowedFolders: () => Promise.resolve(),
+  saveSearchSourceIds: () => Promise.resolve(),
+  saveToolState: () => Promise.resolve(),
+  saveDispatchToolState: () => Promise.resolve(),
 }));
 
 vi.mock("../models", () => ({
@@ -316,6 +334,7 @@ beforeEach(() => {
     enabledSearchSources: [],
     searchSources: [],
     allowedFolders: [],
+    loaded: true,
   });
   for (const item of useToolApprovalStore.getState().pending) {
     useToolApprovalStore.getState().resolveApproval(item.request.id, "cancel");
@@ -509,6 +528,35 @@ describe("sendMessage", () => {
   });
 });
 
+describe("registry tools when the store started empty", () => {
+  it("offers the registry tools after the settings load, when the store started empty", async () => {
+    setUp();
+    useToolStore.setState({ tools: [], states: {}, loaded: false, loadError: null });
+    listTools.mockResolvedValue([READ_SPEC]);
+    listSearchSources.mockResolvedValue([]);
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+    const names = (offered[0] ?? []).map((tool) => tool.function.name);
+    expect(names).toContain("read_text_file");
+    expect(names).toContain("dispatch_notes");
+    expect(useToolStore.getState().loaded).toBe(true);
+  });
+
+  it("still runs the turn, with the notes tool only, when the settings fail to load", async () => {
+    setUp();
+    useToolStore.setState({ tools: [], states: {}, loaded: false, loadError: null });
+    listTools.mockRejectedValue("tool registry unavailable");
+    listSearchSources.mockResolvedValue([]);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+    expect((offered[0] ?? []).map((tool) => tool.function.name)).toEqual(["dispatch_notes"]);
+    expect(savedTask().status).toBe("done");
+  });
+});
+
 describe("tool offering", () => {
   it("offers a tool that is On and switched on for the conversation, plus the notes tool", async () => {
     setUp();
@@ -588,7 +636,8 @@ describe("one turn at a time", () => {
     expect(savedTask("t2").status).toBe("queued");
     expect(savedTask("t3").status).toBe("queued");
     expect(useDispatchStore.getState().runningTaskId).toBe("t1");
-    expect(streamReply).toHaveBeenCalledTimes(1);
+    // The first request waits for the tool settings before it is sent, so wait for it to reach the model.
+    await vi.waitFor(() => expect(streamReply).toHaveBeenCalledTimes(1));
 
     first.release();
     await settle();
@@ -1842,5 +1891,118 @@ describe("the wrap-up rule", () => {
 
     expect(offered[1]?.length).toBeGreaterThan(0);
     expect(continuationsOf("s1")).toEqual([]);
+  });
+});
+
+describe("asking the user", () => {
+  beforeEach(() => {
+    useToolStore.setState({ tools: [READ_SPEC, ASK_USER_SPEC] });
+  });
+
+  const askCall = (args: unknown): ChatToolCall => ({
+    id: crypto.randomUUID(),
+    name: "ask_user",
+    arguments: JSON.stringify(args),
+  });
+  const question = { question: "Which file?", options: ["a.txt", "b.txt"] };
+
+  it("ends the turn as done with the question, and the calls after it are not run", async () => {
+    setUp();
+    const after = call("read_text_file", { path: "a.txt" });
+    script = [reply([askCall(question), after]), reply([], "never reached")];
+    await sendMessage("t1", "read one");
+    await settle();
+
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(script).toHaveLength(1);
+    const rows = toolRowsOf("s1");
+    expect(rows.map((row) => row.toolRecord?.name)).toEqual(["ask_user", "read_text_file"]);
+    expect(rows[0]).toMatchObject({
+      content: ASK_SENT_TEXT,
+      toolRecord: { status: "ok", approval: "auto" },
+    });
+    expect(rows[1]).toMatchObject({
+      content: ASK_NOT_RUN_TEXT,
+      toolRecord: { status: "denied" },
+    });
+    expect(savedTask()).toMatchObject({ status: "done", report: "Which file?", error: null });
+  });
+
+  it("is not a failure: the turn ends done, and no error is shown", async () => {
+    setUp();
+    script = [reply([askCall(question)])];
+    await sendMessage("t1", "pick one");
+    await settle();
+
+    expect(savedTask()).toMatchObject({ status: "done" });
+    expect(showChatError).not.toHaveBeenCalled();
+  });
+
+  it("with bad arguments, the call fails and the model is asked again", async () => {
+    setUp();
+    script = [reply([askCall({ question: "Only one?", options: ["yes"] })]), reply([], "done")];
+    await sendMessage("t1", "ask me");
+    await settle();
+
+    expect(streamReply).toHaveBeenCalledTimes(2);
+    expect(lastToolRow("s1")).toMatchObject({
+      toolRecord: { status: "error", name: "ask_user" },
+    });
+    expect(savedTask()).toMatchObject({ status: "done", report: "done" });
+  });
+});
+
+describe("the Dispatch offered list with ask_user", () => {
+  beforeEach(() => {
+    useToolStore.setState({ tools: [READ_SPEC, ASK_USER_SPEC] });
+  });
+
+  it("offers ask_user in a conversation by default, through the registry, after the registry tools", async () => {
+    setUp();
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+    expect((offered[0] ?? []).map((tool) => tool.function.name)).toEqual([
+      "read_text_file",
+      "ask_user",
+      "dispatch_notes",
+    ]);
+  });
+
+  it("leaves ask_user out when the conversation has it switched off", async () => {
+    setUp();
+    useToolStore.getState().setChatToolEnabled("s1", "ask_user", false);
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+    expect((offered[0] ?? []).map((tool) => tool.function.name)).toEqual([
+      "read_text_file",
+      "dispatch_notes",
+    ]);
+  });
+
+  it("leaves ask_user out when its Dispatch state is Off, whatever its chat state is", async () => {
+    setUp();
+    useToolStore.setState({ dispatchStates: { ask_user: "off" }, states: { ask_user: "on" } });
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+    expect((offered[0] ?? []).map((tool) => tool.function.name)).not.toContain("ask_user");
+  });
+
+  it("answers a call to an Off ask_user with the off text: no question, the turn goes on", async () => {
+    setUp();
+    useToolStore.setState({ dispatchStates: { ask_user: "off" } });
+    const asking = {
+      id: crypto.randomUUID(),
+      name: "ask_user",
+      arguments: JSON.stringify({ question: "Q?", options: ["a", "b"] }),
+    };
+    script = [reply([asking]), reply([], "carrying on")];
+    await sendMessage("t1", "ask");
+    await settle();
+
+    expect(lastToolRow("s1")).toMatchObject({ toolRecord: { status: "denied", name: "ask_user" } });
+    expect(savedTask()).toMatchObject({ status: "done", report: "carrying on" });
   });
 });

@@ -3,6 +3,8 @@ import { messagesOf, useChatStore } from "../stores/chatStore";
 import { useToolApprovalStore } from "../stores/toolApprovalStore";
 import { useToolStore } from "../stores/toolStore";
 import type { CapabilityEntry, ChatToolCall, Message, ToolResult, ToolSpec } from "../types";
+import { ASK_USER_SPEC } from "../utils/appTools";
+import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT } from "../utils/askUser";
 import { offOutcome, TOOL_TEXT } from "../utils/toolLoop";
 
 const executeTool = vi.fn();
@@ -185,6 +187,7 @@ beforeEach(() => {
     enabledSearchSources: [],
     chatGrants: {},
     chatDisabled: {},
+    loaded: true,
   });
   useToolApprovalStore.setState({ pending: [] });
 });
@@ -484,10 +487,13 @@ describe("runCallsInOrder", () => {
       () => false,
       async (item) => {
         seen.push(item.id);
-        return { outcome: offOutcome(), halt: item.id === "b2" ? "too many errors" : null };
+        return {
+          outcome: offOutcome(),
+          halt: item.id === "b2" ? { kind: "failed", reason: "too many errors" } : null,
+        };
       },
     );
-    expect(end).toEqual({ kind: "halted", reason: "too many errors" });
+    expect(end).toEqual({ kind: "halted", halt: { kind: "failed", reason: "too many errors" } });
     expect(seen).toEqual(["b1", "b2"]);
     expect(messagesOf(BATCH_CHAT)).toHaveLength(2);
   });
@@ -712,5 +718,93 @@ describe("web_search sources", () => {
       content: TOOL_TEXT.noSource,
       toolRecord: { status: "denied" },
     });
+  });
+});
+
+describe("a question in a chat", () => {
+  const askCall = (
+    id: string,
+    args: unknown = { question: "Which file?", options: ["a.txt", "b.txt"] },
+  ): ChatToolCall => ({
+    id,
+    name: "ask_user",
+    arguments: JSON.stringify(args),
+  });
+
+  beforeEach(() => {
+    useToolStore.setState({ tools: [...specs, ASK_USER_SPEC] });
+  });
+
+  it("ends the reply: no request follows, the question's row says it ran, later calls get not-run rows", async () => {
+    seedChat([askCall("c1"), call("c2")]);
+    useToolStore.setState({ states: { list_directory: "on", ask_user: "on" } });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(streamReply).not.toHaveBeenCalled();
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(toolRows()).toHaveLength(2);
+    expect(toolRows()[0]).toMatchObject({
+      content: ASK_SENT_TEXT,
+      toolRecord: { callId: "c1", name: "ask_user", status: "ok" },
+    });
+    expect(toolRows()[1]).toMatchObject({
+      content: ASK_NOT_RUN_TEXT,
+      toolRecord: { callId: "c2", status: "denied" },
+    });
+  });
+
+  it("never asks for approval, even when its state reads Request approval", async () => {
+    seedChat([askCall("c1")]);
+    useToolStore.setState({ states: { ask_user: "ask" } });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(useToolApprovalStore.getState().pending).toHaveLength(0);
+    expect(toolRows()[0]).toMatchObject({ content: ASK_SENT_TEXT, toolRecord: { status: "ok" } });
+  });
+
+  it("answers a question switched off for this chat with the off text, and the reply goes on", async () => {
+    seedChat([askCall("c1")]);
+    useToolStore.setState({ states: { ask_user: "on" }, chatDisabled: { [CHAT]: ["ask_user"] } });
+    queueReplies({ text: "Carrying on." });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(toolRows()[0]).toMatchObject({
+      content: TOOL_TEXT.off,
+      toolRecord: { status: "denied" },
+    });
+    expect(streamReply).toHaveBeenCalledTimes(1);
+  });
+
+  it("with bad arguments the call fails, and the model is asked again with the error", async () => {
+    seedChat([askCall("c1", { question: "Only one?", options: ["yes"] })]);
+    useToolStore.setState({ states: { ask_user: "on" } });
+    queueReplies({ text: "Let me try again." });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(toolRows()[0]).toMatchObject({
+      content: expect.stringContaining("Invalid arguments for ask_user"),
+      toolRecord: { status: "error" },
+    });
+    expect(streamReply).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ask_user in a chat's offered tools", () => {
+  beforeEach(() => {
+    useToolStore.setState({ tools: [...specs, ASK_USER_SPEC] });
+  });
+
+  it("offers ask_user when its chat state is On, and leaves it out once switched off for the chat", async () => {
+    useToolStore.setState({ states: { ask_user: "on" } });
+    expect((await toolsForRun(CHAT, run))?.map((tool) => tool.function.name)).toContain("ask_user");
+
+    useToolStore.getState().setChatToolEnabled(CHAT, "ask_user", false);
+    expect((await toolsForRun(CHAT, run))?.map((tool) => tool.function.name) ?? []).not.toContain(
+      "ask_user",
+    );
   });
 });

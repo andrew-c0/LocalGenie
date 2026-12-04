@@ -1,0 +1,13 @@
+/* The question and its answers sit in the left column, no wider than the bubbles beside them. */
+.quick-replies {
+  max-width: 80%;
+  min-width: 0;
+}
+
+/* A fieldset is the semantic group for the answers; its browser border and margins are reset here. */
+.quick-replies__answers {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}

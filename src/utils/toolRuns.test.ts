@@ -251,3 +251,58 @@ describe("tool run summaries", () => {
     expect(toolRunDurationMs(runOf(calling("a1"), damaged))).toBeUndefined();
   });
 });
+
+describe("groupToolRuns with an answered ask_user row", () => {
+  const ask = (
+    id: string,
+    args: string = JSON.stringify({ question: "Which?", options: ["a", "b"] }),
+    patch: Partial<ToolRecord> = {},
+  ) => row(id, { name: "ask_user", arguments: args, ...patch });
+
+  it("draws the row as its own question item, not in a run card", () => {
+    const items = groupToolRuns([calling("a1", ["c1"]), ask("r1")]);
+    expect(items.map((item) => item.kind)).toEqual(["question"]);
+    const [question] = items;
+    if (question.kind !== "question") throw new Error("expected a question");
+    expect(question.key).toBe("r1");
+    expect(question.ask).toEqual({ question: "Which?", options: ["a", "b"] });
+  });
+
+  it("ends the run before it: earlier rows stay in the run, a later row starts a new one", () => {
+    const items = groupToolRuns([
+      calling("a1", ["c1", "c2"]),
+      row("r1"),
+      ask("r2"),
+      row("r3", { status: "cancelled" }),
+    ]);
+    expect(items.map((item) => item.kind)).toEqual(["run", "question", "run"]);
+    expect(runAt(items, 0).rounds[0].rows.map((item) => item.id)).toEqual(["r1"]);
+    expect(runAt(items, 2).key).toBe("r3");
+  });
+
+  it("drops a run that has no tool row when a question ends it", () => {
+    const items = groupToolRuns([calling("a1", ["c1"]), ask("r1")]);
+    expect(items.some((item) => item.kind === "run")).toBe(false);
+  });
+
+  it("keeps a run that has rows when a question ends it", () => {
+    const items = groupToolRuns([calling("a1"), row("r1"), calling("a2"), ask("r2")]);
+    expect(items.map((item) => item.kind)).toEqual(["run", "question"]);
+  });
+
+  it("draws a row with damaged arguments as a normal tool row", () => {
+    const items = groupToolRuns([calling("a1"), ask("r1", "{not json")]);
+    expect(items.map((item) => item.kind)).toEqual(["run"]);
+    expect(runAt(items, 0).rounds[0].rows.map((item) => item.id)).toEqual(["r1"]);
+  });
+
+  it("draws a row whose call did not run as a normal tool row", () => {
+    const items = groupToolRuns([calling("a1"), ask("r1", undefined, { status: "denied" })]);
+    expect(items.map((item) => item.kind)).toEqual(["run"]);
+  });
+
+  it("draws a row of another tool as a normal tool row", () => {
+    const items = groupToolRuns([calling("a1"), row("r1")]);
+    expect(items.map((item) => item.kind)).toEqual(["run"]);
+  });
+});

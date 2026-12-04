@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { sendMessage, turnBlockReason } from "../../../services/dispatchRunner";
+import { ensureToolsLoaded } from "../../../services/toolLoop";
 import { useDispatchStore } from "../../../stores/dispatchStore";
 import { useToolStore } from "../../../stores/toolStore";
 import type { DispatchTask } from "../../../types";
@@ -61,6 +62,8 @@ async function createConversation(
   text: string,
   switchedOff: string[],
 ): Promise<DispatchTask | null> {
+  // The recorded tools come from the registry, so its settings are loaded first.
+  await ensureToolsLoaded();
   const tools = useToolStore.getState();
   try {
     const task = await useDispatchStore.getState().create(

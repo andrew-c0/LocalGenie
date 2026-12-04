@@ -2,6 +2,7 @@ import { messagesOf, useChatStore } from "../stores/chatStore";
 import { type ApprovalDecision, useToolApprovalStore } from "../stores/toolApprovalStore";
 import { useToolStore } from "../stores/toolStore";
 import type { ChatToolCall, ToolApproval, ToolDefinition } from "../types";
+import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT, isAskTool, parseAskCall } from "../utils/askUser";
 import { attachmentGate } from "../utils/attachments";
 import { errorMessage } from "../utils/errorMessage";
 import { toast } from "../utils/toast";
@@ -13,6 +14,7 @@ import {
   failedOutcome,
   MAX_ROUNDS,
   noSourceOutcome,
+  notRunOutcome,
   noVisionOutcome,
   offeredTools,
   offOutcome,
@@ -80,8 +82,9 @@ async function loopRounds(sessionId: string, run: ModelRun): Promise<SendFailure
   let calls = pendingToolCalls(messagesOf(sessionId));
   while (!isStopped(sessionId) && rounds < MAX_ROUNDS && calls.length > 0) {
     rounds += 1;
-    await runRound(sessionId, calls, run.modelId);
-    if (isStopped(sessionId)) break;
+    const end = await runRound(sessionId, calls, run.modelId);
+    // A question waits for the user: the reply ends here and no further request is made.
+    if (end.kind === "halted" || isStopped(sessionId)) break;
     failure = await requestAfterRound(sessionId, run, rounds);
     if (failure) break;
     calls = pendingToolCalls(messagesOf(sessionId));
@@ -90,35 +93,70 @@ async function loopRounds(sessionId: string, run: ModelRun): Promise<SendFailure
   return failure;
 }
 
-/** Runs one round's calls in order, then records the skipped ones. A stop ends the round before its next call. */
+/**
+ * Runs one round's calls in order, then records the skipped ones. A stop ends the round before its next call. A
+ * question (`ask_user`) that runs halts the round: the calls after it get a not-run result, and no skipped rows follow.
+ */
 async function runRound(
   sessionId: string,
   calls: ChatToolCall[],
   modelId: string | null,
-): Promise<void> {
+): Promise<BatchEnd> {
   const split = splitCalls(calls);
-  await runCallsInOrder(
+  const end = await runCallsInOrder(
     sessionId,
     split.run,
     () => isStopped(sessionId),
-    async (call) => ({
-      outcome: await outcomeForCall(chatRunRules(sessionId), call, modelId),
-    }),
+    async (call) => {
+      const outcome = await outcomeForCall(chatRunRules(sessionId), call, modelId);
+      return { outcome, halt: askHaltOf(call, outcome) };
+    },
   );
+  if (end.kind === "halted") {
+    answerPendingCalls(sessionId, notRunOutcome(ASK_NOT_RUN_TEXT));
+    return end;
+  }
   for (const call of split.skipped) addToolRow(sessionId, call, skippedOutcome());
+  return end;
 }
 
-/** What one call of a batch produced: its outcome, and a `halt` reason that ends the batch after its row. */
+/**
+ * The outcome of an `ask_user` call: an ok result when its arguments parse, else a failed one the model can answer.
+ * The app runs it, so the backend never sees the call.
+ */
+export function askOutcome(call: ChatToolCall): ToolOutcome {
+  const parsed = parseAskCall(call);
+  if (!parsed.ok) return failedOutcome(parsed.error, "auto");
+  return { status: "ok", content: ASK_SENT_TEXT, approval: "auto" };
+}
+
+/**
+ * The halt an outcome sets on its batch: an `ask_user` call that ran ends the batch with its question. Any other
+ * outcome, and a failed question, halts nothing.
+ */
+export function askHaltOf(call: ChatToolCall, outcome: ToolOutcome): BatchHalt | null {
+  if (!isAskTool(call.name) || outcome.status !== "ok") return null;
+  const parsed = parseAskCall(call);
+  return parsed.ok ? { kind: "asked", question: parsed.ask.question } : null;
+}
+
+/**
+ * Why a batch stops after a call. `failed`: the stall guard ends the turn with this reason. `asked`: the call put a
+ * question to the user, so the turn ends as done with it and waits for the answer. Neither is a failure of the call.
+ */
+export type BatchHalt = { kind: "failed"; reason: string } | { kind: "asked"; question: string };
+
+/** What one call of a batch produced: its outcome, and a `halt` that ends the batch after its row. */
 export interface CallStep {
   outcome: ToolOutcome;
-  halt?: string | null;
+  halt?: BatchHalt | null;
 }
 
 /** How a batch of calls ended: every call ran, the user stopped it before a call, or a step halted it. */
 export type BatchEnd =
   | { kind: "completed" }
   | { kind: "stopped" }
-  | { kind: "halted"; reason: string };
+  | { kind: "halted"; halt: BatchHalt };
 
 /**
  * Runs a batch of calls in order, and writes each call's row as soon as its outcome is known. `isStopped` is checked
@@ -136,7 +174,7 @@ export async function runCallsInOrder(
     if (isStopped()) return { kind: "stopped" };
     const step = await runOne(call);
     addToolRow(sessionId, call, step.outcome);
-    if (step.halt) return { kind: "halted", reason: step.halt };
+    if (step.halt) return { kind: "halted", halt: step.halt };
   }
   return { kind: "completed" };
 }
@@ -208,6 +246,8 @@ export async function outcomeForCall(
   if (!isOfferable(spec, tools.enabledSearchSources, tools.searchSources)) {
     return noSourceOutcome();
   }
+  // An app tool runs here, never in the backend, and it never asks for approval.
+  if (isAskTool(call.name)) return askOutcome(call);
   const run = (approval: ToolApproval) => runCall(call, approval, modelId, rules.resultMaxChars);
   if (access === "run") return run(state === "on" ? "auto" : "chat");
 
@@ -325,15 +365,38 @@ async function historyNow(sessionId: string): Promise<ChatMessage[]> {
   return built.history;
 }
 
+/** True once the warning for an unloaded tool store is logged. Cleared when the settings load. */
+let warnedNotLoaded = false;
+
+/**
+ * Loads the tool settings if they are not loaded, before a request offers tools. When the load fails, the request
+ * goes on without the registry tools: a warning is logged, once until the settings load. The caller then offers
+ * what it has. Never rejects.
+ */
+export async function ensureToolsLoaded(): Promise<void> {
+  await useToolStore.getState().ensureLoaded();
+  if (useToolStore.getState().loaded) {
+    warnedNotLoaded = false;
+    return;
+  }
+  if (!warnedNotLoaded) {
+    warnedNotLoaded = true;
+    console.warn(
+      "[tools] The tool settings are not loaded, so this request offers no registry tools.",
+    );
+  }
+}
+
 /**
  * The tool definitions a request offers: every tool whose state is not off and that is not switched
  * off for this chat. Undefined when none is on, or when the model's scan says it does not call tools.
- * An unknown or untested scan allows tools.
+ * An unknown or untested scan allows tools. When the settings are not loaded, none are offered.
  */
 export async function toolsForRun(
   sessionId: string,
   run: ModelRun,
 ): Promise<ToolDefinition[] | undefined> {
+  await ensureToolsLoaded();
   const store = useToolStore.getState();
   const { states, enabledSearchSources, searchSources, allowedFolders } = store;
   const chatTools = store.tools.filter((spec) => store.isToolEnabledInChat(sessionId, spec.name));

@@ -3,13 +3,23 @@ import type { ReactNode } from "react";
 import { useFollowBottom } from "../../../hooks/useFollowBottom";
 import type { Message } from "../../../types";
 import { coveredMessageIds } from "../../../utils/compaction";
+import { userReplyAfter } from "../../../utils/quickReplies";
 import { streamingStatusLabel } from "../../../utils/streamingStatus";
 import { isSystemEvent } from "../../../utils/systemEvents";
 import { groupToolRuns } from "../../../utils/toolRuns";
+import QuickReplies from "../../dispatch/QuickReplies/QuickReplies";
 import MessageBubble from "../../MessageBubble/MessageBubble";
 import SystemEventLine from "../../SystemEventLine/SystemEventLine";
 import ToolRunBlock from "../../ToolRun/ToolRunBlock/ToolRunBlock";
 import "./MessageList.css";
+
+/** How a transcript answers the questions the model asked (Dispatch quick replies). Absent: the buttons show off. */
+export interface QuickReplyAnswers {
+  /** The conversation can take an answer now. */
+  canAnswer: boolean;
+  /** Sends the answer through the conversation's send path. Resolves to true when it was accepted. */
+  onAnswer: (text: string) => Promise<boolean>;
+}
 
 export interface MessageListProps {
   /** Names the view. A new value (another conversation or task) starts at the newest message. */
@@ -27,6 +37,7 @@ export interface MessageListProps {
   readOnly?: boolean;
   /** The messages are a Dispatch conversation's transcript. */
   inDispatch?: boolean;
+  quickReplies?: QuickReplyAnswers;
   /** Class of the scrolling container. The parent sizes and scrolls it. */
   className?: string;
 }
@@ -45,6 +56,7 @@ export default function MessageList({
   summaryOwned,
   readOnly = false,
   inDispatch = false,
+  quickReplies,
   className,
 }: MessageListProps) {
   const last = messages[messages.length - 1];
@@ -90,6 +102,17 @@ export default function MessageList({
       <div className="message-list__items">
         {items.map((item, index) => {
           if (item.kind === "message") return renderMessage(item.message);
+          if (item.kind === "question") {
+            return (
+              <QuickReplies
+                key={item.key}
+                ask={item.ask}
+                reply={userReplyAfter(messages, item.message.id)}
+                canAnswer={quickReplies?.canAnswer ?? false}
+                onAnswer={quickReplies?.onAnswer}
+              />
+            );
+          }
           return (
             <ToolRunBlock
               key={item.key}

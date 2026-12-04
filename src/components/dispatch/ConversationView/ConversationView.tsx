@@ -55,6 +55,7 @@ export function ConversationView({ task }: ConversationViewProps) {
         summaryOwned={summaryBelongsTo(compactingSessionId, task.sessionId)}
         readOnly
         inDispatch
+        quickReplies={{ canAnswer: blocker === null, onAnswer: actions.send }}
         className="conversation-canvas__transcript"
       />
 

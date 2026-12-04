@@ -11,6 +11,7 @@ import {
 } from "../services/toolSettings";
 import { listSearchSources, listTools } from "../services/tools";
 import type { SearchSourceInfo, ToolSpec } from "../types";
+import { withAppTools } from "../utils/appTools";
 import { errorMessage } from "../utils/errorMessage";
 import { toast } from "../utils/toast";
 import { addAllowedFolder, removeAllowedFolder, type ToolState } from "../utils/toolAccess";
@@ -27,7 +28,7 @@ interface ToolStoreState {
   dispatchStates: Record<string, ToolState>;
   /** The absolute folders the file tools may read. Empty until loaded. */
   allowedFolders: string[];
-  /** The tools the backend knows, from `tool_list`. Empty until loaded. */
+  /** The tools the backend knows, from `tool_list`, with the app's own tools added. Empty until loaded. */
   tools: ToolSpec[];
   /** The web search sources the backend offers, from `web_search_sources`. Empty until loaded. */
   searchSources: SearchSourceInfo[];
@@ -46,6 +47,11 @@ interface ToolStoreState {
   chatDisabled: Record<string, string[]>;
   /** Reads the tool list, the saved states, the folders and the search sources. Safe to call again to retry. */
   load: () => Promise<void>;
+  /**
+   * Resolves at once when the settings are loaded. Otherwise loads them, sharing one load in flight, and resolves
+   * when it ends. Never rejects: a failed load leaves `loadError` set and `loaded` false.
+   */
+  ensureLoaded: () => Promise<void>;
   /**
    * Re-reads only the tool list, for when an MCP server starts or stops. States already known are kept;
    * a new tool gets its saved state. A failure is logged and the old list stays.
@@ -75,6 +81,14 @@ interface ToolStoreState {
 }
 
 /** Tool settings: each tool's state, the folders the file tools may read, the search sources and per-chat grants. */
+/** The registry list from the backend, with the app's own tools. */
+async function readTools(): Promise<ToolSpec[]> {
+  return withAppTools(await listTools());
+}
+
+/** The load in flight, if any. `ensureLoaded` callers share it, so parallel callers do not read the settings twice. */
+let pendingLoad: Promise<void> | null = null;
+
 export const useToolStore = create<ToolStoreState>((set, get) => ({
   states: {},
   dispatchStates: {},
@@ -91,7 +105,7 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
     set({ loadError: null });
     try {
       const [tools, allowedFolders, searchSources, enabledSearchSources] = await Promise.all([
-        listTools(),
+        readTools(),
         loadAllowedFolders(),
         listSearchSources(),
         loadSearchSourceIds(),
@@ -118,9 +132,20 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
     }
   },
 
+  ensureLoaded: async () => {
+    if (get().loaded) return;
+    // `load` catches its own errors, so this promise does not reject.
+    pendingLoad ??= get()
+      .load()
+      .finally(() => {
+        pendingLoad = null;
+      });
+    await pendingLoad;
+  },
+
   refreshTools: async () => {
     try {
-      const tools = await listTools();
+      const tools = await readTools();
       const names = tools.map((tool) => tool.name);
       const [fresh, freshDispatch] = await Promise.all([
         loadToolStates(names),

@@ -1,3 +1,5 @@
+import { ASK_USER } from "./askUser";
+
 /**
  * Pure rules for the tool settings: the saved states, the list of folders the file tools may read,
  * and what a tool does in a chat. No state and no I/O here; the store and the Settings page use these.
@@ -47,7 +49,7 @@ export function parseToolState(raw: unknown): ToolState {
  * Tools whose risk is "read" but that do not read files. Their risk stays "read" (they touch nothing on the network);
  * the file-access wording and the Dispatch "reads files" warning leave them out.
  */
-const READ_RISK_WITHOUT_FILES = new Set(["system_info"]);
+const READ_RISK_WITHOUT_FILES = new Set(["system_info", ASK_USER]);
 
 /** True for a tool that reads files in the allowed folders: a "read" tool that is not in `READ_RISK_WITHOUT_FILES`. */
 export function readsFiles(tool: { name: string; risk: string }): boolean {
@@ -58,11 +60,19 @@ export function readsFiles(tool: { name: string; risk: string }): boolean {
  * The chat state of a tool that has nothing saved. Every tool is off in chats except the ones listed here: the
  * read-only ones the model can use without the user setting anything up.
  */
-const CHAT_DEFAULT_STATES: Record<string, ToolState> = { system_info: "on" };
+const CHAT_DEFAULT_STATES: Record<string, ToolState> = { system_info: "on", [ASK_USER]: "on" };
 
 /** The chat state of a tool with nothing saved: On for the tools listed in `CHAT_DEFAULT_STATES`, else Off. */
 export function defaultChatState(name: string): ToolState {
   return CHAT_DEFAULT_STATES[name] ?? "off";
+}
+
+/**
+ * The states a tool's settings offer. A tool that never runs an action of its own has no "Request approval": it asks
+ * nothing, so that choice would be a lie. Every other tool offers all three.
+ */
+export function toolStateChoices(name: string): readonly ToolState[] {
+  return name === ASK_USER ? ["off", "on"] : TOOL_STATES;
 }
 
 const DRIVE_ROOT = /^[A-Za-z]:$/;

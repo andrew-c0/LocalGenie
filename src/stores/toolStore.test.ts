@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ASK_USER_SPEC } from "../utils/appTools";
 
 const listTools = vi.fn();
 const listSearchSources = vi.fn();
@@ -108,9 +109,13 @@ describe("toolStore", () => {
       await useToolStore.getState().load();
 
       const state = useToolStore.getState();
-      expect(loadToolStates).toHaveBeenCalledWith(["list_directory", "read_text_file"]);
-      expect(loadDispatchToolStates).toHaveBeenCalledWith(["list_directory", "read_text_file"]);
-      expect(state.tools).toEqual(specs);
+      expect(loadToolStates).toHaveBeenCalledWith(["list_directory", "read_text_file", "ask_user"]);
+      expect(loadDispatchToolStates).toHaveBeenCalledWith([
+        "list_directory",
+        "read_text_file",
+        "ask_user",
+      ]);
+      expect(state.tools).toEqual([...specs, ASK_USER_SPEC]);
       expect(state.states).toEqual({ list_directory: "ask", read_text_file: "off" });
       expect(state.dispatchStates).toEqual({ list_directory: "on" });
       expect(state.allowedFolders).toEqual(["C:\\Work"]);
@@ -156,6 +161,62 @@ describe("toolStore", () => {
 
       expect(useToolStore.getState().loadError).toBeNull();
       expect(useToolStore.getState().loaded).toBe(true);
+    });
+  });
+
+  describe("ensureLoaded", () => {
+    function readsSucceed(): void {
+      listTools.mockResolvedValue(specs);
+      loadAllowedFolders.mockResolvedValue([]);
+      loadToolStates.mockResolvedValue({});
+    }
+
+    it("loads the settings when they are not loaded", async () => {
+      readsSucceed();
+
+      await useToolStore.getState().ensureLoaded();
+
+      expect(listTools).toHaveBeenCalledTimes(1);
+      expect(useToolStore.getState().loaded).toBe(true);
+      expect(useToolStore.getState().tools).toEqual([...specs, ASK_USER_SPEC]);
+    });
+
+    it("shares one load between parallel callers", async () => {
+      readsSucceed();
+
+      await Promise.all([
+        useToolStore.getState().ensureLoaded(),
+        useToolStore.getState().ensureLoaded(),
+      ]);
+
+      expect(listTools).toHaveBeenCalledTimes(1);
+      expect(useToolStore.getState().loaded).toBe(true);
+    });
+
+    it("does nothing when the settings are already loaded", async () => {
+      loadedState();
+
+      await useToolStore.getState().ensureLoaded();
+
+      expect(listTools).not.toHaveBeenCalled();
+    });
+
+    it("resolves without throwing when the load fails, keeps the error, and loads again on the next call", async () => {
+      const failure = "tool registry unavailable";
+      listTools.mockRejectedValue(failure);
+      loadAllowedFolders.mockResolvedValue([]);
+
+      await expect(useToolStore.getState().ensureLoaded()).resolves.toBeUndefined();
+
+      expect(useToolStore.getState().loaded).toBe(false);
+      expect(useToolStore.getState().loadError).toBe(failure);
+
+      readsSucceed();
+      await useToolStore.getState().ensureLoaded();
+
+      expect(listTools).toHaveBeenCalledTimes(2);
+      expect(useToolStore.getState().loaded).toBe(true);
+      expect(useToolStore.getState().loadError).toBeNull();
     });
   });
 
@@ -524,7 +585,7 @@ describe("toolStore", () => {
       await useToolStore.getState().refreshTools();
 
       const state = useToolStore.getState();
-      expect(state.tools).toEqual([...specs, mcpSpec]);
+      expect(state.tools).toEqual([...specs, mcpSpec, ASK_USER_SPEC]);
       expect(state.states.mcp__files__read).toBe("ask");
     });
 
@@ -546,7 +607,7 @@ describe("toolStore", () => {
       await useToolStore.getState().refreshTools();
 
       const state = useToolStore.getState();
-      expect(state.tools).toEqual([specs[0]]);
+      expect(state.tools).toEqual([specs[0], ASK_USER_SPEC]);
       expect(state.allowedFolders).toEqual(["C:\\Work"]);
       expect(state.loaded).toBe(true);
     });

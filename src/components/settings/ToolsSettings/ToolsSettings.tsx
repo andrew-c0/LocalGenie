@@ -27,8 +27,8 @@ export default function ToolsSettings() {
   return (
     <Flex direction="column" gap="m">
       <Body>
-        Let models use tools. Chat tools start off, except System info, so a model only sees the
-        tools you turn on.
+        Let models use tools. Chat tools start off, except System info and Ask the user, so a model
+        only sees the tools you turn on.
       </Body>
       <Meta>
         Dispatch conversations use their own tool settings, which start On. Set them under Dispatch

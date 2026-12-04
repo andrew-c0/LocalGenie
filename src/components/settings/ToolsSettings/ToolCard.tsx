@@ -7,7 +7,7 @@ import {
   parseToolState,
   TOOL_STATE_HELP,
   TOOL_STATE_LABEL,
-  TOOL_STATES,
+  toolStateChoices,
 } from "../../../utils/toolAccess";
 import { toolCardLock } from "../../../utils/toolCardLock";
 import { toolLabel } from "../../../utils/toolLines";
@@ -21,6 +21,8 @@ const TOOL_NOTES: Record<string, string> = {
     "Reads an image in an allowed folder and shows it to the model. Only a model whose settings scan confirms vision can see it.",
   web_fetch:
     "Downloads the page at an address the model chooses, from the internet. Text it returns is untrusted; the model may be steered by instructions inside a page.",
+  ask_user:
+    "Shows a question with answers to pick in a chat or a Dispatch conversation. The answer is the next message. It asks nothing else, so it has no Request approval.",
 };
 
 interface ToolCardProps {
@@ -44,6 +46,7 @@ export function ToolCard({ tool, children }: ToolCardProps) {
   const note = TOOL_NOTES[tool.name];
   const lock = toolCardLock(tool, enabledSearchSources, searchSources);
   const isMcp = tool.source === "mcp";
+  const choices = toolStateChoices(tool.name);
 
   return (
     <SurfaceCard title={label}>
@@ -68,7 +71,7 @@ export function ToolCard({ tool, children }: ToolCardProps) {
             value={state}
             onChange={(_, data) => void setState(tool.name, parseToolState(data.value))}
           >
-            {TOOL_STATES.map((option) => (
+            {choices.map((option) => (
               <Radio key={option} value={option} label={TOOL_STATE_LABEL[option]} />
             ))}
           </RadioGroup>
@@ -82,7 +85,7 @@ export function ToolCard({ tool, children }: ToolCardProps) {
             value={dispatchState}
             onChange={(_, data) => void setDispatchState(tool.name, parseToolState(data.value))}
           >
-            {TOOL_STATES.map((option) => (
+            {choices.map((option) => (
               <Radio key={option} value={option} label={TOOL_STATE_LABEL[option]} />
             ))}
           </RadioGroup>
