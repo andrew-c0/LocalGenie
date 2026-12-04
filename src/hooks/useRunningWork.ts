@@ -1,29 +1,57 @@
+import { useAppUpdateStore } from "../stores/appUpdateStore";
 import { useBenchmarkRunStore } from "../stores/benchmarkRunStore";
 import { useChatStore } from "../stores/chatStore";
-import { isDownloadActive, useDownloadStore } from "../stores/downloadStore";
+import { useDispatchStore } from "../stores/dispatchStore";
+import { useDownloadStore } from "../stores/downloadStore";
 import { useOcrStore } from "../stores/ocrStore";
 import { usePlaygroundStore } from "../stores/playgroundStore";
 import { useRuntimeStore } from "../stores/runtimeStore";
 import { useSpeechStore } from "../stores/speechStore";
-import { runningWorkLines } from "../utils/appUpdateRunningWork";
+import { isAppUpdateWorking, type RunningWork } from "../utils/runningWork";
 
-/** What a restart would cut off right now, one line each. Empty when nothing runs. */
-export function useRunningWork(): string[] {
-  const chatReplyStreaming = useChatStore((s) => s.isStreaming);
+/** What is running now, for the screens that show it. Re-renders when any of it changes. */
+export function useRunningWork(): RunningWork {
+  const downloads = useDownloadStore((s) => s.downloads);
+  const dispatchTasks = useDispatchStore((s) => s.tasks);
+  const chatStreaming = useChatStore((s) => s.isStreaming);
+  const chatCompacting = useChatStore((s) => s.compacting);
+  const benchmarkRunning = useBenchmarkRunStore((s) => s.phase === "running");
   const playgroundImageJob = usePlaygroundStore((s) => s.job !== null);
   const playgroundSpeechJob = useSpeechStore((s) => s.job !== null);
   const ocrJob = useOcrStore((s) => s.job !== null);
-  const benchmarkRunning = useBenchmarkRunStore((s) => s.phase === "running");
-  const downloads = useDownloadStore((s) => s.downloads);
-  const runtimeRemoving = useRuntimeStore((s) => s.removingIds.length > 0);
+  const runtimeUninstalling = useRuntimeStore((s) => s.removingIds.length > 0);
+  const appUpdateBusy = useAppUpdateStore((s) => isAppUpdateWorking(s.status));
 
-  return runningWorkLines({
-    chatReplyStreaming,
+  return {
+    downloads,
+    dispatchTasks,
+    chatStreaming,
+    chatCompacting,
+    benchmarkRunning,
     playgroundImageJob,
     playgroundSpeechJob,
     ocrJob,
-    benchmarkRunning,
-    activeDownloads: downloads.filter((d) => isDownloadActive(d.status)).map((d) => d.label),
-    runtimeRemoving,
-  });
+    runtimeUninstalling,
+    appUpdateBusy,
+  };
+}
+
+/**
+ * What is running right now, read from the stores when the user asks to quit or close. The guards call it at
+ * the moment of the request, so the list is current. Same fields as `useRunningWork`.
+ */
+export function readRunningWork(): RunningWork {
+  const chat = useChatStore.getState();
+  return {
+    downloads: useDownloadStore.getState().downloads,
+    dispatchTasks: useDispatchStore.getState().tasks,
+    chatStreaming: chat.isStreaming,
+    chatCompacting: chat.compacting,
+    benchmarkRunning: useBenchmarkRunStore.getState().phase === "running",
+    playgroundImageJob: usePlaygroundStore.getState().job !== null,
+    playgroundSpeechJob: useSpeechStore.getState().job !== null,
+    ocrJob: useOcrStore.getState().job !== null,
+    runtimeUninstalling: useRuntimeStore.getState().removingIds.length > 0,
+    appUpdateBusy: isAppUpdateWorking(useAppUpdateStore.getState().status),
+  };
 }

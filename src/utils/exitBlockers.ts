@@ -1,33 +1,12 @@
-import type { DownloadItem } from "../stores/downloadStore";
 import { isDownloadActive } from "../stores/downloadStore";
-import type { DispatchTask } from "../types";
 import { cutChars, isWorking, TITLE_MAX_CHARS } from "./dispatchTask";
+import type { RunningWork } from "./runningWork";
 
 /**
- * What is running now, as the stores report it. Each field is one kind of work that quitting would cut
- * off. Idle models and servers are not part of it.
- */
-export interface RunningWork {
-  /** Every item in the Downloads drawer. Only the active ones count, and a runtime install is one of them. */
-  downloads: readonly DownloadItem[];
-  dispatchTasks: readonly DispatchTask[];
-  /** The chat store is streaming a reply or writing a summary. A Dispatch turn sets it too (see `exitBlockers`). */
-  chatBusy: boolean;
-  benchmarkRunning: boolean;
-  playgroundImageJob: boolean;
-  playgroundSpeechJob: boolean;
-  ocrJob: boolean;
-  /** A runtime is being uninstalled from its card. */
-  runtimeUninstalling: boolean;
-  /** An app update is being downloaded or installed. */
-  appUpdateBusy: boolean;
-}
-
-/**
- * One short line per kind of running work that quitting would stop, in a fixed kind order. Downloads are
- * counted, each Dispatch conversation that works or waits for approval is named by its title, and the other
- * kinds are named once. Empty when nothing runs. A Dispatch turn streams through the chat store too, so while
- * one works the chat line is left out: the conversation is already named.
+ * The lines the quit prompt lists: what quitting would stop, in a fixed kind order, derived from the running work.
+ * Downloads are counted, each Dispatch conversation that works or waits for approval is named by its title, and
+ * the other kinds are named once. Empty when nothing runs. A Dispatch turn streams through the chat store too, so
+ * while one works the chat line is left out: the conversation is already named.
  */
 export function exitBlockers(work: RunningWork): string[] {
   const lines: string[] = [];
@@ -49,7 +28,8 @@ export function exitBlockers(work: RunningWork): string[] {
     lines.push(`Dispatch conversation "${cutChars(task.goal, TITLE_MAX_CHARS)}" is ${state}.`);
   }
 
-  if (work.chatBusy && workingTasks.length === 0) {
+  const chatBusy = work.chatStreaming || work.chatCompacting;
+  if (chatBusy && workingTasks.length === 0) {
     lines.push("A chat reply or summary is still running.");
   }
   if (work.benchmarkRunning) lines.push("A benchmark run is in progress.");

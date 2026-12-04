@@ -1,5 +1,5 @@
 import { useToolStore } from "../../../stores/toolStore";
-import type { ToolSwitches } from "../../ChatInput/ToolsChip/ToolsChip";
+import type { ToolSwitches } from "../../ChatInput/ToolsChip/ToolsChipPanel/ToolsChipPanel";
 
 const NO_SWITCHES: string[] = [];
 

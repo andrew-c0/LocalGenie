@@ -4,6 +4,7 @@ import { useAppInfo } from "../../../hooks/useAppInfo";
 import { useRunningWork } from "../../../hooks/useRunningWork";
 import { useAppUpdateStore } from "../../../stores/appUpdateStore";
 import { lastCheckedLabel } from "../../../utils/appUpdate";
+import { appUpdateBlockers } from "../../../utils/appUpdateRunningWork";
 import { SERVICE_NAMES } from "../../../utils/networkError";
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { Flex } from "../../ui/Flex/Flex";
@@ -27,6 +28,7 @@ export default function AppUpdateCard() {
   const checkNow = useAppUpdateStore((s) => s.checkNow);
   const installUpdate = useAppUpdateStore((s) => s.installUpdate);
   const runningWork = useRunningWork();
+  const blockers = appUpdateBlockers(runningWork);
   const [confirming, setConfirming] = useState(false);
 
   const busy = status === "checking" || status === "downloading" || status === "installing";
@@ -34,7 +36,7 @@ export default function AppUpdateCard() {
   const installFailed = status === "error" && errorAction === "install";
 
   const requestInstall = () => {
-    if (runningWork.length > 0) setConfirming(true);
+    if (blockers.length > 0) setConfirming(true);
     else void installUpdate();
   };
 
@@ -91,7 +93,7 @@ export default function AppUpdateCard() {
                 LocalGenie restarts to install version {update.version}. These are still running,
                 and the restart stops them:
               </Body>
-              {runningWork.map((line) => (
+              {blockers.map((line) => (
                 <Body key={line}>{line}</Body>
               ))}
             </Flex>

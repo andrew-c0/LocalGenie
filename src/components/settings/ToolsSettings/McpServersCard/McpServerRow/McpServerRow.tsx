@@ -1,7 +1,7 @@
 import { Button, Switch, Tooltip } from "@fluentui/react-components";
 import { ArrowClockwiseRegular } from "@fluentui/react-icons";
 import { useMcpStore } from "../../../../../stores/mcpStore";
-import type { McpServerInfo, McpStatus } from "../../../../../types";
+import type { McpServerInfo, McpStatus, StatusTone } from "../../../../../types";
 import {
   canRefresh,
   canStop,
@@ -10,12 +10,12 @@ import {
   transportLabel,
 } from "../../../../../utils/mcpServers";
 import { Flex } from "../../../../ui/Flex/Flex";
-import { type BadgeTone, StatusBadge } from "../../../../ui/StatusBadge/StatusBadge";
+import { StatusBadge } from "../../../../ui/StatusBadge/StatusBadge";
 import { BodyStrong, Meta } from "../../../../ui/Typography/Typography";
 import { McpErrorText } from "../McpErrorText/McpErrorText";
 import "./McpServerRow.css";
 
-const STATUS_TONE: Record<McpStatus, BadgeTone> = {
+const STATUS_TONE: Record<McpStatus, StatusTone> = {
   stopped: "default",
   starting: "blue",
   running: "green",

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
+import { readRunningWork } from "../../hooks/useRunningWork";
 import { exitApp, onExitRequested } from "../../services/background";
 import { errorMessage } from "../../utils/errorMessage";
 import { exitBlockers, trayExitAction } from "../../utils/exitBlockers";
 import { toast } from "../../utils/toast";
 import { ExitConfirmDialog } from "./ExitConfirmDialog";
-import { readRunningWork } from "./readRunningWork";
 
 /**
  * Handles the tray's Exit item. Quits at once when nothing is running; otherwise lists what would be

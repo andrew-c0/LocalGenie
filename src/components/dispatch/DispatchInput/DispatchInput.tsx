@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { type ToolSwitches, ToolsChip } from "../../ChatInput/ToolsChip/ToolsChip";
+import type { ToolSwitches } from "../../ChatInput/ToolsChip/ToolsChipPanel/ToolsChipPanel";
 import { MessageComposer } from "../../ui/MessageComposer/MessageComposer";
+import { DispatchToolsChip } from "./DispatchToolsChip";
 
 interface DispatchInputProps {
   /** Why a message cannot be sent now, shown under the field. Null when it can. */
@@ -60,7 +61,7 @@ export function DispatchInput({
             : { kind: "send", disabled: !canSend, onSend: send }
         }
         note={blocker ?? queuedNote}
-        tools={<ToolsChip mode="dispatch" switches={switches} />}
+        tools={<DispatchToolsChip switches={switches} />}
       />
     </div>
   );

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { DownloadItem } from "../stores/downloadStore";
 import type { DispatchTask } from "../types";
-import { exitBlockers, type RunningWork, trayExitAction, windowCloseAction } from "./exitBlockers";
+import { exitBlockers, trayExitAction, windowCloseAction } from "./exitBlockers";
+import type { RunningWork } from "./runningWork";
 
 const idle: RunningWork = {
   downloads: [],
   dispatchTasks: [],
-  chatBusy: false,
+  chatStreaming: false,
+  chatCompacting: false,
   benchmarkRunning: false,
   playgroundImageJob: false,
   playgroundSpeechJob: false,
@@ -133,8 +135,14 @@ describe("exitBlockers", () => {
     ]);
   });
 
-  it("names a chat reply or summary that streams", () => {
-    expect(exitBlockers({ ...idle, chatBusy: true })).toEqual([
+  it("names a chat reply that streams", () => {
+    expect(exitBlockers({ ...idle, chatStreaming: true })).toEqual([
+      "A chat reply or summary is still running.",
+    ]);
+  });
+
+  it("names a conversation summary that is written", () => {
+    expect(exitBlockers({ ...idle, chatCompacting: true })).toEqual([
       "A chat reply or summary is still running.",
     ]);
   });
@@ -142,7 +150,7 @@ describe("exitBlockers", () => {
   it("leaves the chat line out for a Dispatch turn, which streams through the chat too", () => {
     const work = {
       ...idle,
-      chatBusy: true,
+      chatStreaming: true,
       dispatchTasks: [task("Plan the trip", "running")],
     };
     expect(exitBlockers(work)).toEqual(['Dispatch conversation "Plan the trip" is working.']);
@@ -180,7 +188,8 @@ describe("exitBlockers", () => {
     const work: RunningWork = {
       downloads: [download("a", "downloading"), runtimeInstall("geniex", "queued")],
       dispatchTasks: [task("Review", "needs_you")],
-      chatBusy: false,
+      chatStreaming: false,
+      chatCompacting: false,
       benchmarkRunning: true,
       playgroundImageJob: true,
       playgroundSpeechJob: false,

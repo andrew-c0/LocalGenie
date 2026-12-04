@@ -1,30 +1,29 @@
-/** What is running now, as the app's stores report it. A restart would cut off every item here. */
-export interface RunningWorkSnapshot {
-  /** A chat reply is streaming. */
-  chatReplyStreaming: boolean;
-  /** A Playground image job (text to image, image to image or upscaling) is running. */
-  playgroundImageJob: boolean;
-  /** A Playground speech job is running. */
-  playgroundSpeechJob: boolean;
-  /** An OCR job is running. */
-  ocrJob: boolean;
-  /** A benchmark run is in progress. */
-  benchmarkRunning: boolean;
-  /** Labels of the model downloads, imports and runtime installs active in the Downloads drawer. */
-  activeDownloads: string[];
-  /** A runtime is being uninstalled from its card. */
-  runtimeRemoving: boolean;
-}
+import { isDownloadActive } from "../stores/downloadStore";
+import { cutChars, isWorking, TITLE_MAX_CHARS } from "./dispatchTask";
+import type { RunningWork } from "./runningWork";
 
-/** One line per thing that is running, for the confirmation before an update restarts the app. Empty when nothing runs. */
-export function runningWorkLines(snapshot: RunningWorkSnapshot): string[] {
+/**
+ * The lines the app-update prompt lists, for the confirmation before an update restarts the app. Derived from the
+ * same running work as the quit prompt, with this prompt's own wording. Empty when nothing runs. Each Dispatch
+ * conversation that works or waits for approval is named, since the restart stops it; its turn streams through the
+ * chat store, so the chat line is left out while one works.
+ */
+export function appUpdateBlockers(work: RunningWork): string[] {
   const lines: string[] = [];
-  if (snapshot.chatReplyStreaming) lines.push("A chat reply is streaming.");
-  if (snapshot.playgroundImageJob) lines.push("A Playground image job is running.");
-  if (snapshot.playgroundSpeechJob) lines.push("A Playground speech job is running.");
-  if (snapshot.ocrJob) lines.push("An OCR job is running.");
-  if (snapshot.benchmarkRunning) lines.push("A benchmark run is in progress.");
-  for (const label of snapshot.activeDownloads) lines.push(`Downloading or importing ${label}.`);
-  if (snapshot.runtimeRemoving) lines.push("A runtime is being uninstalled.");
+  const workingTasks = work.dispatchTasks.filter((task) => isWorking(task.status));
+  for (const task of workingTasks) {
+    const state = task.status === "needs_you" ? "waiting for your approval" : "working";
+    lines.push(`Dispatch conversation "${cutChars(task.goal, TITLE_MAX_CHARS)}" is ${state}.`);
+  }
+  if (work.chatStreaming && workingTasks.length === 0) lines.push("A chat reply is streaming.");
+  if (work.playgroundImageJob) lines.push("A Playground image job is running.");
+  if (work.playgroundSpeechJob) lines.push("A Playground speech job is running.");
+  if (work.ocrJob) lines.push("An OCR job is running.");
+  if (work.benchmarkRunning) lines.push("A benchmark run is in progress.");
+  for (const download of work.downloads) {
+    if (isDownloadActive(download.status))
+      lines.push(`Downloading or importing ${download.label}.`);
+  }
+  if (work.runtimeUninstalling) lines.push("A runtime is being uninstalled.");
   return lines;
 }

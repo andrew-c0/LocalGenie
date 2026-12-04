@@ -1220,6 +1220,9 @@ export interface BackgroundSettings {
   startWithWindows: boolean;
 }
 
+/** The colour of a status badge. The shared StatusBadge maps each tone to a Fluent colour. */
+export type StatusTone = "default" | "blue" | "cyan" | "purple" | "green" | "red";
+
 /**
  * Where a Dispatch conversation stands. `queued` waits for the running turn; `running` is a turn in progress;
  * `done` is a turn that ended with a reply ("Ready"); `interrupted` is a turn the app stopped when it closed.

@@ -3,7 +3,7 @@ import { messagesOf, useChatStore } from "../stores/chatStore";
 import { useToolApprovalStore } from "../stores/toolApprovalStore";
 import { useToolStore } from "../stores/toolStore";
 import type { CapabilityEntry, ChatToolCall, Message, ToolResult, ToolSpec } from "../types";
-import { TOOL_TEXT } from "../utils/toolLoop";
+import { offOutcome, TOOL_TEXT } from "../utils/toolLoop";
 
 const executeTool = vi.fn();
 vi.mock("./tools", () => ({
@@ -70,7 +70,13 @@ vi.mock("../utils/toast", () => ({
 }));
 
 import type { ModelRun } from "./chatRun";
-import { abortToolLoop, beginToolRun, runToolRounds, toolsForRun } from "./toolLoop";
+import {
+  abortToolLoop,
+  beginToolRun,
+  runCallsInOrder,
+  runToolRounds,
+  toolsForRun,
+} from "./toolLoop";
 
 const CHAT = "chat-1";
 
@@ -413,6 +419,77 @@ describe("runToolRounds", () => {
     await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
     expect(streamReply).not.toHaveBeenCalled();
     expect(useChatStore.getState().isStreaming).toBe(false);
+  });
+});
+
+describe("runCallsInOrder", () => {
+  const BATCH_CHAT = "batch-chat";
+  const batch = [call("b1"), call("b2"), call("b3")];
+
+  beforeEach(() => {
+    useChatStore.setState({
+      sessions: [
+        {
+          id: BATCH_CHAT,
+          title: "Batch",
+          messages: [],
+          contextChars: 0,
+          createdAt: 1,
+          updatedAt: 1,
+          pinned: false,
+        },
+      ],
+    });
+  });
+
+  it("runs every call in order and writes one row per call", async () => {
+    const seen: string[] = [];
+    const end = await runCallsInOrder(
+      BATCH_CHAT,
+      batch,
+      () => false,
+      async (item) => {
+        seen.push(item.id);
+        return { outcome: offOutcome() };
+      },
+    );
+    expect(end).toEqual({ kind: "completed" });
+    expect(seen).toEqual(["b1", "b2", "b3"]);
+    expect(messagesOf(BATCH_CHAT)).toHaveLength(3);
+  });
+
+  it("checks the stop before each call, so a stop leaves the rest unanswered", async () => {
+    let stopped = false;
+    const seen: string[] = [];
+    const end = await runCallsInOrder(
+      BATCH_CHAT,
+      batch,
+      () => stopped,
+      async (item) => {
+        seen.push(item.id);
+        stopped = true;
+        return { outcome: offOutcome() };
+      },
+    );
+    expect(end).toEqual({ kind: "stopped" });
+    expect(seen).toEqual(["b1"]);
+    expect(messagesOf(BATCH_CHAT)).toHaveLength(1);
+  });
+
+  it("ends the batch after the row of a call that halts it", async () => {
+    const seen: string[] = [];
+    const end = await runCallsInOrder(
+      BATCH_CHAT,
+      batch,
+      () => false,
+      async (item) => {
+        seen.push(item.id);
+        return { outcome: offOutcome(), halt: item.id === "b2" ? "too many errors" : null };
+      },
+    );
+    expect(end).toEqual({ kind: "halted", reason: "too many errors" });
+    expect(seen).toEqual(["b1", "b2"]);
+    expect(messagesOf(BATCH_CHAT)).toHaveLength(2);
   });
 });
 

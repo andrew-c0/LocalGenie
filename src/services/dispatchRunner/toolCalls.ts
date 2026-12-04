@@ -1,4 +1,3 @@
-import { messagesOf } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useToolStore } from "../../stores/toolStore";
 import type { ChatToolCall, ToolDefinition } from "../../types";
@@ -21,11 +20,16 @@ import {
   failedOutcome,
   NO_CALL_LIMIT,
   offeredTools,
-  pendingToolCalls,
   splitCalls,
   type ToolOutcome,
 } from "../../utils/toolLoop";
-import { addToolRow, outcomeForCall, runRules } from "../toolLoop";
+import {
+  answerPendingCalls,
+  type CallStep,
+  outcomeForCall,
+  runCallsInOrder,
+  runRules,
+} from "../toolLoop";
 import { askWhileNeedsYou } from "./approval";
 import type { Turn } from "./state";
 
@@ -63,25 +67,35 @@ export async function runCalls(
   resultMaxChars: number | undefined,
 ): Promise<TurnEnd | null> {
   const { run } = splitCalls(calls, NO_CALL_LIMIT);
-  for (const call of run) {
-    if (turn.stopRequested) {
-      answerPendingCalls(turn.sessionId, cancelledOutcome());
-      return null;
-    }
-    const judgement = judgeCall(turn.guard, call);
-    turn.guard = judgement.state;
-    if (judgement.kind === "repeat") {
-      addToolRow(turn.sessionId, call, notRunOutcome(judgement.nudge));
-      if (judgement.stop) return stoppedByGuard(turn, judgement.stop);
-      continue;
-    }
-    const outcome = await resultOf(turn, call, resultMaxChars);
-    addToolRow(turn.sessionId, call, outcome);
-    const judged = judgeResult(turn.guard, outcome.status, outcome.content);
-    turn.guard = judged.state;
-    if (judged.stop) return stoppedByGuard(turn, judged.stop);
-  }
+  const end = await runCallsInOrder(
+    turn.sessionId,
+    run,
+    () => turn.stopRequested,
+    (call) => guardedStep(turn, call, resultMaxChars),
+  );
+  if (end.kind === "halted") return stoppedByGuard(turn, end.reason);
+  if (end.kind === "stopped") answerPendingCalls(turn.sessionId, cancelledOutcome());
   return null;
+}
+
+/**
+ * One call of a turn, judged by the stall guard: a repeated call is not run and gets its nudge; any other call runs,
+ * and its result feeds the error streak. The guard's stop, if it sets one, halts the calls after this one.
+ */
+async function guardedStep(
+  turn: Turn,
+  call: ChatToolCall,
+  resultMaxChars: number | undefined,
+): Promise<CallStep> {
+  const judgement = judgeCall(turn.guard, call);
+  turn.guard = judgement.state;
+  if (judgement.kind === "repeat") {
+    return { outcome: notRunOutcome(judgement.nudge), halt: judgement.stop };
+  }
+  const outcome = await resultOf(turn, call, resultMaxChars);
+  const judged = judgeResult(turn.guard, outcome.status, outcome.content);
+  turn.guard = judged.state;
+  return { outcome, halt: judged.stop };
 }
 
 /** The end of a turn the guard stopped: the calls still without a result get a not-run result, then the failure. */
@@ -93,13 +107,6 @@ function stoppedByGuard(turn: Turn, reason: string): TurnEnd {
 /** A call the guard did not run. It counts as denied, with the text the model reads. No approval step applies. */
 function notRunOutcome(content: string): ToolOutcome {
   return { status: "denied", content, approval: "auto" };
-}
-
-/** Gives every call of the last reply that has no result the outcome. */
-export function answerPendingCalls(sessionId: string, outcome: ToolOutcome): void {
-  for (const call of pendingToolCalls(messagesOf(sessionId))) {
-    addToolRow(sessionId, call, outcome);
-  }
 }
 
 function resultOf(

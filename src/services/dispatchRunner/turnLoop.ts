@@ -31,11 +31,11 @@ import {
 } from "../chatRun";
 import { getCompactionSettings } from "../compaction";
 import * as geniex from "../geniex";
-import { modelRefusesTools } from "../toolLoop";
+import { answerPendingCalls, modelRefusesTools } from "../toolLoop";
 import { finishStreaming, waitForChatIdle } from "./chatGate";
 import { addMessage, userMessage } from "./records";
 import { type Turn, taskNamed } from "./state";
-import { answerPendingCalls, conversationTools, runCalls } from "./toolCalls";
+import { conversationTools, runCalls } from "./toolCalls";
 
 /**
  * Runs the steps of a turn until it ends and returns how it ended. A step is one model call and the tool calls

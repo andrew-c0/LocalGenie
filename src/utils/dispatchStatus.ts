@@ -1,7 +1,4 @@
-import type { DispatchStatus } from "../types";
-
-/** The colour of a status badge. Same names as the shared StatusBadge tones; the colours live there. */
-export type StatusTone = "default" | "blue" | "cyan" | "purple" | "green" | "red";
+import type { DispatchStatus, StatusTone } from "../types";
 
 export interface StatusBadgeInfo {
   label: string;

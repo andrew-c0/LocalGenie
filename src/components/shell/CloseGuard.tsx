@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
+import { readRunningWork } from "../../hooks/useRunningWork";
 import { destroyWindow, onWindowCloseRequested } from "../../services/window";
 import { useBackgroundStore } from "../../stores/backgroundStore";
 import { exitBlockers, windowCloseAction } from "../../utils/exitBlockers";
 import { ExitConfirmDialog } from "./ExitConfirmDialog";
-import { readRunningWork } from "./readRunningWork";
 
 /** True only once the saved settings say the app keeps running in the tray. Unloaded counts as off. */
 const keepsRunningInTray = () => useBackgroundStore.getState().settings?.keepRunningInTray === true;

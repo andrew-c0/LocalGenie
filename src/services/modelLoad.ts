@@ -1,6 +1,6 @@
 import { useChatStore } from "../stores/chatStore";
 import { COMPUTE_TARGETS, type ComputeChoice, useModelStore } from "../stores/modelStore";
-import type { ModelLoadParams, ModelLoadSettings } from "../types";
+import type { ModelLoadParams, ModelLoadSettings, ServerSettings } from "../types";
 import { shortModelKey } from "../utils/modelKey";
 import {
   DEFAULT_CONTEXT_WINDOW,
@@ -13,16 +13,43 @@ import * as db from "./database";
 import * as geniex from "./geniex";
 
 /**
+ * The load parameters of `name` from its saved settings and native context, resolved against the store's model
+ * and compute target.
+ */
+function loadParamsFor(
+  name: string,
+  saved: ModelLoadSettings,
+  nativeContext: number | null,
+): ModelLoadParams {
+  const store = useModelStore.getState();
+  const model = store.models.find((m) => m.name === name);
+  return resolveLoadParams(saved, engineOf(model), store.compute, nativeContext);
+}
+
+/**
  * Load parameters a model is started and chatted with, from its saved settings. Read from storage,
  * so unsaved edits in the settings screen are not used.
  */
 export async function savedLoadParams(name: string): Promise<ModelLoadParams> {
-  const store = useModelStore.getState();
   const key = modelSettingsKey(name);
-  const model = store.models.find((m) => m.name === name);
   const saved = await db.loadModelSettings(key);
   const nativeContext = await db.loadNativeContext(key);
-  return resolveLoadParams(saved, engineOf(model), store.compute, nativeContext);
+  return loadParamsFor(name, saved, nativeContext);
+}
+
+/**
+ * The saved settings and native context of `name` for a load that must not fail on them: a settings read that
+ * errors counts as none.
+ */
+async function readSavedSettings(
+  name: string,
+): Promise<{ saved: ModelLoadSettings; nativeContext: number | null }> {
+  const key = modelSettingsKey(name);
+  const [saved, nativeContext] = await Promise.all([
+    db.loadModelSettings(key).catch((): ModelLoadSettings => ({})),
+    db.loadNativeContext(key).catch(() => null),
+  ]);
+  return { saved, nativeContext };
 }
 
 /**
@@ -37,6 +64,20 @@ async function unloadModels(): Promise<void> {
   store().setActiveModel(null);
 }
 
+/** Starts the server on `port` with `settings`, and records its status and the settings it runs with. */
+async function startServerWith(port: number, settings: ServerSettings): Promise<void> {
+  const store = () => useModelStore.getState();
+  const started = await geniex.startServer({ port, ...settings });
+  store().setServerStatus(started);
+  store().setServerOptions(settings);
+}
+
+/** Loads `name` on the server at `port` with `params`, and records the server status the load returns. */
+async function loadOnServer(name: string, params: ModelLoadParams, port: number): Promise<void> {
+  const status = await geniex.loadModel(name, params, geniex.serverBaseUrl(port));
+  useModelStore.getState().setServerStatus(status);
+}
+
 /**
  * Reloads a model. The server has no per-model unload, so this stops the server (which unloads every
  * model), starts it again, and loads `name` with `load`, or with its saved settings when `load` is
@@ -48,16 +89,10 @@ export async function reloadModel(name: string, load?: ModelLoadParams): Promise
   const port = store().serverPort;
 
   await unloadModels();
-
-  const serverSettings = await db.getServerSettings();
-  const started = await geniex.startServer({ port, ...serverSettings });
-  store().setServerStatus(started);
-  store().setServerOptions(serverSettings);
+  await startServerWith(port, await db.getServerSettings());
 
   const params = load ?? (await savedLoadParams(name));
-
-  const status = await geniex.loadModel(name, params, geniex.serverBaseUrl(port));
-  store().setServerStatus(status);
+  await loadOnServer(name, params, port);
   store().setActiveModel(name);
   const activeId = useChatStore.getState().activeSessionId;
   if (activeId) useChatStore.getState().setSessionModel(activeId, name);
@@ -72,19 +107,18 @@ export interface ActivatedModel {
 async function loadedOnOtherCompute(name: string): Promise<boolean> {
   const loadedAs = useModelStore.getState().loadedCompute;
   if (loadedAs === null) return false;
-  const key = modelSettingsKey(name);
-  const [saved, nativeContext] = await Promise.all([
-    db.loadModelSettings(key).catch(() => ({})),
-    db.loadNativeContext(key).catch(() => null),
-  ]);
-  const model = useModelStore.getState().models.find((m) => m.name === name);
-  const wanted = resolveLoadParams(
-    saved,
-    engineOf(model),
-    useModelStore.getState().compute,
-    nativeContext,
-  ).compute;
+  const { saved, nativeContext } = await readSavedSettings(name);
+  const wanted = loadParamsFor(name, saved, nativeContext).compute;
   return wanted !== undefined && wanted !== loadedAs;
+}
+
+/** True when the server already has `name` loaded on the compute target it would load on now. */
+async function isLoadedHere(name: string): Promise<boolean> {
+  const key = shortModelKey(name);
+  const listed = useModelStore
+    .getState()
+    .serverStatus.models.some((lm) => shortModelKey(lm) === key);
+  return listed && !(await loadedOnOtherCompute(name));
 }
 
 /**
@@ -101,9 +135,7 @@ async function ensureServer(): Promise<void> {
     !sameServerOptions(serverOptions, serverSettings);
   if (needsRestart) await geniex.stopServer(serverPort);
   if (needsRestart || !serverStatus.running) {
-    const started = await geniex.startServer({ port: serverPort, ...serverSettings });
-    store().setServerStatus(started);
-    store().setServerOptions(serverSettings);
+    await startServerWith(serverPort, serverSettings);
   }
 }
 
@@ -119,27 +151,17 @@ export async function activateModel(
   onLoadStart?: () => void,
 ): Promise<ActivatedModel | null> {
   const store = () => useModelStore.getState();
-  const key = shortModelKey(name);
-  if (
-    store().serverStatus.models.some((lm) => shortModelKey(lm) === key) &&
-    !(await loadedOnOtherCompute(name))
-  ) {
+  if (await isLoadedHere(name)) {
     store().setActiveModel(name);
     return null;
   }
   onLoadStart?.();
 
-  const model = store().models.find((m) => m.name === name);
-  const saved: ModelLoadSettings = await db
-    .loadModelSettings(modelSettingsKey(name))
-    .catch(() => ({}));
+  const { saved, nativeContext } = await readSavedSettings(name);
   await ensureServer();
+  const load = loadParamsFor(name, saved, nativeContext);
+  await loadOnServer(name, load, store().serverPort);
 
-  const nativeContext = await db.loadNativeContext(modelSettingsKey(name)).catch(() => null);
-  const load = resolveLoadParams(saved, engineOf(model), store().compute, nativeContext);
-  const { serverPort } = store();
-  const status = await geniex.loadModel(name, load, geniex.serverBaseUrl(serverPort));
-  store().setServerStatus(status);
   const compute = COMPUTE_TARGETS.find((c) => c === load.compute) ?? null;
   store().setLoadedCompute(compute);
   // Without a saved or native value the server applies its default window.

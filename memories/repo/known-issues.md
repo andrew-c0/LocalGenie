@@ -130,7 +130,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 
 ## Background running (Dispatch phase A, 2026-11-15; code-read, partly run)
 - Not run: the tray menu and Exit, the tooltip, the finish notices, a second launch, Start with Windows (installed build), an update or uninstall while the app is in the tray. Steps: `manual-checklist.md` ("Background running"). The user tested the tray menu, Exit, a second launch, Start with Windows and an update while hidden (2026-11-18); the one exit prompt (see `codebase-map.md`, "Exit prompt") is not run.
-- No single running-work list yet: the exit and close prompt (`utils/exitBlockers.ts`) and the app-update restart prompt (`hooks/useRunningWork.ts`, `utils/appUpdateRunningWork.ts`) keep separate lists and can drift. An MCP server start or stop in flight is in neither.
+- MCP server start or stop in flight is in no running-work list (`utils/runningWork.ts`), so neither the exit prompt nor the app-update prompt names it.
 
 ## Dispatch (background conversations; phase B, 2026-11-16; code-read and unit tests, not run in the app)
 - Open, reported by the user once: the Dispatch composer stayed disabled after an answer, with no reason shown. The cause was not found. `finishTurn` (`services/dispatchRunner/queue.ts`) now clears the streaming state and the running turn first and always, and logs a failed status write. That is hardening, not a confirmed fix. If it returns, check `dispatchStore.runningTaskId`, `chatStore.isStreaming` and the queue.
@@ -148,7 +148,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - Every turn's model load carries the warmup-hang risk in "Active" (the same load path as chat).
 - Efficiency changes (2026-11-18 working tree; one 8k app test by the user, nothing measured): the sampling profile (`dispatch_sampling`), the static system prompt with the notes as the last message, the day-only date block (since removed: the date comes from the `system_info` tool, see `codebase-map.md`) and the result budget (15% of the window, Dispatch only). The check is the console line `[dispatch] step N: prompt_tokens=...`: its prompt count should stay small as a conversation grows if the server reuses its cache. Do not claim a saving before a real run shows it. The stall guard's limits are in the bullet above.
 
-- The shared chat components were extracted in the same change (`MessageList`, `MessageComposer`, `ConversationCanvas`, `WelcomeLanding`, `PagedList`, the ToolsChip modes). The chat after that refactor is not run in the app, and neither is the Dispatch path with a real model (send, tool rounds, approvals, queue, stop, notices, tray line, resume, delete). Steps: `manual-checklist.md`, "Dispatch conversations".
+- The shared chat components were extracted in the same change (`MessageList`, `MessageComposer`, `ConversationCanvas`, `WelcomeLanding`, `PagedList`, the ToolsChip panel). The chat after that refactor is not run in the app, and neither is the Dispatch path with a real model (send, tool rounds, approvals, queue, stop, notices, tray line, resume, delete). Steps: `manual-checklist.md`, "Dispatch conversations".
 
 ## Sidebar usage chart with Playground jobs (committed 9a18c4f; code-read, partly run)
 - Only the text to image and OCR lines were confirmed in the app by the user (2026-11-03). Upscaling, speech, image to image on a GPU or NPU device, and Auto on a device with no NPU counter are not checked.
@@ -238,7 +238,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - The release notes are a placeholder (`releaseBody` in `release.yml`); the draft must be edited before it is published.
 - The installed app reads the published `latest.json` over TLS (2026-11-11), but no update from a published release has been downloaded and installed yet (needs a newer release than the installed app). Not run.
 - `scripts/release.mjs` and the `/release` skill are not run end to end; only the dry run's clean-tree refusal was seen.
-- Not run in the app: the running-work list in the Install confirm (`AppUpdateCard`, `useRunningWork`; the line text is unit-tested) and the desktop notice for a new app version (`useAppUpdate`). The notice has no click action, the same limit as the runtime notice.
+- Not run in the app: the running-work list in the Install confirm (`AppUpdateCard`, `useRunningWork`; the lines, the Dispatch line included, are unit-tested only) and the desktop notice for a new app version (`useAppUpdate`). The notice has no click action, the same limit as the runtime notice.
 - The updater cannot be switched off: the plugin is registered and `plugins.updater` is set in every desktop build (code-read). A Microsoft Store build would need a config change.
 - Relaunch after install is best effort: on Windows the installer closes the app when it starts (`services/appUpdate.ts`).
 - Migrations are forward-only, so an older build cannot be restored over a newer database. Plan decision; the release notes must say so. Not built.
@@ -274,6 +274,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - A marker word (captcha, unusual traffic and so on) on a page that has results does not pause the source; only a page with no results is checked for one. This goes beyond the rule as first written, so a result that quotes such a word cannot pause the source.
 
 ## Resolved (code-verified; runtime-unverified)
+- The exit prompt and the app-update prompt kept separate running-work lists and could drift (2026-12-04; code-read and unit tests in `utils/exitBlockers.test.ts` and `utils/appUpdateRunningWork.test.ts`). One `RunningWork` list in `utils/runningWork.ts` is read by `useRunningWork` and `readRunningWork()`; `exitBlockers` and `appUpdateBlockers` derive their lines from it. The user tested the refactor in the app; the app-update prompt's Dispatch line is unit-tested only.
 - Native tools proxy bypass (2026-12-04 working tree; `web/client.rs` `no_proxy`; not run behind a proxy): a system or environment proxy bypassed the address filter. The web client now ignores proxies, so a user who can only reach the internet through a proxy cannot use the web tools.
 - Native tools robots.txt charset (2026-12-04 working tree; `decode_plain_text` tests in `web/charset.rs`): `robots.txt` was read as lossy UTF-8; it now uses BOM, then the Content-Type charset, else UTF-8.
 - Native tools `read_text_file` could not read on (2026-12-04 working tree; `text_window` and `file_tools.rs` tests; not run with a model): `read_text_file` takes `start` like `web_fetch`, so a text file cut at the result budget is read on from the offset in the note.

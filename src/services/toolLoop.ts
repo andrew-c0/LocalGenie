@@ -86,7 +86,7 @@ async function loopRounds(sessionId: string, run: ModelRun): Promise<SendFailure
     if (failure) break;
     calls = pendingToolCalls(messagesOf(sessionId));
   }
-  if (isStopped(sessionId)) cancelUnanswered(sessionId);
+  if (isStopped(sessionId)) answerPendingCalls(sessionId, cancelledOutcome());
   return failure;
 }
 
@@ -97,11 +97,48 @@ async function runRound(
   modelId: string | null,
 ): Promise<void> {
   const split = splitCalls(calls);
-  for (const call of split.run) {
-    if (isStopped(sessionId)) break;
-    addToolRow(sessionId, call, await outcomeForCall(chatRunRules(sessionId), call, modelId));
-  }
+  await runCallsInOrder(
+    sessionId,
+    split.run,
+    () => isStopped(sessionId),
+    async (call) => ({
+      outcome: await outcomeForCall(chatRunRules(sessionId), call, modelId),
+    }),
+  );
   for (const call of split.skipped) addToolRow(sessionId, call, skippedOutcome());
+}
+
+/** What one call of a batch produced: its outcome, and a `halt` reason that ends the batch after its row. */
+export interface CallStep {
+  outcome: ToolOutcome;
+  halt?: string | null;
+}
+
+/** How a batch of calls ended: every call ran, the user stopped it before a call, or a step halted it. */
+export type BatchEnd =
+  | { kind: "completed" }
+  | { kind: "stopped" }
+  | { kind: "halted"; reason: string };
+
+/**
+ * Runs a batch of calls in order, and writes each call's row as soon as its outcome is known. `isStopped` is checked
+ * before each call: when it is true the batch ends there, and the calls after it stay unanswered for the caller to
+ * record. `runOne` decides a call's outcome; a `halt` in its step ends the batch after that call's row. Shared by a
+ * chat round and a Dispatch step, which each record what the unanswered calls get.
+ */
+export async function runCallsInOrder(
+  sessionId: string,
+  calls: ChatToolCall[],
+  isStopped: () => boolean,
+  runOne: (call: ChatToolCall) => Promise<CallStep>,
+): Promise<BatchEnd> {
+  for (const call of calls) {
+    if (isStopped()) return { kind: "stopped" };
+    const step = await runOne(call);
+    addToolRow(sessionId, call, step.outcome);
+    if (step.halt) return { kind: "halted", reason: step.halt };
+  }
+  return { kind: "completed" };
 }
 
 /**
@@ -249,10 +286,10 @@ export function addToolRow(sessionId: string, call: ChatToolCall, outcome: ToolO
   });
 }
 
-/** After a stop, records a cancelled row for each call still without a result, so every call is answered. */
-function cancelUnanswered(sessionId: string): void {
+/** Gives every call of the last reply that has no result the outcome. */
+export function answerPendingCalls(sessionId: string, outcome: ToolOutcome): void {
   for (const call of pendingToolCalls(messagesOf(sessionId))) {
-    addToolRow(sessionId, call, cancelledOutcome());
+    addToolRow(sessionId, call, outcome);
   }
 }
 

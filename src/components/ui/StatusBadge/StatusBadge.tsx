@@ -1,10 +1,9 @@
 import type { BadgeProps } from "@fluentui/react-components";
 import { Badge } from "@fluentui/react-components";
 import type { ReactNode } from "react";
+import type { StatusTone } from "../../../types";
 
-export type BadgeTone = "default" | "blue" | "cyan" | "purple" | "green" | "red";
-
-const BADGE_COLOR: Record<BadgeTone, NonNullable<BadgeProps["color"]>> = {
+const BADGE_COLOR: Record<StatusTone, NonNullable<BadgeProps["color"]>> = {
   default: "subtle",
   blue: "informative",
   cyan: "brand",
@@ -18,7 +17,7 @@ export function StatusBadge({
   tone = "default",
   children,
 }: {
-  tone?: BadgeTone;
+  tone?: StatusTone;
   children: ReactNode;
 }) {
   return (

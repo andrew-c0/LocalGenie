@@ -7,7 +7,7 @@ import type { DispatchTask } from "../../../types";
 import { allowedToolNames, effectiveDispatchStates } from "../../../utils/dispatchTools";
 import { errorMessage } from "../../../utils/errorMessage";
 import { toast } from "../../../utils/toast";
-import type { ToolSwitches } from "../../ChatInput/ToolsChip/ToolsChip";
+import type { ToolSwitches } from "../../ChatInput/ToolsChip/ToolsChipPanel/ToolsChipPanel";
 
 /** What the new-conversation pane reads and does. */
 export interface NewConversationState {
