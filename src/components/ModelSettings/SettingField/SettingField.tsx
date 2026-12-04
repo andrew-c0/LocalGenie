@@ -1,7 +1,6 @@
-import { Button, Caption1, Label, Tooltip } from "@fluentui/react-components";
-import { InfoRegular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
-import "./SettingField.css";
+import { settingCaption } from "../../../utils/settingCaption";
+import { SettingRow } from "../../ui/SettingRow/SettingRow";
 
 interface SettingFieldProps {
   label: string;
@@ -13,50 +12,31 @@ interface SettingFieldProps {
   warning?: string;
   /** Extra context that does not block the control, such as a heuristic. */
   note?: string;
+  /** Puts the control on its own line at full width, for text inputs and text areas. */
+  block?: boolean;
   children: ReactNode;
 }
 
-/** A labelled setting with an info icon. A disabled setting explains why, in a tooltip and a caption. */
+/** A model setting as a row: the label with its info icon, and the control. The row shows one caption at most. */
 export default function SettingField({
   label,
   info,
   disabledReason,
   warning,
   note,
+  block,
   children,
 }: SettingFieldProps) {
-  const labelNode = (
-    <Label className="setting-field__label" disabled={!!disabledReason}>
-      {label}
-    </Label>
-  );
-
+  const caption = settingCaption({ warning, disabledReason, note });
   return (
-    <div className="setting-field">
-      <div className="setting-field__header">
-        {disabledReason ? (
-          <Tooltip content={disabledReason} relationship="description">
-            {labelNode}
-          </Tooltip>
-        ) : (
-          labelNode
-        )}
-        <Tooltip content={info} relationship="description">
-          <Button
-            appearance="transparent"
-            size="small"
-            icon={<InfoRegular />}
-            aria-label={`About ${label}`}
-          />
-        </Tooltip>
-      </div>
+    <SettingRow
+      label={label}
+      help={info}
+      caption={caption?.text}
+      warning={caption?.warning}
+      block={block}
+    >
       {children}
-      {warning ? (
-        <Caption1 className="setting-field__warning">{warning}</Caption1>
-      ) : (
-        disabledReason && <Caption1 className="setting-field__reason">{disabledReason}</Caption1>
-      )}
-      {note && <Caption1 className="setting-field__note">{note}</Caption1>}
-    </div>
+    </SettingRow>
   );
 }

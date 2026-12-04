@@ -1,0 +1,5 @@
+/* Each size keeps a fixed column so the buttons line up across rows and groups. */
+.storage-group__size {
+  min-width: 6em;
+  text-align: end;
+}

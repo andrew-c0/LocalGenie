@@ -16,6 +16,7 @@ Source: the official GenieX repo (github.com/qualcomm/GenieX, read-only), checke
 - Load parameters (`nctx`, `ngl`, `compute`, `power_mode`, `spec_*`) must be sent with the warmup and with every chat request, or the first message reloads the model (`commands/chat_helpers.rs` `apply_load_params`).
 - Origins and keepalive are server-start options only; changing them restarts the server.
 - Stopping the server is the only unload (`unload_all_models`).
+- A server left running by an earlier app instance answers on the port, so LocalGenie reuses it as external: its start options are unknown and its output is not captured (`utils/serverLogs.ts` `isExternalServer`). Stop server there is not a GenieX call: `force_stop_server` kills the `geniex.exe` processes listening on the port (Windows; other processes are never touched). Not run against such a server yet (2026-12-04).
 - The benchmark runner (`commands/benchmark_runner.rs`) follows the same rule: every step request carries the model's load params and the model id from `/status`.
 
 ## Chat endpoint behaviour

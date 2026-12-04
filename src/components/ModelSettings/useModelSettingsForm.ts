@@ -4,6 +4,7 @@ import { reloadModel } from "../../services/modelLoad";
 import { defaultSettings } from "../../stores/modelStore";
 import { useRamEstimateStore } from "../../stores/ramEstimateStore";
 import type { StoredModelSettings } from "../../types";
+import { settingsChanged } from "../../utils/settingsSaveStatus";
 import { withSystemBlocks } from "../../utils/systemPrompt";
 import { toast } from "../../utils/toast";
 
@@ -16,6 +17,8 @@ export interface ModelSettingsForm {
   /** The model's own context length, or null when it is not known. */
   nativeContext: number | null;
   pending: SaveAction | null;
+  /** The edits differ from the saved settings. */
+  dirty: boolean;
   /** Deletes the model's saved settings and puts the form back to the defaults. */
   reset: () => Promise<void>;
   /** Writes the settings and tells the user to reload the model to use them. */
@@ -32,6 +35,8 @@ export interface ModelSettingsForm {
  */
 export function useModelSettingsForm(model: string, settingsKey: string): ModelSettingsForm {
   const [settings, setSettings] = useState<StoredModelSettings>({ ...defaultSettings });
+  // The settings as last loaded or saved. The edits are compared with it.
+  const [saved, setSaved] = useState<StoredModelSettings>({ ...defaultSettings });
   const [nativeContext, setNativeContext] = useState<number | null>(null);
   const [pending, setPending] = useState<SaveAction | null>(null);
 
@@ -39,7 +44,11 @@ export function useModelSettingsForm(model: string, settingsKey: string): ModelS
   useEffect(() => {
     if (!settingsKey) return;
     db.loadModelSettings(settingsKey)
-      .then((saved) => setSettings(withSystemBlocks({ ...defaultSettings, ...saved })))
+      .then((loaded) => {
+        const next = withSystemBlocks({ ...defaultSettings, ...loaded });
+        setSettings(next);
+        setSaved(next);
+      })
       .catch(() => {});
     db.loadNativeContext(settingsKey)
       .then(setNativeContext)
@@ -62,6 +71,7 @@ export function useModelSettingsForm(model: string, settingsKey: string): ModelS
       // The context window sets the KV part of the RAM estimate.
       void useRamEstimateStore.getState().refresh();
       setSettings({ ...defaultSettings });
+      setSaved({ ...defaultSettings });
       toast.success("Model settings reset", "The saved settings were deleted.");
     } catch (err) {
       toast.error("Model settings not reset", String(err));
@@ -72,6 +82,7 @@ export function useModelSettingsForm(model: string, settingsKey: string): ModelS
   const write = useCallback(async (): Promise<boolean> => {
     try {
       await db.saveModelSettings(settingsKey, settings);
+      setSaved(settings);
       void useRamEstimateStore.getState().refresh();
       return true;
     } catch (err) {
@@ -109,5 +120,7 @@ export function useModelSettingsForm(model: string, settingsKey: string): ModelS
     }
   }, [model, settingsKey, pending, write]);
 
-  return { settings, update, nativeContext, pending, reset, save, saveAndLoad };
+  const dirty = settingsChanged(saved, settings);
+
+  return { settings, update, nativeContext, pending, dirty, reset, save, saveAndLoad };
 }

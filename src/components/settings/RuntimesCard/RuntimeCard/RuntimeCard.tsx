@@ -7,6 +7,7 @@ import type { UpdateCheck } from "../../../../stores/runtimeStore";
 import type { RuntimeInfo, RuntimeUpdateInfo } from "../../../../types";
 import { SERVICE_NAMES } from "../../../../utils/networkError";
 import { SD_CPP_RUNTIME_ID } from "../../../../utils/playground";
+import { runtimeRoleOf } from "../../../../utils/runtimeRoles";
 import { GENIEX_RUNTIME_ID } from "../../../../utils/runtimeSpecifics";
 import { SHERPA_RUNTIME_ID } from "../../../../utils/speech";
 import { RetryBlock } from "../../../ui/RetryBlock/RetryBlock";
@@ -53,6 +54,7 @@ export default function RuntimeCard({
 }: RuntimeCardProps) {
   const { installing, removing } = useRuntimeBusy(runtime.id);
   const busy = installing || removing;
+  const role = runtimeRoleOf(runtime.id);
   const isInstalled = runtime.installedVersion !== null;
   const availableUpdate = isInstalled && update?.updateAvailable ? update : undefined;
   const menuItems: RuntimeMenuItem[] = isInstalled
@@ -95,7 +97,9 @@ export default function RuntimeCard({
 
   return (
     <RuntimePanel
-      title={runtime.displayName}
+      title={role?.role ?? runtime.displayName}
+      runs={role?.runs}
+      productName={runtime.displayName}
       icon={RUNTIME_ICONS[runtime.id] ?? <PuzzlePieceRegular />}
       repo={runtime.repo}
       installedVersion={runtime.installedVersion}

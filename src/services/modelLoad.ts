@@ -1,6 +1,6 @@
 import { useChatStore } from "../stores/chatStore";
 import { COMPUTE_TARGETS, type ComputeChoice, useModelStore } from "../stores/modelStore";
-import type { ModelLoadParams, ModelLoadSettings, ServerSettings } from "../types";
+import type { ForceStopResult, ModelLoadParams, ModelLoadSettings, ServerSettings } from "../types";
 import { shortModelKey } from "../utils/modelKey";
 import {
   DEFAULT_CONTEXT_WINDOW,
@@ -62,6 +62,23 @@ async function unloadModels(): Promise<void> {
   store().setServerStatus(stopped);
   store().setServerOptions(null);
   store().setActiveModel(null);
+}
+
+/**
+ * Stops the GenieX server on its port, including one started outside this app, and clears the store to match a
+ * stopped server: no models, no active model, no loaded compute or context, and no start settings. Rejects with the
+ * raw error when the server cannot be stopped; the store is then left as it was.
+ */
+export async function forceStopServerAndReset(): Promise<ForceStopResult> {
+  const store = () => useModelStore.getState();
+  const port = store().serverPort;
+  const result = await geniex.forceStopServer(port);
+  store().setServerStatus({ running: false, port, models: [] });
+  store().setServerOptions(null);
+  store().setActiveModel(null);
+  store().setLoadedCompute(null);
+  store().setLoadedContext(null);
+  return result;
 }
 
 /** Starts the server on `port` with `settings`, and records its status and the settings it runs with. */

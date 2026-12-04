@@ -1,0 +1,34 @@
+/* A slider for a setting row, built to one fixed width (--setting-control-width, shared with the number
+   inputs and dropdowns in a row) so every control in a card starts and ends on the same lines. The value
+   has a fixed, right-aligned slot at the end; the slider fills the rest. */
+.compact-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  column-gap: var(--spacingHorizontalL);
+  width: var(--setting-control-width, 220px);
+  max-width: 100%;
+}
+
+.compact-slider--fill {
+  width: 100%;
+}
+
+/* Fluent gives a slider its own width and minimum width; here it fills its grid column. Fluent also
+   insets the rail by half a thumb on each side; the negative margins cancel that, so the rail runs from
+   the row's left edge like the inputs do. The thumb at either end overhangs into the gap. */
+.compact-slider__slider {
+  width: auto;
+  min-width: 0;
+  margin-inline: calc(var(--fui-Slider__thumb--size, 20px) / -2);
+}
+
+/* Fluent draws a mark for every step on the rail, so sliders with different steps looked different. */
+.compact-slider__slider .fui-Slider__rail::before {
+  display: none;
+}
+
+.compact-slider__value {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

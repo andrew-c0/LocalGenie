@@ -1,3 +1,4 @@
+use super::port_owners;
 use super::AppState;
 use serde::Serialize;
 use std::time::Duration;
@@ -47,7 +48,10 @@ pub async fn get_system_usage(
 pub(super) fn sample_usage(tracked_pid: Option<u32>, port: u16) -> SystemUsage {
     // The process listening on the port is the server that answers requests. The pid the app
     // started can be a launcher that is not in the server's process tree, so it is only the fallback.
-    let server_pid = listeners::owner_of_listener(port).or(tracked_pid);
+    let listener_pid = port_owners::listening_pids(port)
+        .ok()
+        .and_then(|pids| pids.first().copied());
+    let server_pid = listener_pid.or(tracked_pid);
     let mut sys = sysinfo::System::new();
     sys.refresh_cpu_usage();
     let engines = engines::EngineSample::begin();
@@ -94,74 +98,6 @@ fn descends_from(sys: &System, process: &Process, root: Pid) -> bool {
         }
     }
     false
-}
-
-/// Owner of the TCP listener on a port, from the IP Helper table. Windows only.
-#[cfg(windows)]
-mod listeners {
-    use std::ffi::c_void;
-    use windows::Win32::NetworkManagement::IpHelper::{
-        GetExtendedTcpTable, MIB_TCPROW_OWNER_PID, MIB_TCPTABLE_OWNER_PID,
-        TCP_TABLE_OWNER_PID_LISTENER,
-    };
-
-    const AF_INET: u32 = 2;
-    const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
-
-    /// Process id listening on `port` over IPv4, or None when nothing listens there.
-    pub(super) fn owner_of_listener(port: u16) -> Option<u32> {
-        let mut size = 0_u32;
-        // SAFETY: a null table with a live size out-pointer asks the API for the required size.
-        let status = unsafe {
-            GetExtendedTcpTable(
-                None,
-                &mut size,
-                false,
-                AF_INET,
-                TCP_TABLE_OWNER_PID_LISTENER,
-                0,
-            )
-        };
-        if status != ERROR_INSUFFICIENT_BUFFER || size == 0 {
-            return None;
-        }
-        // u32 storage keeps the buffer aligned for the table header.
-        let mut buffer = vec![0_u32; (size as usize).div_ceil(4)];
-        // SAFETY: `buffer` holds at least `size` bytes, and the API writes the table into it.
-        let status = unsafe {
-            GetExtendedTcpTable(
-                Some(buffer.as_mut_ptr().cast::<c_void>()),
-                &mut size,
-                false,
-                AF_INET,
-                TCP_TABLE_OWNER_PID_LISTENER,
-                0,
-            )
-        };
-        if status != 0 {
-            return None;
-        }
-        // SAFETY: the API wrote a table header at the start of `buffer`.
-        let table = unsafe { &*buffer.as_ptr().cast::<MIB_TCPTABLE_OWNER_PID>() };
-        let row_bytes = std::mem::size_of::<MIB_TCPROW_OWNER_PID>();
-        let header_bytes = std::mem::size_of::<u32>();
-        let max_rows = (size as usize).saturating_sub(header_bytes) / row_bytes;
-        let count = (table.dwNumEntries as usize).min(max_rows);
-        // SAFETY: `count` rows lie inside the buffer, which the bound above checks.
-        let rows = unsafe { std::slice::from_raw_parts(table.table.as_ptr(), count) };
-        // The port sits in the low 16 bits in network byte order.
-        rows.iter()
-            .find(|row| u16::from_be(row.dwLocalPort as u16) == port)
-            .map(|row| row.dwOwningPid)
-    }
-}
-
-/// Non-Windows hosts have no IP Helper table, so the server is only found when the app started it.
-#[cfg(not(windows))]
-mod listeners {
-    pub(super) fn owner_of_listener(_port: u16) -> Option<u32> {
-        None
-    }
 }
 
 /// GPU and NPU utilization from the Windows `GPU Engine` performance counters, the same source
@@ -353,14 +289,5 @@ mod tests {
             .await
             .expect("sample");
         assert!(usage.model_memory_bytes.is_some_and(|bytes| bytes > 0));
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn listener_owner_is_this_process() {
-        // A listener opened here belongs to the test process, so its port must map back to it.
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
-        let port = listener.local_addr().expect("addr").port();
-        assert_eq!(listeners::owner_of_listener(port), Some(std::process::id()));
     }
 }

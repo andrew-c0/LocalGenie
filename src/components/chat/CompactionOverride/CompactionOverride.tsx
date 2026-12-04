@@ -1,4 +1,4 @@
-import { Checkbox, Field, Radio, RadioGroup, Slider } from "@fluentui/react-components";
+import { Checkbox, Field, Radio, RadioGroup } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
 import { getCompactionSettings } from "../../../services/compaction";
 import type { CompactionSettings } from "../../../types";
@@ -11,9 +11,7 @@ import {
   compactionOverrideOf,
   describeCompaction,
 } from "../../../utils/compactionSettings";
-import { Flex } from "../../ui/Flex/Flex";
-import { BodyStrong } from "../../ui/Typography/Typography";
-import "./CompactionOverride.css";
+import { CompactSlider } from "../../ui/CompactSlider/CompactSlider";
 
 const CHOICES: { value: CompactionChoice; label: string }[] = [
   { value: "app", label: "Use app setting" },
@@ -92,22 +90,16 @@ export function CompactionOverride({ value, onChange }: CompactionOverrideProps)
             }
           />
           {!usesAppThreshold && (
-            <Flex align="center" gap="m">
-              <div className="flex-grow">
-                {/* Fluent sets a fixed width on the slider; it fills the row instead. */}
-                <Slider
-                  className="compaction-override__slider"
-                  min={COMPACTION_THRESHOLD_RANGE.min}
-                  max={COMPACTION_THRESHOLD_RANGE.max}
-                  step={1}
-                  value={value.compactionThreshold ?? appThreshold}
-                  onChange={(_, data) => onChange({ compactionThreshold: data.value })}
-                />
-              </div>
-              <div className="compaction-override__value">
-                <BodyStrong>{value.compactionThreshold ?? appThreshold} %</BodyStrong>
-              </div>
-            </Flex>
+            <CompactSlider
+              fill
+              label="Compaction threshold"
+              min={COMPACTION_THRESHOLD_RANGE.min}
+              max={COMPACTION_THRESHOLD_RANGE.max}
+              step={1}
+              value={value.compactionThreshold ?? appThreshold}
+              format={(threshold) => `${threshold} %`}
+              onChange={(threshold) => onChange({ compactionThreshold: threshold })}
+            />
           )}
         </Field>
       )}

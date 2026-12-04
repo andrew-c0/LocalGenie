@@ -1,0 +1,20 @@
+/*
+ * Columns of at least 320px. auto-fit stretches the cards in a row to fill its width, so a row of three
+ * (or two) cards lines up with the full-width panels beneath it. min(100%, ...) keeps one column inside a
+ * narrow window, and each item may shrink below its content so a long name never pushes the grid sideways.
+ */
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: stretch;
+  gap: var(--spacingVerticalM) var(--spacingHorizontalM);
+}
+
+.tool-grid > * {
+  min-width: 0;
+}
+
+/* One card per row, at the full width of the page. */
+.tool-grid.tool-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}

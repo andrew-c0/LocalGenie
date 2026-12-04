@@ -1,0 +1,18 @@
+/*
+ * Each section is a card. The doubled class in the selectors beats Fluent's own item styles, which
+ * are single-class griffel rules, so the card look does not depend on the stylesheet order.
+ */
+.setting-section.setting-section {
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  overflow: hidden;
+}
+
+.setting-section.setting-section + .setting-section.setting-section {
+  margin-top: var(--spacingVerticalM);
+}
+
+.setting-section__body {
+  padding: 0 var(--spacingHorizontalM) var(--spacingVerticalM);
+}

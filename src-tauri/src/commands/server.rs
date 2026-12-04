@@ -1,3 +1,4 @@
+use super::port_owners;
 use super::process::hide_console_tokio;
 use super::AppState;
 use serde::{Deserialize, Serialize};
@@ -248,6 +249,17 @@ pub async fn stop_server(
     port: Option<u16>,
 ) -> Result<ServerStatus, String> {
     let serve_port = port.unwrap_or(super::constants::DEFAULT_PORT);
+    stop_own_child(&state).await?;
+
+    Ok(ServerStatus {
+        running: false,
+        port: serve_port,
+        models: vec![],
+    })
+}
+
+/// Kill the `geniex serve` child this app started, if it has one. Returns its pid when there was one.
+async fn stop_own_child(state: &AppState) -> Result<Option<u32>, String> {
     let pid = {
         let mut proc = state
             .server_process
@@ -259,12 +271,100 @@ pub async fn stop_server(
     if let Some(pid) = pid {
         kill_process(pid).await;
     }
+    Ok(pid)
+}
 
-    Ok(ServerStatus {
-        running: false,
-        port: serve_port,
-        models: vec![],
+/// What `force_stop_server` stopped.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForceStopResult {
+    /// True when this app's own `geniex serve` child was running and was stopped.
+    pub stopped_own: bool,
+    /// Number of `geniex.exe` processes found listening on the port (started by an earlier instance) and stopped.
+    pub stopped_external: u32,
+}
+
+const FORCE_STOP_UNSUPPORTED: &str = "Force stop is only supported on Windows";
+const GENIEX_EXE: &str = "geniex.exe";
+/// How long to wait for the port to free after killing the listeners.
+const PORT_FREE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+const PORT_FREE_POLL: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// Stop the server on `port` even when this app did not start it. Our own child is stopped first.
+/// Then every `geniex.exe` listening on the port is killed; other processes are never touched.
+/// No server running is not an error: the counts are zero.
+#[tauri::command]
+pub async fn force_stop_server(
+    port: u16,
+    state: State<'_, AppState>,
+) -> Result<ForceStopResult, String> {
+    let own_child = stop_own_child(&state).await?;
+    if !cfg!(windows) {
+        return Err(FORCE_STOP_UNSUPPORTED.to_string());
+    }
+    let stopped_external = stop_external_geniex(port, own_child).await?;
+    Ok(ForceStopResult {
+        stopped_own: own_child.is_some(),
+        stopped_external,
     })
+}
+
+/// Kill every `geniex.exe` listening on `port` and wait for the port to free. Returns how many were killed.
+async fn stop_external_geniex(port: u16, own_child: Option<u32>) -> Result<u32, String> {
+    let mut skip = vec![std::process::id()];
+    skip.extend(own_child);
+    let geniex_pids = run_blocking(move || geniex_listeners(port, &skip)).await?;
+    if geniex_pids.is_empty() {
+        return Ok(0);
+    }
+    for pid in &geniex_pids {
+        kill_process(*pid).await;
+    }
+    wait_for_port_free(port, &geniex_pids).await?;
+    Ok(u32::try_from(geniex_pids.len()).unwrap_or(u32::MAX))
+}
+
+/// Pids of the `geniex.exe` processes listening on `port`, leaving out the pids in `skip`.
+fn geniex_listeners(port: u16, skip: &[u32]) -> Result<Vec<u32>, String> {
+    let pids = port_owners::listening_pids(port)?;
+    Ok(pids
+        .into_iter()
+        .filter(|pid| !skip.contains(pid))
+        .filter(|pid| port_owners::process_name(*pid).is_some_and(|name| is_geniex_name(&name)))
+        .collect())
+}
+
+/// Poll until none of `pids` listens on `port`. Fails when one still listens after `PORT_FREE_TIMEOUT`.
+async fn wait_for_port_free(port: u16, pids: &[u32]) -> Result<(), String> {
+    let deadline = tokio::time::Instant::now() + PORT_FREE_TIMEOUT;
+    loop {
+        let listening = run_blocking(move || port_owners::listening_pids(port)).await?;
+        let Some(busy) = listening.into_iter().find(|pid| pids.contains(pid)) else {
+            return Ok(());
+        };
+        if tokio::time::Instant::now() >= deadline {
+            return Err(format!(
+                "{GENIEX_EXE} (pid {busy}) is still listening on port {port} after the stop"
+            ));
+        }
+        tokio::time::sleep(PORT_FREE_POLL).await;
+    }
+}
+
+/// Run a blocking lookup (IP Helper table, process list) off the async runtime.
+async fn run_blocking<T, F>(work: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, String> + Send + 'static,
+{
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|e| format!("Could not look up processes on the port: {e}"))?
+}
+
+/// True for the GenieX CLI executable name (case-insensitive).
+fn is_geniex_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case(GENIEX_EXE)
 }
 
 /// Report whether a server answers on the port and which models it has loaded.
@@ -292,7 +392,7 @@ pub async fn get_server_status(
 
 #[cfg(test)]
 mod tests {
-    use super::loaded_ids;
+    use super::{is_geniex_name, loaded_ids};
     use serde_json::json;
 
     #[test]
@@ -322,6 +422,14 @@ mod tests {
     fn missing_models_key_means_nothing_loaded() {
         assert!(loaded_ids(&json!({"alive": true})).is_empty());
         assert!(loaded_ids(&json!(null)).is_empty());
+    }
+
+    #[test]
+    fn geniex_name_match_ignores_case_and_other_programs() {
+        assert!(is_geniex_name("geniex.exe"));
+        assert!(is_geniex_name("GeniEx.EXE"));
+        assert!(!is_geniex_name("geniex"));
+        assert!(!is_geniex_name("python.exe"));
     }
 
     #[test]

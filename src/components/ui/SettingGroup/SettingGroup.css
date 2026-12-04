@@ -1,0 +1,5 @@
+/* The footer sits apart from the rows, with its actions on the right. */
+.setting-group__footer {
+  padding-top: var(--spacingVerticalS);
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+}

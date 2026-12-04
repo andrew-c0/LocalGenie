@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { engineOrderOf, orderedEngineIds, runtimeRoleOf } from "./runtimeRoles";
+import { engineOrderOf, groupEngines, orderedEngineIds, runtimeRoleOf } from "./runtimeRoles";
 
 describe("runtimeRoleOf", () => {
   it("names the chat engine by its runtime id and marks it required", () => {
@@ -41,5 +41,23 @@ describe("orderedEngineIds", () => {
       "sherpa-onnx",
       "other",
     ]);
+  });
+});
+
+describe("groupEngines", () => {
+  it("puts the chat engine alone under required, and the others under optional, in the setup's order", () => {
+    const engines = [
+      { id: "sherpa-onnx", displayName: "Speech" },
+      { id: "sd-cpp", displayName: "Image" },
+      { id: "geniex", displayName: "GenieX CLI" },
+    ];
+    const { required, optional } = groupEngines(engines);
+    expect(required.map((e) => e.id)).toEqual(["geniex"]);
+    expect(optional.map((e) => e.id)).toEqual(["sd-cpp", "sherpa-onnx"]);
+  });
+
+  it("puts an unknown runtime under optional, after the known ones", () => {
+    const { optional } = groupEngines([{ id: "other" }, { id: "sd-cpp" }]);
+    expect(optional.map((e) => e.id)).toEqual(["sd-cpp", "other"]);
   });
 });

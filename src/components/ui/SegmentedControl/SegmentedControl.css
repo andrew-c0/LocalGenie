@@ -1,0 +1,82 @@
+/*
+ * A row of joined buttons. Fluent has no segmented control, so the buttons are native and take every
+ * colour from the theme tokens, which follow the light and dark themes.
+ */
+.segmented-control {
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.segmented-control__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacingHorizontalXS);
+  min-height: 24px;
+  margin: 0;
+  padding: 0 var(--spacingHorizontalS);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font-family: var(--fontFamilyBase);
+  font-size: var(--fontSizeBase200);
+  font-weight: var(--fontWeightRegular);
+  line-height: var(--lineHeightBase200);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Joined: each button after the first overlaps the border of the one before it. */
+.segmented-control__option + .segmented-control__option {
+  margin-inline-start: calc(var(--strokeWidthThin) * -1);
+}
+
+.segmented-control__option:first-child {
+  border-start-start-radius: var(--borderRadiusMedium);
+  border-end-start-radius: var(--borderRadiusMedium);
+}
+
+.segmented-control__option:last-child {
+  border-start-end-radius: var(--borderRadiusMedium);
+  border-end-end-radius: var(--borderRadiusMedium);
+}
+
+.segmented-control__option:hover:not(:disabled) {
+  background: var(--colorNeutralBackground1Hover);
+  color: var(--colorNeutralForeground1Hover);
+}
+
+/* The picked button is the brand colour. */
+.segmented-control__option[aria-checked="true"] {
+  border-color: var(--colorBrandBackground);
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+}
+
+.segmented-control__option[aria-checked="true"]:hover:not(:disabled) {
+  border-color: var(--colorBrandBackgroundHover);
+  background: var(--colorBrandBackgroundHover);
+  color: var(--colorNeutralForegroundOnBrand);
+}
+
+/* The focus ring sits above the neighbouring button, so it is not covered by the shared border. */
+.segmented-control__option:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 1px;
+}
+
+.segmented-control__option:disabled {
+  border-color: var(--colorNeutralStrokeDisabled);
+  background: var(--colorNeutralBackgroundDisabled);
+  color: var(--colorNeutralForegroundDisabled);
+  cursor: default;
+}
+
+.segmented-control[aria-disabled="true"] .segmented-control__option[aria-checked="true"]:disabled {
+  border-color: var(--colorNeutralStrokeDisabled);
+  background: var(--colorNeutralBackgroundDisabled);
+  font-weight: var(--fontWeightSemibold);
+}

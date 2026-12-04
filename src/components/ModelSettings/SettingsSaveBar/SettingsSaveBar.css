@@ -1,0 +1,12 @@
+/*
+ * Pinned to the bottom of the Settings scroll container. Its parent (the ModelSettings root) is as
+ * tall as the content, so the bar sticks while the page scrolls and sits after the last card at the end.
+ */
+.settings-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground2);
+}

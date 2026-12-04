@@ -1,4 +1,5 @@
-.app-settings__section {
+/* One column of groups, as wide as the page. */
+.app-settings__column {
   display: flex;
   flex-direction: column;
   gap: var(--spacingVerticalM);

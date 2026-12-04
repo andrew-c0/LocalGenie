@@ -126,6 +126,7 @@ pub fn run() {
             // Server management
             server::start_server,
             server::stop_server,
+            server::force_stop_server,
             server::get_server_status,
             // Chat
             chat::chat_completion,

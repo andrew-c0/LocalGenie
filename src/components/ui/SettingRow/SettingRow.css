@@ -1,0 +1,32 @@
+/* The label takes the free space first, and the control wraps below it when the card is narrow. */
+.setting-row__label {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* One width for sliders, number inputs and dropdowns, so their edges line up down a card. */
+.setting-row__control {
+  --setting-control-width: 220px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.setting-row__control > .fui-SpinButton,
+.setting-row__control > .fui-Dropdown {
+  width: var(--setting-control-width);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.setting-row--block .setting-row__control {
+  width: 100%;
+}
+
+.setting-row__caption {
+  color: var(--colorNeutralForeground3);
+}
+
+.setting-row__caption--warning {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}

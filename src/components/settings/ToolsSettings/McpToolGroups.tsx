@@ -1,7 +1,8 @@
 import type { McpServerToolGroup } from "../../../utils/mcpTools";
 import { Flex } from "../../ui/Flex/Flex";
 import { BodyStrong, Secondary } from "../../ui/Typography/Typography";
-import { ToolCard } from "./ToolCard";
+import { ToolCard } from "./ToolCard/ToolCard";
+import { ToolGrid } from "./ToolGrid/ToolGrid";
 
 interface McpToolGroupsProps {
   /** One group per running MCP server, already sorted by name. */
@@ -10,7 +11,7 @@ interface McpToolGroupsProps {
 
 /**
  * The tools of the MCP servers, under each server's name and apart from the built-in tools. Each tool
- * has the same three-way state as the others, Off by default.
+ * has the same two states as the others, Off by default.
  */
 export function McpToolGroups({ groups }: McpToolGroupsProps) {
   if (groups.length === 0) return null;
@@ -25,9 +26,11 @@ export function McpToolGroups({ groups }: McpToolGroupsProps) {
       {groups.map((group) => (
         <Flex key={group.serverId} direction="column" gap="s">
           <BodyStrong>{group.serverName}</BodyStrong>
-          {group.tools.map((tool) => (
-            <ToolCard key={tool.name} tool={tool} />
-          ))}
+          <ToolGrid>
+            {group.tools.map((tool) => (
+              <ToolCard key={tool.name} tool={tool} />
+            ))}
+          </ToolGrid>
         </Flex>
       ))}
     </Flex>

@@ -207,6 +207,12 @@ export interface ServerStatus {
   models: string[];
 }
 
+/** Result of `force_stop_server`: whether the server this app started was stopped, and how many outside servers were. */
+export interface ForceStopResult {
+  stoppedOwn: boolean;
+  stoppedExternal: number;
+}
+
 /** Per-request sampling settings, sent with each chat completion. */
 export interface GenerationSettings {
   temperature?: number;

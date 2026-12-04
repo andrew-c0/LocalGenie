@@ -1,8 +1,9 @@
-import { Slider, SpinButton, Subtitle1 } from "@fluentui/react-components";
+import { SpinButton } from "@fluentui/react-components";
 import { isRejected, rejectedReason } from "../../../utils/capabilityStatus";
 import { REPETITION_PENALTY_DECIMALS, SAMPLING_RANGES } from "../../../utils/modelSettings";
 import { spinDisplayValue, spinNumber } from "../../../utils/spinValue";
-import { Body } from "../../ui/Typography/Typography";
+import { CompactSlider } from "../../ui/CompactSlider/CompactSlider";
+import { SettingSection } from "../../ui/SettingSection/SettingSection";
 import SettingField from "../SettingField/SettingField";
 import type { ModelSettingsForm } from "../useModelSettingsForm";
 import type { CapabilityMap } from "./types";
@@ -21,26 +22,25 @@ export default function SamplerSection({ form, caps }: Props) {
   const repetitionPenalty = settings.repetitionPenalty ?? 1.1;
 
   return (
-    <section className="model-settings__section">
-      <Subtitle1>Sampler</Subtitle1>
-
+    <SettingSection
+      value="sampling"
+      title="Sampling"
+      description="Shapes how each reply is picked."
+    >
       <SettingField
         label="Temperature"
         info="Randomness. Lower gives more focused replies, higher gives more varied ones."
         disabledReason={rejectedReason(caps.temperature)}
       >
-        <div className="model-settings__slider-row">
-          <Slider
-            className="model-settings__slider"
-            disabled={isRejected(caps.temperature)}
-            min={SAMPLING_RANGES.temperature.min}
-            max={SAMPLING_RANGES.temperature.max}
-            step={SAMPLING_RANGES.temperature.step}
-            value={temperature}
-            onChange={(_, data) => update("temperature", data.value)}
-          />
-          <Body className="model-settings__slider-value">{temperature.toFixed(1)}</Body>
-        </div>
+        <CompactSlider
+          label="Temperature"
+          disabled={isRejected(caps.temperature)}
+          min={SAMPLING_RANGES.temperature.min}
+          max={SAMPLING_RANGES.temperature.max}
+          step={SAMPLING_RANGES.temperature.step}
+          value={temperature}
+          onChange={(value) => update("temperature", value)}
+        />
       </SettingField>
 
       <SettingField
@@ -48,18 +48,15 @@ export default function SamplerSection({ form, caps }: Props) {
         info="Sample only from the smallest set of tokens whose probabilities add up to this value."
         disabledReason={rejectedReason(caps.topP)}
       >
-        <div className="model-settings__slider-row">
-          <Slider
-            className="model-settings__slider"
-            disabled={isRejected(caps.topP)}
-            min={SAMPLING_RANGES.topP.min}
-            max={SAMPLING_RANGES.topP.max}
-            step={SAMPLING_RANGES.topP.step}
-            value={topP}
-            onChange={(_, data) => update("topP", data.value)}
-          />
-          <Body className="model-settings__slider-value">{topP.toFixed(2)}</Body>
-        </div>
+        <CompactSlider
+          label="Top P"
+          disabled={isRejected(caps.topP)}
+          min={SAMPLING_RANGES.topP.min}
+          max={SAMPLING_RANGES.topP.max}
+          step={SAMPLING_RANGES.topP.step}
+          value={topP}
+          onChange={(value) => update("topP", value)}
+        />
       </SettingField>
 
       <SettingField
@@ -84,22 +81,19 @@ export default function SamplerSection({ form, caps }: Props) {
         info="Drop tokens whose probability is below this fraction of the most likely token's."
         disabledReason={rejectedReason(caps.minP)}
       >
-        <div className="model-settings__slider-row">
-          <Slider
-            className="model-settings__slider"
-            disabled={isRejected(caps.minP)}
-            min={SAMPLING_RANGES.minP.min}
-            max={SAMPLING_RANGES.minP.max}
-            step={SAMPLING_RANGES.minP.step}
-            value={minP}
-            onChange={(_, data) => update("minP", data.value)}
-          />
-          <Body className="model-settings__slider-value">{minP.toFixed(2)}</Body>
-        </div>
+        <CompactSlider
+          label="Min P"
+          disabled={isRejected(caps.minP)}
+          min={SAMPLING_RANGES.minP.min}
+          max={SAMPLING_RANGES.minP.max}
+          step={SAMPLING_RANGES.minP.step}
+          value={minP}
+          onChange={(value) => update("minP", value)}
+        />
       </SettingField>
 
       <SettingField
-        label="Repetition Penalty"
+        label="Repetition penalty"
         info="Lowers the chance of repeating tokens already used. 1 means no penalty."
         disabledReason={rejectedReason(caps.repetitionPenalty)}
       >
@@ -122,7 +116,7 @@ export default function SamplerSection({ form, caps }: Props) {
       </SettingField>
 
       <SettingField
-        label="Presence Penalty"
+        label="Presence penalty"
         info="Lowers the chance of any token that has already appeared, which nudges the reply toward new topics. Empty means unset."
         disabledReason={rejectedReason(caps.presencePenalty)}
       >
@@ -138,7 +132,7 @@ export default function SamplerSection({ form, caps }: Props) {
       </SettingField>
 
       <SettingField
-        label="Frequency Penalty"
+        label="Frequency penalty"
         info="Lowers the chance of a token in proportion to how often it has appeared. Empty means unset."
         disabledReason={rejectedReason(caps.frequencyPenalty)}
       >
@@ -152,6 +146,6 @@ export default function SamplerSection({ form, caps }: Props) {
           onChange={(_, data) => update("frequencyPenalty", spinNumber(data, -2, 2) ?? undefined)}
         />
       </SettingField>
-    </section>
+    </SettingSection>
   );
 }

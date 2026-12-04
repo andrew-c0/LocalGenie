@@ -1,0 +1,13 @@
+/* One line each: the intro and the host are cut with an ellipsis rather than wrapping the card taller. */
+.search-sources__line,
+.search-sources__host {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The host sits at the end of its row, next to the info icon. */
+.search-sources__host {
+  text-align: end;
+}

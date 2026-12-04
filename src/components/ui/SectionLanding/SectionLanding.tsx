@@ -21,7 +21,8 @@ interface SectionLandingProps {
   sectionId: string;
   title: string;
   subtitle: string;
-  infoCards: SectionInfoCard[];
+  /** Optional info cards above the rows. Omit them when the subtitle and the rows already say what the area holds. */
+  infoCards?: SectionInfoCard[];
   /** A live line per sub-page, keyed by the sub-page's route id (for example "3 installed"). */
   facts?: Record<string, string>;
   /** Route ids whose fact is a warning, shown tinted with an icon. */
@@ -29,14 +30,14 @@ interface SectionLandingProps {
 }
 
 /**
- * Gateway page of a main section: a title, a few info cards that explain the area, then one row per
+ * Gateway page of a main section: a title, optional info cards that explain the area, then one row per
  * sub-page. A sub-page whose runtime is missing is shown disabled, with the reason.
  */
 export function SectionLanding({
   sectionId,
   title,
   subtitle,
-  infoCards,
+  infoCards = [],
   facts = {},
   warnedFactIds = [],
 }: SectionLandingProps) {
@@ -49,19 +50,21 @@ export function SectionLanding({
       <div className="section-landing__inner">
         <PageHeader title={title} subtitle={subtitle} />
 
-        <div className="section-landing__info">
-          {infoCards.map((card) => (
-            <Card key={card.title} size="small">
-              <Flex gap="s" align="start">
-                <span className="section-landing__info-icon">{card.icon}</span>
-                <Flex direction="column" gap="xxs">
-                  <BodyStrong>{card.title}</BodyStrong>
-                  <Meta>{card.body}</Meta>
+        {infoCards.length > 0 && (
+          <div className="section-landing__info">
+            {infoCards.map((card) => (
+              <Card key={card.title} size="small">
+                <Flex gap="s" align="start">
+                  <span className="section-landing__info-icon">{card.icon}</span>
+                  <Flex direction="column" gap="xxs">
+                    <BodyStrong>{card.title}</BodyStrong>
+                    <Meta>{card.body}</Meta>
+                  </Flex>
                 </Flex>
-              </Flex>
-            </Card>
-          ))}
-        </div>
+              </Card>
+            ))}
+          </div>
+        )}
 
         <div className="section-landing__rows">
           {subPages.map((route) => (

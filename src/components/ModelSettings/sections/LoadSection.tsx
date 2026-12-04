@@ -1,4 +1,4 @@
-import { Dropdown, Option, SpinButton, Subtitle1 } from "@fluentui/react-components";
+import { Dropdown, Option, SpinButton } from "@fluentui/react-components";
 import { useRamEstimateStore } from "../../../stores/ramEstimateStore";
 import type { SettingWarnings } from "../../../utils/modelCapabilities";
 import { estimatedRamLabel, type StoredRam } from "../../../utils/modelRam";
@@ -9,9 +9,11 @@ import {
 } from "../../../utils/modelSettings";
 import { spinNumber } from "../../../utils/spinValue";
 import { useContextMemory } from "../../shell/SystemUsage/useContextMemory";
-import { Body, Meta } from "../../ui/Typography/Typography";
+import { SettingSection } from "../../ui/SettingSection/SettingSection";
+import { Meta } from "../../ui/Typography/Typography";
 import SettingField from "../SettingField/SettingField";
 import type { ModelSettingsForm } from "../useModelSettingsForm";
+import AdvancedSection from "./AdvancedSection";
 import type { SettingReasons } from "./types";
 
 /** Upper bound for the context window when the model's own length is not known. */
@@ -41,15 +43,14 @@ export default function LoadSection({ form, modelName, settingsKey, reasons, war
   const ramLabel = editable ? estimatedRamLabel(stored, kvBytes) : null;
 
   return (
-    <section className="model-settings__section">
-      <Subtitle1>Load</Subtitle1>
-      <Body className="model-settings__hint">
-        Sent with every message. If one of these changes, the model reloads on the next message. The
-        compute target (NPU, GPU or CPU) is chosen in the model selector at the top.
-      </Body>
-
+    <SettingSection
+      value="load"
+      title="Load"
+      description="A change reloads the model on the next message."
+      help="Sent with every message. The compute target (NPU, GPU or CPU) is chosen in the compute selector in the header."
+    >
       <SettingField
-        label="Context Window"
+        label="Context window"
         info="Context length in tokens the server allocates. The default is the model's context length, up to 8K. Larger windows use more memory."
         disabledReason={reasons.nctx}
         warning={warnings.nctx}
@@ -66,14 +67,12 @@ export default function LoadSection({ form, modelName, settingsKey, reasons, war
           }}
         />
       </SettingField>
-      {ramLabel && <Meta>{ramLabel}</Meta>}
 
       <SettingField
-        label="Power Mode"
+        label="Power mode"
         info="HTP power and clock management. Burst is the server default and gives the highest speed."
       >
         <Dropdown
-          className="model-settings__full-width"
           value={settings.powerMode ? settings.powerMode.replaceAll("_", " ") : "Default (burst)"}
           selectedOptions={[settings.powerMode ?? ""]}
           onOptionSelect={(_, data) => update("powerMode", data.optionValue || undefined)}
@@ -86,6 +85,10 @@ export default function LoadSection({ form, modelName, settingsKey, reasons, war
           ))}
         </Dropdown>
       </SettingField>
-    </section>
+
+      {ramLabel && <Meta>{ramLabel}</Meta>}
+
+      <AdvancedSection form={form} reasons={reasons} warnings={warnings} />
+    </SettingSection>
   );
 }

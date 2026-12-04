@@ -1,6 +1,5 @@
-import { Subtitle1 } from "@fluentui/react-components";
 import { contextWindowFor, DEFAULT_CONTEXT_WINDOW } from "../../../utils/modelSettings";
-import SettingField from "../SettingField/SettingField";
+import { SettingSection } from "../../ui/SettingSection/SettingSection";
 import SystemPromptEditor from "../SystemPromptEditor/SystemPromptEditor";
 import type { ModelSettingsForm } from "../useModelSettingsForm";
 
@@ -13,18 +12,17 @@ export default function SystemPromptSection({ form }: Props) {
   const { settings, update, nativeContext } = form;
 
   return (
-    <section className="model-settings__section">
-      <Subtitle1>System Prompt</Subtitle1>
-      <SettingField
-        label="System Prompt"
-        info="Instructions sent before every conversation. Add text, or a .txt or .md file read on every send."
-      >
-        <SystemPromptEditor
-          blocks={settings.systemBlocks ?? []}
-          onChange={(blocks) => update("systemBlocks", blocks)}
-          contextWindow={contextWindowFor(settings, nativeContext) ?? DEFAULT_CONTEXT_WINDOW}
-        />
-      </SettingField>
-    </section>
+    <SettingSection
+      value="system-prompt"
+      title="System prompt"
+      description="Sent before every conversation."
+      help="Add text, or a .txt or .md file that is read on every send."
+    >
+      <SystemPromptEditor
+        blocks={settings.systemBlocks ?? []}
+        onChange={(blocks) => update("systemBlocks", blocks)}
+        contextWindow={contextWindowFor(settings, nativeContext) ?? DEFAULT_CONTEXT_WINDOW}
+      />
+    </SettingSection>
   );
 }

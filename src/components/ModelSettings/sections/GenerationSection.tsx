@@ -1,9 +1,10 @@
-import { SpinButton, Subtitle1, Switch, Textarea } from "@fluentui/react-components";
+import { SpinButton, Switch, Textarea } from "@fluentui/react-components";
 import type { ModelCapabilities } from "../../../types";
 import { isRejected, rejectedReason } from "../../../utils/capabilityStatus";
 import { thinkingNote } from "../../../utils/modelCapabilities";
 import { SAMPLING_RANGES } from "../../../utils/modelSettings";
 import { spinNumber } from "../../../utils/spinValue";
+import { SettingSection } from "../../ui/SettingSection/SettingSection";
 import SettingField from "../SettingField/SettingField";
 import type { ModelSettingsForm } from "../useModelSettingsForm";
 import type { CapabilityMap } from "./types";
@@ -19,11 +20,9 @@ export default function GenerationSection({ form, caps, capabilities }: Props) {
   const { settings, update } = form;
 
   return (
-    <section className="model-settings__section">
-      <Subtitle1>Generation</Subtitle1>
-
+    <SettingSection value="reply" title="Reply">
       <SettingField
-        label="Max Tokens"
+        label="Max tokens"
         info="Longest reply allowed, in tokens. Empty uses the server default of 2048."
         disabledReason={rejectedReason(caps.maxTokens)}
       >
@@ -60,13 +59,13 @@ export default function GenerationSection({ form, caps, capabilities }: Props) {
       </SettingField>
 
       <SettingField
-        label="Think Mode"
+        label="Think mode"
         info="Lets reasoning models think before they answer. The thinking is shown above the reply."
         note={thinkingNote(capabilities)}
         disabledReason={rejectedReason(caps.thinking)}
       >
         <Switch
-          label="Think before answering"
+          aria-label="Think before answering"
           disabled={isRejected(caps.thinking)}
           checked={settings.think ?? true}
           onChange={(_, data) => update("think", data.checked)}
@@ -77,6 +76,7 @@ export default function GenerationSection({ form, caps, capabilities }: Props) {
         label="Grammar"
         info="Constrains the reply to a GBNF grammar, for example to force JSON or a fixed set of answers. Empty means unconstrained."
         disabledReason={rejectedReason(caps.grammarString)}
+        block
       >
         <Textarea
           className="model-settings__textarea"
@@ -86,6 +86,6 @@ export default function GenerationSection({ form, caps, capabilities }: Props) {
           placeholder="Optional GBNF grammar…"
         />
       </SettingField>
-    </section>
+    </SettingSection>
   );
 }

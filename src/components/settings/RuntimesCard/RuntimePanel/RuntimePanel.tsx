@@ -8,11 +8,12 @@ import {
   MenuTrigger,
 } from "@fluentui/react-components";
 import { MoreHorizontalRegular } from "@fluentui/react-icons";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { openExternal } from "../../../../services/system";
 import { Flex } from "../../../ui/Flex/Flex";
 import { SkeletonBlock } from "../../../ui/Skeletons/SkeletonBlock";
-import { CardTitle, Meta } from "../../../ui/Typography/Typography";
+import { Body, CardTitle, Meta } from "../../../ui/Typography/Typography";
+import RuntimeInfoButton from "./RuntimeInfoButton";
 import "./RuntimePanel.css";
 
 /** One entry of the "…" menu. */
@@ -22,29 +23,28 @@ export interface RuntimeMenuItem {
   disabled?: boolean;
 }
 
-/** One part of the summary line. A part with a null node is left out. */
-interface SummaryPart {
-  key: string;
-  node: ReactNode;
-}
-
 interface RuntimePanelProps {
+  /** The role the row leads with, for example "Chat engine". */
   title: string;
+  /** What the engine runs, one line. */
+  runs?: string;
+  /** The product name, shown as small text with its installed version. */
+  productName: string;
   /** The logo or icon in the square on the left. */
   icon: ReactNode;
-  /** The project, shown in the line under the title. */
+  /** The project, shown in the info tooltip. */
   repo: string;
   installedVersion: string | null;
   /** Null when the latest release is not known. */
   latestVersion: string | null;
-  /** The latest release is being checked: a placeholder stands where "Latest" appears. */
+  /** The latest release is being checked: the tooltip shows a placeholder where the version appears. */
   isCheckingLatest?: boolean;
-  /** Extra label and value pairs for the line under the title, for example what a runtime bundles. */
+  /** Extra label and value pairs for the info tooltip, for example what a runtime bundles. */
   details?: { label: string; value: string }[];
   releaseUrl?: string;
   /** Progress, a status line or an error, shown under the row. */
   notice?: ReactNode;
-  /** The one main button (Install, Update, Open releases page), shown beside the menu. */
+  /** The one main button (Install, Update), shown beside the info button and the menu. */
   primaryAction?: ReactNode;
   /** The "…" menu entries after Release notes, for example Uninstall. */
   menuItems?: RuntimeMenuItem[];
@@ -52,24 +52,30 @@ interface RuntimePanelProps {
   isBusy?: boolean;
 }
 
-/** The "Latest" part of the summary: a placeholder while it is checked, the version, or nothing. */
-function latestPart(latestVersion: string | null, isChecking: boolean): ReactNode {
+/** The latest-release line of the tooltip: a placeholder while it is checked, then the version or a note. */
+function latestLine(latestVersion: string | null, isChecking: boolean): ReactNode {
   if (isChecking) {
     return (
-      <span className="runtime-panel__latest-placeholder">
-        <SkeletonBlock height={12} />
-      </span>
+      <>
+        Latest release{" "}
+        <span className="runtime-panel__latest-placeholder">
+          <SkeletonBlock height={12} />
+        </span>
+      </>
     );
   }
-  return latestVersion ? `Latest ${latestVersion}` : null;
+  return latestVersion ? `Latest release ${latestVersion}` : "Latest release not known";
 }
 
 /**
- * The template every card in Settings > Runtimes uses, laid out like Windows' installed apps list: an
- * icon, the name with a one-line summary, the main button on the right and a "…" menu.
+ * The template every card in Settings > Runtimes uses: an icon, the role with what it runs, the product name
+ * and installed version in small text, an info button for the latest release and source, the main button and
+ * a "…" menu. Laid out like Windows' installed apps list.
  */
 export default function RuntimePanel({
   title,
+  runs,
+  productName,
   icon,
   repo,
   installedVersion,
@@ -82,15 +88,19 @@ export default function RuntimePanel({
   menuItems = [],
   isBusy = false,
 }: RuntimePanelProps) {
-  const summary: SummaryPart[] = [
-    {
-      key: "installed",
-      node: installedVersion ? `Installed ${installedVersion}` : "Not installed",
-    },
-    { key: "latest", node: latestPart(latestVersion, isCheckingLatest) },
-    ...details.map((detail) => ({ key: detail.label, node: `${detail.label} ${detail.value}` })),
-    { key: "repo", node: repo },
-  ].filter((part) => part.node !== null);
+  const productLine = installedVersion
+    ? `${productName} · version ${installedVersion}`
+    : `${productName} · not installed`;
+
+  const info = (
+    <Flex direction="column" gap="xxs">
+      <Meta>{latestLine(latestVersion, isCheckingLatest)}</Meta>
+      {details.map((detail) => (
+        <Meta key={detail.label}>{`${detail.label} ${detail.value}`}</Meta>
+      ))}
+      <Meta>{`Source ${repo}`}</Meta>
+    </Flex>
+  );
 
   return (
     <Card size="small">
@@ -101,22 +111,17 @@ export default function RuntimePanel({
           </span>
           <Flex direction="column" className="flex-grow runtime-panel__text">
             <CardTitle>{title}</CardTitle>
-            <Meta>
-              {summary.map((part, index) => (
-                <Fragment key={part.key}>
-                  {index > 0 && "  |  "}
-                  {part.node}
-                </Fragment>
-              ))}
-            </Meta>
+            {runs && <Body>{runs}</Body>}
+            <Meta>{productLine}</Meta>
           </Flex>
+          <RuntimeInfoButton label={`Details for ${productName}`}>{info}</RuntimeInfoButton>
           {primaryAction}
           <Menu>
             <MenuTrigger disableButtonEnhancement>
               <Button
                 appearance="subtle"
                 icon={<MoreHorizontalRegular />}
-                aria-label={`More options for ${title}`}
+                aria-label={`More options for ${productName}`}
                 disabled={isBusy}
               />
             </MenuTrigger>

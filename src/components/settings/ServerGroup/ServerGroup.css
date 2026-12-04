@@ -1,0 +1,4 @@
+/* Fluent sizes a text input to its content. Scoped to this group's origins field, so it fills its row. */
+.server-group__wide-input {
+  width: 100%;
+}

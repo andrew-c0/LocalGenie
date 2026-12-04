@@ -12,18 +12,16 @@ export const SOURCE_URL = "https://github.com/andrew-c0/LocalGenie";
 export const LICENCE_TEXT = "MIT licence, copyright 2026 andrew-c0.";
 
 /**
- * One line about the app: its version, the Tauri version, the platform with its architecture and the
- * build mode. Null until the app info is read.
+ * The app's facts for the About card, as two short lines: the versions, then the platform with its architecture
+ * and the build mode. Empty until the app info is read.
  */
-export function appSummary(info: AppInfo | null, buildMode: string): string | null {
-  if (!info) return null;
+export function appSummaryLines(info: AppInfo | null, buildMode: string): string[] {
+  if (!info) return [];
   const platform = info.platform.osVersion || info.platform.os;
   return [
-    `Version ${info.versions.version}`,
-    `Tauri ${info.versions.tauriVersion}`,
-    `${platform} (${info.platform.arch})`,
-    `${buildMode} build`,
-  ].join(" · ");
+    `Version ${info.versions.version} · Tauri ${info.versions.tauriVersion}`,
+    `${platform} (${info.platform.arch}) · ${buildMode} build`,
+  ];
 }
 
 /** A runtime on the About page: its name, installed version and the page of its source code. */

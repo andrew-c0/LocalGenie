@@ -23,6 +23,7 @@ pub mod logs;
 pub mod model_ram;
 pub mod models;
 pub mod playground;
+pub mod port_owners;
 pub mod power;
 pub mod process;
 pub mod ram_store;

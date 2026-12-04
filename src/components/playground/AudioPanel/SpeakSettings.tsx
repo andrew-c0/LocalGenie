@@ -1,11 +1,11 @@
-import { Field, Slider } from "@fluentui/react-components";
+import { Field } from "@fluentui/react-components";
 import type { SpeechVoice } from "../../../types";
 import { SPEED_MAX, SPEED_MIN, SPEED_STEP, voiceOptions } from "../../../utils/speech";
 import { SPEED_HELP } from "../../../utils/speechText";
+import { CompactSlider } from "../../ui/CompactSlider/CompactSlider";
 import { Flex } from "../../ui/Flex/Flex";
 import { HelpLabel } from "../../ui/HelpLabel/HelpLabel";
 import { OptionDropdown } from "../../ui/OptionDropdown/OptionDropdown";
-import { Body } from "../../ui/Typography/Typography";
 import "./SpeakSettings.css";
 
 interface SpeakSettingsProps {
@@ -38,18 +38,18 @@ export function SpeakSettings({
         />
       </div>
       <Field label={<HelpLabel label="Speed" help={SPEED_HELP} />}>
-        <Flex gap="s" align="center">
-          <div className="speak-settings__speed">
-            <Slider
-              min={SPEED_MIN}
-              max={SPEED_MAX}
-              step={SPEED_STEP}
-              value={speed}
-              onChange={(_, data) => onSpeedChange(data.value)}
-            />
-          </div>
-          <Body>{speed.toFixed(1)}x</Body>
-        </Flex>
+        <div className="speak-settings__speed">
+          <CompactSlider
+            fill
+            label="Speed"
+            min={SPEED_MIN}
+            max={SPEED_MAX}
+            step={SPEED_STEP}
+            value={speed}
+            format={(value) => `${value.toFixed(2)}x`}
+            onChange={onSpeedChange}
+          />
+        </div>
       </Field>
     </Flex>
   );

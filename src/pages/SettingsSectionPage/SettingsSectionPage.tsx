@@ -19,55 +19,30 @@ export type SettingsRouteId =
   | "settings-logs"
   | "settings-about";
 
-const PANELS: Record<SettingsRouteId, { subtitle: string; panel: ReactElement }> = {
-  "settings-app": {
-    subtitle:
-      "Configure the local GenieX server port, RAM headroom, conversation summaries and the Dispatch sampling.",
-    panel: <AppSettings />,
-  },
-  "settings-runtimes": {
-    subtitle: "Install, update and remove the GenieX CLI and the optional Playground runtimes.",
-    panel: <RuntimesCard />,
-  },
-  "settings-inference": {
-    subtitle: "Default sampling parameters and system prompt applied to every chat and benchmark.",
-    panel: <ModelSettings />,
-  },
-  "settings-tools": {
-    subtitle:
-      "Tools a chat model may call, and the folders the file tools may read. Chat tools start off.",
-    panel: <ToolsSettings />,
-  },
-  "settings-logs": {
-    subtitle:
-      "Live output from the GenieX server process, useful for diagnosing load or inference errors.",
-    panel: <ServerLogsCard />,
-  },
-  "settings-about": {
-    subtitle: "The app version, the installed runtimes, the licence and where to find the code.",
-    panel: <AboutSettings />,
-  },
+const PANELS: Record<SettingsRouteId, ReactElement> = {
+  "settings-app": <AppSettings />,
+  "settings-runtimes": <RuntimesCard />,
+  "settings-inference": <ModelSettings />,
+  "settings-tools": <ToolsSettings />,
+  "settings-logs": <ServerLogsCard />,
+  "settings-about": <AboutSettings />,
 };
 
-/** One Settings sub-page: its title and subtitle, its panel, and the footer hint. */
+/** The pages whose saved preferences apply on the next server start. Only these show the footer. */
+const APPLIES_ON_RESTART: SettingsRouteId[] = ["settings-app", "settings-inference"];
+
+/** One Settings sub-page: its title and one-line subtitle (the route's description), its panel and the footer hint. */
 export default function SettingsSectionPage({ routeId }: { routeId: SettingsRouteId }) {
-  const { subtitle, panel } = PANELS[routeId];
-  const title = routeById(routeId)?.title;
+  const route = routeById(routeId);
 
   return (
     <div className="settings-section__page">
       <div className="settings-section__inner">
-        <PageHeader
-          title={title}
-          subtitle={subtitle}
-          actions={
-            routeId === "settings-inference" ? <Meta>changes persist per model</Meta> : undefined
-          }
-        />
+        <PageHeader title={route?.title} subtitle={route?.description} />
 
-        {panel}
+        {PANELS[routeId]}
 
-        {routeId !== "settings-about" && (
+        {APPLIES_ON_RESTART.includes(routeId) && (
           <Meta>
             Preferences are stored locally and applied on the next server start where applicable.
           </Meta>

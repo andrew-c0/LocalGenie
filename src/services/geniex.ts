@@ -4,6 +4,7 @@ import type {
   ChatSettings,
   ChatToolCallsEvent,
   ConfigEntry,
+  ForceStopResult,
   ModelInfo,
   ModelLoadParams,
   RuntimeVersions,
@@ -63,6 +64,14 @@ export async function startServer(options?: ServerStartOptions): Promise<ServerS
 
 export async function stopServer(port?: number): Promise<ServerStatus> {
   return invoke("stop_server", { port });
+}
+
+/**
+ * Stops the GenieX server on `port`, including one started outside this app. Rejects with a message when it cannot
+ * be stopped.
+ */
+export async function forceStopServer(port: number): Promise<ForceStopResult> {
+  return invoke("force_stop_server", { port });
 }
 
 /** Base URL of the GenieX server on this machine. Every frontend caller builds URLs through this. */

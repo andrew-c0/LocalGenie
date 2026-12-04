@@ -19,6 +19,13 @@ export const TOOL_STATE_LABEL: Record<ToolState, string> = {
   on: "On",
 };
 
+/** The short name of each state on a segmented control. The full name is `TOOL_STATE_LABEL`, shown as its tooltip. */
+export const TOOL_STATE_SHORT_LABEL: Record<ToolState, string> = {
+  off: "Off",
+  ask: "Ask",
+  on: "On",
+};
+
 /** One line under the choice: what the selected state means for models. */
 export const TOOL_STATE_HELP: Record<ToolState, string> = {
   off: "Not offered to models. A model cannot use this tool.",
