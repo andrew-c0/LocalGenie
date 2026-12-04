@@ -5,14 +5,45 @@
     <link rel="icon" type="image/png" href="/app-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LocalGenie</title>
-    <!-- Paint the app's dark background before the JS bundle loads, so the window never flashes white. -->
+    <!-- Applies a Light or Dark choice from Settings before the first paint (see the file). -->
+    <script src="/theme-boot.js"></script>
+    <!-- Paint the app's background before the JS bundle loads, so the window never flashes the wrong colour. -->
     <style>
+      /* The colours before the app runs. Dark by default, light when Windows uses the light theme, and
+         data-theme (a Light or Dark choice in Settings, set by theme-boot.js and later by the app) wins over
+         Windows in both directions: html[data-theme] is more specific than :root. */
+      :root {
+        --boot-background: #292929;
+        --boot-foreground: #ffffff;
+        --boot-track: #3d3d3d;
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          --boot-background: #ffffff;
+          --boot-foreground: #242424;
+          --boot-track: #e0e0e0;
+        }
+      }
+
+      html[data-theme="light"] {
+        --boot-background: #ffffff;
+        --boot-foreground: #242424;
+        --boot-track: #e0e0e0;
+      }
+
+      html[data-theme="dark"] {
+        --boot-background: #292929;
+        --boot-foreground: #ffffff;
+        --boot-track: #3d3d3d;
+      }
+
       html,
       body {
         height: 100%;
         margin: 0;
-        background-color: #292929;
-        color-scheme: dark;
+        background-color: var(--boot-background);
+        color-scheme: light dark;
       }
 
       /* Loading splash shown until React mounts into #root and replaces it. */
@@ -24,8 +55,8 @@
         align-items: center;
         justify-content: center;
         gap: 16px;
-        background-color: #292929;
-        color: #ffffff;
+        background-color: var(--boot-background);
+        color: var(--boot-foreground);
         font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
       }
 
@@ -46,7 +77,7 @@
         height: 2px;
         overflow: hidden;
         border-radius: 1px;
-        background-color: #3d3d3d;
+        background-color: var(--boot-track);
       }
 
       .splash-bar::after {

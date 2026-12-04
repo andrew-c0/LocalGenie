@@ -4,6 +4,7 @@ import RuntimeUpdateNoticeRow from "../settings/RuntimeUpdateNoticeRow/RuntimeUp
 import ServerGroup from "../settings/ServerGroup/ServerGroup";
 import SetupGuideRow from "../settings/SetupGuideRow/SetupGuideRow";
 import StorageGroup from "../settings/StorageGroup/StorageGroup";
+import ThemeRow from "../settings/ThemeRow/ThemeRow";
 import { SettingGroup } from "../ui/SettingGroup/SettingGroup";
 import "./AppSettings.css";
 
@@ -12,6 +13,7 @@ export default function AppSettings() {
   return (
     <div className="app-settings__column">
       <SettingGroup title="General">
+        <ThemeRow />
         <SetupGuideRow />
         <BackgroundRows />
       </SettingGroup>
