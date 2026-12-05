@@ -291,3 +291,108 @@ describe("historyFor thinking and errors", () => {
     expect(history.map((m) => m.content)).toEqual(["first", "second"]);
   });
 });
+
+describe("historyFor with audio the model cannot take", () => {
+  const clipRef: AttachmentRef = {
+    id: "a1",
+    kind: "audio",
+    name: "meeting.wav",
+    size: 10,
+    path: "C:clipsmeeting.wav",
+  };
+  const listen: Message = {
+    id: "u2",
+    role: "user",
+    content: "Summarise it",
+    timestamp: 2,
+    attachments: [clipRef],
+  };
+
+  beforeEach(() => {
+    readAttachment.mockResolvedValue({
+      kind: "audio",
+      name: "meeting.wav",
+      size: 10,
+      path: "C:clipsmeeting.wav",
+      mime: "audio/wav",
+      data: "AUDIO",
+      text: null,
+    });
+  });
+
+  it("sends the clip as a line with its path when audio goes as a reference", async () => {
+    const built = await historyFor([listen], undefined, { audioAsReference: true });
+    expect(built.history).toEqual([
+      {
+        role: "user",
+        content:
+          "Summarise it\n\n[Attached audio: meeting.wav at C:clipsmeeting.wav. Call transcribe_audio with this path to read it.]",
+      },
+    ]);
+  });
+
+  it("sends the clip as audio when audio is not a reference", async () => {
+    const built = await historyFor([listen]);
+    expect(built.history[0].content).toEqual([
+      { type: "text", text: "Summarise it" },
+      { type: "input_audio", input_audio: { data: "AUDIO", format: "wav" } },
+    ]);
+  });
+});
+
+describe("historyFor with a path line for a tool that reads files", () => {
+  const pictureRef = imageRef("i1", "ocr-1.png");
+  const look: Message = {
+    id: "u3",
+    role: "user",
+    content: "Use the read_text_from_image tool to read the text",
+    timestamp: 4,
+    attachments: [pictureRef],
+  };
+
+  it("adds the path line beside the picture when the OCR tool is on", async () => {
+    const built = await historyFor([look], undefined, { pathLinesFor: new Set(["image"]) });
+    expect(built.history[0].content).toEqual([
+      {
+        type: "text",
+        text: "Use the read_text_from_image tool to read the text\n\n[Attached image: ocr-1.png at C:\\notes\\ocr-1.png. Tools that read files can use this path.]",
+      },
+      { type: "image_url", image_url: { url: "data:image/png;base64,DATA" } },
+    ]);
+  });
+
+  it("sends the picture alone, with no path line, when the OCR tool is off", async () => {
+    const built = await historyFor([look]);
+    expect(built.history[0].content).toEqual([
+      { type: "text", text: "Use the read_text_from_image tool to read the text" },
+      { type: "image_url", image_url: { url: "data:image/png;base64,DATA" } },
+    ]);
+  });
+
+  it("gives an audio clip sent as a reference one line, not two", async () => {
+    readAttachment.mockResolvedValue({
+      kind: "audio",
+      name: "meeting.wav",
+      size: 10,
+      path: "C:clipsmeeting.wav",
+      mime: "audio/wav",
+      data: "AUDIO",
+      text: null,
+    });
+    const clip: Message = {
+      id: "u4",
+      role: "user",
+      content: "Summarise it",
+      timestamp: 5,
+      attachments: [
+        { id: "a1", kind: "audio", name: "meeting.wav", size: 10, path: "C:clipsmeeting.wav" },
+      ],
+    };
+    const built = await historyFor([clip], undefined, {
+      audioAsReference: true,
+      pathLinesFor: new Set(["audio"]),
+    });
+    const content = built.history[0].content;
+    expect(typeof content === "string" && content.match(/\[Attached audio/g)?.length).toBe(1);
+  });
+});

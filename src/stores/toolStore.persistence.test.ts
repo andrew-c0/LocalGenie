@@ -102,7 +102,15 @@ describe("tool states across a restart", () => {
     await useToolStore.getState().load();
 
     const state = useToolStore.getState();
-    expect(state.states).toEqual({ list_directory: "ask", read_text_file: "off", ask_user: "on" });
+    expect(state.states).toEqual({
+      list_directory: "ask",
+      read_text_file: "off",
+      ask_user: "on",
+      generate_image: "off",
+      speak_text: "off",
+      transcribe_audio: "off",
+      read_text_from_image: "off",
+    });
     expect(state.dispatchStates).toEqual({ list_directory: "on", read_text_file: "off" });
   });
 

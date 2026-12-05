@@ -1,4 +1,12 @@
-import type { ChatToolCall, Message, ToolApproval, ToolRecord, ToolStatus } from "../types";
+import type {
+  AttachmentKind,
+  AttachmentRef,
+  ChatToolCall,
+  Message,
+  ToolApproval,
+  ToolRecord,
+  ToolStatus,
+} from "../types";
 
 const TOOL_STATUSES: readonly ToolStatus[] = ["ok", "error", "denied", "cancelled"];
 const TOOL_APPROVALS: readonly ToolApproval[] = ["auto", "once", "chat"];
@@ -22,6 +30,27 @@ function isRecordObject(value: unknown): value is Record<string, unknown> {
 
 function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
   return options.some((option) => option === value);
+}
+
+const ATTACHMENT_KINDS: readonly AttachmentKind[] = ["image", "audio", "text"];
+
+/** One stored file reference, with the fields the conversation shows it by. */
+function isAttachmentRef(value: unknown): value is AttachmentRef {
+  return (
+    isRecordObject(value) &&
+    typeof value.id === "string" &&
+    isOneOf(value.kind, ATTACHMENT_KINDS) &&
+    typeof value.name === "string" &&
+    typeof value.size === "number" &&
+    typeof value.path === "string"
+  );
+}
+
+/** The display files of a record. Entries that are not complete references are dropped; none left reads as no list. */
+function parseDisplayAttachments(value: unknown): AttachmentRef[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const refs = value.filter(isAttachmentRef);
+  return refs.length > 0 ? refs : undefined;
 }
 
 function isToolCall(value: unknown): value is ChatToolCall {
@@ -60,7 +89,16 @@ export function parseToolCalls(raw: string | null | undefined): ChatToolCall[] |
 export function parseToolRecord(raw: string | null | undefined): ToolRecord | undefined {
   const parsed = parseJson(raw);
   if (!isRecordObject(parsed)) return undefined;
-  const { callId, name, arguments: args, status, approval, durationMs, truncated } = parsed;
+  const {
+    callId,
+    name,
+    arguments: args,
+    status,
+    approval,
+    durationMs,
+    truncated,
+    displayAttachments,
+  } = parsed;
   if (typeof callId !== "string" || typeof name !== "string" || typeof args !== "string") {
     return undefined;
   }
@@ -69,6 +107,8 @@ export function parseToolRecord(raw: string | null | undefined): ToolRecord | un
   const record: ToolRecord = { callId, name, arguments: args, status, approval };
   if (typeof durationMs === "number") record.durationMs = durationMs;
   if (typeof truncated === "boolean") record.truncated = truncated;
+  const shown = parseDisplayAttachments(displayAttachments);
+  if (shown) record.displayAttachments = shown;
   return record;
 }
 

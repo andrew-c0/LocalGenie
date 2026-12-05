@@ -15,6 +15,10 @@ const TOOL_LABELS = new Map<string, string>([
   ["dispatch_notes", "Updated notes"],
   ["ask_user", "Ask the user"],
   ["system_info", "System info"],
+  ["generate_image", "Generated image"],
+  ["speak_text", "Spoke text"],
+  ["transcribe_audio", "Transcribed audio"],
+  ["read_text_from_image", "Read text from image"],
 ]);
 
 /**

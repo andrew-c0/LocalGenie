@@ -267,8 +267,17 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - The allowed folders come from the webview with each call. Rust canonicalises the paths it is given and does not check them against the saved list.
 - Approval is per tool, not per folder: "Allow for this chat" covers the tool for any folder.
 - After a chat holds a tool image, switching to a model without confirmed vision blocks sends until that tool message is deleted.
-- Write file (`write_text_file`, 2026-12-05 working tree; the user tested the write and Open file / Show in folder in the app; the rest is unit-tested): Windows reserved names (CON, NUL and so on) are not refused, and their behaviour on Windows was not checked.
+- Write file (`write_text_file`, d2e6914, 2026-12-05; the user tested the write and Open file / Show in folder in the app; the rest is unit-tested): Windows reserved names (CON, NUL and so on) are not refused, and their behaviour on Windows was not checked.
 - Not built: reading PDF, Word or audio files. Tool results are text by design; a web page comes back as Markdown (resolved 2026-11-16, below).
+
+## Playground tools for the model (2026-12-05 working tree; code and unit tests; the user tested the four tools in the app)
+- Not verified: the main server's keepalive (300 s by default) may free the chat model during a long job when the job keeps it loaded (`services/toolModelSwap.ts`, the kept-model path). Not checked against a real server.
+- Busy detection (a Playground slot taken, a runtime missing, out of memory) matches the wording of the Rust errors (`utils/appToolText.ts`: `isSlotBusyMessage`, `isRuntimeMissingMessage`, `isOutOfMemoryMessage`). A changed message breaks the match.
+- The model is told when the chat model could not be loaded again after a job; there is no Try again control for that.
+- With no speech-to-text model, a WAV attachment can still be sent under the transcription rule (as a reference line), and the tool then returns "no model".
+- The tool server's start waits for an answer with the 300 s request timeout; a listener that never answers stalls the start until then.
+- The OCR tool's compute comes from the OCR tab's in-session settings (`useOcrStore`), not a saved preference, so it resets on restart.
+- Dispatch has no attachment composer, so a Dispatch conversation cannot take a picture or audio file from its input (being worked on next).
 
 ## DuckDuckGo source (2026-11-16; a search worked in the app for the user, 2026-11-18; the limits and the pause are unit-tested only)
 - Unofficial and best-effort. The source reads DuckDuckGo's HTML page, with its Lite page as the fallback (`web/search/duckduckgo.rs`); DuckDuckGo has no API for this. The spike found that it answers the app's HTTP client (SChannel). Its terms on automated use are unclear and were not checked, the page layout can change and the source can stop working without notice. Off by default.
@@ -277,6 +286,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - A marker word (captcha, unusual traffic and so on) on a page that has results does not pause the source; only a page with no results is checked for one. This goes beyond the rule as first written, so a result that quotes such a word cannot pause the source.
 
 ## Resolved (code-verified; runtime-unverified)
+- Unload left the model in memory when an earlier app run's server still listened on the port (2026-12-05 working tree; the user tested generate image after the fix): the adopted server was never stopped, so Unload and the tool swap freed nothing. `unload_all_models` now calls `server::unload_server`, which stops every `geniex.exe` on the port on Windows (`commands/server.rs`, `commands/chat.rs`).
 - Biome format errors listed under Benchmarks (63f1fbc) (2026-12-04 working tree: `npm run lint` passed, so none remain).
 - Dispatch offered only the notes tool after a failed tool load (2026-12-04 working tree; `ensureLoaded` in `stores/toolStore.ts`, `ensureToolsLoaded` in `services/toolLoop.ts`, `toolStore.test.ts`, `dispatchRunner.test.ts`; the user confirmed the fix in the app): a failed startup load, or a Vite hot reload of the store, left the tool list empty, so the model saw only `dispatch_notes` and looped on it. Requests now wait for one shared load first.
 - The exit prompt and the app-update prompt kept separate running-work lists and could drift (2026-12-04; code-read and unit tests in `utils/exitBlockers.test.ts` and `utils/appUpdateRunningWork.test.ts`). One `RunningWork` list in `utils/runningWork.ts` is read by `useRunningWork` and `readRunningWork()`; `exitBlockers` and `appUpdateBlockers` derive their lines from it. The user tested the refactor in the app; the app-update prompt's Dispatch line is unit-tested only.

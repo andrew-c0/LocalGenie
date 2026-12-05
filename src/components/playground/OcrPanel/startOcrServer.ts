@@ -1,10 +1,11 @@
 import * as db from "../../../services/database";
-import * as geniex from "../../../services/geniex";
+import { startServer } from "../../../services/modelLoad";
 import { useModelStore } from "../../../stores/modelStore";
 import { useOcrStore } from "../../../stores/ocrStore";
 import { errorMessage } from "../../../utils/errorMessage";
 import { OCR_SERVER_START_FAILED } from "../../../utils/ocrText";
 import { toast } from "../../../utils/toast";
+import { reportIfToolBusy } from "../../../utils/toolBusyToast";
 
 /**
  * Starts the GenieX server OCR runs on, the way the model loader does: the saved server settings and the
@@ -19,13 +20,9 @@ export async function startOcrServer(): Promise<void> {
   ocr.setServerStarting(true);
   try {
     const serverSettings = await db.getServerSettings();
-    const started = await geniex.startServer({
-      port: useModelStore.getState().serverPort,
-      ...serverSettings,
-    });
-    useModelStore.getState().setServerStatus(started);
-    useModelStore.getState().setServerOptions(serverSettings);
+    await startServer(serverSettings);
   } catch (err) {
+    if (reportIfToolBusy(err)) return;
     toast.error(OCR_SERVER_START_FAILED, errorMessage(err));
   } finally {
     useOcrStore.getState().setServerStarting(false);

@@ -1,5 +1,9 @@
 import type { AttachmentRef, Message } from "../types";
-import { type PendingAttachment, userMessageContent } from "../utils/attachments";
+import {
+  type AttachmentTextOptions,
+  type PendingAttachment,
+  userMessageContent,
+} from "../utils/attachments";
 import { messagesAfterSummary } from "../utils/compaction";
 import { earlierReplyView } from "../utils/earlierReply";
 import { toast } from "../utils/toast";
@@ -8,6 +12,9 @@ import { isToolMessage } from "../utils/toolRecords";
 import { readAttachment } from "./attachments";
 import type { ChatMessage, ToolCallWire } from "./geniex";
 import * as systemService from "./system";
+
+/** How a request sends the files of its user messages. Nothing set sends them as they are. */
+export type HistoryOptions = AttachmentTextOptions;
 
 /** Chat history for the server, and the names of stored files it had to leave out. */
 export interface History {
@@ -90,6 +97,7 @@ async function pushToolImages(
 async function chatMessageFor(
   m: Message,
   unavailable: string[],
+  options: HistoryOptions,
   fresh?: { messageId: string; files: PendingAttachment[] },
 ): Promise<ChatMessage> {
   const role = m.role as ChatMessage["role"];
@@ -98,11 +106,11 @@ async function chatMessageFor(
     return tool_calls ? { role, content: m.content, tool_calls } : { role, content: m.content };
   }
   if (fresh?.messageId === m.id) {
-    return { role, content: userMessageContent(m.content, fresh.files) };
+    return { role, content: userMessageContent(m.content, fresh.files, options) };
   }
   const stored = await readStoredFiles(m.attachments);
   unavailable.push(...stored.unavailable);
-  return { role, content: userMessageContent(m.content, stored.files) };
+  return { role, content: userMessageContent(m.content, stored.files, options) };
 }
 
 /**
@@ -132,6 +140,7 @@ function earlierReplyIds(messages: Message[]): Set<string> {
 export async function historyFor(
   messages: Message[],
   fresh?: { messageId: string; files: PendingAttachment[] },
+  options: HistoryOptions = {},
 ): Promise<History> {
   const history: ChatMessage[] = [];
   const unavailable: string[] = [];
@@ -157,7 +166,7 @@ export async function historyFor(
       toolImages = [];
     }
     const outgoing = earlier.has(m.id) ? { ...m, content: earlierReplyView(m).content } : m;
-    history.push(await chatMessageFor(outgoing, unavailable, fresh));
+    history.push(await chatMessageFor(outgoing, unavailable, options, fresh));
   }
   if (toolImages.length > 0) await pushToolImages(history, unavailable, toolImages);
   return { history, unavailable };

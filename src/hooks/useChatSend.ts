@@ -7,11 +7,14 @@ import { abortToolLoop } from "../services/toolLoop";
 import { useChatStore } from "../stores/chatStore";
 import { useDispatchStore } from "../stores/dispatchStore";
 import { useModelStore } from "../stores/modelStore";
+import { useToolStore } from "../stores/toolStore";
 import type { AttachmentKind, CapabilityEntry } from "../types";
+import { TRANSCRIBE_AUDIO_TOOL } from "../utils/appTools";
 import { MAX_ATTACHMENTS_PER_MESSAGE, type PendingAttachment } from "../utils/attachments";
 import { canSubmitChat } from "../utils/chatSubmit";
 import { replyBelongsTo, summaryBelongsTo } from "../utils/streamOwner";
 import { toast } from "../utils/toast";
+import { transcribeAvailable } from "../utils/transcribeInput";
 import { useActiveModelEntries } from "./useActiveModelEntries";
 import { useCliLock } from "./useCliLock";
 
@@ -25,6 +28,8 @@ export interface ChatSend {
   pending: PendingAttachment[];
   /** The active model's scan results, which decide the attachment kinds it can take. */
   modelEntries: CapabilityEntry[] | null;
+  /** The transcription tool is on for this chat: audio may be attached to a model that cannot take it. */
+  transcribeOn: boolean;
   /** Picks a file of one kind from the attach menu and reads it for the next message. */
   attach: (kind: AttachmentKind) => Promise<void>;
   removePending: (id: string) => void;
@@ -67,6 +72,12 @@ export function useChatSend(): ChatSend {
   const serverStatus = useModelStore((s) => s.serverStatus);
   const activeModelId = useModelStore((s) => s.activeModelId);
   const modelEntries = useActiveModelEntries(activeModelId);
+  const transcribeState = useToolStore((s) => s.states[TRANSCRIBE_AUDIO_TOOL] ?? "off");
+  const transcribeSwitchedOn = useToolStore(
+    (s) =>
+      activeSessionId !== null && s.isToolEnabledInChat(activeSessionId, TRANSCRIBE_AUDIO_TOOL),
+  );
+  const transcribeOn = transcribeAvailable(transcribeState, transcribeSwitchedOn);
   /** Without the GenieX CLI nothing can be sent. The reason is shown under the field. */
   const cliLock = useCliLock();
   /** A reply or a summary is in progress, in this chat or another. The input waits. */
@@ -155,6 +166,7 @@ export function useChatSend(): ChatSend {
     setText,
     pending,
     modelEntries,
+    transcribeOn,
     attach,
     removePending,
     send,

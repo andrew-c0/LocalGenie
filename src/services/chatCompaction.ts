@@ -1,6 +1,6 @@
 import { messagesOf, useChatStore } from "../stores/chatStore";
 import { useModelStore } from "../stores/modelStore";
-import type { Message } from "../types";
+import type { CompactRequest, CompactResult, Message } from "../types";
 import {
   type SummaryInput,
   type SummaryPlacement,
@@ -15,6 +15,7 @@ import { saveSystemLine } from "./chatEvents";
 import { type ModelRun, resolveModelRun } from "./chatRun";
 import { cancelCompaction, compactConversation } from "./compaction";
 import { serverBaseUrl } from "./geniex";
+import { acquireShared, releaseShared } from "./serverLease";
 
 /** How a summary ended. */
 export type SummaryOutcome =
@@ -65,7 +66,7 @@ async function summariseInto(
   const chat = useChatStore.getState();
   chat.setCompacting(jobId, sessionId);
   try {
-    const result = await compactConversation({
+    const result = await requestSummary(sessionId, jobId, {
       jobId,
       baseUrl: serverBaseUrl(useModelStore.getState().serverPort),
       model: run.modelId,
@@ -74,6 +75,7 @@ async function summariseInto(
       messages: input.items,
       windowTokens: run.contextWindow ?? undefined,
     });
+    if (result === null) return CANCELLED;
     return stoppedJobs.has(jobId)
       ? CANCELLED
       : storeSummary(sessionId, result.summary, input.coversThroughId, placement);
@@ -82,6 +84,24 @@ async function summariseInto(
   } finally {
     stoppedJobs.delete(jobId);
     chat.setCompacting(null);
+  }
+}
+
+/**
+ * The summary request, holding the GenieX server shared like a chat reply does. Resolves null when the user stopped
+ * the wait for a tool swap, so no request was made.
+ */
+async function requestSummary(
+  sessionId: string,
+  jobId: string,
+  request: CompactRequest,
+): Promise<CompactResult | null> {
+  const leased = await acquireShared(sessionId, () => stoppedJobs.has(jobId));
+  if (!leased) return null;
+  try {
+    return await compactConversation(request);
+  } finally {
+    releaseShared();
   }
 }
 

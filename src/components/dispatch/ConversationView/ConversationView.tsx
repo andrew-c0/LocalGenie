@@ -1,6 +1,7 @@
 import { useSessionMessages } from "../../../hooks/useSessionMessages";
 import { useTurnAvailability } from "../../../hooks/useTurnAvailability";
 import { useChatStore } from "../../../stores/chatStore";
+import { useToolJobStore } from "../../../stores/toolJobStore";
 import type { DispatchTask } from "../../../types";
 import { isBusy } from "../../../utils/dispatchTask";
 import { streamBelongsTo, summaryBelongsTo } from "../../../utils/streamOwner";
@@ -34,6 +35,7 @@ export function ConversationView({ task }: ConversationViewProps) {
   const actions = useConversationActions(task.id);
   const switches = useSessionToolSwitches(task.sessionId);
   const toolActivity = useToolActivity(messages);
+  const toolPhase = useToolJobStore((s) => s.phases[task.sessionId]);
 
   return (
     <>
@@ -57,6 +59,7 @@ export function ConversationView({ task }: ConversationViewProps) {
         compacting={compacting}
         replyOwned={streamBelongsTo(activeStream, task.sessionId)}
         summaryOwned={summaryBelongsTo(compactingSessionId, task.sessionId)}
+        toolPhase={toolPhase}
         readOnly
         inDispatch
         quickReplies={{ canAnswer: blocker === null, onAnswer: actions.send }}

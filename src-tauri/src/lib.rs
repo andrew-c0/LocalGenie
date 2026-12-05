@@ -33,6 +33,7 @@ use commands::playground;
 use commands::runtimes;
 use commands::server;
 use commands::system;
+use commands::tool_server;
 use commands::system_usage;
 use commands::tools;
 use tauri::Manager;
@@ -128,6 +129,9 @@ pub fn run() {
             server::stop_server,
             server::force_stop_server,
             server::get_server_status,
+            // Tool server (a second GenieX server for tool jobs, on its own port)
+            tool_server::tool_server_start,
+            tool_server::tool_server_stop,
             // Chat
             chat::chat_completion,
             chat::cancel_chat_completion,
@@ -143,6 +147,7 @@ pub fn run() {
             // Tools: open or reveal a file the write tool wrote
             tools::open_written::tool_open_written_file,
             tools::open_written::tool_reveal_written_file,
+            tools::open_written::tool_check_input_file,
             // Tools: MCP servers (Settings > Tools)
             tools::mcp::commands::mcp_server_list,
             tools::mcp::commands::mcp_server_save,

@@ -1,4 +1,12 @@
+import { useEffect } from "react";
+import { ensureAppToolCatalogs } from "../../../services/appToolCatalogs";
 import { useToolStore } from "../../../stores/toolStore";
+import {
+  GENERATE_IMAGE_TOOL,
+  READ_TEXT_IMAGE_TOOL,
+  SPEAK_TEXT_TOOL,
+  TRANSCRIBE_AUDIO_TOOL,
+} from "../../../utils/appTools";
 import { groupToolsBySource } from "../../../utils/mcpTools";
 import { groupToolsByCategory } from "../../../utils/toolCategories";
 import { Flex } from "../../ui/Flex/Flex";
@@ -8,6 +16,11 @@ import { Body, BodyStrong, Meta } from "../../ui/Typography/Typography";
 import { AllowedFoldersCard } from "./AllowedFoldersCard/AllowedFoldersCard";
 import { McpServersCard } from "./McpServersCard/McpServersCard";
 import { McpToolGroups } from "./McpToolGroups";
+import { ImageModelBlock } from "./MediaTools/ImageModelBlock";
+import { MediaSwapCard } from "./MediaTools/MediaSwapCard";
+import { OcrBlock } from "./MediaTools/OcrBlock";
+import { SpeechBlock } from "./MediaTools/SpeechBlock";
+import { TranscribeBlock } from "./MediaTools/TranscribeBlock";
 import { SearchSourcesBlock } from "./SearchSourcesBlock/SearchSourcesBlock";
 import { ToolCard } from "./ToolCard/ToolCard";
 import { ToolGrid } from "./ToolGrid/ToolGrid";
@@ -15,7 +28,8 @@ import { ToolGrid } from "./ToolGrid/ToolGrid";
 /**
  * Settings > Tools: the built-in tools in categories (Files, Web, System and conversation), each a compact
  * card with its two states. The search sources sit under web_search, the allowed folders under Files, then
- * the MCP servers with their tools under each server's name. The tool list and the saved settings are read
+ * the MCP servers with their tools under each server's name. The Media tools take their model from the
+ * Playground catalogs, read here when they are not loaded yet. The tool list and the saved settings are read
  * once at startup; a failed read shows a retry and the intro and notes stay on the page.
  */
 export default function ToolsSettings() {
@@ -26,6 +40,10 @@ export default function ToolsSettings() {
   const failed = !loaded && loadError !== null;
   const groups = groupToolsBySource(tools);
   const categories = groupToolsByCategory(groups.native);
+
+  useEffect(() => {
+    void ensureAppToolCatalogs();
+  }, []);
 
   return (
     <Flex direction="column" gap="m">
@@ -64,10 +82,15 @@ export default function ToolsSettings() {
               {category.tools.map((tool) => (
                 <ToolCard key={tool.name} tool={tool}>
                   {tool.name === "web_search" && <SearchSourcesBlock />}
+                  {tool.name === GENERATE_IMAGE_TOOL && <ImageModelBlock />}
+                  {tool.name === SPEAK_TEXT_TOOL && <SpeechBlock />}
+                  {tool.name === TRANSCRIBE_AUDIO_TOOL && <TranscribeBlock />}
+                  {tool.name === READ_TEXT_IMAGE_TOOL && <OcrBlock />}
                 </ToolCard>
               ))}
             </ToolGrid>
             {category.id === "files" && <AllowedFoldersCard />}
+            {category.id === "media" && <MediaSwapCard />}
           </Flex>
         ))}
 

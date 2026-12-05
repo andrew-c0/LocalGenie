@@ -1,7 +1,9 @@
 //! `tool_open_written_file` and `tool_reveal_written_file`: let the UI open or reveal a file that the
-//! `write_text_file` tool wrote. Both take the path from the webview, so the path is checked here:
-//! it must be absolute, an existing regular file, and inside a folder the user allowed in
-//! Settings > Tools. The allowed folders are read from the saved preference, not from the webview.
+//! `write_text_file` tool wrote. `tool_check_input_file` checks a file a tool reads as input (for
+//! example audio for `transcribe_audio`) with the same check and returns its path. All take the path
+//! from the webview, so the path is checked here: it must be absolute, an existing regular file, and
+//! inside a folder the user allowed in Settings > Tools. The allowed folders are read from the saved
+//! preference, not from the webview.
 use super::paths::{display_path, resolve_allowed};
 use crate::commands::attachments::reveal_in_explorer;
 use crate::commands::database::read_preference;
@@ -66,6 +68,23 @@ pub async fn tool_reveal_written_file(
     let allowed = allowed_folders(&db).await?;
     let file = written_file(&path, &allowed)?;
     reveal_in_explorer(&file)
+}
+
+/// Check a file a tool wants to read as input (for example the audio for `transcribe_audio`): the same
+/// check as the open and reveal commands. Returns the file's full path, without the `\\?\` prefix.
+#[tauri::command]
+pub async fn tool_check_input_file(
+    db: tauri::State<'_, DatabaseConnection>,
+    path: String,
+) -> Result<String, String> {
+    let allowed = allowed_folders(&db).await?;
+    checked_input_path(&path, &allowed)
+}
+
+/// The shared check of `tool_check_input_file`, without the database: the checked file's path as text.
+fn checked_input_path(path: &str, allowed: &[String]) -> Result<String, String> {
+    let file = written_file(path, allowed)?;
+    Ok(display_path(&file))
 }
 
 /// The folders the user allowed in Settings > Tools, from the saved preference. Empty when none is
@@ -151,7 +170,10 @@ fn open_in_app(_file: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_runnable, open_target, parse_allowed_folders, written_file, RUNS_AS_PROGRAM};
+    use super::{
+        checked_input_path, is_runnable, open_target, parse_allowed_folders, written_file,
+        RUNS_AS_PROGRAM,
+    };
     use crate::commands::tools::test_support::TempTree;
     use std::path::Path;
 
@@ -209,6 +231,17 @@ mod tests {
         let resolved = written_file(&text_of(&file), &allowed).expect("inside");
         assert!(resolved.ends_with("notes.txt"));
         assert!(open_target(&text_of(&file), &allowed).is_ok());
+    }
+
+    #[test]
+    fn a_checked_input_path_has_no_verbatim_prefix() {
+        let tree = TempTree::new("open-input");
+        let root = tree.folder("root");
+        let file = tree.file("root/clip.wav", b"RIFF");
+        let shown = checked_input_path(&text_of(&file), &[text_of(&root)]).expect("inside");
+        assert!(!shown.starts_with(r"\\?\"), "{shown}");
+        assert!(Path::new(&shown).ends_with("clip.wav"));
+        assert!(checked_input_path("clip.wav", &[text_of(&root)]).is_err());
     }
 
     #[test]

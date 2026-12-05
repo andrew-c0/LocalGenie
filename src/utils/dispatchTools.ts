@@ -1,4 +1,10 @@
 import type { ChatToolCall, ToolDefinition, ToolSpec } from "../types";
+import {
+  GENERATE_IMAGE_TOOL,
+  READ_TEXT_IMAGE_TOOL,
+  SPEAK_TEXT_TOOL,
+  TRANSCRIBE_AUDIO_TOOL,
+} from "./appTools";
 import { readsFiles, type ToolState } from "./toolAccess";
 import { parseJsonObject } from "./toolRecords";
 
@@ -66,8 +72,17 @@ export function dispatchToolNote(state: ToolState): string | null {
 /** The Dispatch state of a tool the user has not set in Settings > Tools. Dispatch tools are On by default. */
 export const DISPATCH_DEFAULT_STATE: ToolState = "on";
 
-/** Tools whose Dispatch default is not On. A tool that changes files starts Off in Dispatch until the user turns it on. */
-const DISPATCH_DEFAULT_STATES: Record<string, ToolState> = { write_text_file: "off" };
+/**
+ * Tools whose Dispatch default is not On. A tool that changes files, or runs a model for a long job, starts Off in
+ * Dispatch until the user turns it on.
+ */
+const DISPATCH_DEFAULT_STATES: Record<string, ToolState> = {
+  write_text_file: "off",
+  [GENERATE_IMAGE_TOOL]: "off",
+  [SPEAK_TEXT_TOOL]: "off",
+  [TRANSCRIBE_AUDIO_TOOL]: "off",
+  [READ_TEXT_IMAGE_TOOL]: "off",
+};
 
 /** The Dispatch state of a tool with nothing saved: its entry in `DISPATCH_DEFAULT_STATES`, else On. */
 export function dispatchDefaultState(name: string): ToolState {

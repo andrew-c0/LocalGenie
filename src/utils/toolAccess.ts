@@ -1,3 +1,4 @@
+import { GENERATE_IMAGE_TOOL, SPEAK_TEXT_TOOL } from "./appTools";
 import { ASK_USER } from "./askUser";
 
 /**
@@ -54,9 +55,15 @@ export function parseToolState(raw: unknown): ToolState {
 
 /**
  * Tools whose risk is "read" but that do not read files. Their risk stays "read" (they touch nothing on the network);
- * the file-access wording and the Dispatch "reads files" warning leave them out.
+ * the file-access wording and the Dispatch "reads files" warning leave them out. The Playground tools run a local
+ * model and read no file the user allowed.
  */
-const READ_RISK_WITHOUT_FILES = new Set(["system_info", ASK_USER]);
+const READ_RISK_WITHOUT_FILES = new Set([
+  "system_info",
+  ASK_USER,
+  GENERATE_IMAGE_TOOL,
+  SPEAK_TEXT_TOOL,
+]);
 
 /** True for a tool that reads files in the allowed folders: a "read" tool that is not in `READ_RISK_WITHOUT_FILES`. */
 export function readsFiles(tool: { name: string; risk: string }): boolean {

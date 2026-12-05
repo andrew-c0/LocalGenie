@@ -15,7 +15,8 @@ Source: the official GenieX repo (github.com/qualcomm/GenieX, read-only), checke
 ## Consequences for LocalGenie
 - Load parameters (`nctx`, `ngl`, `compute`, `power_mode`, `spec_*`) must be sent with the warmup and with every chat request, or the first message reloads the model (`commands/chat_helpers.rs` `apply_load_params`).
 - Origins and keepalive are server-start options only; changing them restarts the server.
-- Stopping the server is the only unload (`unload_all_models`).
+- Stopping the server is the only unload (`unload_all_models`). On Windows it stops every `geniex.exe` listening on the main port, so a server left by an earlier app run is stopped too (2026-12-05 working tree; `server::unload_server`; the user confirmed generate image runs after the fix).
+- A second server for tool jobs: the OCR tool starts `geniex serve` on its own port (`tool_server_port`, default 18182) beside the main server, so the chat model stays loaded on the main one. Two servers on two ports were tested live (see "Several models at once"). Its model cache, keepalive and its load params are its own (`commands/tool_server.rs`). Whether the main server's keepalive sweep frees a model kept loaded during a long job is not checked (`known-issues.md`).
 - A server left running by an earlier app instance answers on the port, so LocalGenie reuses it as external: its start options are unknown and its output is not captured (`utils/serverLogs.ts` `isExternalServer`). Stop server there is not a GenieX call: `force_stop_server` kills the `geniex.exe` processes listening on the port (Windows; other processes are never touched). Not run against such a server yet (2026-12-04).
 - The benchmark runner (`commands/benchmark_runner.rs`) follows the same rule: every step request carries the model's load params and the model id from `/status`.
 

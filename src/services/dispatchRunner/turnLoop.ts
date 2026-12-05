@@ -185,7 +185,7 @@ async function requestStep(
   const sent = historyWithNotes(history, taskNamed(turn.taskId).notes);
   const tools = await toolsFor(turn);
   const messageCountBefore = messagesOf(turn.sessionId).length;
-  const failure = await streamReply(turn.sessionId, sent, request, tools);
+  const failure = await streamReply(turn.sessionId, sent, request, tools, () => turn.stopRequested);
   finishStreaming();
   const reply = lastReply(messagesOf(turn.sessionId).slice(messageCountBefore));
   console.info(stepLogLine(attempt.step, reply));

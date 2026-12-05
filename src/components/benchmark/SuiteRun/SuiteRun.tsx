@@ -10,6 +10,7 @@ import type { BenchmarkProgressEvent, ComputeTarget } from "../../../types";
 import { errorMessage } from "../../../utils/errorMessage";
 import { shortModelKey } from "../../../utils/modelKey";
 import { toast } from "../../../utils/toast";
+import { reportIfToolBusy } from "../../../utils/toolBusyToast";
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { ErrorBanner } from "../../ui/ErrorBanner/ErrorBanner";
 import { LockedTooltip } from "../../ui/LockedTooltip/LockedTooltip";
@@ -192,7 +193,7 @@ export function SuiteRun({ suiteId }: { suiteId: string }) {
       await reloadModel(installedName, load);
       setLoadedCompute(compute);
     } catch (e) {
-      toast.error("Could not reload the model", errorMessage(e));
+      if (!reportIfToolBusy(e)) toast.error("Could not reload the model", errorMessage(e));
       setReloading(false);
       return;
     }

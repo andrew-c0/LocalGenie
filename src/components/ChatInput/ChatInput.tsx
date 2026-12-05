@@ -59,20 +59,20 @@ export default function ChatInput() {
       </MenuTrigger>
       <MenuPopover>
         <MenuList>
-          {ATTACH_KINDS.filter((kind) => attachmentGate(kind, chat.modelEntries).allowed).map(
-            (kind) => {
-              const Icon = KIND_ICON[kind];
-              return (
-                <MenuItem
-                  key={kind}
-                  icon={<Icon className={`attachment-kind--${kind}`} />}
-                  onClick={() => chat.attach(kind)}
-                >
-                  {attachmentKindLabel(kind)}
-                </MenuItem>
-              );
-            },
-          )}
+          {ATTACH_KINDS.filter(
+            (kind) => attachmentGate(kind, chat.modelEntries, chat.transcribeOn).allowed,
+          ).map((kind) => {
+            const Icon = KIND_ICON[kind];
+            return (
+              <MenuItem
+                key={kind}
+                icon={<Icon className={`attachment-kind--${kind}`} />}
+                onClick={() => chat.attach(kind)}
+              >
+                {attachmentKindLabel(kind)}
+              </MenuItem>
+            );
+          })}
         </MenuList>
       </MenuPopover>
     </Menu>

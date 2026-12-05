@@ -59,6 +59,15 @@ export function toToolResult(raw: RawToolResult): ToolResult {
 }
 
 /**
+ * Checks that a file a model names may be read by a tool: inside the folders the user allowed for file tools.
+ * Resolves with the checked full path. Rejects with a readable reason (outside the folders, no folders allowed,
+ * or the file is gone); the caller shows it to the model.
+ */
+export async function checkToolInputFile(path: string): Promise<string> {
+  return invoke<string>("tool_check_input_file", { path });
+}
+
+/**
  * Open a file the write tool wrote, in its default app. Rejects with the reason (for example a program, which
  * LocalGenie does not open); the caller shows it.
  */

@@ -10,6 +10,7 @@ import type {
 import { capabilityMap } from "./capabilityStatus";
 import { scanConfirmed } from "./modelCapabilities";
 import { fileSection } from "./systemPrompt";
+import { audioReferenceLine, isWavName, NOT_WAV_TEXT } from "./transcribeInput";
 
 /** Most files one message can carry. */
 export const MAX_ATTACHMENTS_PER_MESSAGE = 4;
@@ -41,16 +42,25 @@ export interface AttachmentGate {
   reason?: string;
 }
 
+/** True when the model's scan confirms it takes audio itself (the clip is sent as `input_audio`). */
+export function modelTakesAudio(entries: CapabilityEntry[] | null): boolean {
+  return entries !== null && scanConfirmed(capabilityMap(entries).audio);
+}
+
 /**
  * Gate for one kind of file. A kind is allowed only when the model's current scan result for the
- * matching setting is "works". Null entries mean the model's results are not loaded yet.
+ * matching setting is "works". Null entries mean the model's results are not loaded yet. Audio is
+ * allowed whenever `transcribeOn` is set: a clip the model cannot take is sent as a path the
+ * transcription tool reads (see `refusalOf`).
  */
 export function attachmentGate(
   kind: AttachmentKind,
   entries: CapabilityEntry[] | null,
+  transcribeOn = false,
 ): AttachmentGate {
   const key = KIND_KEY[kind];
   if (key === null) return { allowed: true };
+  if (kind === "audio" && transcribeOn) return { allowed: true };
   if (entries === null) {
     return { allowed: false, reason: "Model not loaded. Load a model to attach this." };
   }
@@ -60,13 +70,30 @@ export function attachmentGate(
   return { allowed: true };
 }
 
-/** The distinct kinds of pending files the model may not receive. Empty when all may be sent. */
-export function blockedKinds(
-  pending: { kind: AttachmentKind }[],
+/**
+ * Why one file cannot go to the model, or null when it can. An audio file the model cannot take (with transcription
+ * on) goes as a path for `transcribe_audio`, so only a WAV file can; any other file follows the gate.
+ */
+export function refusalOf(
+  file: Pick<AttachmentRef, "kind" | "name">,
   entries: CapabilityEntry[] | null,
-): AttachmentKind[] {
-  const kinds = [...new Set(pending.map((p) => p.kind))];
-  return kinds.filter((kind) => !attachmentGate(kind, entries).allowed);
+  transcribeOn: boolean,
+): string | null {
+  if (file.kind === "audio" && transcribeOn && !modelTakesAudio(entries)) {
+    return isWavName(file.name) ? null : NOT_WAV_TEXT;
+  }
+  const gate = attachmentGate(file.kind, entries, transcribeOn);
+  return gate.allowed ? null : (gate.reason ?? "The model cannot take this file.");
+}
+
+/** The distinct reasons the files cannot be sent with this model. Empty when all of them may be sent. */
+export function sendRefusals(
+  files: Pick<AttachmentRef, "kind" | "name">[],
+  entries: CapabilityEntry[] | null,
+  transcribeOn: boolean,
+): string[] {
+  const reasons = files.map((file) => refusalOf(file, entries, transcribeOn));
+  return [...new Set(reasons.filter((reason): reason is string => reason !== null))];
 }
 
 /** Stored form of a pending file: the name and size, never the contents. */
@@ -106,20 +133,54 @@ function audioFormat(mime: string | null): "wav" | "mp3" {
 }
 
 /**
+ * How a user message's files are written for the model. Nothing set sends them as they are.
+ */
+export interface AttachmentTextOptions {
+  /** Audio goes as a line with its path (for `transcribe_audio`), not as audio, because the model cannot take it. */
+  audioAsReference?: boolean;
+  /**
+   * Kinds of file whose path a file-reading tool needs. Each such file also gets a line with its path, in addition
+   * to its own content (the picture or the audio still goes to the model). Audio sent as a reference already has its
+   * path in its line, so it gets no second line.
+   */
+  pathLinesFor?: ReadonlySet<AttachmentKind>;
+}
+
+/** The line that gives a file's path to the model, so a tool that reads files of its kind can be given it. */
+export function attachedPathLine(file: {
+  kind: AttachmentKind;
+  name: string;
+  path: string;
+}): string {
+  return `[Attached ${file.kind}: ${file.name} at ${file.path}. Tools that read files can use this path.]`;
+}
+
+/**
  * Content of a user message sent to the server. Text files are inlined with the same delimiters as
  * system prompt files. Images and audio become content parts. Without media the content stays a
- * plain string, so text-only messages are sent as before.
+ * plain string, so text-only messages are sent as before. The options (see `AttachmentTextOptions`) add
+ * the lines that give paths to the model.
  */
-export function userMessageContent(text: string, pending: PendingAttachment[]): ChatMessageContent {
+export function userMessageContent(
+  text: string,
+  pending: PendingAttachment[],
+  options: AttachmentTextOptions = {},
+): ChatMessageContent {
+  const { audioAsReference = false, pathLinesFor } = options;
   const textPieces = [
     text,
-    ...pending.flatMap((p) => (p.kind === "text" && p.text ? [fileSection(p.name, p.text)] : [])),
+    ...pending.flatMap((p): string[] => {
+      if (p.kind === "text" && p.text) return [fileSection(p.name, p.text)];
+      if (p.kind === "audio" && audioAsReference) return [audioReferenceLine(p)];
+      if (p.path && pathLinesFor?.has(p.kind)) return [attachedPathLine(p)];
+      return [];
+    }),
   ].filter((piece) => piece.trim() !== "");
   const media = pending.flatMap((p): ChatContentPart[] => {
     if (p.kind === "image" && p.data) {
       return [{ type: "image_url", image_url: { url: `data:${p.mime};base64,${p.data}` } }];
     }
-    if (p.kind === "audio" && p.data) {
+    if (p.kind === "audio" && p.data && !audioAsReference) {
       return [{ type: "input_audio", input_audio: { data: p.data, format: audioFormat(p.mime) } }];
     }
     return [];

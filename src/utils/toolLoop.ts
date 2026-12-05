@@ -12,6 +12,7 @@ import type {
   ToolSpec,
   ToolStatus,
 } from "../types";
+import { READ_TEXT_IMAGE_TOOL, TRANSCRIBE_AUDIO_TOOL } from "./appTools";
 import { offeredToolNames, type ToolState } from "./toolAccess";
 import { toToolDefinitions } from "./toolDefinitions";
 import { isReplyMessage, isToolMessage } from "./toolRecords";
@@ -43,6 +44,8 @@ const FILE_TOOL_NAMES = new Set([
   "read_text_file",
   "read_image",
   "write_text_file",
+  TRANSCRIBE_AUDIO_TOOL,
+  READ_TEXT_IMAGE_TOOL,
 ]);
 
 /** True when a request that follows `roundsRun` rounds may still offer tools. */
@@ -106,6 +109,8 @@ export interface ToolOutcome {
   truncated?: boolean;
   /** Files the result carries for the model to see, such as an image. */
   attachments?: AttachmentRef[];
+  /** Files the user sees or plays with the row, which the model does not receive (see `ToolRecord.displayAttachments`). */
+  displayAttachments?: AttachmentRef[];
 }
 
 /** The outcome of a call that ran: its result, with the status the tool reported. */
@@ -179,6 +184,7 @@ export function buildToolRecord(call: ChatToolCall, outcome: ToolOutcome): ToolR
   };
   if (outcome.durationMs !== undefined) record.durationMs = outcome.durationMs;
   if (outcome.truncated !== undefined) record.truncated = outcome.truncated;
+  if (outcome.displayAttachments?.length) record.displayAttachments = outcome.displayAttachments;
   return record;
 }
 

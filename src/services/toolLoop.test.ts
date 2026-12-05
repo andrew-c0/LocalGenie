@@ -3,7 +3,7 @@ import { messagesOf, useChatStore } from "../stores/chatStore";
 import { useToolApprovalStore } from "../stores/toolApprovalStore";
 import { useToolStore } from "../stores/toolStore";
 import type { CapabilityEntry, ChatToolCall, Message, ToolResult, ToolSpec } from "../types";
-import { ASK_USER_SPEC } from "../utils/appTools";
+import { ASK_USER_SPEC, GENERATE_IMAGE_SPEC, GENERATE_IMAGE_TOOL } from "../utils/appTools";
 import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT } from "../utils/askUser";
 import { offOutcome, TOOL_TEXT } from "../utils/toolLoop";
 
@@ -500,6 +500,15 @@ describe("runCallsInOrder", () => {
 });
 
 describe("toolsForRun", () => {
+  it("offers a Playground tool the user switched on, even when no model for it is installed", async () => {
+    useToolStore.setState({
+      tools: [...specs, GENERATE_IMAGE_SPEC],
+      states: { [GENERATE_IMAGE_TOOL]: "on" },
+    });
+    const offered = await toolsForRun(CHAT, run);
+    expect(offered?.map((tool) => tool.function.name)).toEqual([GENERATE_IMAGE_TOOL]);
+  });
+
   it("offers nothing when every tool is off", async () => {
     useToolStore.setState({ states: { list_directory: "off" } });
     await expect(toolsForRun(CHAT, run)).resolves.toBeUndefined();

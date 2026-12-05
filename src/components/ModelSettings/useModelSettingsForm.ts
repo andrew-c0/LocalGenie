@@ -7,6 +7,7 @@ import type { StoredModelSettings } from "../../types";
 import { settingsChanged } from "../../utils/settingsSaveStatus";
 import { withSystemBlocks } from "../../utils/systemPrompt";
 import { toast } from "../../utils/toast";
+import { reportIfToolBusy } from "../../utils/toolBusyToast";
 
 /** A save action in progress. Null when idle. */
 type SaveAction = "save" | "saveAndLoad";
@@ -113,7 +114,7 @@ export function useModelSettingsForm(model: string, settingsKey: string): ModelS
         await reloadModel(model);
         toast.success("Model reloaded", "It now uses the saved settings.");
       } catch (err) {
-        toast.error("Model failed to reload", String(err));
+        if (!reportIfToolBusy(err)) toast.error("Model failed to reload", String(err));
       }
     } finally {
       setPending(null);

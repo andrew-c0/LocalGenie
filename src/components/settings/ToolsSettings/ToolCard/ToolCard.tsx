@@ -15,6 +15,12 @@ import {
 import type { ReactNode } from "react";
 import { useToolStore } from "../../../../stores/toolStore";
 import type { ToolRisk, ToolSpec } from "../../../../types";
+import {
+  GENERATE_IMAGE_TOOL,
+  READ_TEXT_IMAGE_TOOL,
+  SPEAK_TEXT_TOOL,
+  TRANSCRIBE_AUDIO_TOOL,
+} from "../../../../utils/appTools";
 import { ASK_USER } from "../../../../utils/askUser";
 import { dispatchStateOf } from "../../../../utils/dispatchTools";
 import { TOOL_STATE_HELP, toolStateChoices } from "../../../../utils/toolAccess";
@@ -34,6 +40,14 @@ const TOOL_NOTES: Record<string, string> = {
     "Creates or replaces a file of any name or type in an allowed folder. It writes only inside the folders you allowed under Files, and changes what is there.",
   web_fetch:
     "Downloads the page at an address the model chooses, from the internet. Text it returns is untrusted; the model may be steered by instructions inside a page.",
+  [GENERATE_IMAGE_TOOL]:
+    "Runs a large image model on this device, so a picture can take several minutes. The chat model is unloaded or kept as set under Media tools.",
+  [SPEAK_TEXT_TOOL]:
+    "Runs a large speech model on this device, so long text can take minutes. The chat model is unloaded or kept as set under Media tools.",
+  [READ_TEXT_IMAGE_TOOL]:
+    "Runs the OCR model on this device on a PNG or JPG in an allowed folder or attached to the chat. It runs on a second GenieX server, on the OCR server port, so the chat model stays loaded; a large page can take minutes.",
+  [TRANSCRIBE_AUDIO_TOOL]:
+    "Runs a speech to text model on this device on a WAV file in an allowed folder or attached to the chat. A long recording can take minutes. A model that cannot take audio reads the clip through this tool.",
   [ASK_USER]:
     "Shows a question with answers to pick in a chat or a Dispatch conversation. The answer is the next message. It asks nothing else, so it has no Request approval.",
 };
@@ -60,6 +74,14 @@ const RISK_BADGE: Record<
   network: { label: "Internet", color: "informative" },
   external: { label: "External", color: "warning" },
 };
+
+/** The tools that run a large model on this device for a job that can take minutes. */
+const HEAVY_TOOLS: ReadonlySet<string> = new Set([
+  GENERATE_IMAGE_TOOL,
+  READ_TEXT_IMAGE_TOOL,
+  SPEAK_TEXT_TOOL,
+  TRANSCRIBE_AUDIO_TOOL,
+]);
 
 const MCP_SOURCE_NOTE = "Comes from an external server you added.";
 const DISPATCH_DEFAULT_NOTE = "Dispatch conversations use this unless you change it.";
@@ -94,6 +116,7 @@ export function ToolCard({ tool, children }: ToolCardProps) {
   const choices = toolStateChoices(tool.name);
   const Icon = iconOf(tool);
   const risk = RISK_BADGE[tool.risk];
+  const heavy = HEAVY_TOOLS.has(tool.name);
   const help = [tool.description, isMcp ? MCP_SOURCE_NOTE : undefined, note]
     .filter(Boolean)
     .join(" ");
@@ -118,6 +141,11 @@ export function ToolCard({ tool, children }: ToolCardProps) {
           <Badge appearance="tint" size="small" color={risk.color}>
             {risk.label}
           </Badge>
+          {heavy && (
+            <Badge appearance="tint" size="small" color="informative">
+              Heavy
+            </Badge>
+          )}
           <InfoTooltip label={`About ${label}`} help={help} />
         </Flex>
 

@@ -4,6 +4,12 @@ pub(super) const DEFAULT_PORT: u16 = 18181;
 /// Default base URL for the GenieX server (used when no URL is provided).
 pub(super) const DEFAULT_BASE_URL: &str = "http://127.0.0.1:18181";
 
+/// Default allowed origins for the GenieX server, as the Application & Runtime settings show them.
+pub(super) const DEFAULT_ORIGINS: &str = "*";
+
+/// Default keepalive for the GenieX server in seconds, as the Application & Runtime settings show it.
+pub(super) const DEFAULT_KEEPALIVE_SECS: i32 = 300;
+
 /// Connect timeout for the shared HTTP client, in seconds. No total timeout is set
 /// on the client, so long chat streams are not cut off.
 pub(super) const HTTP_CONNECT_TIMEOUT_SECS: u64 = 10;

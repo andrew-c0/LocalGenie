@@ -160,6 +160,7 @@ function registryOutcome(
     turn.sessionId,
     dispatchStateNow,
     (item) => askWhileNeedsYou(turn, item),
+    () => turn.stopRequested,
     resultMaxChars,
   );
   return outcomeForCall(rules, call, turn.modelId);

@@ -3,6 +3,7 @@ import { SaveRegular } from "@fluentui/react-icons";
 import { useState } from "react";
 import * as db from "../../../services/database";
 import * as geniex from "../../../services/geniex";
+import { saveToolServerPort } from "../../../services/playgroundToolSettings";
 import { useModelStore } from "../../../stores/modelStore";
 import type { ServerSettings } from "../../../types";
 import { errorMessage } from "../../../utils/errorMessage";
@@ -14,10 +15,12 @@ import {
 } from "../../../utils/serverSettings";
 import { spinNumber } from "../../../utils/spinValue";
 import { toast } from "../../../utils/toast";
+import { TOOL_SERVER_PORT_HELP, TOOL_SERVER_PORT_LABEL } from "../../../utils/toolServerPort";
 import { SettingGroup } from "../../ui/SettingGroup/SettingGroup";
 import { SettingRow } from "../../ui/SettingRow/SettingRow";
 import { useServerPort } from "./useServerPort";
 import { useServerRuntime } from "./useServerRuntime";
+import { useToolServerPort } from "./useToolServerPort";
 import "./ServerGroup.css";
 
 /**
@@ -26,13 +29,14 @@ import "./ServerGroup.css";
  */
 export default function ServerGroup() {
   const port = useServerPort();
+  const toolPort = useToolServerPort(port.parsed);
   const runtime = useServerRuntime();
   const setServerPort = useModelStore((s) => s.setServerPort);
   const setServerStatus = useModelStore((s) => s.setServerStatus);
   const [saving, setSaving] = useState(false);
 
-  const dirty = port.changed || runtime.dirty;
-  const canSave = dirty && !saving && !port.blocked;
+  const dirty = port.changed || toolPort.changed || runtime.dirty;
+  const canSave = dirty && !saving && !port.blocked && !toolPort.blocked;
 
   const handleSave = async () => {
     const portError = portProblem(port.value);
@@ -42,7 +46,7 @@ export default function ServerGroup() {
     };
     port.setError(portError);
     runtime.setErrors(errors);
-    if (portError || errors.origins || errors.keepalive || port.blocked) return;
+    if (portError || errors.origins || errors.keepalive || port.blocked || toolPort.blocked) return;
 
     const next: ServerSettings = {
       origins: runtime.draft.origins.trim(),
@@ -53,6 +57,10 @@ export default function ServerGroup() {
       if (port.changed) {
         await db.setPreference("server_port", port.parsed, "number");
         setServerPort(port.parsed);
+      }
+      if (toolPort.changed) {
+        await saveToolServerPort(toolPort.parsed);
+        toolPort.markSaved(toolPort.parsed);
       }
       if (runtime.dirty) {
         await db.saveServerSettings(next);
@@ -101,6 +109,21 @@ export default function ServerGroup() {
             min={PORT_VALID_RANGE.min}
             max={PORT_VALID_RANGE.max}
             onChange={(_, data) => port.updateValue(data.value)}
+          />
+        </Field>
+      </SettingRow>
+
+      <SettingRow label={TOOL_SERVER_PORT_LABEL} help={TOOL_SERVER_PORT_HELP}>
+        <Field
+          validationState={toolPort.problem ? "error" : "none"}
+          validationMessage={toolPort.problem ?? undefined}
+        >
+          <Input
+            type="number"
+            value={toolPort.value}
+            min={PORT_VALID_RANGE.min}
+            max={PORT_VALID_RANGE.max}
+            onChange={(_, data) => toolPort.updateValue(data.value)}
           />
         </Field>
       </SettingRow>

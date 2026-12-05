@@ -132,7 +132,8 @@ pub async fn load_model(
     })
 }
 
-/// Unload all models by stopping the GenieX server.
+/// Unload all models by stopping the GenieX server on `port`: this app's own child and, on Windows, any
+/// `geniex.exe` left listening there by an earlier app run (its model stays in memory otherwise).
 /// The server has no per-model unload endpoint, so this is the only option.
 #[tauri::command]
 pub async fn unload_all_models(
@@ -142,7 +143,8 @@ pub async fn unload_all_models(
 ) -> Result<super::server::ServerStatus, String> {
     super::benchmark_runner::ensure_no_active_run(&run_state)?;
     eprintln!("[unload] stopping server to unload all models");
-    super::server::stop_server(state, port).await
+    let serve_port = port.unwrap_or(super::constants::DEFAULT_PORT);
+    super::server::unload_server(&state, serve_port).await
 }
 
 /// Stream a chat completion from the GenieX OpenAI-compatible API.

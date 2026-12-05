@@ -1,5 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { RESULT_MAX_CHARS, RESULT_MIN_CHARS, resultBudgetChars } from "./resultBudget";
+import {
+  capResultText,
+  DEFAULT_RESULT_CHARS,
+  RESULT_MAX_CHARS,
+  RESULT_MIN_CHARS,
+  resultBudgetChars,
+} from "./resultBudget";
+
+describe("capResultText", () => {
+  it("leaves a text within the budget alone", () => {
+    expect(capResultText("short", 10)).toEqual({ content: "short", truncated: false });
+    expect(capResultText("exact", 5)).toEqual({ content: "exact", truncated: false });
+  });
+
+  it("cuts a longer text and ends it with the note the backend uses", () => {
+    expect(capResultText("abcdefghij", 4)).toEqual({
+      content: "abcd\n[truncated: showing 4 of 10 characters]",
+      truncated: true,
+    });
+  });
+
+  it("counts characters, not UTF-16 units, so an emoji is one character", () => {
+    expect(capResultText("a😀b😀c", 3)).toEqual({
+      content: "a😀b\n[truncated: showing 3 of 5 characters]",
+      truncated: true,
+    });
+  });
+
+  it("uses the backend's default budget for a run that sets none", () => {
+    expect(DEFAULT_RESULT_CHARS).toBe(8000);
+  });
+});
 
 describe("resultBudgetChars", () => {
   it("is 15% of the window at 3.5 characters per token", () => {

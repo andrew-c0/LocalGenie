@@ -1,25 +1,23 @@
 import { useEffect, useState } from "react";
 import { useTauriEvent } from "../../../hooks";
-import * as geniex from "../../../services/geniex";
-import { activateModel } from "../../../services/modelLoad";
+import { activateModel, unloadModels } from "../../../services/modelLoad";
 import { useChatStore } from "../../../stores/chatStore";
 import { type ComputeChoice, useModelStore } from "../../../stores/modelStore";
 import { shortModelKey } from "../../../utils/modelKey";
 import { toast } from "../../../utils/toast";
+import { reportIfToolBusy } from "../../../utils/toolBusyToast";
 
 /** Key used for `loading` while all models are being unloaded. */
 export const LOADING_UNLOAD = "__unload__";
 
 /**
  * Owns the model lifecycle shown in the top bar: selecting a model (loading it, or starting the server it
- * needs), switching the compute target and unloading. The load itself is `activateModel` in
- * `services/modelLoad.ts`, which the Dispatch runner uses too. This hook adds the progress state, the error
- * text and the toasts the user waits on. Components read the results from the model store.
+ * needs), switching the compute target and unloading. The load and the unload are the model layer's calls in
+ * `services/modelLoad.ts`, which refuse while a tool swap uses the model memory. This hook adds the progress state,
+ * the error text and the toasts the user waits on. Components read the results from the model store.
  */
 export function useModelLoader() {
-  const serverPort = useModelStore((s) => s.serverPort);
   const setServerStatus = useModelStore((s) => s.setServerStatus);
-  const setActiveModel = useModelStore((s) => s.setActiveModel);
   const selectorOpen = useModelStore((s) => s.selectorOpen);
   const setSelectorOpen = useModelStore((s) => s.setSelectorOpen);
   const compute = useModelStore((s) => s.compute);
@@ -60,6 +58,7 @@ export function useModelLoader() {
         toast.success(`Model loaded${where}`, key);
       }
     } catch (err) {
+      if (reportIfToolBusy(err)) return;
       setError(String(err));
       toast.error("Model failed to load", `${key}: ${String(err)}`);
     } finally {
@@ -81,12 +80,10 @@ export function useModelLoader() {
     setLoading(LOADING_UNLOAD);
     setError(null);
     try {
-      const status = await geniex.unloadAllModels(serverPort);
-      setServerStatus(status);
-      setServerOptions(null);
-      setActiveModel(null);
+      await unloadModels();
       toast.info("Models unloaded");
     } catch (err) {
+      if (reportIfToolBusy(err)) return;
       setError(String(err));
       toast.error("Unload failed", String(err));
     } finally {

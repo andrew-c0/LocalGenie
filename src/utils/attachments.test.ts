@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { CapabilityEntry, CapabilityKey } from "../types";
 import {
+  attachedPathLine,
   attachmentGate,
-  blockedKinds,
   type PendingAttachment,
+  refusalOf,
+  sendRefusals,
   shortFileName,
   userMessageContent,
 } from "./attachments";
+import { NOT_WAV_TEXT } from "./transcribeInput";
 
 function entry(
   key: CapabilityKey,
@@ -57,20 +60,68 @@ describe("attachmentGate", () => {
   });
 });
 
-describe("blockedKinds", () => {
-  it("lists each blocked kind once", () => {
-    const pending = [
-      file({ kind: "image" }),
-      file({ kind: "image", id: "f2" }),
-      file({ kind: "audio", id: "f3" }),
-      file({ kind: "text", id: "f4" }),
-    ];
-    expect(blockedKinds(pending, [])).toEqual(["image", "audio"]);
+describe("attachmentGate with transcription on", () => {
+  const rejectedAudio = [entry("audio", "rejected")];
+
+  it("allows audio the model cannot take, since it goes as a path", () => {
+    expect(attachmentGate("audio", rejectedAudio, true)).toEqual({ allowed: true });
+    expect(attachmentGate("audio", null, true)).toEqual({ allowed: true });
   });
 
-  it("is empty when every kind is allowed", () => {
-    const pending = [file({ kind: "image" }), file({ kind: "text", id: "f2" })];
-    expect(blockedKinds(pending, [entry("vision", "works")])).toEqual([]);
+  it("keeps refusing audio the model cannot take while transcription is off", () => {
+    expect(attachmentGate("audio", rejectedAudio, false).allowed).toBe(false);
+  });
+
+  it("leaves images alone", () => {
+    expect(attachmentGate("image", rejectedAudio, true).allowed).toBe(false);
+  });
+});
+
+describe("refusalOf", () => {
+  const rejectedAudio = [entry("audio", "rejected")];
+  const takesAudio = [entry("audio", "works")];
+  const wav = { kind: "audio" as const, name: "meeting.WAV" };
+  const mp3 = { kind: "audio" as const, name: "meeting.mp3" };
+
+  it("lets a WAV clip through to a model that cannot take audio, as a path", () => {
+    expect(refusalOf(wav, rejectedAudio, true)).toBeNull();
+  });
+
+  it("refuses a non-WAV clip to a model that cannot take audio, with the WAV reason", () => {
+    expect(refusalOf(mp3, rejectedAudio, true)).toBe(NOT_WAV_TEXT);
+  });
+
+  it("sends any audio the model takes as it is, WAV or not", () => {
+    expect(refusalOf(mp3, takesAudio, true)).toBeNull();
+    expect(refusalOf(mp3, takesAudio, false)).toBeNull();
+  });
+
+  it("keeps the scan reason for audio while transcription is off", () => {
+    expect(refusalOf(wav, rejectedAudio, false)).toMatch(/scan/);
+  });
+
+  it("refuses an image the model cannot see, with the gate's reason", () => {
+    expect(refusalOf({ kind: "image", name: "a.png" }, null, true)).toMatch(/not loaded/);
+  });
+
+  it("allows text files always", () => {
+    expect(refusalOf({ kind: "text", name: "notes.md" }, null, false)).toBeNull();
+  });
+});
+
+describe("sendRefusals", () => {
+  it("lists each distinct reason once", () => {
+    const files = [
+      { kind: "audio" as const, name: "a.mp3" },
+      { kind: "audio" as const, name: "b.ogg" },
+      { kind: "audio" as const, name: "c.wav" },
+    ];
+    expect(sendRefusals(files, [entry("audio", "rejected")], true)).toEqual([NOT_WAV_TEXT]);
+  });
+
+  it("is empty when every file may be sent", () => {
+    const files = [{ kind: "text" as const, name: "notes.md" }];
+    expect(sendRefusals(files, null, false)).toEqual([]);
   });
 });
 
@@ -97,6 +148,98 @@ describe("userMessageContent", () => {
   it("omits the text part when the message has only media", () => {
     const clip = file({ kind: "audio", mime: "audio/wav", data: "BBBB" });
     expect(userMessageContent("", [clip])).toEqual([
+      { type: "input_audio", input_audio: { data: "BBBB", format: "wav" } },
+    ]);
+  });
+
+  it("sends a clip as a line with its path when audio goes as a reference", () => {
+    const clip = file({
+      kind: "audio",
+      name: "a.wav",
+      path: "C:/in/a.wav",
+      mime: "audio/wav",
+      data: "BBBB",
+    });
+    expect(userMessageContent("Listen", [clip], { audioAsReference: true })).toBe(
+      "Listen\n\n[Attached audio: a.wav at C:/in/a.wav. Call transcribe_audio with this path to read it.]",
+    );
+    expect(userMessageContent("", [clip], { audioAsReference: true })).toBe(
+      "[Attached audio: a.wav at C:/in/a.wav. Call transcribe_audio with this path to read it.]",
+    );
+  });
+
+  it("adds a path line beside the picture, when the OCR tool is on", () => {
+    const image = file({
+      kind: "image",
+      name: "ocr-1.png",
+      path: "C:\\in\\ocr-1.png",
+      mime: "image/png",
+      data: "AAAA",
+    });
+    expect(userMessageContent("Read it", [image], { pathLinesFor: new Set(["image"]) })).toEqual([
+      {
+        type: "text",
+        text: "Read it\n\n[Attached image: ocr-1.png at C:\\in\\ocr-1.png. Tools that read files can use this path.]",
+      },
+      { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } },
+    ]);
+  });
+
+  it("adds no path line for a picture while the OCR tool is off", () => {
+    const image = file({
+      kind: "image",
+      name: "ocr-1.png",
+      path: "C:/in/ocr-1.png",
+      mime: "image/png",
+      data: "AAAA",
+    });
+    expect(userMessageContent("Read it", [image], {})).toEqual([
+      { type: "text", text: "Read it" },
+      { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } },
+    ]);
+  });
+
+  it("adds a path line beside audio a model takes as audio, when transcription is on", () => {
+    const clip = file({
+      kind: "audio",
+      name: "a.wav",
+      path: "C:/in/a.wav",
+      mime: "audio/wav",
+      data: "BBBB",
+    });
+    expect(userMessageContent("Listen", [clip], { pathLinesFor: new Set(["audio"]) })).toEqual([
+      { type: "text", text: `Listen\n\n${attachedPathLine(clip)}` },
+      { type: "input_audio", input_audio: { data: "BBBB", format: "wav" } },
+    ]);
+  });
+
+  it("gives audio sent as a reference one line only, not a second path line", () => {
+    const clip = file({
+      kind: "audio",
+      name: "a.wav",
+      path: "C:/in/a.wav",
+      mime: "audio/wav",
+      data: "BBBB",
+    });
+    const text = userMessageContent("Listen", [clip], {
+      audioAsReference: true,
+      pathLinesFor: new Set(["audio"]),
+    });
+    expect(text).toBe(
+      "Listen\n\n[Attached audio: a.wav at C:/in/a.wav. Call transcribe_audio with this path to read it.]",
+    );
+  });
+
+  it("adds no path line for a file without a path", () => {
+    const image = file({ kind: "image", name: "p.png", path: "", mime: "image/png", data: "AAAA" });
+    expect(userMessageContent("", [image], { pathLinesFor: new Set(["image"]) })).toEqual([
+      { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } },
+    ]);
+  });
+
+  it("still sends the clip as audio when audio is not a reference", () => {
+    const clip = file({ kind: "audio", mime: "audio/wav", data: "BBBB" });
+    expect(userMessageContent("", [clip], {})).toEqual([
       { type: "input_audio", input_audio: { data: "BBBB", format: "wav" } },
     ]);
   });

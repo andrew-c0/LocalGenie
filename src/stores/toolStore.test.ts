@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ASK_USER_SPEC } from "../utils/appTools";
+import { APP_TOOLS } from "../utils/appTools";
 
 const listTools = vi.fn();
 const listSearchSources = vi.fn();
@@ -109,13 +109,18 @@ describe("toolStore", () => {
       await useToolStore.getState().load();
 
       const state = useToolStore.getState();
-      expect(loadToolStates).toHaveBeenCalledWith(["list_directory", "read_text_file", "ask_user"]);
+      const appNames = APP_TOOLS.map((tool) => tool.name);
+      expect(loadToolStates).toHaveBeenCalledWith([
+        "list_directory",
+        "read_text_file",
+        ...appNames,
+      ]);
       expect(loadDispatchToolStates).toHaveBeenCalledWith([
         "list_directory",
         "read_text_file",
-        "ask_user",
+        ...appNames,
       ]);
-      expect(state.tools).toEqual([...specs, ASK_USER_SPEC]);
+      expect(state.tools).toEqual([...specs, ...APP_TOOLS]);
       expect(state.states).toEqual({ list_directory: "ask", read_text_file: "off" });
       expect(state.dispatchStates).toEqual({ list_directory: "on" });
       expect(state.allowedFolders).toEqual(["C:\\Work"]);
@@ -178,7 +183,7 @@ describe("toolStore", () => {
 
       expect(listTools).toHaveBeenCalledTimes(1);
       expect(useToolStore.getState().loaded).toBe(true);
-      expect(useToolStore.getState().tools).toEqual([...specs, ASK_USER_SPEC]);
+      expect(useToolStore.getState().tools).toEqual([...specs, ...APP_TOOLS]);
     });
 
     it("shares one load between parallel callers", async () => {
@@ -585,7 +590,7 @@ describe("toolStore", () => {
       await useToolStore.getState().refreshTools();
 
       const state = useToolStore.getState();
-      expect(state.tools).toEqual([...specs, mcpSpec, ASK_USER_SPEC]);
+      expect(state.tools).toEqual([...specs, mcpSpec, ...APP_TOOLS]);
       expect(state.states.mcp__files__read).toBe("ask");
     });
 
@@ -607,7 +612,7 @@ describe("toolStore", () => {
       await useToolStore.getState().refreshTools();
 
       const state = useToolStore.getState();
-      expect(state.tools).toEqual([specs[0], ASK_USER_SPEC]);
+      expect(state.tools).toEqual([specs[0], ...APP_TOOLS]);
       expect(state.allowedFolders).toEqual(["C:\\Work"]);
       expect(state.loaded).toBe(true);
     });

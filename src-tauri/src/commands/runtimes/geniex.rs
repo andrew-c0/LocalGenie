@@ -290,8 +290,8 @@ fn report_failures(report: &SweepReport) {
     }
 }
 
-/// Kill the server this app started. The PID is taken out of the state first, as `stop_server`
-/// does, so the exit watcher does not report the stop as an unexpected exit.
+/// Kill the servers this app started (the main one and the tool server). The PIDs are taken out of the state first,
+/// as `stop_server` does, so the exit watchers do not report the stop as an unexpected exit.
 async fn stop_tracked_server(state: &AppState) -> Result<(), String> {
     let tracked = state
         .server_process
@@ -301,7 +301,7 @@ async fn stop_tracked_server(state: &AppState) -> Result<(), String> {
     if let Some(pid) = tracked {
         kill_process(pid).await;
     }
-    Ok(())
+    crate::commands::tool_server::stop_tracked(state).await
 }
 
 /// The parent folder of `path`, unless it is empty (a bare file name has an empty parent,

@@ -1,0 +1,26 @@
+/* A button, so Enter and Space open the picture too. It sits at the start of its row, not across the whole card. */
+.tool-result-picture {
+  display: block;
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--borderRadiusMedium);
+  background: none;
+  cursor: zoom-in;
+}
+
+.tool-result-picture:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+/* At most 320px wide, the height follows the picture's own shape. */
+.tool-result-picture__image {
+  display: block;
+  width: min(320px, 100%);
+  height: auto;
+  border-radius: var(--borderRadiusMedium);
+  border: 1px solid var(--colorNeutralStroke2);
+}

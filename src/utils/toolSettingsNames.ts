@@ -15,6 +15,10 @@ const SETTINGS_NAMES = new Map<string, string>([
   ["web_fetch", "Fetch web page"],
   ["system_info", "System info"],
   ["ask_user", "Ask the user"],
+  ["generate_image", "Generate image"],
+  ["speak_text", "Speak text"],
+  ["transcribe_audio", "Transcribe audio"],
+  ["read_text_from_image", "Read text from image"],
 ]);
 
 /**

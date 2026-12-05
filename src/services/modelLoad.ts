@@ -9,8 +9,51 @@ import {
   resolveLoadParams,
   sameServerOptions,
 } from "../utils/modelSettings";
+import { ServerWaitStoppedError, ToolBusyError } from "../utils/serverLease";
 import * as db from "./database";
 import * as geniex from "./geniex";
+import { acquireShared, releaseShared, tryAcquireShared } from "./serverLease";
+
+/**
+ * Every call here that stops the server or loads a model holds the server lease (see `services/serverLease.ts`). A
+ * tool swap holds it exclusively while it unloads the chat model and restores it, so these calls cannot cut into the
+ * memory a tool job uses. The check lives in this file, so no caller can skip it.
+ */
+
+/** Who waits for a swap to end, and the conversation the wait is shown on. */
+export interface LeaseWait {
+  sessionId: string;
+  /** True once the user stopped the conversation. The wait then ends. */
+  isStopped: () => boolean;
+}
+
+/** How a model-layer call treats a tool swap that holds the server. */
+export interface ServerCallOptions {
+  /** The swap's own unload and restore. They run under the swap's exclusive lease, so they skip the check. */
+  duringToolSwap?: boolean;
+  /** An automated caller (Dispatch). It waits for the swap to end. Without it, the call is refused while a swap runs. */
+  waitFor?: LeaseWait;
+}
+
+/**
+ * Runs one call under the server lease. A user's call is refused with `ToolBusyError` while a swap holds or waits for
+ * the server. An automated call (`waitFor`) waits for the swap to end, and rejects with `ServerWaitStoppedError` when
+ * the user stops it first. The lease is held shared for the whole call.
+ */
+async function underServerLease<T>(options: ServerCallOptions, run: () => Promise<T>): Promise<T> {
+  if (options.duringToolSwap) return run();
+  if (options.waitFor) {
+    const { sessionId, isStopped } = options.waitFor;
+    if (!(await acquireShared(sessionId, isStopped))) throw new ServerWaitStoppedError();
+  } else if (!tryAcquireShared()) {
+    throw new ToolBusyError();
+  }
+  try {
+    return await run();
+  } finally {
+    releaseShared();
+  }
+}
 
 /**
  * The load parameters of `name` from its saved settings and native context, resolved against the store's model
@@ -52,11 +95,7 @@ async function readSavedSettings(
   return { saved, nativeContext };
 }
 
-/**
- * Unloads every model. The server has no per-model unload, so this stops the server, and the store
- * is cleared to match. Rejects when the server cannot be stopped.
- */
-async function unloadModels(): Promise<void> {
+async function unloadModelsNow(): Promise<void> {
   const store = () => useModelStore.getState();
   const stopped = await geniex.unloadAllModels(store().serverPort);
   store().setServerStatus(stopped);
@@ -65,11 +104,15 @@ async function unloadModels(): Promise<void> {
 }
 
 /**
- * Stops the GenieX server on its port, including one started outside this app, and clears the store to match a
- * stopped server: no models, no active model, no loaded compute or context, and no start settings. Rejects with the
- * raw error when the server cannot be stopped; the store is then left as it was.
+ * Unloads every model. The server has no per-model unload, so this stops the server, and the store is cleared to
+ * match. Rejects when the server cannot be stopped, or with `ToolBusyError` while a swap holds the server (unless the
+ * call is the swap's own, `duringToolSwap`).
  */
-export async function forceStopServerAndReset(): Promise<ForceStopResult> {
+export function unloadModels(options: ServerCallOptions = {}): Promise<void> {
+  return underServerLease(options, unloadModelsNow);
+}
+
+async function forceStopNow(): Promise<ForceStopResult> {
   const store = () => useModelStore.getState();
   const port = store().serverPort;
   const result = await geniex.forceStopServer(port);
@@ -81,6 +124,16 @@ export async function forceStopServerAndReset(): Promise<ForceStopResult> {
   return result;
 }
 
+/**
+ * Stops the GenieX server on its port, including one started outside this app, and clears the store to match a
+ * stopped server: no models, no active model, no loaded compute or context, and no start settings. Rejects with the
+ * raw error when the server cannot be stopped; the store is then left as it was. Rejects with `ToolBusyError` while a
+ * tool swap holds the server.
+ */
+export function forceStopServerAndReset(): Promise<ForceStopResult> {
+  return underServerLease({}, forceStopNow);
+}
+
 /** Starts the server on `port` with `settings`, and records its status and the settings it runs with. */
 async function startServerWith(port: number, settings: ServerSettings): Promise<void> {
   const store = () => useModelStore.getState();
@@ -89,23 +142,30 @@ async function startServerWith(port: number, settings: ServerSettings): Promise<
   store().setServerOptions(settings);
 }
 
+/**
+ * Starts the server on the configured port with `settings`, and records its status. Used by the OCR tab, which needs
+ * the server the same way a model load does. Rejects with `ToolBusyError` while a tool swap holds the server.
+ */
+export function startServer(
+  settings: ServerSettings,
+  options: ServerCallOptions = {},
+): Promise<void> {
+  return underServerLease(options, () =>
+    startServerWith(useModelStore.getState().serverPort, settings),
+  );
+}
+
 /** Loads `name` on the server at `port` with `params`, and records the server status the load returns. */
 async function loadOnServer(name: string, params: ModelLoadParams, port: number): Promise<void> {
   const status = await geniex.loadModel(name, params, geniex.serverBaseUrl(port));
   useModelStore.getState().setServerStatus(status);
 }
 
-/**
- * Reloads a model. The server has no per-model unload, so this stops the server (which unloads every
- * model), starts it again, and loads `name` with `load`, or with its saved settings when `load` is
- * not given. Reads the stores at each step, so it does not depend on a React render having happened
- * in between.
- */
-export async function reloadModel(name: string, load?: ModelLoadParams): Promise<void> {
+async function reloadNow(name: string, load?: ModelLoadParams): Promise<void> {
   const store = () => useModelStore.getState();
   const port = store().serverPort;
 
-  await unloadModels();
+  await unloadModelsNow();
   await startServerWith(port, await db.getServerSettings());
 
   const params = load ?? (await savedLoadParams(name));
@@ -113,6 +173,20 @@ export async function reloadModel(name: string, load?: ModelLoadParams): Promise
   store().setActiveModel(name);
   const activeId = useChatStore.getState().activeSessionId;
   if (activeId) useChatStore.getState().setSessionModel(activeId, name);
+}
+
+/**
+ * Reloads a model. The server has no per-model unload, so this stops the server (which unloads every
+ * model), starts it again, and loads `name` with `load`, or with its saved settings when `load` is
+ * not given. Reads the stores at each step, so it does not depend on a React render having happened
+ * in between. Rejects with `ToolBusyError` while a tool swap holds the server.
+ */
+export function reloadModel(
+  name: string,
+  load?: ModelLoadParams,
+  options: ServerCallOptions = {},
+): Promise<void> {
+  return underServerLease(options, () => reloadNow(name, load));
 }
 
 /** What `activateModel` loaded: the compute target it loaded on, or null when none was set. */
@@ -156,17 +230,7 @@ async function ensureServer(): Promise<void> {
   }
 }
 
-/**
- * Makes `name` the loaded model: the one path the header's selector and the Dispatch runner both use. It does not
- * record the model on any conversation; the caller does that. A model the server already has, on the compute
- * target it would load on now, is only made active (resolves null).
- * Otherwise the server is started, or restarted when its options differ, and the model is loaded with its saved
- * settings. `onLoadStart` runs right before that work, so a caller can show progress. Rejects with the raw error.
- */
-export async function activateModel(
-  name: string,
-  onLoadStart?: () => void,
-): Promise<ActivatedModel | null> {
+async function activateNow(name: string, onLoadStart?: () => void): Promise<ActivatedModel | null> {
   const store = () => useModelStore.getState();
   if (await isLoadedHere(name)) {
     store().setActiveModel(name);
@@ -185,4 +249,20 @@ export async function activateModel(
   store().setLoadedContext(load.nctx ?? DEFAULT_CONTEXT_WINDOW);
   store().setActiveModel(name);
   return { compute };
+}
+
+/**
+ * Makes `name` the loaded model: the one path the header's selector and the Dispatch runner both use. It does not
+ * record the model on any conversation; the caller does that. A model the server already has, on the compute
+ * target it would load on now, is only made active (resolves null).
+ * Otherwise the server is started, or restarted when its options differ, and the model is loaded with its saved
+ * settings. `onLoadStart` runs right before that work, so a caller can show progress. Rejects with the raw error,
+ * with `ToolBusyError` while a tool swap holds the server, or with `ServerWaitStoppedError` when `waitFor` is stopped.
+ */
+export function activateModel(
+  name: string,
+  onLoadStart?: () => void,
+  options: ServerCallOptions = {},
+): Promise<ActivatedModel | null> {
+  return underServerLease(options, () => activateNow(name, onLoadStart));
 }

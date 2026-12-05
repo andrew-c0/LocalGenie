@@ -31,6 +31,11 @@ export interface ToolRecord {
   approval: ToolApproval;
   /** True when the result was cut to the size limit. */
   truncated?: boolean;
+  /**
+   * Files the tool made for the user to see or play (a picture, a speech clip). Never sent to the model: they are not
+   * in the row's attachments.
+   */
+  displayAttachments?: AttachmentRef[];
 }
 
 export interface Message {

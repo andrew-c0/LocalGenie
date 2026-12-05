@@ -32,6 +32,7 @@ pub mod server;
 pub mod storage;
 pub mod system;
 pub mod system_usage;
+pub mod tool_server;
 pub mod tools;
 pub mod uninstall_cleanup;
 
@@ -42,6 +43,10 @@ use std::sync::Mutex;
 pub struct AppState {
     /// Handle to the running `geniex serve` child process.
     pub server_process: Mutex<Option<u32>>,
+    /// Handle to the tool server (a second `geniex serve` for tool jobs, on its own port), when this app started one.
+    pub tool_server_process: Mutex<Option<u32>>,
+    /// Port the tracked tool server listens on. Set together with `tool_server_process`.
+    pub tool_server_port: Mutex<Option<u16>>,
     /// Shared HTTP client for talking to the GenieX server.
     /// `reqwest::Client` manages a connection pool internally — reusing it
     /// avoids allocating a new pool and TCP connections per request.
@@ -56,6 +61,8 @@ impl Default for AppState {
     fn default() -> Self {
         Self {
             server_process: Mutex::new(None),
+            tool_server_process: Mutex::new(None),
+            tool_server_port: Mutex::new(None),
             server_logs: Mutex::new(logs::LogBuffer::default()),
             keep_running_in_tray: AtomicBool::new(false),
             // No total timeout here: chat streams run until the model finishes.

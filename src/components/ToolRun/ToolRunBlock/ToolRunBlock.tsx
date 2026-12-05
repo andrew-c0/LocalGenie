@@ -4,6 +4,7 @@ import { Fragment, useId, useState } from "react";
 import type { Message } from "../../../types";
 import { formatDuration } from "../../../utils/format";
 import { parseThinking } from "../../../utils/thinking";
+import { displayMediaOf } from "../../../utils/toolMedia";
 import {
   type ToolRound,
   type ToolRun,
@@ -17,6 +18,7 @@ import { writtenFilePath } from "../../../utils/writtenFile";
 import { ThinkingBlock } from "../../chat/ThinkingBlock/ThinkingBlock";
 import { Meta, Secondary } from "../../ui/Typography/Typography";
 import ToolCallRow from "../ToolCallRow/ToolCallRow";
+import { ToolResultItem } from "../ToolResultItem/ToolResultItem";
 import { WrittenFileActions } from "../WrittenFileActions/WrittenFileActions";
 import "./ToolRunBlock.css";
 
@@ -96,6 +98,9 @@ function RoundContent({ round, inDispatch }: RoundContentProps) {
           <Fragment key={row.id}>
             <ToolCallRow message={row} inDispatch={inDispatch} />
             {writtenPath && <WrittenFileActions path={writtenPath} />}
+            {displayMediaOf(row.toolRecord).map((file) => (
+              <ToolResultItem key={file.id} file={file} />
+            ))}
           </Fragment>
         );
       })}

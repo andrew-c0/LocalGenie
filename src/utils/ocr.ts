@@ -24,7 +24,7 @@ const OCR_INPUT_MAX_SIDE = 2500;
 export const DEFAULT_OCR_COMPUTE: OcrComputeSettings = { compute: "cpu", visionCompute: "npu" };
 
 /** The mode a model opens with: its first one. Null for a model that lists none. */
-export function defaultOcrMode(model: OcrModel | null): OcrMode | null {
+export function defaultOcrMode(model: Pick<OcrModel, "modes"> | null): OcrMode | null {
   return model?.modes[0]?.id ?? null;
 }
 

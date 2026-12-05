@@ -11,6 +11,7 @@ import { useModelStore } from "../../stores/modelStore";
 import type { CapabilityEntry, CapabilityScanProgress } from "../../types";
 import { SCAN_RECIPE } from "../../utils/modelSettings";
 import { toast } from "../../utils/toast";
+import { reportIfToolBusy } from "../../utils/toolBusyToast";
 
 /** Stored results, kept with the model they belong to. */
 interface StoredResults {
@@ -107,6 +108,7 @@ export function useCapabilityScan(modelKey: string): CapabilityScanState {
         }
         await scanLoaded();
       } catch (err) {
+        if (reportIfToolBusy(err)) return;
         setError({ model: modelKey, message: String(err) });
       } finally {
         setActive(null);

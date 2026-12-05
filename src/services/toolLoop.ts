@@ -2,6 +2,7 @@ import { messagesOf, useChatStore } from "../stores/chatStore";
 import { type ApprovalDecision, useToolApprovalStore } from "../stores/toolApprovalStore";
 import { useToolStore } from "../stores/toolStore";
 import type { ChatToolCall, ToolApproval, ToolDefinition } from "../types";
+import { isAppTool } from "../utils/appTools";
 import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT, isAskTool, parseAskCall } from "../utils/askUser";
 import { attachmentGate } from "../utils/attachments";
 import { errorMessage } from "../utils/errorMessage";
@@ -29,12 +30,14 @@ import {
   unknownToolOutcome,
 } from "../utils/toolLoop";
 import { activeSourceIds, isOfferable } from "../utils/webSearchSources";
+import { runAppTool } from "./appToolCalls";
 import { historyFor, warnUnavailable } from "./chatHistory";
 import { type ModelRun, type SendFailure, streamReply } from "./chatRun";
 import * as db from "./database";
 import type { ChatMessage } from "./geniex";
 import { loadModelCapabilities } from "./models";
 import { executeTool } from "./tools";
+import { historyOptionsFor } from "./transcribeInput";
 
 /** Sessions whose tool loop the user stopped. A send clears its session's mark when it starts. */
 const stoppedSessions = new Set<string>();
@@ -53,7 +56,8 @@ export function abortToolLoop(sessionId: string): void {
   useToolApprovalStore.getState().cancelApprovalsFor(sessionId);
 }
 
-function isStopped(sessionId: string): boolean {
+/** True once the user has stopped the chat's tool loop. A request waiting for the server checks it too. */
+export function isStopped(sessionId: string): boolean {
   return stoppedSessions.has(sessionId);
 }
 
@@ -192,18 +196,21 @@ export interface RunRules {
   switchedOn: (name: string) => boolean;
   /** Asks the user about one call. Resolves with the answer. */
   ask: (call: ChatToolCall) => Promise<ApprovalDecision>;
+  /** True once the user has stopped the run. An app tool job checks it while it runs. */
+  isStopped: () => boolean;
   /** The longest a tool result may be, in characters, in this run. Undefined leaves the backend default. */
   resultMaxChars?: number;
 }
 
 /**
- * The rules of a run in a session. The caller gives the state of each tool, how the user is asked, and the result
- * budget of the run (none for a chat).
+ * The rules of a run in a session. The caller gives the state of each tool, how the user is asked, the stop check, and
+ * the result budget of the run (none for a chat).
  */
 export function runRules(
   sessionId: string,
   stateOf: (name: string) => ToolState,
   ask: (call: ChatToolCall) => Promise<ApprovalDecision>,
+  isStopped: () => boolean,
   resultMaxChars?: number,
 ): RunRules {
   return {
@@ -211,16 +218,18 @@ export function runRules(
     stateOf,
     switchedOn: (name) => useToolStore.getState().isToolEnabledInChat(sessionId, name),
     ask,
+    isStopped,
     resultMaxChars,
   };
 }
 
-/** The rules of a chat run: the chat states, and the chat's approval dialog. */
+/** The rules of a chat run: the chat states, the chat's approval dialog, and the chat's Stop. */
 export function chatRunRules(sessionId: string): RunRules {
   return runRules(
     sessionId,
     (name) => useToolStore.getState().states[name] ?? "off",
     (call) => requestToolApproval(sessionId, call),
+    () => isStopped(sessionId),
   );
 }
 
@@ -246,9 +255,9 @@ export async function outcomeForCall(
   if (!isOfferable(spec, tools.enabledSearchSources, tools.searchSources)) {
     return noSourceOutcome();
   }
-  // An app tool runs here, never in the backend, and it never asks for approval.
+  // An app tool runs here, never in the backend. ask_user never asks for approval; the others do, as any tool.
   if (isAskTool(call.name)) return askOutcome(call);
-  const run = (approval: ToolApproval) => runCall(call, approval, modelId, rules.resultMaxChars);
+  const run = (approval: ToolApproval) => runTool(call, approval, rules, modelId);
   if (access === "run") return run(state === "on" ? "auto" : "chat");
 
   const decision = await rules.ask(call);
@@ -263,6 +272,25 @@ export async function outcomeForCall(
     case "once":
       return run("once");
   }
+}
+
+/** Runs a call that was allowed: an app tool in the app (with the run's stop check), any other through the backend. */
+function runTool(
+  call: ChatToolCall,
+  approval: ToolApproval,
+  rules: RunRules,
+  modelId: string | null,
+): Promise<ToolOutcome> {
+  if (isAppTool(call.name)) {
+    return runAppTool(call, {
+      sessionId: rules.sessionId,
+      approval,
+      isStopped: rules.isStopped,
+      messages: messagesOf(rules.sessionId),
+      resultMaxChars: rules.resultMaxChars,
+    });
+  }
+  return runCall(call, approval, modelId, rules.resultMaxChars);
 }
 
 /** Asks the user about one call in the approval dialog. The request is for `sessionId`, so Stop can cancel it. */
@@ -351,16 +379,17 @@ async function requestAfterRound(
   const tools = toolsAllowedAfter(rounds) ? await toolsForRun(sessionId, run) : undefined;
   let history: ChatMessage[];
   try {
-    history = await historyNow(sessionId);
+    history = await historyNow(sessionId, run.modelId);
   } catch (err) {
     return { error: errorMessage(err) };
   }
-  return streamReply(sessionId, history, run, tools);
+  return streamReply(sessionId, history, run, tools, () => isStopped(sessionId));
 }
 
 /** The history of the chat as the server takes it now. Files that are no longer there are named once. */
-async function historyNow(sessionId: string): Promise<ChatMessage[]> {
-  const built = await historyFor(messagesOf(sessionId));
+async function historyNow(sessionId: string, modelId: string | null): Promise<ChatMessage[]> {
+  const options = await historyOptionsFor(sessionId, modelId);
+  const built = await historyFor(messagesOf(sessionId), undefined, options);
   if (built.unavailable.length > 0) warnUnavailable(built.unavailable);
   return built.history;
 }

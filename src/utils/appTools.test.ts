@@ -1,8 +1,77 @@
 import { describe, expect, it } from "vitest";
 import type { ToolSpec } from "../types";
-import { APP_TOOLS, ASK_USER_SPEC, withAppTools } from "./appTools";
+import {
+  APP_TOOLS,
+  ASK_USER_SPEC,
+  GENERATE_IMAGE_SPEC,
+  GENERATE_IMAGE_TOOL,
+  isAppTool,
+  OCR_TOOL_MODES,
+  READ_TEXT_IMAGE_SPEC,
+  READ_TEXT_IMAGE_TOOL,
+  SPEAK_TEXT_SPEC,
+  SPEAK_TEXT_TOOL,
+  TRANSCRIBE_AUDIO_SPEC,
+  TRANSCRIBE_AUDIO_TOOL,
+  withAppTools,
+} from "./appTools";
 import { ASK_USER } from "./askUser";
+import { dispatchDefaultState } from "./dispatchTools";
 import { defaultChatState, readsFiles, toolStateChoices } from "./toolAccess";
+import { toolCategoryOf } from "./toolCategories";
+
+describe("the Playground app tools", () => {
+  it("are Off in a chat and in Dispatch until the user turns them on", () => {
+    for (const name of [
+      GENERATE_IMAGE_TOOL,
+      SPEAK_TEXT_TOOL,
+      TRANSCRIBE_AUDIO_TOOL,
+      READ_TEXT_IMAGE_TOOL,
+    ]) {
+      expect(defaultChatState(name)).toBe("off");
+      expect(dispatchDefaultState(name)).toBe("off");
+    }
+  });
+
+  it("read no files, so they are not described as file tools", () => {
+    expect(readsFiles(GENERATE_IMAGE_SPEC)).toBe(false);
+    expect(readsFiles(SPEAK_TEXT_SPEC)).toBe(false);
+  });
+
+  it("transcribe_audio and read_text_from_image read a file in the allowed folders, so they are file tools", () => {
+    expect(readsFiles(TRANSCRIBE_AUDIO_SPEC)).toBe(true);
+    expect(readsFiles(READ_TEXT_IMAGE_SPEC)).toBe(true);
+  });
+
+  it("sit in the Media category together", () => {
+    for (const name of [
+      GENERATE_IMAGE_TOOL,
+      SPEAK_TEXT_TOOL,
+      TRANSCRIBE_AUDIO_TOOL,
+      READ_TEXT_IMAGE_TOOL,
+    ]) {
+      expect(toolCategoryOf(name).id).toBe("media");
+    }
+  });
+
+  it("take a path argument, which is required", () => {
+    expect(TRANSCRIBE_AUDIO_SPEC.parameters).toMatchObject({
+      properties: { path: { type: "string" } },
+      required: ["path"],
+    });
+    expect(READ_TEXT_IMAGE_SPEC.parameters).toMatchObject({
+      properties: { path: { type: "string" } },
+      required: ["path"],
+    });
+  });
+
+  it("offer the OCR reading modes as an enum, and leave the mode optional", () => {
+    expect(READ_TEXT_IMAGE_SPEC.parameters).toMatchObject({
+      properties: { mode: { type: "string", enum: [...OCR_TOOL_MODES] } },
+    });
+    expect(READ_TEXT_IMAGE_SPEC.parameters).toMatchObject({ required: ["path"] });
+  });
+});
 
 function spec(name: string): ToolSpec {
   return { id: name, name, description: "", parameters: {}, risk: "read", source: "native" };
@@ -13,13 +82,29 @@ describe("withAppTools", () => {
     expect(withAppTools([spec("read_text_file")]).map((tool) => tool.name)).toEqual([
       "read_text_file",
       ASK_USER,
+      GENERATE_IMAGE_TOOL,
+      SPEAK_TEXT_TOOL,
+      TRANSCRIBE_AUDIO_TOOL,
+      READ_TEXT_IMAGE_TOOL,
     ]);
   });
 
   it("keeps a registry entry as it is, and does not add the app tool twice", () => {
     const registry = { ...spec(ASK_USER), description: "from the backend" };
     const merged = withAppTools([registry]);
-    expect(merged).toEqual([registry]);
+    expect(merged).toEqual([
+      registry,
+      GENERATE_IMAGE_SPEC,
+      SPEAK_TEXT_SPEC,
+      TRANSCRIBE_AUDIO_SPEC,
+      READ_TEXT_IMAGE_SPEC,
+    ]);
+  });
+
+  it("knows the app's tools by name", () => {
+    expect(isAppTool(GENERATE_IMAGE_TOOL)).toBe(true);
+    expect(isAppTool(READ_TEXT_IMAGE_TOOL)).toBe(true);
+    expect(isAppTool("read_text_file")).toBe(false);
   });
 
   it("returns every app tool when the registry is empty", () => {

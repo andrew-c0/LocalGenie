@@ -3,6 +3,7 @@ import { activateModel } from "../../services/modelLoad";
 import { errorMessage } from "../../utils/errorMessage";
 import { shortModelKey } from "../../utils/modelKey";
 import { toast } from "../../utils/toast";
+import { reportIfToolBusy } from "../../utils/toolBusyToast";
 
 /** A load that failed: the model it was for and the raw reason. */
 interface LoadFailure {
@@ -36,6 +37,7 @@ export function useSetupModelLoad(): SetupModelLoad {
         if (activated) toast.success("Model loaded", shortModelKey(name));
       })
       .catch((err: unknown) => {
+        if (reportIfToolBusy(err)) return;
         const message = errorMessage(err);
         setFailure({ name, message });
         toast.error("Model failed to load", `${shortModelKey(name)}: ${message}`);

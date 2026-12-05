@@ -1,4 +1,10 @@
 import type { ToolSpec } from "../types";
+import {
+  GENERATE_IMAGE_TOOL,
+  READ_TEXT_IMAGE_TOOL,
+  SPEAK_TEXT_TOOL,
+  TRANSCRIBE_AUDIO_TOOL,
+} from "./appTools";
 import { ASK_USER } from "./askUser";
 
 /**
@@ -21,6 +27,11 @@ export const TOOL_CATEGORIES: readonly ToolCategory[] = [
     toolNames: ["list_directory", "read_text_file", "read_image", "write_text_file"],
   },
   { id: "web", title: "Web", toolNames: ["web_fetch", "web_search"] },
+  {
+    id: "media",
+    title: "Media",
+    toolNames: [GENERATE_IMAGE_TOOL, SPEAK_TEXT_TOOL, TRANSCRIBE_AUDIO_TOOL, READ_TEXT_IMAGE_TOOL],
+  },
   {
     id: "system",
     title: "System and conversation",

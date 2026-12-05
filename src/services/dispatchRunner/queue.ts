@@ -74,7 +74,9 @@ async function beginTurn(task: DispatchTask, plan: StartPlan): Promise<void> {
     throw err;
   }
   try {
-    if (plan.loadsRecordedModel) await loadRecordedModel(task.sessionId);
+    if (plan.loadsRecordedModel) {
+      await loadRecordedModel(task.sessionId, () => turn.stopRequested);
+    }
   } catch (err) {
     setCurrentTurn(null);
     await restoreStatus(task);

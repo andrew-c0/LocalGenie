@@ -13,7 +13,7 @@ use tauri_plugin_notification::NotificationExt;
 
 use super::playground::{PlaygroundJobs, SpeechJobs};
 use super::tools::mcp::McpManager;
-use super::{database, server, AppState};
+use super::{database, server, tool_server, AppState};
 
 /// Preference key for "Keep running in the tray when closed".
 pub const KEEP_RUNNING_KEY: &str = "keep_running_in_tray";
@@ -68,7 +68,7 @@ pub fn init(app: &App) {
     }
 }
 
-/// Stops the child processes the app started: the GenieX server, playground jobs and MCP servers.
+/// Stops the child processes the app started: the GenieX server and tool server, playground jobs and MCP servers.
 /// Runs from the window `Destroyed` event and from `app_exit`. Each step is safe to repeat.
 pub fn cleanup_children(app: &AppHandle) {
     let pid = app
@@ -80,6 +80,7 @@ pub fn cleanup_children(app: &AppHandle) {
     if let Some(pid) = pid {
         server::kill_process_sync(pid);
     }
+    tool_server::kill_tracked_sync(&app.state::<AppState>());
     app.state::<PlaygroundJobs>().kill_active_sync();
     app.state::<SpeechJobs>().kill_active_sync();
     app.state::<McpManager>().kill_all_sync();

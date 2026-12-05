@@ -24,6 +24,7 @@ import { toast } from "../utils/toast";
 import { isReplyMessage } from "../utils/toolRecords";
 import * as db from "./database";
 import * as geniex from "./geniex";
+import { acquireShared, releaseShared } from "./serverLease";
 import * as systemService from "./system";
 
 /** Everything one request needs from the active model and the chat. */
@@ -150,8 +151,29 @@ function waitForStreamEnd(streamId: string): Promise<void> {
  * Sends one request and streams its reply into the conversation. `tools` (optional) offers tool
  * definitions to the model. Resolves with null on success, or with the failure (the partial reply is
  * saved first).
+ *
+ * The request holds the GenieX server shared, so a tool swap that stops the server waits for it. While a swap holds
+ * the server the send waits (its conversation shows the wait); `isStopped` ends the wait, with no request and no
+ * failure. The lease is released before this returns, so a tool call that follows runs without holding it.
  */
 export async function streamReply(
+  sessionId: string,
+  history: geniex.ChatMessage[],
+  run: ModelRun,
+  tools?: ToolDefinition[],
+  isStopped: () => boolean = () => false,
+): Promise<SendFailure | null> {
+  const leased = await acquireShared(sessionId, isStopped);
+  if (!leased) return null;
+  try {
+    return await streamOnServer(sessionId, history, run, tools);
+  } finally {
+    releaseShared();
+  }
+}
+
+/** The request itself, once the server is held shared. See `streamReply`. */
+async function streamOnServer(
   sessionId: string,
   history: geniex.ChatMessage[],
   run: ModelRun,

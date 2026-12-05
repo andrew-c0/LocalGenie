@@ -2,7 +2,7 @@ import { messagesOf, overridesOf, useChatStore } from "../stores/chatStore";
 import { useModelStore } from "../stores/modelStore";
 import type { AttachmentKind, Message } from "../types";
 import type { PendingAttachment } from "../utils/attachments";
-import { attachmentKindLabel, attachmentRef, blockedKinds } from "../utils/attachments";
+import { attachmentRef, sendRefusals } from "../utils/attachments";
 import { isContextOverflow } from "../utils/chatError";
 import { canRemoveFrom } from "../utils/compaction";
 import { effectiveCompaction } from "../utils/compactionSettings";
@@ -22,22 +22,23 @@ import { getCompactionSettings } from "./compaction";
 import * as db from "./database";
 import type { ChatMessage } from "./geniex";
 import { loadModelCapabilities } from "./models";
-import { beginToolRun, runToolRounds, toolsForRun } from "./toolLoop";
+import { beginToolRun, isStopped, runToolRounds, toolsForRun } from "./toolLoop";
+import { historyOptionsFor, transcribeOnIn } from "./transcribeInput";
 
 /**
  * True when the active model may take these files. The model may have changed since the files were
- * attached, so its current scan result is checked. Otherwise a toast names what it cannot take.
+ * attached, so its current scan result is checked. Otherwise a toast names why each cannot go.
  */
-async function modelTakesFiles(files: { kind: AttachmentKind }[]): Promise<boolean> {
+async function modelTakesFiles(
+  sessionId: string,
+  files: { kind: AttachmentKind; name: string }[],
+): Promise<boolean> {
   if (files.length === 0) return true;
   const modelName = useModelStore.getState().activeModelId;
   const entries = modelName ? await loadModelCapabilities(modelName).catch(() => []) : null;
-  const blocked = blockedKinds(files, entries);
-  if (blocked.length === 0) return true;
-  toast.error(
-    "The model cannot take these files",
-    `Not confirmed for ${blocked.map(attachmentKindLabel).join(", ")}. Run the settings scan or remove the files.`,
-  );
+  const reasons = sendRefusals(files, entries, transcribeOnIn(sessionId));
+  if (reasons.length === 0) return true;
+  toast.error("The model cannot take these files", reasons.join(" "));
   return false;
 }
 
@@ -52,9 +53,16 @@ export async function historyForNewPrompt(
 ): Promise<ChatMessage[] | null> {
   // Every file in the chat goes to the model on each turn, so all of them are checked.
   const sent = [...messagesOf(sessionId), prompt];
-  if (!(await modelTakesFiles(sent.flatMap((m) => m.attachments ?? [])))) return null;
+  if (
+    !(await modelTakesFiles(
+      sessionId,
+      sent.flatMap((m) => m.attachments ?? []),
+    ))
+  )
+    return null;
   try {
-    const built = await historyFor(sent, { messageId: prompt.id, files });
+    const options = await historyOptionsFor(sessionId, useModelStore.getState().activeModelId);
+    const built = await historyFor(sent, { messageId: prompt.id, files }, options);
     if (built.unavailable.length > 0) warnUnavailable(built.unavailable);
     return built.history;
   } catch (err) {
@@ -112,11 +120,14 @@ export async function recordPrompt(sessionId: string, prompt: Message): Promise<
 
 /** The history sent after a summary: the prompt alone, since the summary stands for everything before it. */
 async function promptOnlyHistory(
+  sessionId: string,
+  modelId: string | null,
   prompt: Message,
   freshFiles?: PendingAttachment[],
 ): Promise<ChatMessage[]> {
   const fresh = freshFiles ? { messageId: prompt.id, files: freshFiles } : undefined;
-  const built = await historyFor([prompt], fresh);
+  const options = await historyOptionsFor(sessionId, modelId);
+  const built = await historyFor([prompt], fresh, options);
   if (built.unavailable.length > 0) warnUnavailable(built.unavailable);
   return built.history;
 }
@@ -145,7 +156,8 @@ async function summaryForThreshold(
     );
     return null;
   }
-  if (outcome.status === "done") return promptOnlyHistory(prompt, freshFiles);
+  if (outcome.status === "done")
+    return promptOnlyHistory(sessionId, run.modelId, prompt, freshFiles);
   // Failed or nothing to summarise: the prompt goes with the history as it was.
   reportFailedSummary(outcome);
   return history;
@@ -161,7 +173,8 @@ async function replyWithTools(
   run: ModelRun,
 ): Promise<SendFailure | null> {
   beginToolRun(sessionId);
-  const failure = await streamReply(sessionId, history, run, await toolsForRun(sessionId, run));
+  const tools = await toolsForRun(sessionId, run);
+  const failure = await streamReply(sessionId, history, run, tools, () => isStopped(sessionId));
   if (failure) return failure;
   return runToolRounds(sessionId, run);
 }
@@ -179,7 +192,8 @@ async function retryAfterOverflow(
 ): Promise<SendFailure | null> {
   const outcome = await summariseBeforePrompt(sessionId, prompt, run);
   if (outcome.status === "done") {
-    return replyWithTools(sessionId, await promptOnlyHistory(prompt, freshFiles), run);
+    const history = await promptOnlyHistory(sessionId, run.modelId, prompt, freshFiles);
+    return replyWithTools(sessionId, history, run);
   }
   if (outcome.status === "cancelled") {
     toast.info("Summary stopped", "The message was not sent again.");
@@ -239,11 +253,18 @@ export async function sendPrompt(
 export async function retryPrompt(sessionId: string, messageId: string): Promise<void> {
   const upToRetry = messagesUpTo(sessionId, messageId);
   if (upToRetry.length === 0) return;
-  if (!(await modelTakesFiles(upToRetry.flatMap((m) => m.attachments ?? [])))) return;
+  if (
+    !(await modelTakesFiles(
+      sessionId,
+      upToRetry.flatMap((m) => m.attachments ?? []),
+    ))
+  )
+    return;
 
   let built: History;
   try {
-    built = await historyFor(upToRetry);
+    const options = await historyOptionsFor(sessionId, useModelStore.getState().activeModelId);
+    built = await historyFor(upToRetry, undefined, options);
   } catch (err) {
     toast.error("Retry cancelled", String(err));
     return;

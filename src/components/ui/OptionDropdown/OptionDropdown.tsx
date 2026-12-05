@@ -24,6 +24,8 @@ export interface OptionDropdownProps<T extends string = string> {
   onChange: (value: T) => void;
   /** Visible label above the field. Also used as the accessible name when given. */
   label?: string;
+  /** The accessible name when there is no visible label (for example beside a SettingRow label). */
+  ariaLabel?: string;
   placeholder?: string;
   disabled?: boolean;
   size?: DropdownProps["size"];
@@ -42,6 +44,7 @@ export function OptionDropdown<T extends string = string>({
   value,
   onChange,
   label,
+  ariaLabel,
   placeholder,
   disabled,
   size = "medium",
@@ -52,7 +55,7 @@ export function OptionDropdown<T extends string = string>({
 
   const dropdown = (
     <Dropdown
-      aria-label={label}
+      aria-label={ariaLabel ?? label}
       placeholder={placeholder}
       value={selected ? (selected.selectedLabel ?? selected.label) : ""}
       selectedOptions={value ? [value] : []}

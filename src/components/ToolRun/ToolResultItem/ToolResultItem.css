@@ -1,0 +1,4 @@
+/* Scoped so the note's colour beats Fluent's own colour on the Caption1 inside Meta. */
+.tool-result-item .tool-result-item__missing {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}
