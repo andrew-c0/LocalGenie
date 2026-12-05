@@ -1,6 +1,7 @@
 import { messagesOf, useChatStore } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import type { Message } from "../../types";
+import { attachmentRef, type PendingAttachment } from "../../utils/attachments";
 import { patchForEnd, type TurnEnd, taskWithEnd } from "../../utils/dispatchTask";
 import { errorMessage } from "../../utils/errorMessage";
 import { toast } from "../../utils/toast";
@@ -29,9 +30,18 @@ export function dropIncompleteReply(sessionId: string, message: Message): void {
   });
 }
 
-/** A user message: the text as the user sent it. It has no approval, which only tool results carry. */
-export function userMessage(content: string): Message {
-  return { id: crypto.randomUUID(), role: "user", content, timestamp: Date.now() };
+/**
+ * A user message: the text as the user sent it, and the files it carries. It has no approval, which only tool
+ * results carry.
+ */
+export function userMessage(content: string, files: PendingAttachment[] = []): Message {
+  return {
+    id: crypto.randomUUID(),
+    role: "user",
+    content,
+    timestamp: Date.now(),
+    attachments: files.length > 0 ? files.map(attachmentRef) : undefined,
+  };
 }
 
 /**

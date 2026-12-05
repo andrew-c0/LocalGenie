@@ -5,6 +5,7 @@ import { ensureToolsLoaded } from "../../../services/toolLoop";
 import { useDispatchStore } from "../../../stores/dispatchStore";
 import { useToolStore } from "../../../stores/toolStore";
 import type { DispatchTask } from "../../../types";
+import type { PendingAttachment } from "../../../utils/attachments";
 import { allowedToolNames, effectiveDispatchStates } from "../../../utils/dispatchTools";
 import { errorMessage } from "../../../utils/errorMessage";
 import { toast } from "../../../utils/toast";
@@ -14,8 +15,11 @@ import type { ToolSwitches } from "../../ChatInput/ToolsChip/ToolsChipPanel/Tool
 export interface NewConversationState {
   /** The draft's tool switches: the tools switched off before the conversation exists. */
   switches: ToolSwitches;
-  /** Creates the conversation with this text as its first message, and opens it. Resolves to true when it was created. */
-  send: (text: string) => Promise<boolean>;
+  /**
+   * Creates the conversation with this text and these files as its first message, and opens it. Resolves to true when
+   * it was created.
+   */
+  send: (text: string, files: PendingAttachment[]) => Promise<boolean>;
 }
 
 /**
@@ -34,17 +38,19 @@ export function useNewConversation(): NewConversationState {
     });
   };
 
-  const send = async (text: string): Promise<boolean> => {
+  const send = async (text: string, files: PendingAttachment[]): Promise<boolean> => {
     const refusal = turnBlockReason(null);
     if (refusal) {
       toast.error("Could not start the conversation", refusal);
       return false;
     }
-    const created = await createConversation(text, switchedOff);
+    // A conversation started from files only is titled with their names.
+    const goal = text.trim() !== "" ? text : files.map((file) => file.name).join(", ");
+    const created = await createConversation(goal, switchedOff);
     if (!created) return false;
     navigate(`/dispatch/${created.id}`);
     try {
-      await sendMessage(created.id, text);
+      await sendMessage(created.id, text, files);
     } catch (err) {
       toast.error("Could not send the message", errorMessage(err));
     }

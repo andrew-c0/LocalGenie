@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type { CapabilityEntry, CapabilityKey } from "../types";
+import type { AttachmentKind, CapabilityEntry, CapabilityKey } from "../types";
 import {
   attachedPathLine,
   attachmentGate,
+  modelTakes,
   type PendingAttachment,
+  referenceKindsFor,
   refusalOf,
   sendRefusals,
   shortFileName,
   userMessageContent,
 } from "./attachments";
+import { NOT_PICTURE_TEXT } from "./toolInputFile";
 import { NOT_WAV_TEXT } from "./transcribeInput";
+
+const NO_READER = new Set<AttachmentKind>();
+const AUDIO_READ = new Set<AttachmentKind>(["audio"]);
+const IMAGE_READ = new Set<AttachmentKind>(["image"]);
 
 function entry(
   key: CapabilityKey,
@@ -60,20 +67,48 @@ describe("attachmentGate", () => {
   });
 });
 
-describe("attachmentGate with transcription on", () => {
+describe("attachmentGate with a reader tool on", () => {
   const rejectedAudio = [entry("audio", "rejected")];
+  const rejectedVision = [entry("vision", "rejected")];
 
   it("allows audio the model cannot take, since it goes as a path", () => {
-    expect(attachmentGate("audio", rejectedAudio, true)).toEqual({ allowed: true });
-    expect(attachmentGate("audio", null, true)).toEqual({ allowed: true });
+    expect(attachmentGate("audio", rejectedAudio, AUDIO_READ)).toEqual({ allowed: true });
+    expect(attachmentGate("audio", null, AUDIO_READ)).toEqual({ allowed: true });
   });
 
   it("keeps refusing audio the model cannot take while transcription is off", () => {
-    expect(attachmentGate("audio", rejectedAudio, false).allowed).toBe(false);
+    expect(attachmentGate("audio", rejectedAudio, NO_READER).allowed).toBe(false);
   });
 
-  it("leaves images alone", () => {
-    expect(attachmentGate("image", rejectedAudio, true).allowed).toBe(false);
+  it("leaves images alone while only the audio reader is on", () => {
+    expect(attachmentGate("image", rejectedAudio, AUDIO_READ).allowed).toBe(false);
+  });
+
+  it("allows a picture the model cannot see while the OCR tool is on", () => {
+    expect(attachmentGate("image", rejectedVision, IMAGE_READ)).toEqual({ allowed: true });
+    expect(attachmentGate("image", null, IMAGE_READ)).toEqual({ allowed: true });
+  });
+
+  it("refuses a picture the model cannot see while the OCR tool is off", () => {
+    expect(attachmentGate("image", rejectedVision, NO_READER).allowed).toBe(false);
+    expect(attachmentGate("image", null, NO_READER).allowed).toBe(false);
+  });
+});
+
+describe("modelTakes and referenceKindsFor", () => {
+  it("takes a kind as content only when its scan confirms the capability", () => {
+    expect(modelTakes("image", [entry("vision", "works")])).toBe(true);
+    expect(modelTakes("image", [entry("vision", "rejected")])).toBe(false);
+    expect(modelTakes("image", null)).toBe(false);
+    expect(modelTakes("text", null)).toBe(true);
+  });
+
+  it("sends a readable kind the model cannot take as a reference, and no other", () => {
+    const readable = new Set<AttachmentKind>(["image", "audio"]);
+    const entries = [entry("vision", "works"), entry("audio", "rejected")];
+    expect(referenceKindsFor(readable, entries)).toEqual(new Set(["audio"]));
+    expect(referenceKindsFor(IMAGE_READ, null)).toEqual(new Set(["image"]));
+    expect(referenceKindsFor(NO_READER, null)).toEqual(new Set());
   });
 });
 
@@ -84,28 +119,45 @@ describe("refusalOf", () => {
   const mp3 = { kind: "audio" as const, name: "meeting.mp3" };
 
   it("lets a WAV clip through to a model that cannot take audio, as a path", () => {
-    expect(refusalOf(wav, rejectedAudio, true)).toBeNull();
+    expect(refusalOf(wav, rejectedAudio, AUDIO_READ)).toBeNull();
   });
 
   it("refuses a non-WAV clip to a model that cannot take audio, with the WAV reason", () => {
-    expect(refusalOf(mp3, rejectedAudio, true)).toBe(NOT_WAV_TEXT);
+    expect(refusalOf(mp3, rejectedAudio, AUDIO_READ)).toBe(NOT_WAV_TEXT);
   });
 
   it("sends any audio the model takes as it is, WAV or not", () => {
-    expect(refusalOf(mp3, takesAudio, true)).toBeNull();
-    expect(refusalOf(mp3, takesAudio, false)).toBeNull();
+    expect(refusalOf(mp3, takesAudio, AUDIO_READ)).toBeNull();
+    expect(refusalOf(mp3, takesAudio, NO_READER)).toBeNull();
   });
 
   it("keeps the scan reason for audio while transcription is off", () => {
-    expect(refusalOf(wav, rejectedAudio, false)).toMatch(/scan/);
+    expect(refusalOf(wav, rejectedAudio, NO_READER)).toMatch(/scan/);
   });
 
-  it("refuses an image the model cannot see, with the gate's reason", () => {
-    expect(refusalOf({ kind: "image", name: "a.png" }, null, true)).toMatch(/not loaded/);
+  it("refuses an image the model cannot see while the OCR tool is off, with the gate's reason", () => {
+    expect(refusalOf({ kind: "image", name: "a.png" }, null, NO_READER)).toMatch(/not loaded/);
+  });
+
+  it("lets a PNG or JPG picture through to a model that cannot see, while the OCR tool is on", () => {
+    expect(refusalOf({ kind: "image", name: "a.PNG" }, null, IMAGE_READ)).toBeNull();
+    expect(refusalOf({ kind: "image", name: "b.jpeg" }, null, IMAGE_READ)).toBeNull();
+    expect(refusalOf({ kind: "image", name: "c.jpg" }, [], IMAGE_READ)).toBeNull();
+  });
+
+  it("refuses any other picture type to a model that cannot see, with the PNG or JPG reason", () => {
+    expect(refusalOf({ kind: "image", name: "d.gif" }, null, IMAGE_READ)).toBe(NOT_PICTURE_TEXT);
+    expect(refusalOf({ kind: "image", name: "e.webp" }, null, IMAGE_READ)).toBe(NOT_PICTURE_TEXT);
+  });
+
+  it("sends a picture the model can see as it is, whatever its type, while the OCR tool is on", () => {
+    expect(
+      refusalOf({ kind: "image", name: "f.webp" }, [entry("vision", "works")], IMAGE_READ),
+    ).toBeNull();
   });
 
   it("allows text files always", () => {
-    expect(refusalOf({ kind: "text", name: "notes.md" }, null, false)).toBeNull();
+    expect(refusalOf({ kind: "text", name: "notes.md" }, null, NO_READER)).toBeNull();
   });
 });
 
@@ -116,12 +168,12 @@ describe("sendRefusals", () => {
       { kind: "audio" as const, name: "b.ogg" },
       { kind: "audio" as const, name: "c.wav" },
     ];
-    expect(sendRefusals(files, [entry("audio", "rejected")], true)).toEqual([NOT_WAV_TEXT]);
+    expect(sendRefusals(files, [entry("audio", "rejected")], AUDIO_READ)).toEqual([NOT_WAV_TEXT]);
   });
 
   it("is empty when every file may be sent", () => {
     const files = [{ kind: "text" as const, name: "notes.md" }];
-    expect(sendRefusals(files, null, false)).toEqual([]);
+    expect(sendRefusals(files, null, NO_READER)).toEqual([]);
   });
 });
 
@@ -160,10 +212,11 @@ describe("userMessageContent", () => {
       mime: "audio/wav",
       data: "BBBB",
     });
-    expect(userMessageContent("Listen", [clip], { audioAsReference: true })).toBe(
+    const asReference = new Set<AttachmentKind>(["audio"]);
+    expect(userMessageContent("Listen", [clip], { asReference })).toBe(
       "Listen\n\n[Attached audio: a.wav at C:/in/a.wav. Call transcribe_audio with this path to read it.]",
     );
-    expect(userMessageContent("", [clip], { audioAsReference: true })).toBe(
+    expect(userMessageContent("", [clip], { asReference })).toBe(
       "[Attached audio: a.wav at C:/in/a.wav. Call transcribe_audio with this path to read it.]",
     );
   });
@@ -179,9 +232,26 @@ describe("userMessageContent", () => {
     expect(userMessageContent("Read it", [image], { pathLinesFor: new Set(["image"]) })).toEqual([
       {
         type: "text",
-        text: "Read it\n\n[Attached image: ocr-1.png at C:\\in\\ocr-1.png. Tools that read files can use this path.]",
+        text: "Read it\n\n[Attached image: ocr-1.png, shown here, saved at C:\\in\\ocr-1.png. You can already see it; use this path only for a tool that needs the file, such as read_text_from_image.]",
       },
       { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } },
+    ]);
+  });
+
+  it("adds the audio path line beside the audio when the transcribe tool is on", () => {
+    const clip = file({
+      kind: "audio",
+      name: "a.wav",
+      path: "C:/in/a.wav",
+      mime: "audio/wav",
+      data: "AAAA",
+    });
+    expect(userMessageContent("Listen", [clip], { pathLinesFor: new Set(["audio"]) })).toEqual([
+      {
+        type: "text",
+        text: "Listen\n\n[Attached audio: a.wav, heard here, saved at C:/in/a.wav. You can already hear it; use this path only for a tool that needs the file, such as transcribe_audio.]",
+      },
+      { type: "input_audio", input_audio: { data: "AAAA", format: "wav" } },
     ]);
   });
 
@@ -207,7 +277,9 @@ describe("userMessageContent", () => {
       mime: "audio/wav",
       data: "BBBB",
     });
-    expect(userMessageContent("Listen", [clip], { pathLinesFor: new Set(["audio"]) })).toEqual([
+    expect(
+      userMessageContent("Listen", [clip], { pathLinesFor: new Set<AttachmentKind>(["audio"]) }),
+    ).toEqual([
       { type: "text", text: `Listen\n\n${attachedPathLine(clip)}` },
       { type: "input_audio", input_audio: { data: "BBBB", format: "wav" } },
     ]);
@@ -222,12 +294,48 @@ describe("userMessageContent", () => {
       data: "BBBB",
     });
     const text = userMessageContent("Listen", [clip], {
-      audioAsReference: true,
-      pathLinesFor: new Set(["audio"]),
+      asReference: new Set<AttachmentKind>(["audio"]),
+      pathLinesFor: new Set<AttachmentKind>(["audio"]),
     });
     expect(text).toBe(
       "Listen\n\n[Attached audio: a.wav at C:/in/a.wav. Call transcribe_audio with this path to read it.]",
     );
+  });
+
+  it("sends a picture the model cannot see as its reference line only, with no image part", () => {
+    const picture = file({
+      kind: "image",
+      name: "ocr-1.png",
+      path: "C:\\in\\ocr-1.png",
+      mime: "image/png",
+      data: "AAAA",
+    });
+    expect(
+      userMessageContent("Read it", [picture], {
+        asReference: new Set<AttachmentKind>(["image"]),
+        pathLinesFor: new Set<AttachmentKind>(["image"]),
+      }),
+    ).toBe(
+      "Read it\n\n[Attached image: ocr-1.png at C:\\in\\ocr-1.png. Call read_text_from_image with this path to read its text.]",
+    );
+  });
+
+  it("keeps a picture the model can see as an image part with its path line, unchanged", () => {
+    const picture = file({
+      kind: "image",
+      name: "ocr-1.png",
+      path: "C:/in/ocr-1.png",
+      mime: "image/png",
+      data: "AAAA",
+    });
+    expect(
+      userMessageContent("Read it", [picture], {
+        pathLinesFor: new Set<AttachmentKind>(["image"]),
+      }),
+    ).toEqual([
+      { type: "text", text: `Read it\n\n${attachedPathLine(picture)}` },
+      { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } },
+    ]);
   });
 
   it("adds no path line for a file without a path", () => {

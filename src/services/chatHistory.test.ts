@@ -321,7 +321,7 @@ describe("historyFor with audio the model cannot take", () => {
   });
 
   it("sends the clip as a line with its path when audio goes as a reference", async () => {
-    const built = await historyFor([listen], undefined, { audioAsReference: true });
+    const built = await historyFor([listen], undefined, { asReference: new Set(["audio"]) });
     expect(built.history).toEqual([
       {
         role: "user",
@@ -355,7 +355,7 @@ describe("historyFor with a path line for a tool that reads files", () => {
     expect(built.history[0].content).toEqual([
       {
         type: "text",
-        text: "Use the read_text_from_image tool to read the text\n\n[Attached image: ocr-1.png at C:\\notes\\ocr-1.png. Tools that read files can use this path.]",
+        text: "Use the read_text_from_image tool to read the text\n\n[Attached image: ocr-1.png, shown here, saved at C:\\notes\\ocr-1.png. You can already see it; use this path only for a tool that needs the file, such as read_text_from_image.]",
       },
       { type: "image_url", image_url: { url: "data:image/png;base64,DATA" } },
     ]);
@@ -389,7 +389,7 @@ describe("historyFor with a path line for a tool that reads files", () => {
       ],
     };
     const built = await historyFor([clip], undefined, {
-      audioAsReference: true,
+      asReference: new Set(["audio"]),
       pathLinesFor: new Set(["audio"]),
     });
     const content = built.history[0].content;

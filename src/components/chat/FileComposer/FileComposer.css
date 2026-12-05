@@ -1,11 +1,11 @@
-/* The attached files sit above the chat's message field. The field's padding and rule are the shared canvas's. */
-.chat-input__attachments {
+/* The attached files sit above the message field. The field's padding and rule are the shared canvas's. */
+.file-composer__attachments {
   margin-bottom: var(--spacingVerticalS);
 }
 
 /* On a very wide window the attached files stop at 80% of the width, as the composer does. */
 @media (min-width: 1600px) {
-  .chat-input__attachments {
+  .file-composer__attachments {
     max-width: 80%;
     margin-inline: auto;
   }

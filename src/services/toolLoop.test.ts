@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { messagesOf, useChatStore } from "../stores/chatStore";
 import { useToolApprovalStore } from "../stores/toolApprovalStore";
 import { useToolStore } from "../stores/toolStore";
-import type { CapabilityEntry, ChatToolCall, Message, ToolResult, ToolSpec } from "../types";
+import type {
+  AttachmentRef,
+  CapabilityEntry,
+  ChatToolCall,
+  Message,
+  ToolResult,
+  ToolSpec,
+} from "../types";
 import { ASK_USER_SPEC, GENERATE_IMAGE_SPEC, GENERATE_IMAGE_TOOL } from "../utils/appTools";
 import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT } from "../utils/askUser";
 import { offOutcome, TOOL_TEXT } from "../utils/toolLoop";
@@ -116,9 +123,15 @@ function call(id: string, name = "list_directory", path = "C:\\notes"): ChatTool
   return { id, name, arguments: JSON.stringify({ path }) };
 }
 
-/** A chat whose last reply made `calls` and has no results yet. */
-function seedChat(calls: ChatToolCall[]): void {
-  const prompt: Message = { id: "user-1", role: "user", content: "list my notes", timestamp: 1 };
+/** A chat whose last reply made `calls` and has no results yet. The prompt carries `attachments` when given. */
+function seedChat(calls: ChatToolCall[], attachments?: AttachmentRef[]): void {
+  const prompt: Message = {
+    id: "user-1",
+    role: "user",
+    content: "list my notes",
+    timestamp: 1,
+    ...(attachments ? { attachments } : {}),
+  };
   const reply: Message = {
     id: "reply-0",
     role: "assistant",
@@ -646,6 +659,86 @@ describe("image results", () => {
       toolRecord: { status: "ok" },
     });
     expect(toolRows()[0].attachments).toBeUndefined();
+  });
+});
+
+describe("read_image of a picture in the conversation", () => {
+  const CHAT_PICTURE = "C:\\chat\\a.png";
+  const picture: AttachmentRef = {
+    id: "att-1",
+    kind: "image",
+    name: "a.png",
+    size: 10,
+    path: CHAT_PICTURE,
+  };
+  const visionWorks: CapabilityEntry = {
+    key: "vision",
+    status: "works",
+    detail: null,
+    probedAt: 1,
+    stale: false,
+  };
+
+  beforeEach(() => {
+    const readImageSpec: ToolSpec = {
+      id: "read_image",
+      name: "read_image",
+      description: "Read an image.",
+      parameters: { type: "object" },
+      risk: "read",
+      source: "native",
+    };
+    useToolStore.setState({ tools: [...specs, readImageSpec], states: { read_image: "on" } });
+    executeTool.mockResolvedValue({
+      ok: true,
+      content: "from the backend",
+      truncated: false,
+      durationMs: 1,
+    });
+  });
+
+  it("reads the picture from its stored path, without the backend, and keeps it for the model", async () => {
+    loadModelCapabilities.mockResolvedValue([visionWorks]);
+    seedChat([call("c1", "read_image", "a.png")], [picture]);
+    queueReplies({ text: "A cat." });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(toolRows()[0]).toMatchObject({
+      content: "Image a.png, image/png, 10 B. It is attached below.",
+      toolRecord: { status: "ok" },
+      attachments: [expect.objectContaining({ kind: "image", name: "a.png", path: CHAT_PICTURE })],
+    });
+  });
+
+  it("still applies the vision gate to the conversation's picture", async () => {
+    loadModelCapabilities.mockResolvedValue([]);
+    seedChat([call("c1", "read_image", CHAT_PICTURE)], [picture]);
+    queueReplies({ text: "I cannot see it." });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(toolRows()[0]).toMatchObject({
+      content: TOOL_TEXT.noVision,
+      toolRecord: { status: "error" },
+    });
+    expect(toolRows()[0].attachments).toBeUndefined();
+  });
+
+  it("sends a path that is not in the conversation to the backend", async () => {
+    loadModelCapabilities.mockResolvedValue([visionWorks]);
+    seedChat([call("c1", "read_image", "C:\\other\\b.png")], [picture]);
+    queueReplies({ text: "Read it." });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(executeTool).toHaveBeenCalledTimes(1);
+    expect(executeTool.mock.calls[0][0]).toBe("read_image");
+    expect(executeTool.mock.calls[0][1]).toBe(
+      call("c1", "read_image", "C:\\other\\b.png").arguments,
+    );
   });
 });
 

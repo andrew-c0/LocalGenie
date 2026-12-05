@@ -16,6 +16,7 @@ import type {
 } from "../../types";
 import { ASK_USER_SPEC } from "../../utils/appTools";
 import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT } from "../../utils/askUser";
+import type { PendingAttachment } from "../../utils/attachments";
 import { CYCLE_NUDGE_TEXT, REPEAT_NUDGE_TEXT } from "../../utils/dispatchGuards";
 import { CONTINUATION_LEAD, DISPATCH_BLOCK_ID, NOTES_HEADING } from "../../utils/dispatchPrompt";
 import type { TurnEnd } from "../../utils/dispatchTask";
@@ -43,13 +44,17 @@ vi.mock("../chatRun", () => ({
   showChatError: (...args: unknown[]) => showChatError(...args),
 }));
 
-// The history is the stored messages in order, so a test can compare what two requests sent.
+// The history is the stored messages in order, so a test can compare what two requests sent. The options each
+// request was built with are kept in `historyOptionsSeen`.
+const historyOptionsSeen: unknown[] = [];
 vi.mock("../chatHistory", () => ({
-  historyFor: (messages: Message[]) =>
-    Promise.resolve({
+  historyFor: (messages: Message[], _fresh: unknown, options: unknown) => {
+    historyOptionsSeen.push(options);
+    return Promise.resolve({
       history: messages.map((m) => ({ role: m.role, content: m.content })),
       unavailable: [],
-    }),
+    });
+  },
   warnUnavailable: () => undefined,
 }));
 
@@ -316,6 +321,7 @@ beforeEach(() => {
   histories = [];
   offered = [];
   requestedSessions = [];
+  historyOptionsSeen.length = 0;
   useModelStore.setState({
     activeModelId: "m",
     models: [installed("m"), installed("other")],
@@ -1410,6 +1416,66 @@ describe("which state decides a Dispatch call", () => {
       expect.anything(),
       undefined,
     );
+  });
+});
+
+describe("files of a Dispatch message", () => {
+  const notes: PendingAttachment = {
+    id: "f1",
+    kind: "text",
+    name: "notes.md",
+    size: 3,
+    path: "C:/in/notes.md",
+    mime: null,
+    data: null,
+    text: "abc",
+  };
+
+  it("stores the files with the message, as the chat does", async () => {
+    setUp();
+    script = [reply([], "ok")];
+    await sendMessage("t1", "Read this", [notes]);
+    await settle();
+    expect(messagesOf("s1")[0]).toMatchObject({
+      role: "user",
+      content: "Read this",
+      attachments: [{ id: "f1", kind: "text", name: "notes.md", path: "C:/in/notes.md" }],
+    });
+  });
+
+  it("accepts a message of files only, with no text", async () => {
+    setUp();
+    script = [reply([], "ok")];
+    await sendMessage("t1", "", [notes]);
+    await settle();
+    expect(messagesOf("s1")[0]).toMatchObject({ role: "user", content: "" });
+  });
+
+  it("gives each request the picture options of the Dispatch states: a path line the model cannot see", async () => {
+    setUp();
+    useToolStore.setState({
+      states: { read_text_from_image: "off" },
+      dispatchStates: { read_text_from_image: "on" },
+    });
+    script = [reply([], "ok")];
+    await sendMessage("t1", "Read it");
+    await settle();
+    expect(historyOptionsSeen[0]).toEqual({
+      pathLinesFor: new Set(["image"]),
+      asReference: new Set(["image"]),
+    });
+  });
+
+  it("gives no picture options when only the chat has the OCR tool on, the Dispatch default being off", async () => {
+    setUp();
+    useToolStore.setState({
+      states: { read_text_from_image: "on" },
+      dispatchStates: {},
+    });
+    script = [reply([], "ok")];
+    await sendMessage("t1", "Read it");
+    await settle();
+    expect(historyOptionsSeen[0]).toEqual({});
   });
 });
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { continueTask, sendMessage, stopTask } from "../../../services/dispatchRunner";
 import { useDispatchStore } from "../../../stores/dispatchStore";
+import type { PendingAttachment } from "../../../utils/attachments";
 import type { ConversationAction } from "../../../utils/dispatchStatus";
 import { errorMessage } from "../../../utils/errorMessage";
 import { toast } from "../../../utils/toast";
@@ -9,8 +10,8 @@ import { toast } from "../../../utils/toast";
 /** What a conversation's controls do: the action in progress (or null), and one handler per control. */
 export interface ConversationActionHandlers {
   pendingAction: ConversationAction | null;
-  /** Sends a message. Resolves to true when it was accepted; a refusal is a toast and false. */
-  send: (text: string) => Promise<boolean>;
+  /** Sends a message with its files. Resolves to true when it was accepted; a refusal is a toast and false. */
+  send: (text: string, files?: PendingAttachment[]) => Promise<boolean>;
   stop: () => void;
   continue: () => void;
   remove: () => void;
@@ -37,9 +38,9 @@ export function useConversationActions(taskId: string): ConversationActionHandle
 
   return {
     pendingAction,
-    send: async (text) => {
+    send: async (text, files = []) => {
       try {
-        await sendMessage(taskId, text);
+        await sendMessage(taskId, text, files);
         return true;
       } catch (err) {
         toast.error("Could not send the message", errorMessage(err));

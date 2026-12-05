@@ -10,6 +10,7 @@
 import { messagesOf, useChatStore } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useToolApprovalStore } from "../../stores/toolApprovalStore";
+import type { PendingAttachment } from "../../utils/attachments";
 import {
   continueAction,
   FINISHED_REPORT_MAX_CHARS,
@@ -52,16 +53,21 @@ function chatBlocksTurn(): boolean {
 }
 
 /**
- * Sends a message to a conversation. It is stored as the next user message, and a turn runs on it (or it is
- * queued behind the running turn). Rejects with the reason when it cannot be sent.
+ * Sends a message to a conversation. It is stored as the next user message with its files (read again from their
+ * paths on each turn), and a turn runs on it (or it is queued behind the running turn). Rejects with the reason when
+ * it cannot be sent.
  */
-export async function sendMessage(taskId: string, text: string): Promise<void> {
+export async function sendMessage(
+  taskId: string,
+  text: string,
+  files: PendingAttachment[] = [],
+): Promise<void> {
   const content = text.trim();
-  if (content === "") throw new Error("Type a message before sending it.");
+  if (content === "" && files.length === 0) throw new Error("Type a message before sending it.");
   const refusal = turnBlockReason(taskId);
   if (refusal) throw new Error(refusal);
   await startOrQueue(taskNamed(taskId), {
-    prompt: userMessage(content),
+    prompt: userMessage(content, files),
     loadsRecordedModel: true,
   });
 }

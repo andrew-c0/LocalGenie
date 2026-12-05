@@ -23,7 +23,7 @@ import * as db from "./database";
 import type { ChatMessage } from "./geniex";
 import { loadModelCapabilities } from "./models";
 import { beginToolRun, isStopped, runToolRounds, toolsForRun } from "./toolLoop";
-import { historyOptionsFor, transcribeOnIn } from "./transcribeInput";
+import { historyOptionsFor, readableKindsIn } from "./transcribeInput";
 
 /**
  * True when the active model may take these files. The model may have changed since the files were
@@ -36,7 +36,7 @@ async function modelTakesFiles(
   if (files.length === 0) return true;
   const modelName = useModelStore.getState().activeModelId;
   const entries = modelName ? await loadModelCapabilities(modelName).catch(() => []) : null;
-  const reasons = sendRefusals(files, entries, transcribeOnIn(sessionId));
+  const reasons = sendRefusals(files, entries, readableKindsIn(sessionId));
   if (reasons.length === 0) return true;
   toast.error("The model cannot take these files", reasons.join(" "));
   return false;

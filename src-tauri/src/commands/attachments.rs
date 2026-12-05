@@ -276,7 +276,8 @@ fn image_for_model(path: &Path, extension: &str) -> Result<(String, String), Str
         return Ok(hit.clone());
     }
     let decoded = image::open(path).map_err(|e| format!("could not read image: {e}"))?;
-    let scaled = decoded.resize(MAX_IMAGE_EDGE, MAX_IMAGE_EDGE, FilterType::Lanczos3);
+    // Triangle is much cheaper than Lanczos3 and the model reads the image far below this size.
+    let scaled = decoded.resize(MAX_IMAGE_EDGE, MAX_IMAGE_EDGE, FilterType::Triangle);
     let mut jpeg = Vec::new();
     JpegEncoder::new_with_quality(&mut jpeg, IMAGE_JPEG_QUALITY)
         .encode_image(&opaque_rgb(&scaled))
@@ -517,5 +518,36 @@ mod tests {
         );
         let parsed: AttachmentKind = serde_json::from_str("\"image\"").expect("parse");
         assert_eq!(parsed, AttachmentKind::Image);
+    }
+
+    /// Timing check, not a correctness test: run with
+    /// `cargo test -- --ignored --nocapture image_for_model_timing`.
+    #[test]
+    #[ignore]
+    fn image_for_model_timing() {
+        let dir = std::env::temp_dir().join(format!("localgenie-timing-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("photo-4000x3000.jpg");
+        // A smooth gradient with light noise: a photo-like file size (a few MB), not a worst case.
+        RgbImage::from_fn(4000, 3000, |x, y| {
+            let noise = (x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(40_503)) % 16;
+            Rgb([
+                (x / 16 + noise) as u8,
+                (y / 12 + noise) as u8,
+                ((x + y) / 28) as u8,
+            ])
+        })
+        .save(&path)
+        .expect("write jpeg");
+        let source_bytes = std::fs::metadata(&path).expect("meta").len();
+
+        let started = std::time::Instant::now();
+        let (data, mime) = image_for_model(&path, "jpg").expect("image scales");
+        let elapsed = started.elapsed();
+        println!(
+            "image_for_model: {source_bytes} byte 4000x3000 JPEG -> {mime}, {} base64 chars, {elapsed:?}",
+            data.len()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

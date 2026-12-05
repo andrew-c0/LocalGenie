@@ -32,6 +32,7 @@ import {
 import { getCompactionSettings } from "../compaction";
 import * as geniex from "../geniex";
 import { answerPendingCalls, ensureToolsLoaded, modelRefusesTools } from "../toolLoop";
+import { historyOptionsFor } from "../transcribeInput";
 import { finishStreaming, waitForChatIdle } from "./chatGate";
 import { addMessage, userMessage } from "./records";
 import { type Turn, taskNamed } from "./state";
@@ -175,7 +176,8 @@ async function requestStep(
   overflowRetried: boolean,
   attempt: RequestAttempt,
 ): Promise<TurnEnd | null> {
-  const { history, unavailable } = await historyFor(messagesOf(turn.sessionId));
+  const options = await historyOptionsFor(turn.sessionId, model.modelId, "dispatch");
+  const { history, unavailable } = await historyFor(messagesOf(turn.sessionId), undefined, options);
   if (unavailable.length > 0) warnUnavailable(unavailable);
   // The system prompt is the same for every request; the notes go last, for this request only.
   const request: ModelRun = {

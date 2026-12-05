@@ -10,6 +10,7 @@ import type {
 import {
   buildToolMessage,
   buildToolRecord,
+  CONVERSATION_PICTURE_NOTICE,
   cancelledOutcome,
   deniedOutcome,
   failedOutcome,
@@ -269,6 +270,21 @@ describe("offeredTools", () => {
       "Read. Allowed folders: C:\\notes; D:\\docs. Always use full paths inside these folders.",
     ]);
     expect(specs[0].description).toBe("List.");
+  });
+
+  it("tells read_image that the conversation's pictures can be read by path or name", () => {
+    const readImage: ToolSpec = {
+      id: "read_image",
+      name: "read_image",
+      description: "Read.",
+      parameters: { type: "object" },
+      risk: "read",
+      source: "native",
+    };
+    const [offered] = offeredTools([readImage], { read_image: "on" }, [], [], ["C:\\notes"]);
+    expect(offered.function.description).toBe(
+      `Read. Allowed folders: C:\\notes. Always use full paths inside these folders. ${CONVERSATION_PICTURE_NOTICE}`,
+    );
   });
 
   it("says no folder is allowed yet when the list is empty", () => {

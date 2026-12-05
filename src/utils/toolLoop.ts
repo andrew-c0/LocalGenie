@@ -38,15 +38,22 @@ export const TOOL_TEXT = {
     "This model cannot view images (vision is not confirmed for it in the settings scan). Describe the image another way or ask the user to switch model.",
 } as const;
 
+/** The backend tool that checks a picture and hands it to the model. */
+export const READ_IMAGE_TOOL = "read_image";
+
 /** The tools that read files in the allowed folders. Their descriptions name the folders. */
 const FILE_TOOL_NAMES = new Set([
   "list_directory",
   "read_text_file",
-  "read_image",
+  READ_IMAGE_TOOL,
   "write_text_file",
   TRANSCRIBE_AUDIO_TOOL,
   READ_TEXT_IMAGE_TOOL,
 ]);
+
+/** The sentence `read_image` adds to its description: a picture of the conversation is read by its path or name too. */
+export const CONVERSATION_PICTURE_NOTICE =
+  "A picture attached to this conversation can be read by its path or file name too.";
 
 /** True when a request that follows `roundsRun` rounds may still offer tools. */
 export function toolsAllowedAfter(roundsRun: number): boolean {
@@ -213,10 +220,15 @@ export function folderNotice(folders: string[]): string {
   return `Allowed folders: ${folders.join("; ")}. Always use full paths inside these folders.`;
 }
 
-/** A file tool's spec with the folder notice added to its description. Other specs, and the registry, are left as they are. */
+/**
+ * A file tool's spec with the folder notice added to its description. `read_image` also names the conversation's
+ * pictures. Other specs, and the registry, are left as they are.
+ */
 export function withFolderNotice(spec: ToolSpec, folders: string[]): ToolSpec {
   if (!FILE_TOOL_NAMES.has(spec.name)) return spec;
-  return { ...spec, description: `${spec.description} ${folderNotice(folders)}` };
+  const notices = [folderNotice(folders)];
+  if (spec.name === READ_IMAGE_TOOL) notices.push(CONVERSATION_PICTURE_NOTICE);
+  return { ...spec, description: [spec.description, ...notices].join(" ") };
 }
 
 /**

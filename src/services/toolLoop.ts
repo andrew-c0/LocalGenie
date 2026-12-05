@@ -33,6 +33,7 @@ import { activeSourceIds, isOfferable } from "../utils/webSearchSources";
 import { runAppTool } from "./appToolCalls";
 import { historyFor, warnUnavailable } from "./chatHistory";
 import { type ModelRun, type SendFailure, streamReply } from "./chatRun";
+import { conversationImageResult } from "./conversationImage";
 import * as db from "./database";
 import type { ChatMessage } from "./geniex";
 import { loadModelCapabilities } from "./models";
@@ -290,7 +291,7 @@ function runTool(
       resultMaxChars: rules.resultMaxChars,
     });
   }
-  return runCall(call, approval, modelId, rules.resultMaxChars);
+  return runCall(call, approval, modelId, rules);
 }
 
 /** Asks the user about one call in the approval dialog. The request is for `sessionId`, so Stop can cancel it. */
@@ -307,7 +308,8 @@ export function requestToolApproval(
 }
 
 /**
- * Runs a call with the saved folders. A thrown error becomes an error outcome, so the model still gets a
+ * Runs a call with the saved folders. A `read_image` of a picture the conversation holds is read from its stored
+ * path instead (see `conversationImageResult`). A thrown error becomes an error outcome, so the model still gets a
  * result. A successful image result is kept only when the model may receive images. The result is capped at
  * `resultMaxChars` when the run sets a budget (a Dispatch conversation); a chat passes none.
  */
@@ -315,17 +317,19 @@ async function runCall(
   call: ChatToolCall,
   approval: ToolApproval,
   modelId: string | null,
-  resultMaxChars: number | undefined,
+  rules: RunRules,
 ): Promise<ToolOutcome> {
   try {
     const tools = useToolStore.getState();
-    const result = await executeTool(
-      call.name,
-      call.arguments,
-      tools.allowedFolders,
-      activeSourceIds(tools.enabledSearchSources, tools.searchSources),
-      resultMaxChars,
-    );
+    const result =
+      (await conversationImageResult(call.name, call.arguments, messagesOf(rules.sessionId))) ??
+      (await executeTool(
+        call.name,
+        call.arguments,
+        tools.allowedFolders,
+        activeSourceIds(tools.enabledSearchSources, tools.searchSources),
+        rules.resultMaxChars,
+      ));
     const { attachment } = result;
     if (!result.ok || attachment === undefined) return resultOutcome(result, approval);
     if (!(await mayReceiveImages(modelId))) return noVisionOutcome(result, approval);

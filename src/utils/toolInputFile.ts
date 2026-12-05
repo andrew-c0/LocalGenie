@@ -15,11 +15,14 @@ export interface InputFileRule {
   notAllowedText: (path: string) => string;
 }
 
+/** The text the model reads, and the user sees, when a picture is not PNG or JPG and so cannot be read. */
+export const NOT_PICTURE_TEXT = "Only PNG or JPG pictures can be read.";
+
 /** The pictures the OCR tool reads: PNG and JPG. */
 export const PICTURE_INPUT_RULE: InputFileRule = {
   kind: "image",
   extensions: ["png", "jpg", "jpeg"],
-  notAllowedText: (path) => `Only PNG or JPG pictures can be read. ${path.trim()} is not one.`,
+  notAllowedText: (path) => `${NOT_PICTURE_TEXT} ${path.trim()} is not one.`,
 };
 
 /** True for a name or path that ends in one of the extensions, in any letter case. */

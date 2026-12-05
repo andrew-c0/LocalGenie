@@ -100,7 +100,7 @@ export const TRANSCRIBE_AUDIO_SPEC: ToolSpec = {
   id: TRANSCRIBE_AUDIO_TOOL,
   name: TRANSCRIBE_AUDIO_TOOL,
   description:
-    "Transcribe the speech in a WAV file with the Playground's speech to text model, and return the words as text. Only WAV files can be transcribed. The file must be in a folder the user allowed for file tools, or be an audio file attached to this conversation, or a file a tool of this conversation saved (for example the result of speak_text). Give the full path of the file. An attached audio file's path is given in its message as \"[Attached audio: ... at <path>]\": pass that exact path, or the file's name. Transcribing a long recording can take minutes.",
+    'Transcribe the speech in a WAV file with the Playground\'s speech to text model, and return the words as text. Only WAV files can be transcribed. The file must be in a folder the user allowed for file tools, or be an audio file attached to this conversation, or a file a tool of this conversation saved (for example the result of speak_text). Give the full path of the file. An attached audio file\'s path is given in its message as "[Attached audio: ... at <path>]" or "[Attached audio: ..., saved at <path>.]": pass that exact path, or the file\'s name. Transcribing a long recording can take minutes.',
   parameters: {
     type: "object",
     properties: {
@@ -125,7 +125,7 @@ export const READ_TEXT_IMAGE_SPEC: ToolSpec = {
   id: READ_TEXT_IMAGE_TOOL,
   name: READ_TEXT_IMAGE_TOOL,
   description:
-    "Read the text in a PNG or JPG picture with the Playground's OCR model, and return it as text. Only PNG and JPG pictures can be read. The picture must be in a folder the user allowed for file tools, or be a picture attached to this conversation, or a picture a tool of this conversation made (for example the result of generate_image). Give the full path of the picture. An attached picture's path is given in its message as \"[Attached image: ... at <path>]\": pass that exact path, or the picture's file name. Reading a large page can take minutes.",
+    'Read the text in a PNG or JPG picture with the Playground\'s OCR model, and return it as text. Only PNG and JPG pictures can be read. The picture must be in a folder the user allowed for file tools, or be a picture attached to this conversation, or a picture a tool of this conversation made (for example the result of generate_image). Give the full path of the picture. An attached picture\'s path is given in its message as "[Attached image: ... at <path>]" or "[Attached image: ..., saved at <path>.]": pass that exact path, or the picture\'s file name. Reading a large page can take minutes.',
   parameters: {
     type: "object",
     properties: {

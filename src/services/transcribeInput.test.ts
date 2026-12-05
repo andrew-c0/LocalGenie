@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useToolStore } from "../stores/toolStore";
-import type { CapabilityEntry, Message } from "../types";
+import type { AttachmentKind, CapabilityEntry, Message } from "../types";
 import { NOT_WAV_TEXT } from "../utils/transcribeInput";
 
-const AUDIO_LINES = new Set(["audio"]);
-const IMAGE_LINES = new Set(["image"]);
+const AUDIO_LINES = new Set<AttachmentKind>(["audio"]);
+const IMAGE_LINES = new Set<AttachmentKind>(["image"]);
+const NONE = new Set<AttachmentKind>();
 
 const checkToolInputFile = vi.fn();
 vi.mock("./tools", () => ({
@@ -34,6 +35,10 @@ const conversation: Message[] = [
 
 function entry(status: CapabilityEntry["status"]): CapabilityEntry {
   return { key: "audio", status, detail: null, probedAt: 1, stale: false };
+}
+
+function visionEntry(status: CapabilityEntry["status"]): CapabilityEntry {
+  return { key: "vision", status, detail: null, probedAt: 1, stale: false };
 }
 
 describe("checkTranscribeInput", () => {
@@ -76,7 +81,11 @@ describe("checkTranscribeInput", () => {
 describe("historyOptionsFor", () => {
   beforeEach(() => {
     loadModelCapabilities.mockReset();
-    useToolStore.setState({ states: { transcribe_audio: "off" }, chatDisabled: {} });
+    useToolStore.setState({
+      states: { transcribe_audio: "off" },
+      dispatchStates: {},
+      chatDisabled: {},
+    });
   });
 
   it("sends nothing differently while the transcription tool is off", async () => {
@@ -89,7 +98,7 @@ describe("historyOptionsFor", () => {
     loadModelCapabilities.mockResolvedValue([entry("rejected")]);
     expect(await historyOptionsFor(SESSION, "qwen")).toEqual({
       pathLinesFor: AUDIO_LINES,
-      audioAsReference: true,
+      asReference: AUDIO_LINES,
     });
   });
 
@@ -98,7 +107,7 @@ describe("historyOptionsFor", () => {
     loadModelCapabilities.mockResolvedValue([entry("works")]);
     expect(await historyOptionsFor(SESSION, "omni")).toEqual({
       pathLinesFor: AUDIO_LINES,
-      audioAsReference: false,
+      asReference: NONE,
     });
   });
 
@@ -107,7 +116,7 @@ describe("historyOptionsFor", () => {
     loadModelCapabilities.mockRejectedValue(new Error("no scan"));
     expect(await historyOptionsFor(SESSION, "qwen")).toEqual({
       pathLinesFor: AUDIO_LINES,
-      audioAsReference: true,
+      asReference: AUDIO_LINES,
     });
   });
 
@@ -119,18 +128,30 @@ describe("historyOptionsFor", () => {
     expect(await historyOptionsFor(SESSION, "qwen")).toEqual({});
   });
 
-  it("gives pictures a path line while the OCR tool is on, and asks the model nothing", async () => {
+  it("gives a picture its path line as content when the model can see, while the OCR tool is on", async () => {
     useToolStore.setState({ states: { read_text_from_image: "on" } });
-    expect(await historyOptionsFor(SESSION, "qwen")).toEqual({ pathLinesFor: IMAGE_LINES });
-    expect(loadModelCapabilities).not.toHaveBeenCalled();
+    loadModelCapabilities.mockResolvedValue([visionEntry("works")]);
+    expect(await historyOptionsFor(SESSION, "omni")).toEqual({
+      pathLinesFor: IMAGE_LINES,
+      asReference: NONE,
+    });
+  });
+
+  it("sends a picture as its reference line only when the model cannot see, while the OCR tool is on", async () => {
+    useToolStore.setState({ states: { read_text_from_image: "on" } });
+    loadModelCapabilities.mockResolvedValue([visionEntry("rejected")]);
+    expect(await historyOptionsFor(SESSION, "qwen")).toEqual({
+      pathLinesFor: IMAGE_LINES,
+      asReference: IMAGE_LINES,
+    });
   });
 
   it("gives both kinds a path line when both tools are on", async () => {
     useToolStore.setState({ states: { transcribe_audio: "on", read_text_from_image: "ask" } });
-    loadModelCapabilities.mockResolvedValue([entry("works")]);
+    loadModelCapabilities.mockResolvedValue([entry("works"), visionEntry("works")]);
     expect(await historyOptionsFor(SESSION, "omni")).toEqual({
       pathLinesFor: new Set(["image", "audio"]),
-      audioAsReference: false,
+      asReference: NONE,
     });
   });
 
@@ -138,6 +159,31 @@ describe("historyOptionsFor", () => {
     useToolStore.setState({
       states: { read_text_from_image: "on" },
       chatDisabled: { [SESSION]: ["read_text_from_image"] },
+    });
+    expect(await historyOptionsFor(SESSION, "qwen")).toEqual({});
+  });
+
+  it("reads the Dispatch states for a Dispatch conversation", async () => {
+    useToolStore.setState({
+      states: { read_text_from_image: "off" },
+      dispatchStates: { read_text_from_image: "on" },
+    });
+    loadModelCapabilities.mockResolvedValue([visionEntry("works")]);
+    expect(await historyOptionsFor(SESSION, "omni", "dispatch")).toEqual({
+      pathLinesFor: IMAGE_LINES,
+      asReference: NONE,
+    });
+  });
+
+  it("leaves a Dispatch conversation's OCR off when only the chat has it on, its default being off", async () => {
+    useToolStore.setState({ states: { read_text_from_image: "on" }, dispatchStates: {} });
+    expect(await historyOptionsFor(SESSION, "qwen", "dispatch")).toEqual({});
+  });
+
+  it("ignores the Dispatch states in a chat", async () => {
+    useToolStore.setState({
+      states: { read_text_from_image: "off" },
+      dispatchStates: { read_text_from_image: "on" },
     });
     expect(await historyOptionsFor(SESSION, "qwen")).toEqual({});
   });

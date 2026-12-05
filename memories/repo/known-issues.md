@@ -118,8 +118,9 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - Text files are re-read from disk on every later turn. The first send uses the copy read at attach time, so an edit made after that changes what the model gets from the next turn on.
 - Context total (rewritten in 71d05a4, 2026-11-02, `utils/contextUsage.ts`): an estimate only. A reply counts its `completionTokens` when it has them; every other message counts its text at characters / 4; text files are added at characters / 4. Images and audio are not counted. The server's `prompt_tokens` is not used, because it covers only the tokens processed for that request (KV reuse), so the total can sit far below the real context. Not measured against the server's real context size.
 - The usage stream is unverified in a live run. GenieX sends the usage chunk when `include_usage` is set (code-read). A stopped reply has no counts and is estimated from its text.
-- Images above 1536 px on the long edge are re-encoded as JPEG (quality 85) before sending. The effect of that on answers is not tested.
-- Vision and audio are gated by a `works` scan result for the active model. A file of a kind the active model cannot take, anywhere in the session, blocks the send (`modelTakesFiles`), so switching to a model without the scan result blocks the old files too.
+- Images above 1536 px on the long edge are re-encoded as JPEG (quality 85) before sending. The effect of that on answers is not tested. The downscale filter is Triangle since 2026-12-05 (was Lanczos3, for speed in dev); its effect on answers is not tested either.
+- Vision and audio are gated by a `works` scan result for the active model. A file of a kind the active model cannot take, anywhere in the session, blocks the send (`sendRefusals`), so switching to a model without the scan result blocks the old files too, unless the kind's reader tool is on (2026-12-05: a picture then goes as a reference line, PNG or JPG only, and its reader does the work).
+- A small model can be pulled off course by the path lines (2026-12-05; seen in the user's app runs, not measured). Qwen3.5-4B in GenieX is a proper VLM (its mmproj is registered), so an attached picture reaches it as content. The path line that goes with a picture can still lead a small model to call a tool when the picture alone would answer.
 - Limits (code-verified in `commands/attachments.rs`, `utils/attachments.ts`): 4 files per message, 10 MB for image and audio, 512 KB UTF-8 for text. The "Open location" action is Windows only.
 - Earlier cache overwrite (a second quant of the same repo replaced the first in the cache) was not reproduced in isolation. The observed loss was explained by a manual removal (reported). Treat as unconfirmed.
 
@@ -270,14 +271,13 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - Write file (`write_text_file`, d2e6914, 2026-12-05; the user tested the write and Open file / Show in folder in the app; the rest is unit-tested): Windows reserved names (CON, NUL and so on) are not refused, and their behaviour on Windows was not checked.
 - Not built: reading PDF, Word or audio files. Tool results are text by design; a web page comes back as Markdown (resolved 2026-11-16, below).
 
-## Playground tools for the model (2026-12-05 working tree; code and unit tests; the user tested the four tools in the app)
+## Playground tools for the model (6b6c90e, 2026-12-05; code and unit tests; the user tested the four tools in the app)
 - Not verified: the main server's keepalive (300 s by default) may free the chat model during a long job when the job keeps it loaded (`services/toolModelSwap.ts`, the kept-model path). Not checked against a real server.
 - Busy detection (a Playground slot taken, a runtime missing, out of memory) matches the wording of the Rust errors (`utils/appToolText.ts`: `isSlotBusyMessage`, `isRuntimeMissingMessage`, `isOutOfMemoryMessage`). A changed message breaks the match.
 - The model is told when the chat model could not be loaded again after a job; there is no Try again control for that.
 - With no speech-to-text model, a WAV attachment can still be sent under the transcription rule (as a reference line), and the tool then returns "no model".
 - The tool server's start waits for an answer with the 300 s request timeout; a listener that never answers stalls the start until then.
 - The OCR tool's compute comes from the OCR tab's in-session settings (`useOcrStore`), not a saved preference, so it resets on restart.
-- Dispatch has no attachment composer, so a Dispatch conversation cannot take a picture or audio file from its input (being worked on next).
 
 ## DuckDuckGo source (2026-11-16; a search worked in the app for the user, 2026-11-18; the limits and the pause are unit-tested only)
 - Unofficial and best-effort. The source reads DuckDuckGo's HTML page, with its Lite page as the fallback (`web/search/duckduckgo.rs`); DuckDuckGo has no API for this. The spike found that it answers the app's HTTP client (SChannel). Its terms on automated use are unclear and were not checked, the page layout can change and the source can stop working without notice. Off by default.
@@ -286,6 +286,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - A marker word (captcha, unusual traffic and so on) on a page that has results does not pause the source; only a page with no results is checked for one. This goes beyond the rule as first written, so a result that quotes such a word cannot pause the source.
 
 ## Resolved (code-verified; runtime-unverified)
+- Dispatch had no attachment composer, so a Dispatch conversation could not take a picture or audio file from its input (2026-12-05; the user tested it in the app; `components/dispatch/DispatchInput/`, `hooks/useFileInput.ts`, `services/dispatchRunner/`).
 - Unload left the model in memory when an earlier app run's server still listened on the port (2026-12-05 working tree; the user tested generate image after the fix): the adopted server was never stopped, so Unload and the tool swap freed nothing. `unload_all_models` now calls `server::unload_server`, which stops every `geniex.exe` on the port on Windows (`commands/server.rs`, `commands/chat.rs`).
 - Biome format errors listed under Benchmarks (63f1fbc) (2026-12-04 working tree: `npm run lint` passed, so none remain).
 - Dispatch offered only the notes tool after a failed tool load (2026-12-04 working tree; `ensureLoaded` in `stores/toolStore.ts`, `ensureToolsLoaded` in `services/toolLoop.ts`, `toolStore.test.ts`, `dispatchRunner.test.ts`; the user confirmed the fix in the app): a failed startup load, or a Vite hot reload of the store, left the tool list empty, so the model saw only `dispatch_notes` and looped on it. Requests now wait for one shared load first.
