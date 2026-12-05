@@ -3,6 +3,7 @@ import type { FluentIcon } from "@fluentui/react-icons";
 import {
   ChatBubblesQuestionRegular,
   DesktopRegular,
+  DocumentEditRegular,
   DocumentTextRegular,
   FolderRegular,
   GlobeRegular,
@@ -29,6 +30,8 @@ import "./ToolCard.css";
 const TOOL_NOTES: Record<string, string> = {
   read_image:
     "Reads an image in an allowed folder and shows it to the model. Only a model whose settings scan confirms vision can see it.",
+  write_text_file:
+    "Creates or replaces a file of any name or type in an allowed folder. It writes only inside the folders you allowed under Files, and changes what is there.",
   web_fetch:
     "Downloads the page at an address the model chooses, from the internet. Text it returns is untrusted; the model may be steered by instructions inside a page.",
   [ASK_USER]:
@@ -40,6 +43,7 @@ const TOOL_ICONS: Partial<Record<string, FluentIcon>> = {
   list_directory: FolderRegular,
   read_text_file: DocumentTextRegular,
   read_image: ImageRegular,
+  write_text_file: DocumentEditRegular,
   web_fetch: GlobeRegular,
   web_search: SearchRegular,
   system_info: DesktopRegular,
@@ -52,6 +56,7 @@ const RISK_BADGE: Record<
   { label: string; color: "success" | "informative" | "warning" }
 > = {
   read: { label: "Read only", color: "success" },
+  write: { label: "Changes files", color: "warning" },
   network: { label: "Internet", color: "informative" },
   external: { label: "External", color: "warning" },
 };

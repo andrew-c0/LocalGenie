@@ -75,6 +75,11 @@ function plural(n: number, unit: string): string {
  * `5 months ago`, `2 years ago`. Takes an ISO string or epoch milliseconds. A future date counts as
  * today. Null when the date is missing or invalid.
  */
+/** A clock time of day, for example "14:05", in the user's locale. */
+export function formatTimeOfDay(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 export function formatRelativeDate(
   value: string | number | null | undefined,
   now: number = Date.now(),

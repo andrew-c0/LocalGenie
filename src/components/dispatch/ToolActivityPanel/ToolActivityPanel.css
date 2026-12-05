@@ -1,0 +1,62 @@
+/* The list is capped in height and scrolls, so a long conversation keeps the panel compact. */
+.tool-activity__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXXS);
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* The row sits beside its Open file button in a Flex line, so it takes the rest of the width (flex-grow). */
+.tool-activity__row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  width: 100%;
+  min-width: 0;
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalS);
+  border: none;
+  border-radius: var(--borderRadiusMedium);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tool-activity__row:hover:not(:disabled),
+.tool-activity__row:focus-visible {
+  background-color: var(--colorNeutralBackground1Hover);
+}
+
+.tool-activity__row:disabled {
+  cursor: default;
+}
+
+.tool-activity__label {
+  flex-shrink: 0;
+}
+
+.tool-activity__target {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-activity__outcome {
+  flex-shrink: 0;
+}
+
+.tool-activity__outcome--warning {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.tool-activity__time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}

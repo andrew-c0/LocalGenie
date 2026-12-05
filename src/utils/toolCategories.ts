@@ -18,7 +18,7 @@ export const TOOL_CATEGORIES: readonly ToolCategory[] = [
   {
     id: "files",
     title: "Files",
-    toolNames: ["list_directory", "read_text_file", "read_image"],
+    toolNames: ["list_directory", "read_text_file", "read_image", "write_text_file"],
   },
   { id: "web", title: "Web", toolNames: ["web_fetch", "web_search"] },
   {

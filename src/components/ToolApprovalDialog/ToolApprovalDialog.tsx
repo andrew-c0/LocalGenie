@@ -19,6 +19,7 @@ import {
   toolLabel,
   toolTargetSummary,
 } from "../../utils/toolLines";
+import { writePreview, writePreviewText, writeSizeText } from "../../utils/toolWritePreview";
 import { enabledSources } from "../../utils/webSearchSources";
 import { Flex } from "../ui/Flex/Flex";
 import { Body, BodyStrong } from "../ui/Typography/Typography";
@@ -44,6 +45,8 @@ export function ToolApprovalDialog() {
   const spec = tools.find((tool) => tool.name === toolName);
   const label = toolLabel(toolName, spec?.serverName);
   const target = toolTargetSummary(args);
+  // A tool that writes shows its size and the first lines of what it writes, not the whole content.
+  const preview = spec?.risk === "write" ? writePreview(args) : null;
   // An MCP tool names its server; the built-in tools have their own notes.
   const note =
     spec?.source === "mcp"
@@ -71,7 +74,14 @@ export function ToolApprovalDialog() {
               <BodyStrong>{label}</BodyStrong>
               {target && <BodyStrong className="tool-approval__target">{target}</BodyStrong>}
               {note && <Body>{note}</Body>}
-              <pre className="tool-approval__arguments">{prettyArguments(args)}</pre>
+              {preview ? (
+                <>
+                  <Body>{writeSizeText(preview)}</Body>
+                  <pre className="tool-approval__arguments">{writePreviewText(preview)}</pre>
+                </>
+              ) : (
+                <pre className="tool-approval__arguments">{prettyArguments(args)}</pre>
+              )}
             </Flex>
           </DialogContent>
           <DialogActions>

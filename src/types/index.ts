@@ -1109,8 +1109,8 @@ export interface AppUpdateProgress {
   fraction: number | null;
 }
 
-/** `read` touches files the user allowed; `network` reaches the internet; `external` runs on an MCP server the user added. */
-export type ToolRisk = "read" | "network" | "external";
+/** `read` touches files the user allowed; `write` changes files the user allowed; `network` reaches the internet; `external` runs on an MCP server the user added. */
+export type ToolRisk = "read" | "network" | "external" | "write";
 
 /** Where a tool comes from: built into the app (`native`), or an MCP server the user added (`mcp`). */
 export type ToolSource = "native" | "mcp";

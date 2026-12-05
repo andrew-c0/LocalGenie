@@ -7,6 +7,7 @@ import type { RunningWork } from "./runningWork";
 const idle: RunningWork = {
   downloads: [],
   dispatchTasks: [],
+  dispatchTitles: {},
   chatStreaming: false,
   chatCompacting: false,
   benchmarkRunning: false,
@@ -99,6 +100,13 @@ describe("exitBlockers", () => {
     ).toEqual(['Dispatch conversation "Summarise the report" is working.']);
   });
 
+  it("names a renamed Dispatch conversation by its session title, not its first message", () => {
+    const renamed = { ...idle, dispatchTasks: [task("Summarise the report", "running")] };
+    expect(
+      exitBlockers({ ...renamed, dispatchTitles: { "s-Summarise the report": "Report notes" } }),
+    ).toEqual(['Dispatch conversation "Report notes" is working.']);
+  });
+
   it("says a Dispatch conversation waits for approval", () => {
     expect(
       exitBlockers({ ...idle, dispatchTasks: [task("Clean the folder", "needs_you")] }),
@@ -188,6 +196,7 @@ describe("exitBlockers", () => {
     const work: RunningWork = {
       downloads: [download("a", "downloading"), runtimeInstall("geniex", "queued")],
       dispatchTasks: [task("Review", "needs_you")],
+      dispatchTitles: {},
       chatStreaming: false,
       chatCompacting: false,
       benchmarkRunning: true,

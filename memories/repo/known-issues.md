@@ -140,7 +140,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - Open, not verified: after the wrap-up rule (two summaries, `codebase-map.md`, "Dispatch") a request offers no tools. A model that emits a tool call anyway still has it run, because the call path is unchanged. Not tested with a model.
 - Continue on a conversation whose last reply is a final answer marks it done with no request (2026-11-18 working tree; `utils/dispatchContinue.ts`, unit tests only; not run in the app). A cut-off last reply (app closed mid-stream, or cancelled, no tool call) is removed first and the turn runs again (`dropIncompleteReply`; working tree 2026-12-04; tested by the user).
 - `dispatch_notes` as persistent memory (working tree 2026-12-04; prompt text in `utils/dispatchPrompt.ts`; tested by the user; the effect on long jobs is not measured).
-- Tools are On in Dispatch by default: a tool never set under Dispatch runs without asking, including a new or MCP tool, whatever its chat state (a product choice, 2026-11-16; check it in the app before relying on it).
+- Tools are On in Dispatch by default (Write file starts Off): a tool never set under Dispatch runs without asking, including a new or MCP tool, whatever its chat state (a product choice, 2026-11-16; check it in the app before relying on it).
 - Approval while the window is hidden only notifies ("Dispatch needs your approval"). Clicking the notice does not open the app (no click action, as for the other notices).
 - "Allow for this conversation" grants are in memory only (`toolStore`), so a restart asks again.
 - A queue does not survive a restart. At startup every queued, running or needs-you conversation is marked interrupted (`interrupt_unfinished`), and the in-memory queue is gone. They come back through the resume dialog or Continue; a queue from a previous run does not start by itself.
@@ -267,6 +267,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - The allowed folders come from the webview with each call. Rust canonicalises the paths it is given and does not check them against the saved list.
 - Approval is per tool, not per folder: "Allow for this chat" covers the tool for any folder.
 - After a chat holds a tool image, switching to a model without confirmed vision blocks sends until that tool message is deleted.
+- Write file (`write_text_file`, 2026-12-05 working tree; the user tested the write and Open file / Show in folder in the app; the rest is unit-tested): Windows reserved names (CON, NUL and so on) are not refused, and their behaviour on Windows was not checked.
 - Not built: reading PDF, Word or audio files. Tool results are text by design; a web page comes back as Markdown (resolved 2026-11-16, below).
 
 ## DuckDuckGo source (2026-11-16; a search worked in the app for the user, 2026-11-18; the limits and the pause are unit-tested only)

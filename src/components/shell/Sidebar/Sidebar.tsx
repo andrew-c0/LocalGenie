@@ -6,8 +6,10 @@ import { useRuntimeLocks } from "../../../hooks/useRuntimeLocks";
 import { ROUTES } from "../../../navigation/routes";
 import { sectionOf } from "../../../navigation/routeUtils";
 import { useAppUpdateStore } from "../../../stores/appUpdateStore";
+import { useDispatchStore } from "../../../stores/dispatchStore";
 import { useModelStore } from "../../../stores/modelStore";
 import { useSidebarStore } from "../../../stores/sidebarStore";
+import { dispatchBadgeOf } from "../../../utils/dispatchBadge";
 import { Flex } from "../../ui/Flex/Flex";
 import { SystemUsage } from "../SystemUsage/SystemUsage";
 import { SidebarNavItem } from "./SidebarNavItem";
@@ -24,6 +26,7 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const models = useModelStore((s) => s.models);
+  const dispatchTasks = useDispatchStore((s) => s.tasks);
   const lockedReason = useRuntimeLocks();
   const collapsed = useSidebarStore((s) => s.collapsed);
   const setCollapsed = useSidebarStore((s) => s.setCollapsed);
@@ -75,6 +78,8 @@ export default function Sidebar() {
             badgeCount: route.id === "models" ? models.length : 0,
             // Settings carries the dot while an app update is known.
             dot: route.id === "settings" && appUpdateAvailable,
+            // Dispatch shows how many conversations work, and whether one needs the user.
+            dispatchBadge: route.id === "dispatch" ? dispatchBadgeOf(dispatchTasks) : null,
           };
           return collapsed ? (
             <SidebarRailItem key={route.id} {...navItem} />

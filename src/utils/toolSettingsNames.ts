@@ -10,6 +10,7 @@ const SETTINGS_NAMES = new Map<string, string>([
   ["list_directory", "List folder"],
   ["read_text_file", "Read text file"],
   ["read_image", "Look at images"],
+  ["write_text_file", "Write file"],
   ["web_search", "Web search"],
   ["web_fetch", "Fetch web page"],
   ["system_info", "System info"],

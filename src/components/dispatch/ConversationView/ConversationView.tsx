@@ -9,6 +9,8 @@ import { Secondary } from "../../ui/Typography/Typography";
 import { ConversationNotes } from "../ConversationNotes/ConversationNotes";
 import { DispatchHeaderActions } from "../DispatchHeaderActions/DispatchHeaderActions";
 import { DispatchInput } from "../DispatchInput/DispatchInput";
+import { ToolActivityPanel } from "../ToolActivityPanel/ToolActivityPanel";
+import { useToolActivity } from "../ToolActivityPanel/useToolActivity";
 import "./ConversationView.css";
 import { useConversationActions } from "./useConversationActions";
 import { useSessionToolSwitches } from "./useSessionToolSwitches";
@@ -31,6 +33,7 @@ export function ConversationView({ task }: ConversationViewProps) {
   const { blocker, queuedNote } = useTurnAvailability(task.id);
   const actions = useConversationActions(task.id);
   const switches = useSessionToolSwitches(task.sessionId);
+  const toolActivity = useToolActivity(messages);
 
   return (
     <>
@@ -44,6 +47,7 @@ export function ConversationView({ task }: ConversationViewProps) {
           </Secondary>
         )}
         <ConversationNotes notes={task.notes} />
+        <ToolActivityPanel entries={toolActivity} />
       </div>
 
       <MessageList

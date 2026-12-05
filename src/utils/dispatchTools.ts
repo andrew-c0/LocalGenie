@@ -66,15 +66,24 @@ export function dispatchToolNote(state: ToolState): string | null {
 /** The Dispatch state of a tool the user has not set in Settings > Tools. Dispatch tools are On by default. */
 export const DISPATCH_DEFAULT_STATE: ToolState = "on";
 
+/** Tools whose Dispatch default is not On. A tool that changes files starts Off in Dispatch until the user turns it on. */
+const DISPATCH_DEFAULT_STATES: Record<string, ToolState> = { write_text_file: "off" };
+
+/** The Dispatch state of a tool with nothing saved: its entry in `DISPATCH_DEFAULT_STATES`, else On. */
+export function dispatchDefaultState(name: string): ToolState {
+  return DISPATCH_DEFAULT_STATES[name] ?? DISPATCH_DEFAULT_STATE;
+}
+
 /**
- * The state a tool has in Dispatch: the Dispatch state the user set in Settings > Tools, else On. A tool added
- * later, and an MCP tool, is On until the user sets it.
+ * The state a tool has in Dispatch: the Dispatch state the user set in Settings > Tools, else its default (On,
+ * or Off for the tools in `DISPATCH_DEFAULT_STATES`). A tool added later, and an MCP tool, is On until the user
+ * sets it.
  */
 export function dispatchStateOf(
   name: string,
   dispatchStates: Record<string, ToolState>,
 ): ToolState {
-  return dispatchStates[name] ?? DISPATCH_DEFAULT_STATE;
+  return dispatchStates[name] ?? dispatchDefaultState(name);
 }
 
 /** The Dispatch state of every listed tool, with the default applied. Used where a whole map is read. */
@@ -111,6 +120,10 @@ export function allowedToolNames(
     .map((tool) => tool.name);
 }
 
+/** Shown when a write tool can run: a page could make the conversation change files it should not. */
+export const WRITE_WARNING =
+  "This conversation can change files in the folders you allowed. Switch Write file off if you do not need it.";
+
 /**
  * True when the names include a tool that reads files and a network tool. The conversation then shows the warning.
  * A "read" tool that reads no files (see `readsFiles`) does not count.
@@ -120,6 +133,21 @@ export function riskWarning(tools: readonly ToolSpec[], offered: readonly string
   const readsAFile = offeredTools.some(readsFiles);
   const reachesNetwork = offeredTools.some((tool) => tool.risk === "network");
   return readsAFile && reachesNetwork;
+}
+
+/**
+ * The warning texts a conversation shows for its offered tools, joined: the read-and-network warning, and the
+ * write warning when a tool that writes files is offered. Null when none applies.
+ */
+export function riskWarningText(
+  tools: readonly ToolSpec[],
+  offered: readonly string[],
+): string | null {
+  const offeredTools = tools.filter((tool) => offered.includes(tool.name));
+  const texts: string[] = [];
+  if (riskWarning(tools, offered)) texts.push(RISK_WARNING);
+  if (offeredTools.some((tool) => tool.risk === "write")) texts.push(WRITE_WARNING);
+  return texts.length > 0 ? texts.join(" ") : null;
 }
 
 /** The tools popup's title count, for example "Tools for this conversation, 3 active". */

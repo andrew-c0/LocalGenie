@@ -7,6 +7,8 @@ pub const LIST_DIRECTORY: &str = "list_directory";
 pub const READ_TEXT_FILE: &str = "read_text_file";
 /// Name of the tool that hands an image file to the model.
 pub const READ_IMAGE: &str = "read_image";
+/// Name of the tool that writes or replaces a text file.
+pub const WRITE_TEXT_FILE: &str = "write_text_file";
 /// Name of the tool that downloads a web page or text file.
 pub const WEB_FETCH: &str = "web_fetch";
 /// Name of the tool that searches the public sources.
@@ -22,6 +24,7 @@ pub enum ToolRisk {
     Read,
     Network,
     External,
+    Write,
 }
 
 /// Where a tool comes from: implemented in Rust (`Native`) or offered by a user's MCP server (`Mcp`).
@@ -110,6 +113,24 @@ fn start_property() -> serde_json::Value {
     })
 }
 
+/// Schema of `write_text_file`: the `path` to write and the whole `content` of the file.
+fn write_text_file_parameters() -> serde_json::Value {
+    serde_json::json!({
+        "type": "object",
+        "properties": {
+            "path": {
+                "type": "string",
+                "description": "The full path of the file to write, with its file name. It must be inside a folder the user allowed."
+            },
+            "content": {
+                "type": "string",
+                "description": "The whole text of the file. It replaces the current content."
+            }
+        },
+        "required": ["path", "content"]
+    })
+}
+
 /// Schema of `web_fetch`: a `url` and an optional character offset.
 fn web_fetch_parameters() -> serde_json::Value {
     serde_json::json!({
@@ -191,6 +212,12 @@ pub(super) fn registry() -> Vec<ToolSpec> {
             path_parameters("The full path of the image file.", &["path"]),
         ),
         ToolSpec::native(
+            WRITE_TEXT_FILE,
+            ToolRisk::Write,
+            "Write the given text to a file inside an allowed folder, as UTF-8, under any file name. Creates the file, or replaces it if it exists. Missing subfolders inside the allowed folder are created. Use read_text_file first if you need the current content.",
+            write_text_file_parameters(),
+        ),
+        ToolSpec::native(
             WEB_FETCH,
             ToolRisk::Network,
             "Download a web page or text file and return its readable text. A web page comes back as Markdown, with its headings, lists, code, tables and links kept. Use `start` to continue a long page.",
@@ -246,6 +273,7 @@ mod tests {
                 LIST_DIRECTORY,
                 READ_TEXT_FILE,
                 READ_IMAGE,
+                WRITE_TEXT_FILE,
                 WEB_FETCH,
                 WEB_SEARCH,
                 SYSTEM_INFO
@@ -265,6 +293,18 @@ mod tests {
         for name in [WEB_FETCH, WEB_SEARCH] {
             assert_eq!(spec_named(name).risk, ToolRisk::Network, "{name}");
         }
+    }
+
+    #[test]
+    fn write_text_file_has_write_risk_and_exactly_path_and_content() {
+        let write = spec_named(WRITE_TEXT_FILE);
+        assert_eq!(write.risk, ToolRisk::Write);
+        assert_eq!(required_of(&write), ["path", "content"]);
+        let properties = write.parameters["properties"].as_object();
+        assert_eq!(properties.map(serde_json::Map::len), Some(2));
+        assert_eq!(write.parameters["properties"]["content"]["type"], "string");
+        let json = serde_json::to_value(&write).expect("serialize");
+        assert_eq!(json["risk"], "write");
     }
 
     #[test]

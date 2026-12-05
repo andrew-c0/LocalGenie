@@ -1,4 +1,9 @@
-use std::path::{Path, PathBuf};
+use std::ffi::{OsStr, OsString};
+use std::path::{Component, Path, PathBuf};
+
+const RELATIVE_WRITE_PATH: &str = "The path must be a full path inside the allowed folders.";
+const PARENT_PART: &str =
+    "The path may not contain '..'. Give the full path inside the allowed folders.";
 
 /// Resolve `path` to a canonical path inside one of the `allowed` folders.
 ///
@@ -8,17 +13,70 @@ use std::path::{Path, PathBuf};
 pub(super) fn resolve_allowed(path: &str, allowed: &[String]) -> Result<PathBuf, String> {
     let roots = usable_folders(allowed)?;
     let target = std::fs::canonicalize(path).map_err(|_| not_found_message(path))?;
-    let (root, relative) = roots
+    let (root, relative) = root_holding(&roots, &target, allowed)?;
+    refuse_hidden_below(root, relative)?;
+    Ok(target)
+}
+
+/// Resolve `path` for a file that may not exist yet, inside one of the `allowed` folders. Returns
+/// the path the file will have. The longest existing part of `path` is canonicalized and checked
+/// as `resolve_allowed` checks it; the parts that do not exist yet are appended to it. A relative
+/// path, a `..` part, a dangling link and a hidden or system item on the way are refused.
+pub(super) fn resolve_for_write(path: &str, allowed: &[String]) -> Result<PathBuf, String> {
+    let given = Path::new(path);
+    if !given.is_absolute() {
+        return Err(RELATIVE_WRITE_PATH.into());
+    }
+    if given.components().any(|part| part == Component::ParentDir) {
+        return Err(PARENT_PART.into());
+    }
+    let roots = usable_folders(allowed)?;
+    let (existing, missing) = split_existing(given)?;
+    let canonical = std::fs::canonicalize(&existing)
+        .map_err(|_| format!("The path could not be resolved: {path}"))?;
+    if !missing.is_empty() && !canonical.is_dir() {
+        return Err(format!(
+            "A parent of the path is not a folder: {}",
+            display_path(&canonical)
+        ));
+    }
+    let target = missing.iter().fold(canonical, |acc, part| acc.join(part));
+    let (root, relative) = root_holding(&roots, &target, allowed)?;
+    refuse_hidden_below(root, relative)?;
+    Ok(target)
+}
+
+/// The allowed root that holds `target`, and the part of `target` below that root.
+fn root_holding<'a>(
+    roots: &'a [PathBuf],
+    target: &'a Path,
+    allowed: &[String],
+) -> Result<(&'a Path, &'a Path), String> {
+    roots
         .iter()
         .find_map(|root| {
             target
                 .strip_prefix(root)
                 .ok()
-                .map(|relative| (root, relative))
+                .map(|relative| (root.as_path(), relative))
         })
-        .ok_or_else(|| outside_message(allowed))?;
-    refuse_hidden_below(root, relative)?;
-    Ok(target)
+        .ok_or_else(|| outside_message(allowed))
+}
+
+/// Split `path` into its longest existing prefix and the names below it that do not exist yet. A
+/// dangling link counts as existing, so it is refused later instead of being replaced.
+fn split_existing(path: &Path) -> Result<(PathBuf, Vec<OsString>), String> {
+    let mut existing = path.to_path_buf();
+    let mut missing: Vec<OsString> = Vec::new();
+    while std::fs::symlink_metadata(&existing).is_err() {
+        let name: &OsStr = existing
+            .file_name()
+            .ok_or_else(|| not_found_message(&path.to_string_lossy()))?;
+        missing.push(name.to_os_string());
+        existing.pop();
+    }
+    missing.reverse();
+    Ok((existing, missing))
 }
 
 /// Canonical forms of the allowed folders that exist and are folders. Errors when no folder is
@@ -103,7 +161,7 @@ pub(super) fn is_hidden_or_system(_metadata: &std::fs::Metadata) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{display_path, resolve_allowed, usable_folders};
-    use crate::commands::tools::test_support::TempTree;
+    use crate::commands::tools::test_support::{set_hidden, TempTree};
     use std::path::{Path, PathBuf};
 
     fn text_of(path: &Path) -> String {
@@ -112,9 +170,18 @@ mod tests {
 
     #[test]
     fn display_path_strips_the_windows_verbatim_prefix() {
-        assert_eq!(display_path(Path::new(r"\\?\C:\Users\a.png")), r"C:\Users\a.png");
-        assert_eq!(display_path(Path::new(r"\\?\UNC\server\share\a.png")), r"\\server\share\a.png");
-        assert_eq!(display_path(Path::new(r"C:\plain\a.png")), r"C:\plain\a.png");
+        assert_eq!(
+            display_path(Path::new(r"\\?\C:\Users\a.png")),
+            r"C:\Users\a.png"
+        );
+        assert_eq!(
+            display_path(Path::new(r"\\?\UNC\server\share\a.png")),
+            r"\\server\share\a.png"
+        );
+        assert_eq!(
+            display_path(Path::new(r"C:\plain\a.png")),
+            r"C:\plain\a.png"
+        );
     }
 
     #[test]
@@ -300,13 +367,5 @@ mod tests {
         #[cfg(not(windows))]
         let made = std::os::unix::fs::symlink(target, link).is_ok();
         made
-    }
-
-    #[cfg(windows)]
-    fn set_hidden(path: &Path) -> bool {
-        let mut attrib = std::process::Command::new("attrib");
-        attrib.arg("+h").arg(path);
-        crate::commands::process::hide_console(&mut attrib);
-        attrib.status().is_ok_and(|status| status.success())
     }
 }

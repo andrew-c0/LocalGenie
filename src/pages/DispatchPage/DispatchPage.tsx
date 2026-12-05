@@ -5,9 +5,10 @@ import { DispatchLanding } from "../../components/dispatch/DispatchLanding/Dispa
 import { DispatchLoadStatus } from "../../components/dispatch/DispatchLoadStatus/DispatchLoadStatus";
 import { ConversationCanvas } from "../../components/ui/ConversationCanvas/ConversationCanvas";
 import { StateBlock } from "../../components/ui/StateBlock/StateBlock";
+import { useDispatchTitles } from "../../hooks/useDispatchTitles";
 import { useBreadcrumbLabel } from "../../navigation/useBreadcrumbLabel";
 import { useDispatchStore } from "../../stores/dispatchStore";
-import { cutChars, TITLE_MAX_CHARS } from "../../utils/dispatchTask";
+import { dispatchTitle } from "../../utils/dispatchTask";
 
 /**
  * Dispatch, laid out as the chat is. `/dispatch` shows the landing: the recent conversations and the message field
@@ -17,10 +18,11 @@ export default function DispatchPage() {
   const { taskId } = useParams<{ taskId?: string }>();
   const tasks = useDispatchStore((s) => s.tasks);
   const loaded = useDispatchStore((s) => s.loaded);
+  const titles = useDispatchTitles();
   const selected = tasks.find((task) => task.id === taskId) ?? null;
 
-  // The breadcrumb names the conversation by its first message, so the opaque id never shows.
-  useBreadcrumbLabel(selected ? cutChars(selected.goal, TITLE_MAX_CHARS) : null);
+  // The breadcrumb names the conversation by its title (renamed, or its first message), so the opaque id never shows.
+  useBreadcrumbLabel(selected ? dispatchTitle(selected, titles) : null);
 
   let content: ReactNode;
   if (taskId === undefined) {

@@ -9,6 +9,7 @@ const TOOL_LABELS = new Map<string, string>([
   ["list_directory", "Listed folder"],
   ["read_text_file", "Read file"],
   ["read_image", "Look at images"],
+  ["write_text_file", "Wrote file"],
   ["web_search", "Searched the web"],
   ["web_fetch", "Fetched page"],
   ["dispatch_notes", "Updated notes"],
@@ -120,6 +121,7 @@ export function externalToolNote(serverName: string | undefined): string {
 }
 
 const READ_NOTE = "This tool can read files in the folders you allowed.";
+const WRITE_NOTE = "This tool will create or replace a file in the folders you allowed.";
 const FETCH_NOTE = "This tool will download this page from the internet.";
 const NO_HOST_SEARCH_NOTE = "This tool will send your search to the sources you turned on.";
 
@@ -136,6 +138,7 @@ export function approvalNote(
 ): string | null {
   if (toolName === "web_fetch") return FETCH_NOTE;
   if (toolName === "web_search") return searchNote(args, activeSources);
+  if (risk === "write") return WRITE_NOTE;
   if (risk === "read" && readsFiles({ name: toolName, risk })) return READ_NOTE;
   return null;
 }

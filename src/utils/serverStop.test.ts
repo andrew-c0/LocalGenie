@@ -6,6 +6,7 @@ import { stopServerBlockedReason, stopServerSuccessBody } from "./serverStop";
 const IDLE: RunningWork = {
   downloads: [],
   dispatchTasks: [],
+  dispatchTitles: {},
   chatStreaming: false,
   chatCompacting: false,
   benchmarkRunning: false,

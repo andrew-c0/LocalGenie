@@ -1,0 +1,6 @@
+/* The search box spans the list; scoped so it wins over Fluent's fixed SearchBox max-width. */
+.recent-dispatch .recent-dispatch__search {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}

@@ -1,4 +1,5 @@
 import { useDispatchResumeOffer } from "../../hooks/useDispatchResumeOffer";
+import { useDispatchTitles } from "../../hooks/useDispatchTitles";
 import { continueInterrupted, stopInterrupted } from "../../services/dispatchResume";
 import { continueOrder, resumeCopy } from "../../utils/dispatchResume";
 import { ConfirmDialog } from "../ui/ConfirmDialog/ConfirmDialog";
@@ -12,9 +13,10 @@ import { Body } from "../ui/Typography/Typography";
  */
 export default function DispatchResumeGuard() {
   const { offer, dismiss } = useDispatchResumeOffer();
+  const titles = useDispatchTitles();
   if (!offer) return null;
 
-  const copy = resumeCopy(offer.groups);
+  const copy = resumeCopy(offer.groups, titles);
   const tasks = continueOrder(offer.groups);
 
   return (

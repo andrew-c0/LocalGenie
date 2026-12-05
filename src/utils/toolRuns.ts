@@ -56,7 +56,12 @@ export function hasAnswerText(message: Pick<Message, "content">): boolean {
  * item. A run left with no tool row when a question ends it is dropped. Any other message (a user message,
  * a final answer, a system line or a summary) also ends the run.
  */
-export function groupToolRuns(messages: Message[]): MessageItem[] {
+/** The element id of a tool run block, from the run's key. The Dispatch tool activity list scrolls to it. */
+export function toolRunAnchor(key: string): string {
+  return `tool-run-${key}`;
+}
+
+export function groupToolRuns(messages: readonly Message[]): MessageItem[] {
   const items: MessageItem[] = [];
   let run: ToolRun | null = null;
 

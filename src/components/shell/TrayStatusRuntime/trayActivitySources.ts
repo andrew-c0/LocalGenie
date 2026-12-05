@@ -1,6 +1,7 @@
+import { useChatStore } from "../../../stores/chatStore";
 import { useDispatchStore } from "../../../stores/dispatchStore";
 import { useDownloadStore } from "../../../stores/downloadStore";
-import { dispatchActivityOf } from "../../../utils/dispatchTask";
+import { dispatchActivityOf, dispatchTitlesOf, sameTitles } from "../../../utils/dispatchTask";
 import { downloadActivityOf } from "../../../utils/downloadActivity";
 import type { TrayActivity } from "../../../utils/trayStatus";
 
@@ -22,13 +23,29 @@ const downloadSource: TrayActivitySource = {
   subscribe: (onChange) => useDownloadStore.subscribe(onChange),
 };
 
+/** The tray line of each working Dispatch conversation. A rename moves the line, so the titles are watched too. */
 const dispatchSource: TrayActivitySource = {
-  read: () =>
-    useDispatchStore
+  read: () => {
+    const titles = dispatchTitlesOf(useChatStore.getState().sessions);
+    return useDispatchStore
       .getState()
-      .tasks.map(dispatchActivityOf)
-      .filter((activity): activity is TrayActivity => activity !== null),
-  subscribe: (onChange) => useDispatchStore.subscribe(onChange),
+      .tasks.map((task) => dispatchActivityOf(task, titles))
+      .filter((activity): activity is TrayActivity => activity !== null);
+  },
+  subscribe: (onChange) => {
+    const stopTasks = useDispatchStore.subscribe(onChange);
+    let titles = dispatchTitlesOf(useChatStore.getState().sessions);
+    const stopTitles = useChatStore.subscribe((state) => {
+      const next = dispatchTitlesOf(state.sessions);
+      if (sameTitles(titles, next)) return;
+      titles = next;
+      onChange();
+    });
+    return () => {
+      stopTasks();
+      stopTitles();
+    };
+  },
 };
 
 /**

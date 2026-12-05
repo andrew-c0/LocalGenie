@@ -140,6 +140,9 @@ pub fn run() {
             tools::tool_list,
             tools::tool_execute,
             tools::web_search_sources,
+            // Tools: open or reveal a file the write tool wrote
+            tools::open_written::tool_open_written_file,
+            tools::open_written::tool_reveal_written_file,
             // Tools: MCP servers (Settings > Tools)
             tools::mcp::commands::mcp_server_list,
             tools::mcp::commands::mcp_server_save,

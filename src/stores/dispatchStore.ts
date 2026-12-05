@@ -6,8 +6,19 @@ import {
   updateDispatchTask,
 } from "../services/dispatch";
 import type { DispatchPatch, DispatchTask } from "../types";
-import { isWorking, newDispatchSession, runningTaskIdOf } from "../utils/dispatchTask";
+import {
+  dispatchTitle,
+  dispatchTitlesOf,
+  isWorking,
+  newDispatchSession,
+  runningTaskIdOf,
+} from "../utils/dispatchTask";
 import { useChatStore } from "./chatStore";
+
+/** The title a conversation shows now, read from the chat store. For callers outside React (the runner, the resume). */
+export function dispatchTitleNow(task: DispatchTask): string {
+  return dispatchTitle(task, dispatchTitlesOf(useChatStore.getState().sessions));
+}
 
 interface DispatchState {
   /** Every Dispatch conversation, newest first. Empty until loaded. */

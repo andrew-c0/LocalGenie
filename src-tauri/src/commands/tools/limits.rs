@@ -7,6 +7,9 @@ pub const LIST_MAX_ENTRIES: usize = 200;
 /// Largest file `read_text_file` will open.
 pub const READ_MAX_BYTES: u64 = 1024 * 1024;
 
+/// Largest text `write_text_file` will write, in bytes. Longer content is refused, not cut.
+pub const WRITE_MAX_BYTES: usize = 1_000_000;
+
 /// Largest image `read_image` will open. Bigger images are refused, not cut.
 pub const IMAGE_MAX_BYTES: u64 = 5 * 1024 * 1024;
 

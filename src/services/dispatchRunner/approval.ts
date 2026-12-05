@@ -1,4 +1,4 @@
-import { useDispatchStore } from "../../stores/dispatchStore";
+import { dispatchTitleNow, useDispatchStore } from "../../stores/dispatchStore";
 import type { ApprovalDecision } from "../../stores/toolApprovalStore";
 import { useToolStore } from "../../stores/toolStore";
 import type { ChatToolCall, DispatchStatus } from "../../types";
@@ -19,7 +19,7 @@ export async function askWhileNeedsYou(turn: Turn, call: ChatToolCall): Promise<
   await setTaskStatus(turn.taskId, "needs_you");
   try {
     if (turn.stopRequested) return "cancel";
-    const { title, body } = approvalNotice(task.goal, labelOf(call.name));
+    const { title, body } = approvalNotice(dispatchTitleNow(task), labelOf(call.name));
     void notifyIfHidden(title, body);
     return await requestToolApproval(turn.sessionId, call);
   } finally {

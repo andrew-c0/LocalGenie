@@ -57,3 +57,16 @@ export function toToolResult(raw: RawToolResult): ToolResult {
   const { attachment, ...rest } = raw;
   return isToolResultAttachment(attachment) ? { ...rest, attachment } : rest;
 }
+
+/**
+ * Open a file the write tool wrote, in its default app. Rejects with the reason (for example a program, which
+ * LocalGenie does not open); the caller shows it.
+ */
+export async function openWrittenFile(path: string): Promise<void> {
+  return invoke("tool_open_written_file", { path });
+}
+
+/** Show a file the write tool wrote in Explorer, with the file selected. Rejects when the file is gone. */
+export async function revealWrittenFile(path: string): Promise<void> {
+  return invoke("tool_reveal_written_file", { path });
+}

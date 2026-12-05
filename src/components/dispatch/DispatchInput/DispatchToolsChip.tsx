@@ -2,8 +2,7 @@ import { useToolStore } from "../../../stores/toolStore";
 import {
   conversationToolsLabel,
   effectiveDispatchStates,
-  RISK_WARNING,
-  riskWarning,
+  riskWarningText,
 } from "../../../utils/dispatchTools";
 import { checkedCount, toolEntriesOf } from "../../../utils/toolsChip";
 import {
@@ -18,7 +17,7 @@ interface DispatchToolsChipProps {
 
 /**
  * The tools chip under a Dispatch conversation's field. It lists every tool with its Dispatch state; an Off tool is
- * disabled, and the ones On or Request approval are used. A read tool with a network tool shows the risk warning.
+ * disabled, and the ones On or Request approval are used. A read tool with a network tool, or a write tool, shows the risk warning.
  * Renders nothing when there are no tools.
  */
 export function DispatchToolsChip({ switches }: DispatchToolsChipProps) {
@@ -47,7 +46,7 @@ export function DispatchToolsChip({ switches }: DispatchToolsChipProps) {
       entries={entries}
       label={conversationToolsLabel(checkedCount(entries))}
       heading="Tools for this conversation"
-      warning={riskWarning(tools, offered) ? RISK_WARNING : null}
+      warning={riskWarningText(tools, offered)}
       switchLabel="Use in this conversation"
       onToggle={switches.onToggle}
     />

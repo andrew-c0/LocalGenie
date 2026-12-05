@@ -6,6 +6,7 @@
 mod file_tools;
 mod limits;
 pub mod mcp;
+pub mod open_written;
 mod output;
 mod paths;
 mod spec;
@@ -13,6 +14,7 @@ mod system_info;
 #[cfg(test)]
 mod test_support;
 mod web;
+mod write_file;
 
 use limits::{
     MCP_CALL_TIMEOUT_SECS, TOOL_TIMEOUT_SECS, WEB_FETCH_TIMEOUT_SECS, WEB_SEARCH_TIMEOUT_SECS,
@@ -21,6 +23,7 @@ use mcp::McpManager;
 use serde::Serialize;
 use spec::{
     ToolSpec, LIST_DIRECTORY, READ_IMAGE, READ_TEXT_FILE, SYSTEM_INFO, WEB_FETCH, WEB_SEARCH,
+    WRITE_TEXT_FILE,
 };
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -162,7 +165,7 @@ async fn run_call(
     max_chars: usize,
 ) -> Result<ToolOutput, String> {
     match name {
-        LIST_DIRECTORY | READ_TEXT_FILE | READ_IMAGE => {
+        LIST_DIRECTORY | READ_TEXT_FILE | READ_IMAGE | WRITE_TEXT_FILE => {
             run_file_call(name, arguments, allowed_folders, max_chars).await
         }
         SYSTEM_INFO => system_info::run().await,
@@ -203,6 +206,7 @@ fn file_call(
         LIST_DIRECTORY => list_call(arguments, allowed_folders, max_chars),
         READ_TEXT_FILE => read_text_call(arguments, allowed_folders, max_chars),
         READ_IMAGE => file_tools::read_image(&target_path(arguments, allowed_folders)?),
+        WRITE_TEXT_FILE => write_file::write_call(arguments, allowed_folders),
         other => Err(unknown_tool(other)),
     }
 }
@@ -237,7 +241,7 @@ fn list_call(
 
 fn unknown_tool(name: &str) -> String {
     format!(
-        "Unknown tool '{name}'. The tools are {LIST_DIRECTORY}, {READ_TEXT_FILE}, {READ_IMAGE}, {WEB_FETCH}, {WEB_SEARCH} and {SYSTEM_INFO}."
+        "Unknown tool '{name}'. The tools are {LIST_DIRECTORY}, {READ_TEXT_FILE}, {READ_IMAGE}, {WRITE_TEXT_FILE}, {WEB_FETCH}, {WEB_SEARCH} and {SYSTEM_INFO}."
     )
 }
 
@@ -384,6 +388,7 @@ mod tests {
                 "list_directory",
                 "read_text_file",
                 "read_image",
+                "write_text_file",
                 "web_fetch",
                 "web_search",
                 "system_info"
@@ -543,8 +548,25 @@ mod tests {
         assert!(!result.ok);
         assert_eq!(
             result.content,
-            "Unknown tool 'delete_everything'. The tools are list_directory, read_text_file, read_image, web_fetch, web_search and system_info."
+            "Unknown tool 'delete_everything'. The tools are list_directory, read_text_file, read_image, write_text_file, web_fetch, web_search and system_info."
         );
+    }
+
+    #[tokio::test]
+    async fn write_text_file_is_routed_to_the_writer_inside_the_allowed_folder() {
+        let tree = TempTree::new("exec-write");
+        let target = tree.path().join("made.md");
+        let arguments = serde_json::json!({ "path": target, "content": "# Hi" }).to_string();
+        let result = execute(
+            "write_text_file",
+            &arguments,
+            vec![tree.path().to_string_lossy().into_owned()],
+        )
+        .await;
+        assert!(result.ok, "{}", result.content);
+        assert!(result.content.starts_with("Created "), "{}", result.content);
+        assert!(result.attachment.is_none());
+        assert_eq!(std::fs::read_to_string(&target).expect("read"), "# Hi");
     }
 
     #[tokio::test]

@@ -1,5 +1,5 @@
 import { isDownloadActive } from "../stores/downloadStore";
-import { cutChars, isWorking, TITLE_MAX_CHARS } from "./dispatchTask";
+import { dispatchTitle, isWorking } from "./dispatchTask";
 import type { RunningWork } from "./runningWork";
 
 /**
@@ -25,7 +25,7 @@ export function exitBlockers(work: RunningWork): string[] {
   const workingTasks = work.dispatchTasks.filter((task) => isWorking(task.status));
   for (const task of workingTasks) {
     const state = task.status === "needs_you" ? "waiting for your approval" : "working";
-    lines.push(`Dispatch conversation "${cutChars(task.goal, TITLE_MAX_CHARS)}" is ${state}.`);
+    lines.push(`Dispatch conversation "${dispatchTitle(task, work.dispatchTitles)}" is ${state}.`);
   }
 
   const chatBusy = work.chatStreaming || work.chatCompacting;

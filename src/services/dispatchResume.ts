@@ -1,9 +1,9 @@
 import { messagesOf, useChatStore } from "../stores/chatStore";
-import { useDispatchStore } from "../stores/dispatchStore";
+import { dispatchTitleNow, useDispatchStore } from "../stores/dispatchStore";
 import { useModelStore } from "../stores/modelStore";
 import type { DispatchTask } from "../types";
 import { continueAction } from "../utils/dispatchContinue";
-import { cutChars, patchForEnd, TITLE_MAX_CHARS } from "../utils/dispatchTask";
+import { patchForEnd } from "../utils/dispatchTask";
 import { errorMessage } from "../utils/errorMessage";
 import { shortModelKey } from "../utils/modelKey";
 import { toast } from "../utils/toast";
@@ -48,7 +48,7 @@ export async function stopInterrupted(tasks: readonly DispatchTask[]): Promise<v
 }
 
 function titleOf(task: DispatchTask): string {
-  return cutChars(task.goal, TITLE_MAX_CHARS);
+  return dispatchTitleNow(task);
 }
 
 function recordedModelOf(task: DispatchTask): string | null {

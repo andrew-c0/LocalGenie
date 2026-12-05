@@ -73,3 +73,17 @@
   padding: var(--spacingVerticalXS) var(--spacingHorizontalXS) var(--spacingVerticalS);
   border-top: 1px solid var(--colorNeutralStroke2);
 }
+
+/* The Dispatch tool activity list opened this run: a brief highlight, then the card is as it was. */
+.tool-run.tool-run--flash {
+  animation: tool-run-flash 1.6s ease-out;
+}
+
+@keyframes tool-run-flash {
+  from {
+    background-color: var(--colorBrandBackground2);
+  }
+  to {
+    background-color: var(--colorNeutralBackground1);
+  }
+}

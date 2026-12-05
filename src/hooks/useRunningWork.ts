@@ -7,12 +7,15 @@ import { useOcrStore } from "../stores/ocrStore";
 import { usePlaygroundStore } from "../stores/playgroundStore";
 import { useRuntimeStore } from "../stores/runtimeStore";
 import { useSpeechStore } from "../stores/speechStore";
+import { dispatchTitlesOf } from "../utils/dispatchTask";
 import { isAppUpdateWorking, type RunningWork } from "../utils/runningWork";
+import { useDispatchTitles } from "./useDispatchTitles";
 
 /** What is running now, for the screens that show it. Re-renders when any of it changes. */
 export function useRunningWork(): RunningWork {
   const downloads = useDownloadStore((s) => s.downloads);
   const dispatchTasks = useDispatchStore((s) => s.tasks);
+  const dispatchTitles = useDispatchTitles();
   const chatStreaming = useChatStore((s) => s.isStreaming);
   const chatCompacting = useChatStore((s) => s.compacting);
   const benchmarkRunning = useBenchmarkRunStore((s) => s.phase === "running");
@@ -25,6 +28,7 @@ export function useRunningWork(): RunningWork {
   return {
     downloads,
     dispatchTasks,
+    dispatchTitles,
     chatStreaming,
     chatCompacting,
     benchmarkRunning,
@@ -45,6 +49,7 @@ export function readRunningWork(): RunningWork {
   return {
     downloads: useDownloadStore.getState().downloads,
     dispatchTasks: useDispatchStore.getState().tasks,
+    dispatchTitles: dispatchTitlesOf(chat.sessions),
     chatStreaming: chat.isStreaming,
     chatCompacting: chat.compacting,
     benchmarkRunning: useBenchmarkRunStore.getState().phase === "running",

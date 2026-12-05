@@ -1,6 +1,7 @@
 import type { AppUpdateStatus } from "../stores/appUpdateStore";
 import type { DownloadItem } from "../stores/downloadStore";
 import type { DispatchTask } from "../types";
+import type { DispatchTitles } from "./dispatchTask";
 
 /**
  * What is running now: the one list of running work. The hook `useRunningWork` (shown on screen) and
@@ -12,6 +13,8 @@ export interface RunningWork {
   /** Every item in the Downloads drawer. Only the active ones count, and a runtime install is one of them. */
   downloads: readonly DownloadItem[];
   dispatchTasks: readonly DispatchTask[];
+  /** The title of each Dispatch conversation by session id (its renamed or first-message title). */
+  dispatchTitles: DispatchTitles;
   /** The chat store is streaming a reply. A Dispatch turn streams through it too. */
   chatStreaming: boolean;
   /** The chat store is writing a conversation summary. */

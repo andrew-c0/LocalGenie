@@ -7,14 +7,17 @@ import { parseThinking } from "../../../utils/thinking";
 import {
   type ToolRound,
   type ToolRun,
+  toolRunAnchor,
   toolRunCallCount,
   toolRunDurationMs,
   toolRunHeaderText,
   toolRunProblem,
 } from "../../../utils/toolRuns";
+import { writtenFilePath } from "../../../utils/writtenFile";
 import { ThinkingBlock } from "../../chat/ThinkingBlock/ThinkingBlock";
 import { Meta, Secondary } from "../../ui/Typography/Typography";
 import ToolCallRow from "../ToolCallRow/ToolCallRow";
+import { WrittenFileActions } from "../WrittenFileActions/WrittenFileActions";
 import "./ToolRunBlock.css";
 
 interface ToolRunBlockProps {
@@ -39,7 +42,10 @@ export default function ToolRunBlock({ run, inDispatch = false, live = false }: 
   const problem = toolRunProblem(run);
 
   return (
-    <div className={expanded ? "tool-run" : "tool-run tool-run--collapsed"}>
+    <div
+      id={toolRunAnchor(run.key)}
+      className={expanded ? "tool-run" : "tool-run tool-run--collapsed"}
+    >
       <button
         type="button"
         className="tool-run__toggle"
@@ -84,9 +90,15 @@ function RoundContent({ round, inDispatch }: RoundContentProps) {
   return (
     <Fragment>
       {round.calling && <RoundThinking calling={round.calling} />}
-      {round.rows.map((row) => (
-        <ToolCallRow key={row.id} message={row} inDispatch={inDispatch} />
-      ))}
+      {round.rows.map((row) => {
+        const writtenPath = writtenFilePath(row);
+        return (
+          <Fragment key={row.id}>
+            <ToolCallRow message={row} inDispatch={inDispatch} />
+            {writtenPath && <WrittenFileActions path={writtenPath} />}
+          </Fragment>
+        );
+      })}
     </Fragment>
   );
 }

@@ -34,8 +34,8 @@ export default function ToolsSettings() {
         only sees the tools you turn on.
       </Body>
       <Meta>
-        Dispatch conversations use their own tool settings, which start On. Set them under Dispatch
-        on each tool.
+        Dispatch conversations use their own tool settings. Most start On; Write file starts Off.
+        Set them under Dispatch on each tool.
       </Meta>
 
       {!loaded && !failed && (
@@ -76,7 +76,8 @@ export default function ToolsSettings() {
 
       <Meta>
         A model whose settings scan says it cannot call tools is never sent tools. The file tools
-        are read-only: they list and read files and never change them.
+        list and read files; Write file is the only tool that changes files, and only inside the
+        allowed folders.
       </Meta>
     </Flex>
   );

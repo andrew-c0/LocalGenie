@@ -163,6 +163,9 @@ describe("approvalNote", () => {
 
   it("adds no file note for system info, which has read risk but reads no files", () => {
     expect(approvalNote("system_info", "read", "{}", [])).toBeNull();
+    expect(approvalNote("write_text_file", "write", "{}", [])).toBe(
+      "This tool will create or replace a file in the folders you allowed.",
+    );
   });
 
   it("says a page fetch downloads the page from the internet", () => {
@@ -219,5 +222,12 @@ describe("allowForScopeLabel", () => {
   it("names the conversation for a Dispatch conversation and the chat otherwise", () => {
     expect(allowForScopeLabel(true)).toBe("Allow for this conversation");
     expect(allowForScopeLabel(false)).toBe("Allow for this chat");
+  });
+});
+
+describe("toolLabel for write_text_file", () => {
+  it("names the write and reads the path as the target", () => {
+    expect(toolLabel("write_text_file")).toBe("Wrote file");
+    expect(toolTargetSummary('{"path":"C:/notes/a.txt","content":"x"}')).toBe("C:/notes/a.txt");
   });
 });

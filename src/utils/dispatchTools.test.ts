@@ -9,6 +9,7 @@ import {
   DISPATCH_DEFAULT_STATE,
   DISPATCH_NOTES,
   DISPATCH_OFF_REASON,
+  dispatchDefaultState,
   dispatchStateOf,
   dispatchToolNote,
   effectiveDispatchStates,
@@ -17,6 +18,8 @@ import {
   NOTES_TOOL,
   parseNotesCall,
   riskWarning,
+  riskWarningText,
+  WRITE_WARNING,
 } from "./dispatchTools";
 
 function spec(name: string, risk: ToolSpec["risk"] = "read"): ToolSpec {
@@ -96,6 +99,19 @@ describe("dispatchStateOf", () => {
     expect(dispatchStateOf("read_text_file", {})).toBe("on");
     expect(DISPATCH_DEFAULT_STATE).toBe("on");
   });
+
+  it("is Off by default for write_text_file, until the user sets it", () => {
+    expect(dispatchStateOf("write_text_file", {})).toBe("off");
+    expect(dispatchStateOf("write_text_file", { write_text_file: "on" })).toBe("on");
+  });
+});
+
+describe("dispatchDefaultState", () => {
+  it("is Off only for write_text_file; every other tool, including a new one, is On", () => {
+    expect(dispatchDefaultState("write_text_file")).toBe("off");
+    expect(dispatchDefaultState("read_text_file")).toBe("on");
+    expect(dispatchDefaultState("some_new_tool")).toBe("on");
+  });
 });
 
 describe("effectiveDispatchStates", () => {
@@ -145,6 +161,29 @@ describe("riskWarning", () => {
     const withSystem = [...tools, spec("system_info", "read")];
     expect(riskWarning(withSystem, ["system_info", "fetch"])).toBe(false);
     expect(riskWarning(withSystem, ["system_info", "read_file", "fetch"])).toBe(true);
+  });
+});
+
+describe("riskWarningText", () => {
+  const tools = [
+    spec("read_file", "read"),
+    spec("fetch", "network"),
+    spec("write_text_file", "write"),
+  ];
+
+  it("is null when no warning applies", () => {
+    expect(riskWarningText(tools, ["read_file"])).toBeNull();
+    expect(riskWarningText(tools, [])).toBeNull();
+  });
+
+  it("names the write risk when a write tool is offered", () => {
+    expect(riskWarningText(tools, ["write_text_file"])).toBe(WRITE_WARNING);
+  });
+
+  it("joins the read-and-network warning and the write warning", () => {
+    const text = riskWarningText(tools, ["read_file", "fetch", "write_text_file"]);
+    expect(text).toContain("can read files and reach the internet");
+    expect(text).toContain(WRITE_WARNING);
   });
 });
 

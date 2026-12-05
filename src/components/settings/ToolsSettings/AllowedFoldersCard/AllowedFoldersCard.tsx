@@ -45,7 +45,7 @@ export function AllowedFoldersCard() {
   return (
     <SurfaceCard title="Folders the file tools may read">
       <Flex direction="column" gap="m">
-        <Secondary>File tools read only inside these folders.</Secondary>
+        <Secondary>File tools read, and Write file writes, only inside these folders.</Secondary>
         <div>
           <Button
             appearance="primary"
@@ -57,7 +57,7 @@ export function AllowedFoldersCard() {
         </div>
 
         {folders.length === 0 ? (
-          <Meta>No folders allowed yet. File tools cannot read anything.</Meta>
+          <Meta>No folders allowed yet. File tools cannot read or write anything.</Meta>
         ) : (
           <Flex direction="column" gap="s">
             {folders.map((folder) => (

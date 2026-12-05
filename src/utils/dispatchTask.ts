@@ -86,18 +86,47 @@ export function turnNotice(end: TurnEnd): { title: string; body: string } | null
 /** The title of the desktop notice that asks the user to approve a tool call. */
 export const APPROVAL_NOTICE_TITLE = "Dispatch needs your approval";
 
+/**
+ * The titles of the Dispatch conversations by session id. A conversation's title is its chat session's title: the
+ * first message at the start, and whatever the user renamed it to since.
+ */
+export type DispatchTitles = Readonly<Record<string, string>>;
+
+/** The titles of the Dispatch sessions among the chat sessions. */
+export function dispatchTitlesOf(sessions: readonly ChatSession[]): DispatchTitles {
+  return Object.fromEntries(
+    sessions
+      .filter((session) => session.kind === "dispatch")
+      .map((session) => [session.id, session.title]),
+  );
+}
+
+/** True when both maps name the same sessions with the same titles. */
+export function sameTitles(a: DispatchTitles, b: DispatchTitles): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
+/** The title a conversation shows: its session's title, else its first message cut to the title length. */
+export function dispatchTitle(task: DispatchTask, titles: DispatchTitles): string {
+  return titles[task.sessionId] ?? cutChars(task.goal, TITLE_MAX_CHARS);
+}
+
 /** The desktop notice for a tool call that waits for the user: the tool, then the conversation's title. */
-export function approvalNotice(goal: string, toolName: string): { title: string; body: string } {
+export function approvalNotice(title: string, toolName: string): { title: string; body: string } {
   return {
     title: APPROVAL_NOTICE_TITLE,
-    body: `${toolName} in ${cutChars(goal, TITLE_MAX_CHARS)}`,
+    body: `${toolName} in ${cutChars(title, TITLE_MAX_CHARS)}`,
   };
 }
 
 /** The tray line of a working conversation, or null otherwise. */
-export function dispatchActivityOf(task: DispatchTask): TrayActivity | null {
+export function dispatchActivityOf(
+  task: DispatchTask,
+  titles: DispatchTitles,
+): TrayActivity | null {
   if (!isWorking(task.status)) return null;
-  const title = cutChars(task.goal, TITLE_MAX_CHARS);
+  const title = cutChars(dispatchTitle(task, titles), TITLE_MAX_CHARS);
   const what =
     task.status === "needs_you" ? `waiting for your approval on ${title}` : `working on ${title}`;
   return { id: task.id, label: `Dispatch: ${what}` };

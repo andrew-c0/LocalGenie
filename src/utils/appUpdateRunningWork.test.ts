@@ -7,6 +7,7 @@ import type { RunningWork } from "./runningWork";
 const idle: RunningWork = {
   downloads: [],
   dispatchTasks: [],
+  dispatchTitles: {},
   chatStreaming: false,
   chatCompacting: false,
   benchmarkRunning: false,

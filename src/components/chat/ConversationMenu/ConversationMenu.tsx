@@ -11,12 +11,13 @@ interface ConversationMenuProps {
   onRename?: () => void;
   /** Adds Pin or Unpin. Left out where conversations do not pin (a Dispatch conversation). */
   onTogglePin?: () => void;
-  onDelete: () => void;
+  /** Adds Delete at the end. Left out where the conversation cannot be deleted now (a Dispatch conversation that works). */
+  onDelete?: () => void;
   /** A custom button that opens the menu. Omitted, the menu uses the "…" button. */
   trigger?: ReactElement;
 }
 
-/** The menu of one conversation: Rename (optional), Pin or Unpin (optional), Delete. */
+/** The menu of one conversation: Rename (optional), Pin or Unpin (optional), Delete (optional). */
 export function ConversationMenu({
   title,
   pinned = false,
@@ -36,7 +37,7 @@ export function ConversationMenu({
           },
         ]
       : []),
-    { label: "Delete", icon: <DeleteRegular />, onClick: onDelete },
+    ...(onDelete ? [{ label: "Delete", icon: <DeleteRegular />, onClick: onDelete }] : []),
   ];
   return <ItemRowMenu name={title} items={items} trigger={trigger} />;
 }

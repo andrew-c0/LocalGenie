@@ -1,5 +1,5 @@
 import { isDownloadActive } from "../stores/downloadStore";
-import { cutChars, isWorking, TITLE_MAX_CHARS } from "./dispatchTask";
+import { dispatchTitle, isWorking } from "./dispatchTask";
 import type { RunningWork } from "./runningWork";
 
 /**
@@ -13,7 +13,7 @@ export function appUpdateBlockers(work: RunningWork): string[] {
   const workingTasks = work.dispatchTasks.filter((task) => isWorking(task.status));
   for (const task of workingTasks) {
     const state = task.status === "needs_you" ? "waiting for your approval" : "working";
-    lines.push(`Dispatch conversation "${cutChars(task.goal, TITLE_MAX_CHARS)}" is ${state}.`);
+    lines.push(`Dispatch conversation "${dispatchTitle(task, work.dispatchTitles)}" is ${state}.`);
   }
   if (work.chatStreaming && workingTasks.length === 0) lines.push("A chat reply is streaming.");
   if (work.playgroundImageJob) lines.push("A Playground image job is running.");

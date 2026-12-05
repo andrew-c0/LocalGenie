@@ -38,7 +38,12 @@ export const TOOL_TEXT = {
 } as const;
 
 /** The tools that read files in the allowed folders. Their descriptions name the folders. */
-const FILE_TOOL_NAMES = new Set(["list_directory", "read_text_file", "read_image"]);
+const FILE_TOOL_NAMES = new Set([
+  "list_directory",
+  "read_text_file",
+  "read_image",
+  "write_text_file",
+]);
 
 /** True when a request that follows `roundsRun` rounds may still offer tools. */
 export function toolsAllowedAfter(roundsRun: number): boolean {

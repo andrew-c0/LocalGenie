@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DispatchTask } from "../types";
+import type { ChatSession, DispatchTask } from "../types";
 import {
   ANSWER_NOTICE_MAX_CHARS,
   approvalNotice,
@@ -7,11 +7,14 @@ import {
   cutChars,
   DISPATCH_COMPACTION_THRESHOLD,
   dispatchActivityOf,
+  dispatchTitle,
+  dispatchTitlesOf,
   isBusy,
   isWorking,
   newDispatchSession,
   patchForEnd,
   runningTaskIdOf,
+  sameTitles,
   TITLE_MAX_CHARS,
   taskWithEnd,
   turnNotice,
@@ -120,22 +123,22 @@ describe("turnNotice", () => {
 
 describe("dispatchActivityOf", () => {
   it("names the working conversation by its title in the tray", () => {
-    expect(dispatchActivityOf(task({ goal: "Sort my files", status: "running" }))).toEqual({
+    expect(dispatchActivityOf(task({ goal: "Sort my files", status: "running" }), {})).toEqual({
       id: "t1",
       label: "Dispatch: working on Sort my files",
     });
   });
 
   it("says a conversation waiting for approval is waiting for the user", () => {
-    expect(dispatchActivityOf(task({ goal: "Sort my files", status: "needs_you" }))).toEqual({
+    expect(dispatchActivityOf(task({ goal: "Sort my files", status: "needs_you" }), {})).toEqual({
       id: "t1",
       label: "Dispatch: waiting for your approval on Sort my files",
     });
   });
 
   it("has no tray line when the conversation is not working", () => {
-    expect(dispatchActivityOf(task({ status: "queued" }))).toBeNull();
-    expect(dispatchActivityOf(task({ status: "done" }))).toBeNull();
+    expect(dispatchActivityOf(task({ status: "queued" }), {})).toBeNull();
+    expect(dispatchActivityOf(task({ status: "done" }), {})).toBeNull();
   });
 });
 
@@ -181,5 +184,37 @@ describe("taskWithEnd", () => {
   it("keeps the earlier report when the turn did not finish with one", () => {
     const next = taskWithEnd(task({ report: "old" }), { status: "stopped" }, 5);
     expect(next).toMatchObject({ status: "stopped", report: "old", error: null });
+  });
+});
+
+describe("dispatchTitle", () => {
+  const task = { sessionId: "s1", goal: "Sort my files" } as DispatchTask;
+
+  it("is the session title once the conversation is renamed", () => {
+    expect(dispatchTitle(task, { s1: "Tidy the downloads" })).toBe("Tidy the downloads");
+  });
+
+  it("falls back to the first message cut to the title length", () => {
+    expect(dispatchTitle(task, {})).toBe("Sort my files");
+    const long = { sessionId: "s2", goal: "y".repeat(100) } as DispatchTask;
+    expect(dispatchTitle(long, {})).toBe("y".repeat(TITLE_MAX_CHARS));
+  });
+});
+
+describe("dispatchTitlesOf", () => {
+  it("keeps the titles of the Dispatch sessions only", () => {
+    const sessions = [
+      { id: "s1", title: "Notes", kind: "dispatch" },
+      { id: "c1", title: "A chat", kind: "chat" },
+    ] as ChatSession[];
+    expect(dispatchTitlesOf(sessions)).toEqual({ s1: "Notes" });
+  });
+});
+
+describe("sameTitles", () => {
+  it("is true only when the same sessions have the same titles", () => {
+    expect(sameTitles({ a: "x" }, { a: "x" })).toBe(true);
+    expect(sameTitles({ a: "x" }, { a: "y" })).toBe(false);
+    expect(sameTitles({ a: "x" }, { a: "x", b: "z" })).toBe(false);
   });
 });

@@ -101,20 +101,20 @@ describe("shouldOfferResume", () => {
 describe("resumeListOf", () => {
   it("lists every title up to the limit", () => {
     const tasks = [task("1"), task("2")];
-    const list = resumeListOf(tasks);
+    const list = resumeListOf(tasks, {});
     expect(list.items.map((item) => item.title)).toEqual(["Goal 1", "Goal 2"]);
     expect(list.more).toBe(0);
   });
 
   it("caps the list at five and counts the rest", () => {
     const tasks = Array.from({ length: 8 }, (_, i) => task(`${i}`));
-    const list = resumeListOf(tasks);
+    const list = resumeListOf(tasks, {});
     expect(list.items).toHaveLength(RESUME_LIST_MAX);
     expect(list.more).toBe(3);
   });
 
   it("cuts a long goal to the title length", () => {
-    const list = resumeListOf([task("1", { goal: "x".repeat(200) })]);
+    const list = resumeListOf([task("1", { goal: "x".repeat(200) })], {});
     expect(list.items[0].title).toHaveLength(60);
   });
 });
@@ -122,7 +122,7 @@ describe("resumeListOf", () => {
 describe("resume copy", () => {
   it("asks about one conversation and its model in the singular, with no list", () => {
     const groups = groupByModel([task("1")], () => "Qwen-7B");
-    const copy = resumeCopy(groups);
+    const copy = resumeCopy(groups, {});
     expect(copy.intro).toBe(
       "The last Dispatch run was incomplete. Continue it with the previously selected model?",
     );
@@ -132,7 +132,7 @@ describe("resume copy", () => {
 
   it("lists the titles and asks in the plural for more than one conversation", () => {
     const groups = groupByModel([task("1"), task("2")], () => "Qwen-7B");
-    const copy = resumeCopy(groups);
+    const copy = resumeCopy(groups, {});
     expect(copy.intro).toContain("Continue them with the previously selected model?");
     expect(copy.items.map((item) => item.title)).toEqual(["Goal 1", "Goal 2"]);
   });
@@ -140,14 +140,14 @@ describe("resume copy", () => {
   it("names every model when the conversations used different ones", () => {
     const models: Record<string, string> = { "s-1": "A", "s-2": "B" };
     const groups = groupByModel([task("1"), task("2")], (item) => models[item.sessionId]);
-    const copy = resumeCopy(groups);
+    const copy = resumeCopy(groups, {});
     expect(copy.intro).toContain("previously selected models?");
     expect(copy.modelLine).toBe("Models: A, B");
   });
 
   it("says the loaded model when a conversation recorded none", () => {
     const groups = groupByModel([task("1")], () => null);
-    expect(resumeCopy(groups).modelLine).toBe("Model: the loaded model");
+    expect(resumeCopy(groups, {}).modelLine).toBe("Model: the loaded model");
   });
 
   it("counts the distinct models, so two groups of one model read as one", () => {

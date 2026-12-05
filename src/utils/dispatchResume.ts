@@ -1,5 +1,5 @@
 import type { DispatchTask } from "../types";
-import { cutChars, TITLE_MAX_CHARS } from "./dispatchTask";
+import { type DispatchTitles, dispatchTitle } from "./dispatchTask";
 
 /** The most titles the resume dialog lists. The rest are counted. */
 export const RESUME_LIST_MAX = 5;
@@ -68,13 +68,16 @@ export interface ResumeListItem {
 }
 
 /** The titles the dialog lists: the first RESUME_LIST_MAX conversations, and how many more there are. */
-export function resumeListOf(tasks: readonly DispatchTask[]): {
+export function resumeListOf(
+  tasks: readonly DispatchTask[],
+  titles: DispatchTitles,
+): {
   items: ResumeListItem[];
   more: number;
 } {
   const items = tasks.slice(0, RESUME_LIST_MAX).map((task) => ({
     id: task.id,
-    title: cutChars(task.goal, TITLE_MAX_CHARS),
+    title: dispatchTitle(task, titles),
   }));
   return { items, more: Math.max(0, tasks.length - RESUME_LIST_MAX) };
 }
@@ -88,10 +91,10 @@ export interface ResumeCopy {
 }
 
 /** The copy of the resume dialog. The list appears only for more than one conversation. */
-export function resumeCopy(groups: readonly ResumeGroup[]): ResumeCopy {
+export function resumeCopy(groups: readonly ResumeGroup[], titles: DispatchTitles): ResumeCopy {
   const tasks = continueOrder(groups);
   const labels = modelLabelsOf(groups);
-  const list = tasks.length > 1 ? resumeListOf(tasks) : { items: [], more: 0 };
+  const list = tasks.length > 1 ? resumeListOf(tasks, titles) : { items: [], more: 0 };
   return {
     intro: resumeIntro(tasks.length, labels.length),
     items: list.items,

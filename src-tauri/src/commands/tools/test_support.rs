@@ -5,6 +5,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 static NEXT_TREE: AtomicUsize = AtomicUsize::new(0);
 
+/// Mark `path` hidden with `attrib +h`. Returns false when that fails, so a test can skip.
+#[cfg(windows)]
+pub fn set_hidden(path: &Path) -> bool {
+    let mut attrib = std::process::Command::new("attrib");
+    attrib.arg("+h").arg(path);
+    crate::commands::process::hide_console(&mut attrib);
+    attrib.status().is_ok_and(|status| status.success())
+}
+
 pub struct TempTree {
     root: PathBuf,
 }
