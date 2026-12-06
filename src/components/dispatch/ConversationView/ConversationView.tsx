@@ -36,6 +36,7 @@ export function ConversationView({ task }: ConversationViewProps) {
   const switches = useSessionToolSwitches(task.sessionId);
   const toolActivity = useToolActivity(messages);
   const toolPhase = useToolJobStore((s) => s.phases[task.sessionId]);
+  const runningCall = useToolJobStore((s) => s.running[task.sessionId]);
 
   return (
     <>
@@ -60,6 +61,7 @@ export function ConversationView({ task }: ConversationViewProps) {
         replyOwned={streamBelongsTo(activeStream, task.sessionId)}
         summaryOwned={summaryBelongsTo(compactingSessionId, task.sessionId)}
         toolPhase={toolPhase}
+        runningCall={runningCall}
         readOnly
         inDispatch
         quickReplies={{ canAnswer: blocker === null, onAnswer: actions.send }}

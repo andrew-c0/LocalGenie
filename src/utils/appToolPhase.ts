@@ -34,14 +34,34 @@ const IMAGE_PHASE_TEXT: Record<Exclude<ImagePhase, "sampling">, string> = {
   saving: "Saving the picture",
 };
 
-/** The phase text of an image job. Sampling shows its step count; the other stages show their name. */
+/**
+ * The phase text of an image job. Sampling reads as the step it is on: before the first step is done, the step it
+ * works on; after it, the steps done, with the time left once a step has been timed. The other stages show their name.
+ */
 export function imagePhaseText(
-  progress: Pick<PlaygroundImageProgress, "phase" | "step" | "steps">,
+  progress: Pick<PlaygroundImageProgress, "phase" | "step" | "steps" | "secondsPerStep">,
 ): string {
-  if (progress.phase === "sampling") {
-    return `Generating image, step ${progress.step} of ${progress.steps}`;
-  }
-  return IMAGE_PHASE_TEXT[progress.phase];
+  if (progress.phase !== "sampling") return IMAGE_PHASE_TEXT[progress.phase];
+  return samplingPhaseText(progress.step, progress.steps, progress.secondsPerStep);
+}
+
+/** The sampling phase: the first step while none is done, then the steps done and the estimate of the time left. */
+export function samplingPhaseText(
+  step: number,
+  steps: number,
+  secondsPerStep: number | null,
+): string {
+  if (step <= 0) return `Working on step 1 of ${steps}`;
+  if (step >= steps) return `Step ${steps} of ${steps} done`;
+  const done = `Step ${step} of ${steps}`;
+  if (secondsPerStep === null) return `${done} done`;
+  return `${done} · ${timeLeftText((steps - step) * secondsPerStep)}`;
+}
+
+/** The time left in words, from seconds: about whole minutes, or less than a minute. */
+export function timeLeftText(seconds: number): string {
+  if (seconds < 60) return "less than a minute left";
+  return `about ${Math.round(seconds / 60)} min left`;
 }
 
 const SPEECH_PHASE_TEXT: Record<SpeechPhase, string> = {

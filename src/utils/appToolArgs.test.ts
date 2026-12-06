@@ -1,30 +1,33 @@
 import { describe, expect, it } from "vitest";
 import {
-  imageSizeFor,
+  parseEditArgs,
   parseGenerateArgs,
   parseReadTextArgs,
   parseSpeakArgs,
   parseTranscribeArgs,
+  parseUpscaleArgs,
+  requestedSizeFor,
 } from "./appToolArgs";
 import { buildImageToolRequest, RANDOM_SEED } from "./appToolRequests";
+import { NO_PICTURE_LIMITS } from "./pictureToolLimits";
 import { DEVICE_AUTO } from "./playground";
 
 const DEFAULTS = { width: 512, height: 768 };
 
-describe("imageSizeFor", () => {
+describe("requestedSizeFor", () => {
   it("uses the model's default for a side that is not given", () => {
-    expect(imageSizeFor({ width: null, height: null }, DEFAULTS)).toEqual(DEFAULTS);
+    expect(requestedSizeFor({ width: null, height: null }, DEFAULTS)).toEqual(DEFAULTS);
   });
 
   it("snaps a requested side to a multiple of 8", () => {
-    expect(imageSizeFor({ width: 700, height: 500 }, DEFAULTS)).toEqual({
+    expect(requestedSizeFor({ width: 700, height: 500 }, DEFAULTS)).toEqual({
       width: 704,
       height: 504,
     });
   });
 
   it("keeps a side inside 64 to 2048", () => {
-    expect(imageSizeFor({ width: 30, height: 5000 }, DEFAULTS)).toEqual({
+    expect(requestedSizeFor({ width: 30, height: 5000 }, DEFAULTS)).toEqual({
       width: 64,
       height: 2048,
     });
@@ -85,11 +88,12 @@ describe("buildImageToolRequest", () => {
   };
 
   it("takes steps, CFG and sizes from the model, with a random seed", () => {
-    const request = buildImageToolRequest(
+    const { request } = buildImageToolRequest(
       "job-1",
       model,
       { prompt: "fox", negativePrompt: null, width: null, height: 300 },
       DEVICE_AUTO,
+      NO_PICTURE_LIMITS,
     );
     expect(request).toEqual({
       jobId: "job-1",
@@ -104,11 +108,12 @@ describe("buildImageToolRequest", () => {
   });
 
   it("sends the compute choice only when it is not auto, and a negative prompt only to a model that takes one", () => {
-    const withDevice = buildImageToolRequest(
+    const { request: withDevice } = buildImageToolRequest(
       "job-2",
       { ...model, supportsNegativePrompt: false },
       { prompt: "fox", negativePrompt: "blur", width: null, height: null },
       "Adreno",
+      NO_PICTURE_LIMITS,
     );
     expect(withDevice.device).toBe("Adreno");
     expect(withDevice.negativePrompt).toBeUndefined();
@@ -172,6 +177,72 @@ describe("parseReadTextArgs", () => {
     expect(parsed).toEqual({
       ok: false,
       error: 'Invalid arguments for read_text_from_image: "mode" must be "text" or "table".',
+    });
+  });
+});
+
+describe("parseEditArgs", () => {
+  it("reads the path, the prompt and the optional negative prompt and strength", () => {
+    expect(
+      parseEditArgs(
+        JSON.stringify({
+          path: " C:/in/cat.png ",
+          prompt: " a cat in a hat ",
+          negative_prompt: "blur",
+          strength: 0.4,
+        }),
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        path: "C:/in/cat.png",
+        prompt: "a cat in a hat",
+        negativePrompt: "blur",
+        strength: 0.4,
+      },
+    });
+  });
+
+  it("leaves the optional arguments null when they are not given", () => {
+    expect(parseEditArgs(JSON.stringify({ path: "a.png", prompt: "x" }))).toEqual({
+      ok: true,
+      value: { path: "a.png", prompt: "x", negativePrompt: null, strength: null },
+    });
+  });
+
+  it("keeps a strength outside 0 to 1 as sent, for the request to clamp", () => {
+    const parsed = parseEditArgs(JSON.stringify({ path: "a.png", prompt: "x", strength: 3 }));
+    expect(parsed).toMatchObject({ ok: true, value: { strength: 3 } });
+  });
+
+  it("reads a strength that is not a number as not given", () => {
+    const parsed = parseEditArgs(JSON.stringify({ path: "a.png", prompt: "x", strength: "high" }));
+    expect(parsed).toMatchObject({ ok: true, value: { strength: null } });
+  });
+
+  it("is an error the model can read when the path or the prompt is missing or blank", () => {
+    const expected = {
+      ok: false,
+      error: 'Invalid arguments for edit_image: expected a "path" text and a "prompt" text.',
+    };
+    expect(parseEditArgs(JSON.stringify({ prompt: "x" }))).toEqual(expected);
+    expect(parseEditArgs(JSON.stringify({ path: "a.png", prompt: "  " }))).toEqual(expected);
+    expect(parseEditArgs("not json")).toEqual(expected);
+  });
+});
+
+describe("parseUpscaleArgs", () => {
+  it("reads the trimmed path", () => {
+    expect(parseUpscaleArgs(JSON.stringify({ path: " C:/in/cat.png " }))).toEqual({
+      ok: true,
+      value: { path: "C:/in/cat.png" },
+    });
+  });
+
+  it("is an error the model can read when the path is missing", () => {
+    expect(parseUpscaleArgs(JSON.stringify({}))).toEqual({
+      ok: false,
+      error: 'Invalid arguments for upscale_image: expected a "path" text.',
     });
   });
 });

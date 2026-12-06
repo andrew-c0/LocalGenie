@@ -33,7 +33,16 @@ export const ASK_USER_SPEC: ToolSpec = {
 };
 
 export const GENERATE_IMAGE_TOOL = "generate_image";
+export const EDIT_IMAGE_TOOL = "edit_image";
+export const UPSCALE_IMAGE_TOOL = "upscale_image";
 export const SPEAK_TEXT_TOOL = "speak_text";
+
+/**
+ * The sentences that say where a picture a tool reads may come from. Shared by the tools that read a picture, so the
+ * rule reads the same in each description.
+ */
+const PICTURE_PATH_TEXT =
+  'The picture must be in a folder the user allowed for file tools, or be a picture attached to this conversation, or a picture a tool of this conversation made (for example the result of generate_image). Give the full path of the picture. An attached picture\'s path is given in its message as "[Attached image: ... at <path>]" or "[Attached image: ..., saved at <path>.]": pass that exact path, or the picture\'s file name.';
 
 /** The app tool that draws a picture with the Playground's image model. */
 export const GENERATE_IMAGE_SPEC: ToolSpec = {
@@ -57,17 +66,72 @@ export const GENERATE_IMAGE_SPEC: ToolSpec = {
         type: "integer",
         minimum: 64,
         maximum: 2048,
-        description: "Width in pixels, a multiple of 8. Leave out to use the model's default size.",
+        description:
+          "Width in pixels, a multiple of 8. Leave out to use the model's default size. A picture larger than the limit set in the app's settings is drawn smaller, with the same shape.",
       },
       height: {
         type: "integer",
         minimum: 64,
         maximum: 2048,
         description:
-          "Height in pixels, a multiple of 8. Leave out to use the model's default size.",
+          "Height in pixels, a multiple of 8. Leave out to use the model's default size. A picture larger than the limit set in the app's settings is drawn smaller, with the same shape.",
       },
     },
     required: ["prompt"],
+  },
+  risk: "read",
+  source: "native",
+};
+
+/** The app tool that changes a picture with the Playground's image to image model, and saves the result as a new file. */
+export const EDIT_IMAGE_SPEC: ToolSpec = {
+  id: EDIT_IMAGE_TOOL,
+  name: EDIT_IMAGE_TOOL,
+  description: `Change a PNG or JPG picture with the Playground's image to image model, and save the result as a new file. The user sees the new picture; you do not, so the result only gives its size and file path. Use it when the user asks to change, restyle, retouch or add to a picture. Put the change in the prompt, in full: what to keep and what to change. Editing can take several minutes. ${PICTURE_PATH_TEXT}`,
+  parameters: {
+    type: "object",
+    properties: {
+      path: {
+        type: "string",
+        description: "The full path of the PNG or JPG picture to change.",
+      },
+      prompt: {
+        type: "string",
+        description: "What to change in the picture, in full.",
+      },
+      negative_prompt: {
+        type: "string",
+        description:
+          "What the new picture must not show. Ignored by a model that has no negative prompt.",
+      },
+      strength: {
+        type: "number",
+        minimum: 0,
+        maximum: 1,
+        description:
+          "How far the picture changes: near 0 keeps it almost as it is, 1 makes it mostly new. Leave out for the default. Only a model that redraws a picture uses it.",
+      },
+    },
+    required: ["path", "prompt"],
+  },
+  risk: "read",
+  source: "native",
+};
+
+/** The app tool that enlarges a picture four times on each side with the Playground's upscaling model. */
+export const UPSCALE_IMAGE_SPEC: ToolSpec = {
+  id: UPSCALE_IMAGE_TOOL,
+  name: UPSCALE_IMAGE_TOOL,
+  description: `Enlarge a PNG or JPG picture four times on each side with the Playground's upscaling model, and save the result as a new file. The user sees the picture; you do not, so the result only gives its size and file path. Use it when the user asks for a larger or sharper copy of a picture. A picture longer than 1024 pixels on its longest side is refused. Upscaling can take minutes. ${PICTURE_PATH_TEXT}`,
+  parameters: {
+    type: "object",
+    properties: {
+      path: {
+        type: "string",
+        description: "The full path of the PNG or JPG picture to enlarge.",
+      },
+    },
+    required: ["path"],
   },
   risk: "read",
   source: "native",
@@ -124,8 +188,7 @@ export const OCR_TOOL_MODES: readonly OcrMode[] = ["text", "table"];
 export const READ_TEXT_IMAGE_SPEC: ToolSpec = {
   id: READ_TEXT_IMAGE_TOOL,
   name: READ_TEXT_IMAGE_TOOL,
-  description:
-    'Read the text in a PNG or JPG picture with the Playground\'s OCR model, and return it as text. Only PNG and JPG pictures can be read. The picture must be in a folder the user allowed for file tools, or be a picture attached to this conversation, or a picture a tool of this conversation made (for example the result of generate_image). Give the full path of the picture. An attached picture\'s path is given in its message as "[Attached image: ... at <path>]" or "[Attached image: ..., saved at <path>.]": pass that exact path, or the picture\'s file name. Reading a large page can take minutes.',
+  description: `Read the text in a PNG or JPG picture with the Playground's OCR model, and return it as text. Only PNG and JPG pictures can be read. ${PICTURE_PATH_TEXT} Reading a large page can take minutes.`,
   parameters: {
     type: "object",
     properties: {
@@ -150,6 +213,8 @@ export const READ_TEXT_IMAGE_SPEC: ToolSpec = {
 export const APP_TOOLS: readonly ToolSpec[] = [
   ASK_USER_SPEC,
   GENERATE_IMAGE_SPEC,
+  EDIT_IMAGE_SPEC,
+  UPSCALE_IMAGE_SPEC,
   SPEAK_TEXT_SPEC,
   TRANSCRIBE_AUDIO_SPEC,
   READ_TEXT_IMAGE_SPEC,

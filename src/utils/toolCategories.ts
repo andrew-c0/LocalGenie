@@ -1,9 +1,11 @@
 import type { ToolSpec } from "../types";
 import {
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
 } from "./appTools";
 import { ASK_USER } from "./askUser";
 
@@ -30,7 +32,14 @@ export const TOOL_CATEGORIES: readonly ToolCategory[] = [
   {
     id: "media",
     title: "Media",
-    toolNames: [GENERATE_IMAGE_TOOL, SPEAK_TEXT_TOOL, TRANSCRIBE_AUDIO_TOOL, READ_TEXT_IMAGE_TOOL],
+    toolNames: [
+      GENERATE_IMAGE_TOOL,
+      EDIT_IMAGE_TOOL,
+      UPSCALE_IMAGE_TOOL,
+      SPEAK_TEXT_TOOL,
+      TRANSCRIBE_AUDIO_TOOL,
+      READ_TEXT_IMAGE_TOOL,
+    ],
   },
   {
     id: "system",

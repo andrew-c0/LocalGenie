@@ -1,10 +1,10 @@
 import { useOcrStore } from "../stores/ocrStore";
 import { usePlaygroundStore } from "../stores/playgroundStore";
 import { useSpeechStore } from "../stores/speechStore";
-import { listImageModels, listOcrModels, listSpeechModels } from "./playground";
+import { listImageModels, listOcrModels, listSpeechModels, listUpscaleModels } from "./playground";
 
 /**
- * The Playground catalogs the Media tools' Settings cards read: the image, speech and OCR models. The Playground's
+ * The Playground catalogs the Media tools' Settings cards read: the image, upscaling, speech and OCR models. The Playground's
  * stores keep them up to date (downloads and deletes refresh them); a catalog not loaded yet is read once here. The
  * tools themselves read the catalogs when they run, so a failed read here only leaves a card without its model list.
  */
@@ -15,6 +15,15 @@ async function loadImageCatalogIfMissing(): Promise<void> {
     usePlaygroundStore.getState().setModels(await listImageModels());
   } catch (err) {
     console.warn("[tools] The image models are unavailable:", err);
+  }
+}
+
+async function loadUpscaleCatalogIfMissing(): Promise<void> {
+  if (usePlaygroundStore.getState().upscaleModels !== null) return;
+  try {
+    usePlaygroundStore.getState().setUpscaleModels(await listUpscaleModels());
+  } catch (err) {
+    console.warn("[tools] The upscaling models are unavailable:", err);
   }
 }
 
@@ -36,10 +45,11 @@ async function loadOcrCatalogIfMissing(): Promise<void> {
   }
 }
 
-/** Reads the image, speech and OCR catalogs when they are not loaded. Never rejects: a failed read leaves its card without a list. */
+/** Reads the image, upscaling, speech and OCR catalogs when they are not loaded. Never rejects: a failed read leaves its card without a list. */
 export async function ensureAppToolCatalogs(): Promise<void> {
   await Promise.all([
     loadImageCatalogIfMissing(),
+    loadUpscaleCatalogIfMissing(),
     loadSpeechCatalogIfMissing(),
     loadOcrCatalogIfMissing(),
   ]);

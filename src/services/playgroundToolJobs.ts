@@ -1,7 +1,7 @@
 import { usePlaygroundStore } from "../stores/playgroundStore";
 import type {
+  AttachmentRef,
   ImageGenerateRequest,
-  ImageModel,
   PlaygroundImageDone,
   PlaygroundImageProgress,
   PlaygroundSpeechDone,
@@ -20,6 +20,7 @@ import {
   buildSpeechToolRequest,
   buildTranscribeToolRequest,
   outputRef,
+  type PlannedImageRequest,
 } from "../utils/appToolRequests";
 import { GENERATE_IMAGE_TOOL, SPEAK_TEXT_TOOL, TRANSCRIBE_AUDIO_TOOL } from "../utils/appTools";
 import {
@@ -34,7 +35,9 @@ import {
   transcriptResultText,
 } from "../utils/appToolText";
 import { errorMessage } from "../utils/errorMessage";
+import type { SizeReduction } from "../utils/imageSizeLimit";
 import { capResultText, DEFAULT_RESULT_CHARS } from "../utils/resultBudget";
+import { imageRunSummary } from "../utils/runningTool";
 import { DEFAULT_SPEECH_FORM, fileNameOf } from "../utils/speech";
 import {
   cancelImage,
@@ -51,17 +54,18 @@ import {
 } from "./playground";
 import {
   CANCELLED_RESULT,
-  type PlaygroundToolPlan,
   runPlaygroundTool,
   type ToolJobResult,
   toolFailure,
 } from "./playgroundToolRun";
 import {
+  loadPictureToolLimits,
   loadToolImageModel,
   loadToolSpeechModel,
   loadToolSpeechVoice,
   loadToolTranscribeModel,
 } from "./playgroundToolSettings";
+import { setRunningSummary } from "./runningCall";
 
 /** The longest an image job may run, from the call, waiting included. */
 export const IMAGE_TIME_LIMIT_MS = 15 * 60 * 1000;
@@ -75,28 +79,68 @@ const IMAGE_JOB_LABEL = "image generation";
 const SPEECH_JOB_LABEL = "speech";
 const TRANSCRIBE_JOB_LABEL = "transcription";
 
-/** The picture a finished image job made, or the reason it has none. */
-function imageResult(
+/** An image job every picture tool shares: the tool, the job's model and id, and how its end and progress read. */
+export interface ImageToolJob {
+  toolName: string;
+  /** The job as a noun phrase, for the requests that wait for it. */
+  label: string;
+  sessionId: string;
+  isStopped: () => boolean;
+  modelName: string;
+  modelBytes: number;
+  jobId: string;
+  /** Starts the job on the backend. The result comes as the done event. */
+  start: () => Promise<void>;
+  progressText: (progress: PlaygroundImageProgress) => string;
+  describeEnd: (done: PlaygroundImageDone) => ToolJobResult;
+  failedText: (message: string) => string;
+}
+
+/**
+ * The result of a finished image job: the picture it saved, with the files to show after it, or the reason no picture
+ * was saved. `text` builds the result line from the saved file's path.
+ */
+export function pictureJobResult(
   done: PlaygroundImageDone,
-  request: ImageGenerateRequest,
-  modelName: string,
+  jobId: string,
+  text: (path: string) => string,
+  failedText: (message: string) => string,
+  alsoShown: AttachmentRef[] = [],
 ): ToolJobResult {
   if (done.status === "cancelled") return CANCELLED_RESULT;
   if (done.status === "done" && done.path) {
     return {
       status: "ok",
-      content: imageResultText(
-        { width: request.width, height: request.height },
-        modelName,
-        done.path,
-      ),
-      displayAttachments: [outputRef("image", done.path, request.jobId)],
+      content: text(done.path),
+      displayAttachments: [outputRef("image", done.path, jobId), ...alsoShown],
     };
   }
   return {
     status: "error",
-    content: imageFailedText(errorMessage(done.error, "no picture was saved.")),
+    content: failedText(errorMessage(done.error, "no picture was saved.")),
   };
+}
+
+/** Runs one image job through the swap manager, with the image progress and done events. Never rejects. */
+export function runImageToolJob(job: ImageToolJob): Promise<ToolJobResult> {
+  return runPlaygroundTool<PlaygroundImageProgress, PlaygroundImageDone>({
+    toolName: job.toolName,
+    sessionId: job.sessionId,
+    label: job.label,
+    isStopped: job.isStopped,
+    modelName: job.modelName,
+    modelBytes: job.modelBytes,
+    timeLimitMs: IMAGE_TIME_LIMIT_MS,
+    jobId: job.jobId,
+    progressEvent: PLAYGROUND_IMAGE_PROGRESS_EVENT,
+    doneEvent: PLAYGROUND_IMAGE_DONE_EVENT,
+    start: job.start,
+    cancel: () => cancelImage(job.jobId),
+    progressText: job.progressText,
+    describeEnd: job.describeEnd,
+    errorOf: (done) => done.error,
+    failedText: job.failedText,
+  });
 }
 
 /** The speech a finished speech job saved, or the reason it has none. */
@@ -115,6 +159,22 @@ function speechResult(done: PlaygroundSpeechDone, jobId: string): ToolJobResult 
   };
 }
 
+/** The picture a finished generation made, or the reason it has none. */
+function imageResult(
+  done: PlaygroundImageDone,
+  request: ImageGenerateRequest,
+  modelName: string,
+  reduction: SizeReduction | null,
+): ToolJobResult {
+  return pictureJobResult(
+    done,
+    request.jobId,
+    (path) =>
+      imageResultText({ width: request.width, height: request.height }, modelName, path, reduction),
+    imageFailedText,
+  );
+}
+
 /** Draws a picture for a `generate_image` call with the chosen image model. */
 export async function runImageTool(
   args: GenerateImageArgs,
@@ -124,43 +184,42 @@ export async function runImageTool(
   try {
     const model = pickImageModel(await loadToolImageModel(), await listImageModels());
     if (!model) return { status: "error", content: noModelText(GENERATE_IMAGE_TOOL) };
-    return await runPlaygroundTool(imagePlan(args, model, sessionId, isStopped));
+    const jobId = crypto.randomUUID();
+    const limits = await loadPictureToolLimits("generate");
+    const planned: PlannedImageRequest = buildImageToolRequest(
+      jobId,
+      model,
+      args,
+      usePlaygroundStore.getState().form.device,
+      limits,
+    );
+    const { request, reduction } = planned;
+    setRunningSummary(
+      sessionId,
+      imageRunSummary({
+        modelName: model.name,
+        width: request.width,
+        height: request.height,
+        steps: request.steps,
+        prompt: request.prompt,
+      }),
+    );
+    return await runImageToolJob({
+      toolName: GENERATE_IMAGE_TOOL,
+      label: IMAGE_JOB_LABEL,
+      sessionId,
+      isStopped,
+      modelName: model.name,
+      modelBytes: model.totalBytes,
+      jobId,
+      start: () => generateImage(request),
+      progressText: imagePhaseText,
+      describeEnd: (done) => imageResult(done, request, model.name, reduction),
+      failedText: imageFailedText,
+    });
   } catch (err) {
     return toolFailure(GENERATE_IMAGE_TOOL, err, imageFailedText);
   }
-}
-
-function imagePlan(
-  args: GenerateImageArgs,
-  model: ImageModel,
-  sessionId: string,
-  isStopped: () => boolean,
-): PlaygroundToolPlan<PlaygroundImageProgress, PlaygroundImageDone> {
-  const jobId = crypto.randomUUID();
-  const request = buildImageToolRequest(
-    jobId,
-    model,
-    args,
-    usePlaygroundStore.getState().form.device,
-  );
-  return {
-    toolName: GENERATE_IMAGE_TOOL,
-    sessionId,
-    label: IMAGE_JOB_LABEL,
-    isStopped,
-    modelName: model.name,
-    modelBytes: model.totalBytes,
-    timeLimitMs: IMAGE_TIME_LIMIT_MS,
-    jobId,
-    progressEvent: PLAYGROUND_IMAGE_PROGRESS_EVENT,
-    doneEvent: PLAYGROUND_IMAGE_DONE_EVENT,
-    start: () => generateImage(request),
-    cancel: () => cancelImage(jobId),
-    progressText: imagePhaseText,
-    describeEnd: (done) => imageResult(done, request, model.name),
-    errorOf: (done) => done.error,
-    failedText: imageFailedText,
-  };
 }
 
 /** Reads text aloud for a `speak_text` call with the chosen speech model and voice. */

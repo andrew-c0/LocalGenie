@@ -16,10 +16,12 @@ import type { ReactNode } from "react";
 import { useToolStore } from "../../../../stores/toolStore";
 import type { ToolRisk, ToolSpec } from "../../../../types";
 import {
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
 } from "../../../../utils/appTools";
 import { ASK_USER } from "../../../../utils/askUser";
 import { dispatchStateOf } from "../../../../utils/dispatchTools";
@@ -42,6 +44,10 @@ const TOOL_NOTES: Record<string, string> = {
     "Downloads the page at an address the model chooses, from the internet. Text it returns is untrusted; the model may be steered by instructions inside a page.",
   [GENERATE_IMAGE_TOOL]:
     "Runs a large image model on this device, so a picture can take several minutes. The chat model is unloaded or kept as set under Media tools.",
+  [EDIT_IMAGE_TOOL]:
+    "Runs an image to image model on this device on a PNG or JPG in an allowed folder or attached to the chat, so an edit can take several minutes. The chat model is unloaded or kept as set under Media tools.",
+  [UPSCALE_IMAGE_TOOL]:
+    "Runs an upscaling model on this device, on the CPU, on a PNG or JPG in an allowed folder or attached to the chat. It enlarges four times, so a picture can take minutes. The chat model is unloaded or kept as set under Media tools.",
   [SPEAK_TEXT_TOOL]:
     "Runs a large speech model on this device, so long text can take minutes. The chat model is unloaded or kept as set under Media tools.",
   [READ_TEXT_IMAGE_TOOL]:
@@ -78,6 +84,8 @@ const RISK_BADGE: Record<
 /** The tools that run a large model on this device for a job that can take minutes. */
 const HEAVY_TOOLS: ReadonlySet<string> = new Set([
   GENERATE_IMAGE_TOOL,
+  EDIT_IMAGE_TOOL,
+  UPSCALE_IMAGE_TOOL,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,

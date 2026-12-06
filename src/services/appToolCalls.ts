@@ -1,19 +1,27 @@
 import type { ChatToolCall, Message, ToolApproval } from "../types";
 import {
+  type EditImageArgs,
+  parseEditArgs,
   parseGenerateArgs,
   parseReadTextArgs,
   parseSpeakArgs,
   parseTranscribeArgs,
+  parseUpscaleArgs,
   type ReadTextArgs,
+  type UpscaleImageArgs,
 } from "../utils/appToolArgs";
 import {
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
 } from "../utils/appTools";
+import { PICTURE_EDIT_INPUT_RULE } from "../utils/toolInputFile";
 import { failedOutcome, type ToolOutcome, unknownToolOutcome } from "../utils/toolLoop";
 import { runOcrTool } from "./ocrToolJobs";
+import { runEditTool, runUpscaleTool } from "./pictureToolJobs";
 import { runImageTool, runSpeechTool, runTranscribeTool } from "./playgroundToolJobs";
 import type { ToolJobResult } from "./playgroundToolRun";
 import { checkPictureInput } from "./toolInputFile";
@@ -34,8 +42,8 @@ export interface AppToolRun {
 }
 
 /**
- * Runs one call of an app tool that needs the Playground (`generate_image`, `speak_text`, `transcribe_audio`,
- * `read_text_from_image`). The arguments are read first; a bad one is a failed result the model can read. The run
+ * Runs one call of an app tool that needs the Playground (`generate_image`, `edit_image`, `upscale_image`,
+ * `speak_text`, `transcribe_audio`, `read_text_from_image`). The arguments are read first; a bad one is a failed result the model can read. The run
  * never rejects.
  */
 export async function runAppTool(call: ChatToolCall, run: AppToolRun): Promise<ToolOutcome> {
@@ -44,6 +52,12 @@ export async function runAppTool(call: ChatToolCall, run: AppToolRun): Promise<T
     if (!parsed.ok) return failedOutcome(parsed.error, run.approval);
     const result = await runImageTool(parsed.value, run.sessionId, run.isStopped);
     return outcomeOf(result, run.approval);
+  }
+  if (call.name === EDIT_IMAGE_TOOL) {
+    return runEdit(call, run);
+  }
+  if (call.name === UPSCALE_IMAGE_TOOL) {
+    return runUpscale(call, run);
   }
   if (call.name === SPEAK_TEXT_TOOL) {
     const parsed = parseSpeakArgs(call.arguments);
@@ -72,6 +86,28 @@ async function runTranscribe(call: ChatToolCall, run: AppToolRun): Promise<ToolO
     run.isStopped,
     run.resultMaxChars,
   );
+  return outcomeOf(result, run.approval);
+}
+
+/** An `edit_image` call: the arguments, then the picture check, then the edit job. */
+async function runEdit(call: ChatToolCall, run: AppToolRun): Promise<ToolOutcome> {
+  const parsed = parseEditArgs(call.arguments);
+  if (!parsed.ok) return failedOutcome(parsed.error, run.approval);
+  const input = await checkPictureInput(parsed.value.path, run.messages, PICTURE_EDIT_INPUT_RULE);
+  if (!input.ok) return failedOutcome(input.error, run.approval);
+  const args: EditImageArgs = { ...parsed.value, path: input.path };
+  const result = await runEditTool(args, run.sessionId, run.isStopped);
+  return outcomeOf(result, run.approval);
+}
+
+/** An `upscale_image` call: the arguments, then the picture check, then the upscaling job. */
+async function runUpscale(call: ChatToolCall, run: AppToolRun): Promise<ToolOutcome> {
+  const parsed = parseUpscaleArgs(call.arguments);
+  if (!parsed.ok) return failedOutcome(parsed.error, run.approval);
+  const input = await checkPictureInput(parsed.value.path, run.messages, PICTURE_EDIT_INPUT_RULE);
+  if (!input.ok) return failedOutcome(input.error, run.approval);
+  const args: UpscaleImageArgs = { path: input.path };
+  const result = await runUpscaleTool(args, run.sessionId, run.isStopped);
   return outcomeOf(result, run.approval);
 }
 

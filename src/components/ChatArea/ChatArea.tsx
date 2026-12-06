@@ -16,6 +16,9 @@ export default function ChatArea() {
   const toolPhase = useToolJobStore((s) =>
     activeSessionId ? s.phases[activeSessionId] : undefined,
   );
+  const runningCall = useToolJobStore((s) =>
+    activeSessionId ? s.running[activeSessionId] : undefined,
+  );
 
   const session = sessions.find((s) => s.id === activeSessionId);
   if (!session) return null;
@@ -29,6 +32,7 @@ export default function ChatArea() {
       replyOwned={streamBelongsTo(activeStream, session.id)}
       summaryOwned={summaryBelongsTo(compactingSessionId, session.id)}
       toolPhase={toolPhase}
+      runningCall={runningCall}
       quickReplies={answers}
       className="conversation-canvas__transcript"
     />

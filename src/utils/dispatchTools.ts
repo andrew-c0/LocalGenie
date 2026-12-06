@@ -1,9 +1,11 @@
 import type { ChatToolCall, ToolDefinition, ToolSpec } from "../types";
 import {
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
 } from "./appTools";
 import { readsFiles, type ToolState } from "./toolAccess";
 import { parseJsonObject } from "./toolRecords";
@@ -79,6 +81,8 @@ export const DISPATCH_DEFAULT_STATE: ToolState = "on";
 const DISPATCH_DEFAULT_STATES: Record<string, ToolState> = {
   write_text_file: "off",
   [GENERATE_IMAGE_TOOL]: "off",
+  [EDIT_IMAGE_TOOL]: "off",
+  [UPSCALE_IMAGE_TOOL]: "off",
   [SPEAK_TEXT_TOOL]: "off",
   [TRANSCRIBE_AUDIO_TOOL]: "off",
   [READ_TEXT_IMAGE_TOOL]: "off",

@@ -1,6 +1,7 @@
 import { Caption1, Spinner } from "@fluentui/react-components";
 import type { ReactNode } from "react";
 import { useFollowBottom } from "../../../hooks/useFollowBottom";
+import type { RunningToolCall } from "../../../stores/toolJobStore";
 import type { Message } from "../../../types";
 import { coveredMessageIds } from "../../../utils/compaction";
 import { userReplyAfter } from "../../../utils/quickReplies";
@@ -33,8 +34,10 @@ export interface MessageListProps {
   replyOwned: boolean;
   /** The running summary is this conversation's. Only then the status line reads the summary. */
   summaryOwned: boolean;
-  /** The phase of a media or other tool job this conversation waits on (see the tool job store). Shown in place of the stream status. */
+  /** The phase of a media or other tool job this conversation waits on (see the tool job store). Shown in place of the stream status, unless the tool-run card shows it. */
   toolPhase?: string;
+  /** The tool call this conversation runs now. Its row shows in the last tool-run card, which then carries the phase. */
+  runningCall?: RunningToolCall;
   /** No retry or delete on the messages (a Dispatch task's transcript). */
   readOnly?: boolean;
   /** The messages are a Dispatch conversation's transcript. */
@@ -57,6 +60,7 @@ export default function MessageList({
   replyOwned,
   summaryOwned,
   toolPhase,
+  runningCall,
   readOnly = false,
   inDispatch = false,
   quickReplies,
@@ -77,8 +81,13 @@ export default function MessageList({
     isStreaming && replyOwned,
     compacting && summaryOwned,
   );
+  const items = groupToolRuns(messages);
+  const lastItemIndex = items.length - 1;
+  const lastItem = items[lastItemIndex];
+  // The running call shows in the last tool-run card when that card is the last item; the card then carries the phase.
+  const runningInCard = runningCall && lastItem?.kind === "run" ? runningCall : undefined;
   // A running tool job names its phase (unloading, generating, reloading); it is more specific than the stream status.
-  const statusText = toolPhase ?? statusLabel;
+  const statusText = runningInCard ? null : (toolPhase ?? statusLabel);
   // Messages a summary stands in for: they cannot be deleted or retried.
   const coveredIds = coveredMessageIds(messages);
   const lastUserMsgId = findLast(messages, (message) => message.role === "user")?.id;
@@ -98,9 +107,6 @@ export default function MessageList({
       />
     );
   };
-
-  const items = groupToolRuns(messages);
-  const lastItemIndex = items.length - 1;
 
   return (
     <div className={className} onScroll={onScroll}>
@@ -124,6 +130,7 @@ export default function MessageList({
               run={item}
               inDispatch={inDispatch}
               live={isStreaming && replyOwned && index === lastItemIndex}
+              running={index === lastItemIndex ? runningInCard : undefined}
             />
           );
         })}

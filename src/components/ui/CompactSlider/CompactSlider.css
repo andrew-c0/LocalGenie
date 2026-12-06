@@ -32,3 +32,12 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+
+/* A muted slider (for example one left at its default) has a grey thumb and fill instead of the brand colour,
+   also on hover and press. Two classes beat Fluent's one-class colour rules. */
+.compact-slider--muted .compact-slider__slider,
+.compact-slider--muted .compact-slider__slider:hover,
+.compact-slider--muted .compact-slider__slider:active {
+  --fui-Slider__thumb--color: var(--colorNeutralForeground3);
+  --fui-Slider__progress--color: var(--colorNeutralForeground3);
+}

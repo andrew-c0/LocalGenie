@@ -1,6 +1,7 @@
 import { Spinner } from "@fluentui/react-components";
 import { ChevronDownRegular, ChevronUpRegular, WrenchRegular } from "@fluentui/react-icons";
 import { Fragment, useId, useState } from "react";
+import type { RunningToolCall } from "../../../stores/toolJobStore";
 import type { Message } from "../../../types";
 import { formatDuration } from "../../../utils/format";
 import { parseThinking } from "../../../utils/thinking";
@@ -14,9 +15,11 @@ import {
   toolRunHeaderText,
   toolRunProblem,
 } from "../../../utils/toolRuns";
+import { toolSettingsName } from "../../../utils/toolSettingsNames";
 import { writtenFilePath } from "../../../utils/writtenFile";
 import { ThinkingBlock } from "../../chat/ThinkingBlock/ThinkingBlock";
 import { Meta, Secondary } from "../../ui/Typography/Typography";
+import { RunningToolRow } from "../RunningToolRow/RunningToolRow";
 import ToolCallRow from "../ToolCallRow/ToolCallRow";
 import { ToolResultItem } from "../ToolResultItem/ToolResultItem";
 import { WrittenFileActions } from "../WrittenFileActions/WrittenFileActions";
@@ -28,6 +31,8 @@ interface ToolRunBlockProps {
   inDispatch?: boolean;
   /** The conversation is streaming the next step of this run. Shows a spinner in the header. */
   live?: boolean;
+  /** The call of this run that is running now, if any. Its row shows under the header, and the header names it. */
+  running?: RunningToolCall;
 }
 
 /**
@@ -35,7 +40,12 @@ interface ToolRunBlockProps {
  * many tools were used, their total time and any call that did not complete. Collapsed by default; opening
  * it shows each round's reasoning and one row per call.
  */
-export default function ToolRunBlock({ run, inDispatch = false, live = false }: ToolRunBlockProps) {
+export default function ToolRunBlock({
+  run,
+  inDispatch = false,
+  live = false,
+  running,
+}: ToolRunBlockProps) {
   const [expanded, setExpanded] = useState(false);
   const bodyId = useId();
 
@@ -46,7 +56,7 @@ export default function ToolRunBlock({ run, inDispatch = false, live = false }: 
   return (
     <div
       id={toolRunAnchor(run.key)}
-      className={expanded ? "tool-run" : "tool-run tool-run--collapsed"}
+      className={expanded || running ? "tool-run" : "tool-run tool-run--collapsed"}
     >
       <button
         type="button"
@@ -56,7 +66,9 @@ export default function ToolRunBlock({ run, inDispatch = false, live = false }: 
         onClick={() => setExpanded((open) => !open)}
       >
         <WrenchRegular className="tool-run__icon" aria-hidden />
-        <Secondary className="tool-run__title">{toolRunHeaderText(callCount)}</Secondary>
+        <Secondary className="tool-run__title">
+          {running ? `Running ${toolSettingsName(running.toolName)}` : toolRunHeaderText(callCount)}
+        </Secondary>
         {durationMs !== undefined && <Meta>{formatDuration(durationMs)}</Meta>}
         {problem && (
           <Meta className="tool-run__status tool-run__status--warning">{problem.text}</Meta>
@@ -64,6 +76,8 @@ export default function ToolRunBlock({ run, inDispatch = false, live = false }: 
         {live && <Spinner size="tiny" />}
         {expanded ? <ChevronUpRegular aria-hidden /> : <ChevronDownRegular aria-hidden />}
       </button>
+
+      {running && <RunningToolRow call={running} />}
 
       {expanded && (
         <div id={bodyId} className="tool-run__body">

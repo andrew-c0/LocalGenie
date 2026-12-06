@@ -14,6 +14,8 @@ interface CompactSliderProps {
   disabled?: boolean;
   /** Fills its container instead of the fixed setting-row width (for panels and forms). */
   fill?: boolean;
+  /** Draws the thumb and fill grey instead of the brand colour, e.g. while the value is the default. */
+  muted?: boolean;
   onChange: (value: number) => void;
 }
 
@@ -31,10 +33,18 @@ export function CompactSlider({
   format = formatTwoDecimals,
   disabled,
   fill,
+  muted,
   onChange,
 }: CompactSliderProps) {
+  const className = [
+    "compact-slider",
+    fill && "compact-slider--fill",
+    muted && "compact-slider--muted",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <div className={fill ? "compact-slider compact-slider--fill" : "compact-slider"}>
+    <div className={className}>
       <Slider
         className="compact-slider__slider"
         aria-label={label}

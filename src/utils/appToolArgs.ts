@@ -1,10 +1,12 @@
 import type { ImageSize, OcrMode } from "../types";
 import {
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   OCR_TOOL_MODES,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
 } from "./appTools";
 import { snapImageSize } from "./playground";
 import { parseJsonObject } from "./toolRecords";
@@ -15,6 +17,23 @@ export interface GenerateImageArgs {
   negativePrompt: string | null;
   width: number | null;
   height: number | null;
+}
+
+/**
+ * The arguments of `edit_image`: the picture's path, trimmed (it is checked later), the change asked for, the negative
+ * prompt when given, and the strength as the model sent it (null when left out). The strength is clamped where the
+ * request is built.
+ */
+export interface EditImageArgs {
+  path: string;
+  prompt: string;
+  negativePrompt: string | null;
+  strength: number | null;
+}
+
+/** The arguments of `upscale_image`: the picture's path, trimmed (it is checked later). */
+export interface UpscaleImageArgs {
+  path: string;
 }
 
 /** The arguments of `speak_text`. */
@@ -46,6 +65,12 @@ function trimmedText(args: Record<string, unknown>, key: string): string | null 
   return trimmed === "" ? null : trimmed;
 }
 
+/** A number argument as the model sent it. Null when it is missing or not a finite number, so the default applies. */
+function numberArg(args: Record<string, unknown>, key: string): number | null {
+  const value = args[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 /** A dimension argument as a whole number. Null when it is missing or not a finite number, so the default applies. */
 function dimensionArg(args: Record<string, unknown>, key: string): number | null {
   const value = args[key];
@@ -71,6 +96,44 @@ export function parseGenerateArgs(raw: string): ParsedArgs<GenerateImageArgs> {
       height: dimensionArg(args, "height"),
     },
   };
+}
+
+/**
+ * Reads the arguments of `edit_image`. A missing path or prompt is an error the model can read; the negative prompt and
+ * the strength are optional.
+ */
+export function parseEditArgs(raw: string): ParsedArgs<EditImageArgs> {
+  const args = parseJsonObject(raw);
+  const path = args ? trimmedText(args, "path") : null;
+  const prompt = args ? trimmedText(args, "prompt") : null;
+  if (!args || path === null || prompt === null) {
+    return {
+      ok: false,
+      error: `Invalid arguments for ${EDIT_IMAGE_TOOL}: expected a "path" text and a "prompt" text.`,
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      path,
+      prompt,
+      negativePrompt: trimmedText(args, "negative_prompt"),
+      strength: numberArg(args, "strength"),
+    },
+  };
+}
+
+/** Reads the arguments of `upscale_image`. A missing path is an error the model can read. */
+export function parseUpscaleArgs(raw: string): ParsedArgs<UpscaleImageArgs> {
+  const args = parseJsonObject(raw);
+  const path = args ? trimmedText(args, "path") : null;
+  if (path === null) {
+    return {
+      ok: false,
+      error: `Invalid arguments for ${UPSCALE_IMAGE_TOOL}: expected a "path" text.`,
+    };
+  }
+  return { ok: true, value: { path } };
 }
 
 /** Reads the arguments of `speak_text`. A missing text is an error the model can read. */
@@ -130,10 +193,11 @@ function snappedDimension(requested: number | null, fallback: number): number {
 }
 
 /**
- * The picture size a request uses: each requested side snapped to a multiple of 8 within 64 to 2048 (the rule the
- * text to image panel uses), and the model's default for a side that is not given.
+ * The picture size a request asks for: each requested side snapped to a multiple of 8 within 64 to 2048 (the rule the
+ * text to image panel uses), and the model's default for a side that is not given. The size limit of the settings is
+ * applied when the request is built.
  */
-export function imageSizeFor(
+export function requestedSizeFor(
   requested: Pick<GenerateImageArgs, "width" | "height">,
   defaults: ImageSize,
 ): ImageSize {

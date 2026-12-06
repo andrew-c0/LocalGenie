@@ -32,10 +32,14 @@ export async function checkInputFile(
   }
 }
 
-/** The picture a `read_text_from_image` call reads: a PNG or JPG in the conversation or an allowed folder. */
+/**
+ * The picture a picture tool reads: a PNG or JPG in the conversation or an allowed folder. `read_text_from_image` uses
+ * the default rule; the edit and upscale tools pass their own rule, for the wording of a refusal.
+ */
 export function checkPictureInput(
   path: string,
   messages: readonly Message[],
+  rule: InputFileRule = PICTURE_INPUT_RULE,
 ): Promise<InputFileCheck> {
-  return checkInputFile(path, messages, PICTURE_INPUT_RULE);
+  return checkInputFile(path, messages, rule);
 }

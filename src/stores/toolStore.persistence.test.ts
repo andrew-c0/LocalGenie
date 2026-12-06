@@ -107,6 +107,8 @@ describe("tool states across a restart", () => {
       read_text_file: "off",
       ask_user: "on",
       generate_image: "off",
+      edit_image: "off",
+      upscale_image: "off",
       speak_text: "off",
       transcribe_audio: "off",
       read_text_from_image: "off",

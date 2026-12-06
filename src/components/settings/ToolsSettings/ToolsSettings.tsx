@@ -2,10 +2,12 @@ import { useEffect } from "react";
 import { ensureAppToolCatalogs } from "../../../services/appToolCatalogs";
 import { useToolStore } from "../../../stores/toolStore";
 import {
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
 } from "../../../utils/appTools";
 import { groupToolsBySource } from "../../../utils/mcpTools";
 import { groupToolsByCategory } from "../../../utils/toolCategories";
@@ -21,6 +23,7 @@ import { MediaSwapCard } from "./MediaTools/MediaSwapCard";
 import { OcrBlock } from "./MediaTools/OcrBlock";
 import { SpeechBlock } from "./MediaTools/SpeechBlock";
 import { TranscribeBlock } from "./MediaTools/TranscribeBlock";
+import { UpscaleModelBlock } from "./MediaTools/UpscaleModelBlock";
 import { SearchSourcesBlock } from "./SearchSourcesBlock/SearchSourcesBlock";
 import { ToolCard } from "./ToolCard/ToolCard";
 import { ToolGrid } from "./ToolGrid/ToolGrid";
@@ -82,7 +85,9 @@ export default function ToolsSettings() {
               {category.tools.map((tool) => (
                 <ToolCard key={tool.name} tool={tool}>
                   {tool.name === "web_search" && <SearchSourcesBlock />}
-                  {tool.name === GENERATE_IMAGE_TOOL && <ImageModelBlock />}
+                  {tool.name === GENERATE_IMAGE_TOOL && <ImageModelBlock tool="generate" />}
+                  {tool.name === EDIT_IMAGE_TOOL && <ImageModelBlock tool="edit" />}
+                  {tool.name === UPSCALE_IMAGE_TOOL && <UpscaleModelBlock />}
                   {tool.name === SPEAK_TEXT_TOOL && <SpeechBlock />}
                   {tool.name === TRANSCRIBE_AUDIO_TOOL && <TranscribeBlock />}
                   {tool.name === READ_TEXT_IMAGE_TOOL && <OcrBlock />}

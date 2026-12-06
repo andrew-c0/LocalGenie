@@ -112,7 +112,6 @@ async function runJobOnServer<P extends JobEvent, D extends JobEvent>(
 ): Promise<JobWaitEnd<D>> {
   const wait = () => {
     if (plan.jobPhase) reportPhase(plan.jobPhase);
-    const progressText = plan.progressText;
     return runPlaygroundJob<P, D>({
       jobId: plan.jobId,
       progressEvent: plan.progressEvent,
@@ -120,7 +119,7 @@ async function runJobOnServer<P extends JobEvent, D extends JobEvent>(
       start: plan.start,
       cancel: plan.cancel,
       isBusyError: isSlotBusyMessage,
-      onProgress: progressText ? (progress) => reportPhase(progressText(progress)) : undefined,
+      onProgress: (progress) => showProgress(plan, progress, reportPhase),
       onWaiting: () => reportPhase(WAITING_FOR_PLAYGROUND_PHASE),
       isStopped: plan.isStopped,
       timeLimitMs: plan.timeLimitMs,
@@ -135,6 +134,15 @@ async function runJobOnServer<P extends JobEvent, D extends JobEvent>(
   } finally {
     await stopServerQuietly(server.stop);
   }
+}
+
+/** Shows one progress report as its phase text. */
+function showProgress<P extends JobEvent, D extends JobEvent>(
+  plan: PlaygroundToolPlan<P, D>,
+  progress: P,
+  reportPhase: (phase: string) => void,
+): void {
+  if (plan.progressText) reportPhase(plan.progressText(progress));
 }
 
 async function stopServerQuietly(stop: () => Promise<void>): Promise<void> {

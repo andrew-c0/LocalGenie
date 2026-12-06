@@ -25,6 +25,16 @@ export const PICTURE_INPUT_RULE: InputFileRule = {
   notAllowedText: (path) => `${NOT_PICTURE_TEXT} ${path.trim()} is not one.`,
 };
 
+/** The text the model reads when a picture to change or enlarge is not PNG or JPG. */
+export const NOT_EDITABLE_PICTURE_TEXT = "Only PNG or JPG pictures can be used here.";
+
+/** The pictures the edit and upscale tools change: the same types as the OCR tool, with wording for changing them. */
+export const PICTURE_EDIT_INPUT_RULE: InputFileRule = {
+  kind: "image",
+  extensions: PICTURE_INPUT_RULE.extensions,
+  notAllowedText: (path) => `${NOT_EDITABLE_PICTURE_TEXT} ${path.trim()} is not one.`,
+};
+
 /** True for a name or path that ends in one of the extensions, in any letter case. */
 export function hasExtension(name: string, extensions: readonly string[]): boolean {
   const lower = name.trim().toLowerCase();

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatToolCall, ImageModel, OcrModel, SpeechModel } from "../types";
 import {
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
 } from "../utils/appTools";
 import { noModelText } from "../utils/appToolText";
 import { type AppToolRun, runAppTool } from "./appToolCalls";
@@ -12,6 +14,7 @@ import { type AppToolRun, runAppTool } from "./appToolCalls";
 const listImageModels = vi.fn();
 const listSpeechModels = vi.fn();
 const listOcrModels = vi.fn();
+const listUpscaleModels = vi.fn();
 vi.mock("./playground", () => ({
   PLAYGROUND_IMAGE_DONE_EVENT: "playground-image-done",
   PLAYGROUND_IMAGE_PROGRESS_EVENT: "playground-image-progress",
@@ -21,9 +24,12 @@ vi.mock("./playground", () => ({
   listImageModels: () => listImageModels(),
   listSpeechModels: () => listSpeechModels(),
   listOcrModels: () => listOcrModels(),
+  listUpscaleModels: () => listUpscaleModels(),
 }));
 
 vi.mock("./playgroundToolSettings", () => ({
+  loadToolEditModel: () => Promise.resolve(null),
+  loadToolUpscaleModel: () => Promise.resolve(null),
   loadToolImageModel: () => Promise.resolve(null),
   loadToolSpeechModel: () => Promise.resolve(null),
   loadToolSpeechVoice: () => Promise.resolve(null),
@@ -105,7 +111,20 @@ describe("runAppTool when a Playground model is missing", () => {
     listImageModels.mockResolvedValue([downloadedImage()]);
     listSpeechModels.mockResolvedValue([speech("tts"), speech("stt")]);
     listOcrModels.mockResolvedValue([ocrModel(false)]);
+    listUpscaleModels.mockResolvedValue([]);
     checkToolInputFile.mockImplementation((path: string) => Promise.resolve(path));
+  });
+
+  it("says which model to download for edit_image and upscale_image", async () => {
+    listImageModels.mockResolvedValue([downloadedImage()]);
+    const edit = await runAppTool(
+      call(EDIT_IMAGE_TOOL, { path: "C:/in/a.png", prompt: "a hat" }),
+      run,
+    );
+    expect(edit.content).toBe(noModelText(EDIT_IMAGE_TOOL));
+
+    const upscale = await runAppTool(call(UPSCALE_IMAGE_TOOL, { path: "C:/in/a.png" }), run);
+    expect(upscale.content).toBe(noModelText(UPSCALE_IMAGE_TOOL));
   });
 
   it("says which model to download for generate_image, when none is downloaded", async () => {
@@ -157,6 +176,40 @@ describe("runAppTool with a picture for read_text_from_image", () => {
     expect(outcome).toMatchObject({
       status: "error",
       content: 'Invalid arguments for read_text_from_image: expected a "path" text.',
+    });
+  });
+});
+
+describe("runAppTool with a picture for edit_image and upscale_image", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("refuses a picture that is not PNG or JPG for an edit, without asking the backend", async () => {
+    const outcome = await runAppTool(
+      call(EDIT_IMAGE_TOOL, { path: "C:/in/scan.gif", prompt: "x" }),
+      run,
+    );
+    expect(outcome).toMatchObject({
+      status: "error",
+      content: "Only PNG or JPG pictures can be used here. C:/in/scan.gif is not one.",
+    });
+    expect(checkToolInputFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses an edit with no prompt, as a result the model can read", async () => {
+    const outcome = await runAppTool(call(EDIT_IMAGE_TOOL, { path: "C:/in/a.png" }), run);
+    expect(outcome).toMatchObject({
+      status: "error",
+      content: 'Invalid arguments for edit_image: expected a "path" text and a "prompt" text.',
+    });
+  });
+
+  it("refuses an upscale with no path, as a result the model can read", async () => {
+    const outcome = await runAppTool(call(UPSCALE_IMAGE_TOOL, {}), run);
+    expect(outcome).toMatchObject({
+      status: "error",
+      content: 'Invalid arguments for upscale_image: expected a "path" text.',
     });
   });
 });

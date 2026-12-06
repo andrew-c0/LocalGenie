@@ -3,6 +3,8 @@ import type { ToolSpec } from "../types";
 import {
   APP_TOOLS,
   ASK_USER_SPEC,
+  EDIT_IMAGE_SPEC,
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_SPEC,
   GENERATE_IMAGE_TOOL,
   isAppTool,
@@ -13,6 +15,8 @@ import {
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_SPEC,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_SPEC,
+  UPSCALE_IMAGE_TOOL,
   withAppTools,
 } from "./appTools";
 import { ASK_USER } from "./askUser";
@@ -20,14 +24,19 @@ import { dispatchDefaultState } from "./dispatchTools";
 import { defaultChatState, readsFiles, toolStateChoices } from "./toolAccess";
 import { toolCategoryOf } from "./toolCategories";
 
+/** The Playground tools, all in the Media category. */
+const MEDIA_TOOLS = [
+  GENERATE_IMAGE_TOOL,
+  EDIT_IMAGE_TOOL,
+  UPSCALE_IMAGE_TOOL,
+  SPEAK_TEXT_TOOL,
+  TRANSCRIBE_AUDIO_TOOL,
+  READ_TEXT_IMAGE_TOOL,
+];
+
 describe("the Playground app tools", () => {
   it("are Off in a chat and in Dispatch until the user turns them on", () => {
-    for (const name of [
-      GENERATE_IMAGE_TOOL,
-      SPEAK_TEXT_TOOL,
-      TRANSCRIBE_AUDIO_TOOL,
-      READ_TEXT_IMAGE_TOOL,
-    ]) {
+    for (const name of MEDIA_TOOLS) {
       expect(defaultChatState(name)).toBe("off");
       expect(dispatchDefaultState(name)).toBe("off");
     }
@@ -38,20 +47,37 @@ describe("the Playground app tools", () => {
     expect(readsFiles(SPEAK_TEXT_SPEC)).toBe(false);
   });
 
-  it("transcribe_audio and read_text_from_image read a file in the allowed folders, so they are file tools", () => {
+  it("transcribe_audio, read_text_from_image, edit_image and upscale_image read a file in the allowed folders, so they are file tools", () => {
     expect(readsFiles(TRANSCRIBE_AUDIO_SPEC)).toBe(true);
     expect(readsFiles(READ_TEXT_IMAGE_SPEC)).toBe(true);
+    expect(readsFiles(EDIT_IMAGE_SPEC)).toBe(true);
+    expect(readsFiles(UPSCALE_IMAGE_SPEC)).toBe(true);
   });
 
   it("sit in the Media category together", () => {
-    for (const name of [
-      GENERATE_IMAGE_TOOL,
-      SPEAK_TEXT_TOOL,
-      TRANSCRIBE_AUDIO_TOOL,
-      READ_TEXT_IMAGE_TOOL,
-    ]) {
+    for (const name of MEDIA_TOOLS) {
       expect(toolCategoryOf(name).id).toBe("media");
     }
+  });
+
+  it("edit_image takes a path and a prompt, both required, and an optional negative prompt and strength", () => {
+    expect(EDIT_IMAGE_SPEC.parameters).toMatchObject({
+      properties: {
+        path: { type: "string" },
+        prompt: { type: "string" },
+        negative_prompt: { type: "string" },
+        strength: { type: "number", minimum: 0, maximum: 1 },
+      },
+      required: ["path", "prompt"],
+    });
+  });
+
+  it("upscale_image takes only a path, which is required", () => {
+    expect(UPSCALE_IMAGE_SPEC.parameters).toMatchObject({
+      properties: { path: { type: "string" } },
+      required: ["path"],
+    });
+    expect(Object.keys(UPSCALE_IMAGE_SPEC.parameters.properties ?? {})).toEqual(["path"]);
   });
 
   it("take a path argument, which is required", () => {
@@ -83,6 +109,8 @@ describe("withAppTools", () => {
       "read_text_file",
       ASK_USER,
       GENERATE_IMAGE_TOOL,
+      EDIT_IMAGE_TOOL,
+      UPSCALE_IMAGE_TOOL,
       SPEAK_TEXT_TOOL,
       TRANSCRIBE_AUDIO_TOOL,
       READ_TEXT_IMAGE_TOOL,
@@ -95,6 +123,8 @@ describe("withAppTools", () => {
     expect(merged).toEqual([
       registry,
       GENERATE_IMAGE_SPEC,
+      EDIT_IMAGE_SPEC,
+      UPSCALE_IMAGE_SPEC,
       SPEAK_TEXT_SPEC,
       TRANSCRIBE_AUDIO_SPEC,
       READ_TEXT_IMAGE_SPEC,

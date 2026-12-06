@@ -12,7 +12,12 @@ import type {
   ToolSpec,
   ToolStatus,
 } from "../types";
-import { READ_TEXT_IMAGE_TOOL, TRANSCRIBE_AUDIO_TOOL } from "./appTools";
+import {
+  EDIT_IMAGE_TOOL,
+  READ_TEXT_IMAGE_TOOL,
+  TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
+} from "./appTools";
 import { offeredToolNames, type ToolState } from "./toolAccess";
 import { toToolDefinitions } from "./toolDefinitions";
 import { isReplyMessage, isToolMessage } from "./toolRecords";
@@ -49,6 +54,8 @@ const FILE_TOOL_NAMES = new Set([
   "write_text_file",
   TRANSCRIBE_AUDIO_TOOL,
   READ_TEXT_IMAGE_TOOL,
+  EDIT_IMAGE_TOOL,
+  UPSCALE_IMAGE_TOOL,
 ]);
 
 /** The sentence `read_image` adds to its description: a picture of the conversation is read by its path or name too. */

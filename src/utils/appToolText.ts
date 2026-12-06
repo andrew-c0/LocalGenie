@@ -1,11 +1,14 @@
 import type { ImageSize } from "../types";
 import {
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
 } from "./appTools";
 import { formatGigabytes } from "./format";
+import type { SizeReduction } from "./imageSizeLimit";
 
 /**
  * The texts the app tools give the model and the conversation: results, failures and notes. The model reads these
@@ -15,6 +18,8 @@ import { formatGigabytes } from "./format";
 /** How each app tool that needs a Playground model is named in its texts: its label, and the model it needs. */
 const TOOL_TEXT_NAMES: Record<string, { label: string; modelKind: string }> = {
   [GENERATE_IMAGE_TOOL]: { label: "Generate image", modelKind: "text to image model" },
+  [EDIT_IMAGE_TOOL]: { label: "Edit image", modelKind: "image to image model" },
+  [UPSCALE_IMAGE_TOOL]: { label: "Upscale image", modelKind: "upscale model" },
   [SPEAK_TEXT_TOOL]: { label: "Speak text", modelKind: "text to speech model" },
   [TRANSCRIBE_AUDIO_TOOL]: { label: "Transcribe audio", modelKind: "speech to text model" },
   [READ_TEXT_IMAGE_TOOL]: { label: "Read text from image", modelKind: "OCR model" },
@@ -41,9 +46,28 @@ export function runtimeMissingToolText(toolName: string, message: string): strin
   return `The ${label} tool is on, but ${reason}. Tell the user to install it in Settings > Runtimes.`;
 }
 
-/** The result the model reads for a finished picture. */
-export function imageResultText(size: ImageSize, modelName: string, path: string): string {
-  return `Generated a ${size.width}×${size.height} image with ${modelName}, saved as ${path}.`;
+/** A size as the texts show it: width × height. */
+function sizeText(size: ImageSize): string {
+  return `${size.width}×${size.height}`;
+}
+
+/**
+ * The note a picture's result adds when its size was reduced to the limit set in Settings, with the size asked for.
+ * Empty when the size was kept.
+ */
+export function sizeReductionNote(reduction: SizeReduction | null): string {
+  if (reduction === null) return "";
+  return ` (the requested ${sizeText(reduction.requested)} was above the ${sizeText(reduction.limit)} limit set in Settings)`;
+}
+
+/** The result the model reads for a finished picture, with the size reduction when the settings reduced it. */
+export function imageResultText(
+  size: ImageSize,
+  modelName: string,
+  path: string,
+  reduction: SizeReduction | null = null,
+): string {
+  return `Generated a ${sizeText(size)} image with ${modelName}${sizeReductionNote(reduction)}, saved as ${path}.`;
 }
 
 /** The result the model reads for finished speech. The length is left out when it is not known. */
@@ -54,6 +78,35 @@ export function speechResultText(seconds: number | null, path: string): string {
 
 export function imageFailedText(message: string): string {
   return `Generating the image failed: ${message}`;
+}
+
+/**
+ * The result the model reads for an edited picture: the input's file name, the new picture's size, and its file path.
+ */
+export function editResultText(
+  fileName: string,
+  size: ImageSize,
+  path: string,
+  reduction: SizeReduction | null = null,
+): string {
+  return `Edited ${fileName} into a ${sizeText(size)} image${sizeReductionNote(reduction)}, saved as ${path}.`;
+}
+
+export function editFailedText(message: string): string {
+  return `Editing the image failed: ${message}`;
+}
+
+/**
+ * The result the model reads for an upscaled picture: the input's file name, the new size when the job reported one
+ * (else left out), and the file path.
+ */
+export function upscaleResultText(fileName: string, size: ImageSize | null, path: string): string {
+  const sized = size === null ? "" : ` to ${size.width}×${size.height}`;
+  return `Upscaled ${fileName}${sized}, saved as ${path}.`;
+}
+
+export function upscaleFailedText(message: string): string {
+  return `Upscaling the image failed: ${message}`;
 }
 
 export function speechFailedText(message: string): string {

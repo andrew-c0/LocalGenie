@@ -3,39 +3,60 @@ import type {
   AttachmentRef,
   ImageGenerateRequest,
   ImageModel,
+  ImageSize,
   OcrMode,
   OcrModel,
   SpeechModel,
   SpeechSynthesizeRequest,
   SpeechTranscribeRequest,
 } from "../types";
-import type { GenerateImageArgs } from "./appToolArgs";
-import { imageSizeFor } from "./appToolArgs";
+import type { EditImageArgs, GenerateImageArgs } from "./appToolArgs";
+import { requestedSizeFor } from "./appToolArgs";
+import {
+  areaOf,
+  capPictureSize,
+  isOverLimit,
+  pictureLimitOf,
+  type SizeReduction,
+} from "./imageSizeLimit";
+import { clampStrength, DEFAULT_STRENGTH, EDIT_SIZE_STEP, editSizeFor } from "./imageToImage";
 import { defaultOcrMode } from "./ocr";
+import type { PictureToolLimits } from "./pictureToolLimits";
 import { DEVICE_AUTO } from "./playground";
 import { fileNameOf } from "./speech";
 
 /** A seed of -1 asks the backend for a random one. */
 export const RANDOM_SEED = -1;
 
+/** An image job a picture tool builds: the request, and the size reduction it made (null when the size was kept). */
+export interface PlannedImageRequest {
+  request: ImageGenerateRequest;
+  reduction: SizeReduction | null;
+}
+
 /**
- * The image job a `generate_image` call starts. Steps and CFG come from the model's defaults and the seed is random.
- * The form's compute choice is sent unless it is auto. A negative prompt is sent only to a model that takes one.
+ * The image job a `generate_image` call starts. The size is the requested one, reduced to the largest picture the
+ * settings allow. Steps come from the settings when set, else the model's default; CFG from the model's defaults; the
+ * seed is random. The form's compute choice is sent unless it is auto. A negative prompt is sent only to a model that
+ * takes one.
  */
 export function buildImageToolRequest(
   jobId: string,
   model: Pick<ImageModel, "id" | "defaults" | "supportsNegativePrompt">,
   args: GenerateImageArgs,
   formDevice: string,
-): ImageGenerateRequest {
-  const size = imageSizeFor(args, model.defaults);
+  limits: PictureToolLimits,
+): PlannedImageRequest {
+  const requested = requestedSizeFor(args, model.defaults);
+  const limit = pictureLimitOf(model.defaults, limits.maxPixels);
+  const size = capPictureSize(requested, limit);
   const request: ImageGenerateRequest = {
     jobId,
     modelId: model.id,
     prompt: args.prompt,
     width: size.width,
     height: size.height,
-    steps: model.defaults.steps,
+    steps: limits.steps ?? model.defaults.steps,
     cfgScale: model.defaults.cfgScale,
     seed: RANDOM_SEED,
   };
@@ -43,7 +64,46 @@ export function buildImageToolRequest(
     request.negativePrompt = args.negativePrompt;
   }
   if (formDevice !== DEVICE_AUTO) request.device = formDevice;
-  return request;
+  const reduction = isOverLimit(requested, limit) ? { requested, limit: limit.size } : null;
+  return { request, reduction };
+}
+
+/**
+ * The image job an `edit_image` call starts: the text to image request for the picture's size (the Playground's
+ * image to image size, from the input picture's own size and the model's native size, capped to the largest picture
+ * the settings allow), with the input picture. The strength is sent only to a re-draw (`init`) model, clamped to the
+ * Playground's range; an edit model ignores it. The reduction is reported when the settings' limit is below the
+ * model's usual size.
+ */
+export function buildEditToolRequest(
+  jobId: string,
+  model: ImageModel,
+  args: EditImageArgs,
+  source: ImageSize,
+  formDevice: string,
+  limits: PictureToolLimits,
+): PlannedImageRequest {
+  const usual = editSizeFor(source, model.defaults);
+  const limit = pictureLimitOf(model.defaults, limits.maxPixels);
+  // With no Settings limit the Playground's own image to image size is kept as it is.
+  const size = limits.maxPixels === null ? usual : capPictureSize(usual, limit, EDIT_SIZE_STEP);
+  const planned = buildImageToolRequest(
+    jobId,
+    model,
+    { prompt: args.prompt, negativePrompt: args.negativePrompt, ...size },
+    formDevice,
+    limits,
+  );
+  // The edit size is already final, so the generate cap must not shrink it again.
+  const request: ImageGenerateRequest = { ...planned.request, ...size, inputPath: args.path };
+  if (model.imageInput === "init") {
+    request.strength = clampStrength(args.strength ?? DEFAULT_STRENGTH);
+  }
+  const belowUsual = limit.area < areaOf(model.defaults);
+  return {
+    request,
+    reduction: belowUsual ? { requested: usual, limit: limit.size } : null,
+  };
 }
 
 /** The speech job a `speak_text` call starts, with the voice and speed the settings give. */

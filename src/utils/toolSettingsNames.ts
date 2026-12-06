@@ -16,6 +16,8 @@ const SETTINGS_NAMES = new Map<string, string>([
   ["system_info", "System info"],
   ["ask_user", "Ask the user"],
   ["generate_image", "Generate image"],
+  ["edit_image", "Edit image"],
+  ["upscale_image", "Upscale image"],
   ["speak_text", "Speak text"],
   ["transcribe_audio", "Transcribe audio"],
   ["read_text_from_image", "Read text from image"],

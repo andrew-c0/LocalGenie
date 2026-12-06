@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   READ_TEXT_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
+  UPSCALE_IMAGE_TOOL,
 } from "./appTools";
 import {
+  editFailedText,
+  editResultText,
   imageResultText,
   isOutOfMemoryMessage,
   isRuntimeMissingMessage,
@@ -23,6 +27,8 @@ import {
   speechResultText,
   transcribeFailedText,
   transcriptResultText,
+  upscaleFailedText,
+  upscaleResultText,
 } from "./appToolText";
 
 describe("the transcription result the model reads", () => {
@@ -63,6 +69,28 @@ describe("the result the model reads", () => {
   it("names the size, the model and the file of a picture", () => {
     expect(imageResultText({ width: 512, height: 768 }, "SDXL Turbo", "C:/out/a.png")).toBe(
       "Generated a 512×768 image with SDXL Turbo, saved as C:/out/a.png.",
+    );
+  });
+
+  it("says a picture was reduced to the limit set in Settings, with the size asked for", () => {
+    const reduction = {
+      requested: { width: 2048, height: 2048 },
+      limit: { width: 1024, height: 1024 },
+    };
+    expect(
+      imageResultText({ width: 1024, height: 1024 }, "Z-Image", "C:/out/a.png", reduction),
+    ).toBe(
+      "Generated a 1024×1024 image with Z-Image (the requested 2048×2048 was above the 1024×1024 limit set in Settings), saved as C:/out/a.png.",
+    );
+  });
+
+  it("says the same for an edited picture", () => {
+    const reduction = {
+      requested: { width: 720, height: 368 },
+      limit: { width: 512, height: 512 },
+    };
+    expect(editResultText("cat.png", { width: 352, height: 176 }, "C:/out/e.png", reduction)).toBe(
+      "Edited cat.png into a 352×176 image (the requested 720×368 was above the 512×512 limit set in Settings), saved as C:/out/e.png.",
     );
   });
 
@@ -165,6 +193,39 @@ describe("the sentence that leads an out-of-memory result", () => {
   it("says no chat model was loaded to free", () => {
     expect(outOfMemoryNoChatModelText("SDXL Turbo")).toBe(
       "There was not enough free memory to run SDXL Turbo; no chat model was loaded to free.",
+    );
+  });
+});
+
+describe("the texts of the edit and upscale tools", () => {
+  it("names the model kind each needs when none is downloaded", () => {
+    expect(noModelText(EDIT_IMAGE_TOOL)).toBe(
+      "The Edit image tool is on, but no image to image model is downloaded. Tell the user to download one in Models > Playground models.",
+    );
+    expect(noModelText(UPSCALE_IMAGE_TOOL)).toBe(
+      "The Upscale image tool is on, but no upscale model is downloaded. Tell the user to download one in Models > Playground models.",
+    );
+  });
+
+  it("gives the edit result as the input's name, the new size and the path", () => {
+    expect(editResultText("cat.png", { width: 512, height: 768 }, "C:/out/edit.png")).toBe(
+      "Edited cat.png into a 512×768 image, saved as C:/out/edit.png.",
+    );
+  });
+
+  it("gives the upscale result with the reported size, or without it", () => {
+    expect(upscaleResultText("cat.png", { width: 2048, height: 1536 }, "C:/out/up.png")).toBe(
+      "Upscaled cat.png to 2048×1536, saved as C:/out/up.png.",
+    );
+    expect(upscaleResultText("cat.png", null, "C:/out/up.png")).toBe(
+      "Upscaled cat.png, saved as C:/out/up.png.",
+    );
+  });
+
+  it("says each failed, with the reason", () => {
+    expect(editFailedText("out of memory")).toBe("Editing the image failed: out of memory");
+    expect(upscaleFailedText("picture too large")).toBe(
+      "Upscaling the image failed: picture too large",
     );
   });
 });

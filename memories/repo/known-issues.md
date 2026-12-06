@@ -272,6 +272,8 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - Not built: reading PDF, Word or audio files. Tool results are text by design; a web page comes back as Markdown (resolved 2026-11-16, below).
 
 ## Playground tools for the model (6b6c90e, 2026-12-05; code and unit tests; the user tested the four tools in the app)
+- `edit_image` and `upscale_image` (phase 4, 2026-12-06 working tree) are built and unit-tested only; not run in the app. The edit's `strength` is used only by models with `init` input; the upscale is fixed at 4x.
+- The picture size cap exists because a 2048 px Z-Image job on the CPU ran for 9+ minutes in the user's test. A picture job's call limit is 15 minutes (`playgroundJobWait`); the cap and the Steps setting are the settings that shorten it.
 - Not verified: the main server's keepalive (300 s by default) may free the chat model during a long job when the job keeps it loaded (`services/toolModelSwap.ts`, the kept-model path). Not checked against a real server.
 - Busy detection (a Playground slot taken, a runtime missing, out of memory) matches the wording of the Rust errors (`utils/appToolText.ts`: `isSlotBusyMessage`, `isRuntimeMissingMessage`, `isOutOfMemoryMessage`). A changed message breaks the match.
 - The model is told when the chat model could not be loaded again after a job; there is no Try again control for that.

@@ -33,3 +33,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Tool cards sit side by side at full width, narrower than a settings card. The label and control may shrink
+   further here, so a setting row keeps its label and control on one line instead of wrapping the control. */
+.tool-card .setting-row__label {
+  flex-basis: 6rem;
+}
+
+.tool-card .setting-row__control {
+  --setting-control-width: 160px;
+}

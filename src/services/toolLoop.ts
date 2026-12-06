@@ -37,6 +37,7 @@ import { conversationImageResult } from "./conversationImage";
 import * as db from "./database";
 import type { ChatMessage } from "./geniex";
 import { loadModelCapabilities } from "./models";
+import { withRunningCall } from "./runningCall";
 import { executeTool } from "./tools";
 import { historyOptionsFor } from "./transcribeInput";
 
@@ -258,7 +259,9 @@ export async function outcomeForCall(
   }
   // An app tool runs here, never in the backend. ask_user never asks for approval; the others do, as any tool.
   if (isAskTool(call.name)) return askOutcome(call);
-  const run = (approval: ToolApproval) => runTool(call, approval, rules, modelId);
+  // The call shows as running in its conversation while it runs, whatever its approval was.
+  const run = (approval: ToolApproval) =>
+    withRunningCall(rules.sessionId, call, () => runTool(call, approval, rules, modelId));
   if (access === "run") return run(state === "on" ? "auto" : "chat");
 
   const decision = await rules.ask(call);

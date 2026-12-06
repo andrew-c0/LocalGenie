@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { ImageModel, OcrModel, SpeechModel } from "../types";
+import type { ImageModel, OcrModel, SpeechModel, UpscaleModel } from "../types";
 import {
+  editModelChoices,
   imageModelChoices,
+  largestPictureChoices,
+  nullableChoice,
+  nullableFromChoice,
   ocrModelChoices,
+  STEPS_SLIDER_RANGE,
+  savedStepsFromSlider,
   speechModelChoices,
+  stepsSliderValue,
+  upscaleModelChoices,
   voiceChoices,
 } from "./mediaToolSettings";
 
@@ -119,5 +127,82 @@ describe("ocrModelChoices", () => {
       { value: "a", label: "Alpha" },
       { value: "c", label: "Gamma" },
     ]);
+  });
+});
+
+describe("editModelChoices", () => {
+  it("lists the installed models that take an input picture, in catalog order", () => {
+    const models = [
+      imageModel({ id: "org/txt", name: "Text", imageInput: "none" }),
+      imageModel({ id: "org/redraw", name: "Redraw", imageInput: "init" }),
+      imageModel({ id: "org/edit", name: "Edit", imageInput: "reference" }),
+      imageModel({ id: "org/gone", name: "Gone", imageInput: "init", downloaded: false }),
+    ];
+    expect(editModelChoices(models)).toEqual([
+      { value: "org/redraw", label: "Redraw" },
+      { value: "org/edit", label: "Edit" },
+    ]);
+  });
+});
+
+describe("upscaleModelChoices", () => {
+  it("lists the downloaded upscaling models, in catalog order", () => {
+    const models: UpscaleModel[] = [
+      {
+        id: "org/a",
+        name: "A",
+        description: "",
+        license: "",
+        licenseUrl: "",
+        links: { cardRepo: null, sourceUrl: "", docsUrl: null },
+        sizeBytes: 1,
+        downloaded: true,
+        bestFor: "",
+      },
+      {
+        id: "org/b",
+        name: "B",
+        description: "",
+        license: "",
+        licenseUrl: "",
+        links: { cardRepo: null, sourceUrl: "", docsUrl: null },
+        sizeBytes: 1,
+        downloaded: false,
+        bestFor: "",
+      },
+    ];
+    expect(upscaleModelChoices(models)).toEqual([{ value: "org/a", label: "A" }]);
+  });
+});
+
+describe("the steps and largest picture choices", () => {
+  it("puts the steps slider on the saved count, or on the model's own count when none is saved", () => {
+    expect(STEPS_SLIDER_RANGE).toEqual({ min: 1, max: 50 });
+    expect(stepsSliderValue(null, 8)).toBe(8);
+    expect(stepsSliderValue(20, 8)).toBe(20);
+  });
+
+  it("saves the model's own count as the default, and any other count as itself", () => {
+    expect(savedStepsFromSlider(8, 8)).toBeNull();
+    expect(savedStepsFromSlider(12, 8)).toBe(12);
+  });
+
+  it("lists the model's usual size first, then the square sizes by their pixel count", () => {
+    const choices = largestPictureChoices({ width: 1024, height: 768 });
+    expect(choices[0]).toEqual({ value: "default", label: "Model's usual size (1024 × 768)" });
+    expect(choices.slice(1)).toEqual([
+      { value: String(512 * 512), label: "512 × 512" },
+      { value: String(768 * 768), label: "768 × 768" },
+      { value: String(1024 * 1024), label: "1024 × 1024" },
+      { value: String(1536 * 1536), label: "1536 × 1536" },
+      { value: String(2048 * 2048), label: "2048 × 2048" },
+    ]);
+  });
+
+  it("maps a saved number to its choice and back, with null as the model's own choice", () => {
+    expect(nullableChoice(null)).toBe("default");
+    expect(nullableChoice(12)).toBe("12");
+    expect(nullableFromChoice("default")).toBeNull();
+    expect(nullableFromChoice("12")).toBe(12);
   });
 });

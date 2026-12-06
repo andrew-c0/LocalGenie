@@ -1,0 +1,23 @@
+/*
+ * The summary is one line: a long prompt is cut with an ellipsis, and the
+ * full text stays in the title attribute. The text column may shrink so the cut can happen.
+ */
+.running-tool-row__text {
+  min-width: 0;
+}
+
+.running-tool-row__title {
+  min-width: 0;
+}
+
+.running-tool-row__name {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.running-tool-row__summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { ImageModel, OcrModel, SpeechModel, SpeechVoice } from "../types";
+import type { ImageModel, OcrModel, SpeechModel, SpeechVoice, UpscaleModel } from "../types";
 import {
+  pickEditModel,
   pickImageModel,
   pickOcrModel,
   pickSpeechModel,
   pickTranscribeModel,
+  pickUpscaleModel,
   pickVoiceId,
 } from "./appToolModels";
 
@@ -160,5 +162,65 @@ describe("pickOcrModel", () => {
   it("is null when no OCR model is installed", () => {
     expect(pickOcrModel(null, [missing])).toBeNull();
     expect(pickOcrModel(null, [])).toBeNull();
+  });
+});
+
+function upscaleModel(overrides: Partial<UpscaleModel>): UpscaleModel {
+  return {
+    id: "org/esrgan",
+    name: "ESRGAN",
+    description: "",
+    license: "",
+    licenseUrl: "",
+    links: { cardRepo: null, sourceUrl: "", docsUrl: null },
+    sizeBytes: 1,
+    downloaded: true,
+    bestFor: "",
+    ...overrides,
+  };
+}
+
+describe("pickEditModel", () => {
+  const txt2img = imageModel({ id: "org/txt", imageInput: "none" });
+  const redraw = imageModel({ id: "org/redraw", imageInput: "init" });
+  const edit = imageModel({ id: "org/edit", imageInput: "reference" });
+
+  it("takes only installed models that take an input picture", () => {
+    expect(pickEditModel(null, [txt2img, redraw, edit])?.id).toBe("org/redraw");
+  });
+
+  it("keeps the saved model when it is installed and takes a picture", () => {
+    expect(pickEditModel("org/edit", [redraw, edit])?.id).toBe("org/edit");
+  });
+
+  it("falls back to the first suitable model when the saved one is not installed or takes no picture", () => {
+    expect(pickEditModel("org/txt", [txt2img, redraw, edit])?.id).toBe("org/redraw");
+    expect(pickEditModel("org/gone", [redraw, edit])?.id).toBe("org/redraw");
+  });
+
+  it("is null when no installed model takes a picture", () => {
+    expect(
+      pickEditModel(null, [txt2img, imageModel({ downloaded: false, imageInput: "init" })]),
+    ).toBeNull();
+  });
+});
+
+describe("pickUpscaleModel", () => {
+  it("picks the saved model when it is installed", () => {
+    const models = [upscaleModel({ id: "org/a" }), upscaleModel({ id: "org/b" })];
+    expect(pickUpscaleModel("org/b", models)?.id).toBe("org/b");
+  });
+
+  it("skips models that are not downloaded", () => {
+    const models = [
+      upscaleModel({ id: "org/a", downloaded: false }),
+      upscaleModel({ id: "org/b" }),
+    ];
+    expect(pickUpscaleModel(null, models)?.id).toBe("org/b");
+    expect(pickUpscaleModel("org/a", models)?.id).toBe("org/b");
+  });
+
+  it("is null when none is installed", () => {
+    expect(pickUpscaleModel(null, [upscaleModel({ downloaded: false })])).toBeNull();
   });
 });

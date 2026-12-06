@@ -112,7 +112,7 @@ What the manager also handles:
    jobs, a wait-for-result path, the memory guard, Settings model pickers, the attachment on the card.
 2. `transcribe_audio` (same speech slot, input file handling).
 3. `read_text_from_image` with the option picked above.
-4. Later: `edit_image` (image to image) and `upscale_image`.
+4. `edit_image` (image to image) and `upscale_image`: built 2026-12-06 (unit-tested, not run in the app). Facts and the size cap: `memories/repo/codebase-map.md`, "Playground tools".
 
 ## Decided (2026-12-05)
 - The swap manager above, with "Only when memory is short" as the default and "Always" as the option.
