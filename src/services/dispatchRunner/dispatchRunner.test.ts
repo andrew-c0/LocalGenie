@@ -111,6 +111,8 @@ vi.mock("../tools", () => ({
 // The tool settings, read when the store is not loaded (see the "registry tools" tests).
 vi.mock("../toolSettings", () => ({
   loadAllowedFolders: () => Promise.resolve([]),
+  loadRenderPages: () => Promise.resolve(true),
+  saveRenderPages: () => Promise.resolve(),
   loadSearchSourceIds: () => Promise.resolve([]),
   loadToolStates: () => Promise.resolve({}),
   loadDispatchToolStates: () => Promise.resolve({}),
@@ -1415,6 +1417,7 @@ describe("which state decides a Dispatch call", () => {
       [],
       expect.anything(),
       undefined,
+      true,
     );
   });
 });
@@ -1790,6 +1793,16 @@ describe("the result budget", () => {
     await settle();
 
     expect(executeTool.mock.calls[0][4]).toBeUndefined();
+  });
+
+  it("passes the saved read-pages setting to each Dispatch tool call", async () => {
+    setUp();
+    useToolStore.setState({ renderPages: false });
+    script = [reply([call("read_text_file", { path: "a.txt" })]), reply([], "done")];
+    await sendMessage("t1", "read it");
+    await settle();
+
+    expect(executeTool.mock.calls[0][5]).toBe(false);
   });
 });
 

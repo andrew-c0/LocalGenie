@@ -6,21 +6,36 @@ mod client;
 mod fetch;
 mod html_text;
 mod markdown;
+mod render;
 mod robots;
 pub(super) mod search;
 
 use super::limits::{QUERY_MAX_CHARS, SEARCH_LIMIT_DEFAULT, SEARCH_LIMIT_MAX, SEARCH_LIMIT_MIN};
 use super::{parse_arguments, start_argument, ToolOutput};
 use serde_json::Value;
+use tauri::AppHandle;
 
 /// `web_fetch`: the page at the `url` argument, from the `start` character, in windows of
-/// `max_chars` characters.
-pub(super) async fn fetch_tool(arguments: &str, max_chars: usize) -> Result<ToolOutput, String> {
+/// `max_chars` characters. `renderer` is the app whose hidden webview may render a page that needs
+/// JavaScript; `None` reads the static HTML only.
+pub(super) async fn fetch_tool(
+    arguments: &str,
+    max_chars: usize,
+    renderer: Option<&AppHandle>,
+) -> Result<ToolOutput, String> {
     let args = parse_arguments(arguments)?;
     let url = string_argument(&args, "url")?;
     let start = start_argument(&args)?;
     let client = client::web_client()?;
-    fetch::fetch_page(&url, start, max_chars, &client, &robots::ROBOTS_CACHE).await
+    fetch::fetch_page(
+        &url,
+        start,
+        max_chars,
+        &client,
+        &robots::ROBOTS_CACHE,
+        renderer,
+    )
+    .await
 }
 
 /// `web_search`: the query on the enabled sources, or on the one `source` names. The list is
@@ -188,20 +203,25 @@ mod tests {
 
     #[tokio::test]
     async fn fetch_tool_checks_its_arguments_before_any_request() {
-        let missing = fetch_tool("{}", CONTENT_MAX_CHARS)
+        let missing = fetch_tool("{}", CONTENT_MAX_CHARS, None)
             .await
             .expect_err("missing url");
         assert!(missing.contains("'url' is required"));
         let negative = fetch_tool(
             r#"{"url":"https://example.com","start":-4}"#,
             CONTENT_MAX_CHARS,
+            None,
         )
         .await
         .expect_err("negative start");
         assert!(negative.contains("'start'"));
-        let refused = fetch_tool(r#"{"url":"http://169.254.169.254/"}"#, CONTENT_MAX_CHARS)
-            .await
-            .expect_err("metadata address");
+        let refused = fetch_tool(
+            r#"{"url":"http://169.254.169.254/"}"#,
+            CONTENT_MAX_CHARS,
+            None,
+        )
+        .await
+        .expect_err("metadata address");
         assert_eq!(refused, client::NON_PUBLIC_ADDRESS);
     }
 

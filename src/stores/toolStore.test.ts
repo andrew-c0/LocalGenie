@@ -16,8 +16,12 @@ const loadSearchSourceIds = vi.fn();
 const saveSearchSourceIds = vi.fn();
 const loadDispatchToolStates = vi.fn();
 const saveDispatchToolState = vi.fn();
+const loadRenderPages = vi.fn();
+const saveRenderPages = vi.fn();
 vi.mock("../services/toolSettings", () => ({
   loadAllowedFolders: () => loadAllowedFolders(),
+  loadRenderPages: () => loadRenderPages(),
+  saveRenderPages: (on: boolean) => saveRenderPages(on),
   loadToolStates: (names: string[]) => loadToolStates(names),
   loadDispatchToolStates: (names: string[]) => loadDispatchToolStates(names),
   loadSearchSourceIds: () => loadSearchSourceIds(),
@@ -66,6 +70,7 @@ const initialState = {
   tools: [],
   searchSources: [],
   enabledSearchSources: [],
+  renderPages: true,
   loaded: false,
   loadError: null,
   chatGrants: {},
@@ -94,6 +99,7 @@ describe("toolStore", () => {
     saveSearchSourceIds.mockResolvedValue(undefined);
     listSearchSources.mockResolvedValue([]);
     loadSearchSourceIds.mockResolvedValue([]);
+    loadRenderPages.mockResolvedValue(true);
     useToolStore.setState(initialState);
   });
 
@@ -105,6 +111,7 @@ describe("toolStore", () => {
       loadDispatchToolStates.mockResolvedValue({ list_directory: "on" });
       listSearchSources.mockResolvedValue(sources);
       loadSearchSourceIds.mockResolvedValue(["wikipedia"]);
+      loadRenderPages.mockResolvedValue(false);
 
       await useToolStore.getState().load();
 
@@ -126,6 +133,7 @@ describe("toolStore", () => {
       expect(state.allowedFolders).toEqual(["C:\\Work"]);
       expect(state.searchSources).toEqual(sources);
       expect(state.enabledSearchSources).toEqual(["wikipedia"]);
+      expect(state.renderPages).toBe(false);
       expect(state.loaded).toBe(true);
       expect(state.loadError).toBeNull();
     });
@@ -389,6 +397,28 @@ describe("toolStore", () => {
       await useToolStore.getState().removeFolder("C:\\Work");
 
       expect(saveAllowedFolders).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("setRenderPages", () => {
+    it("is on before any load", () => {
+      expect(useToolStore.getState().renderPages).toBe(true);
+    });
+
+    it("saves the new value and shows it", async () => {
+      await useToolStore.getState().setRenderPages(false);
+      expect(saveRenderPages).toHaveBeenCalledWith(false);
+      expect(useToolStore.getState().renderPages).toBe(false);
+    });
+
+    it("keeps the old value and shows a toast when the save fails", async () => {
+      saveRenderPages.mockRejectedValue(new Error("db locked"));
+      await useToolStore.getState().setRenderPages(false);
+      expect(useToolStore.getState().renderPages).toBe(true);
+      expect(toastError).toHaveBeenCalledWith(
+        "Could not save the setting for reading pages",
+        "db locked",
+      );
     });
   });
 

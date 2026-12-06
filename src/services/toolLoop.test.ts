@@ -22,13 +22,15 @@ vi.mock("./tools", () => ({
     folders: string[],
     sources: string[] | null,
     resultMaxChars?: number,
-  ) => executeTool(name, args, folders, sources, resultMaxChars),
+    renderPages?: boolean,
+  ) => executeTool(name, args, folders, sources, resultMaxChars, renderPages),
   listTools: () => Promise.resolve([]),
   listSearchSources: () => Promise.resolve([]),
 }));
 
 vi.mock("./toolSettings", () => ({
   loadAllowedFolders: () => Promise.resolve([]),
+  loadRenderPages: () => Promise.resolve(true),
   loadSearchSourceIds: () => Promise.resolve([]),
   loadToolStates: () => Promise.resolve({}),
   saveAllowedFolders: () => Promise.resolve(),
@@ -200,12 +202,45 @@ beforeEach(() => {
     enabledSearchSources: [],
     chatGrants: {},
     chatDisabled: {},
+    renderPages: true,
     loaded: true,
   });
   useToolApprovalStore.setState({ pending: [] });
 });
 
 describe("runToolRounds", () => {
+  it("passes the saved read-pages setting to every call, off as well as on", async () => {
+    const fetchSpec: ToolSpec = {
+      id: "web_fetch",
+      name: "web_fetch",
+      description: "Fetch a page.",
+      parameters: { type: "object" },
+      risk: "network",
+      source: "native",
+    };
+    useToolStore.setState({
+      tools: [...specs, fetchSpec],
+      states: { web_fetch: "on" },
+      renderPages: false,
+    });
+    seedChat([call("c1", "web_fetch")]);
+    queueReplies({ text: "Done." });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(executeTool).toHaveBeenCalledTimes(1);
+    expect(executeTool.mock.calls[0][5]).toBe(false);
+
+    executeTool.mockClear();
+    useToolStore.setState({ renderPages: true });
+    seedChat([call("c2", "web_fetch")]);
+    queueReplies({ text: "Done again." });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(executeTool.mock.calls[0][5]).toBe(true);
+  });
+
   it("runs an on tool, stores its row, and asks the model again with tools", async () => {
     seedChat([call("c1")]);
     useToolStore.setState({ states: { list_directory: "on" } });
@@ -213,13 +248,14 @@ describe("runToolRounds", () => {
 
     await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
 
-    // A chat sends no result budget: the fifth argument is undefined, so the backend default applies.
+    // A chat sends no result budget: the fifth argument is undefined, so the backend default applies. The sixth is the saved render setting (on here).
     expect(executeTool).toHaveBeenCalledWith(
       "list_directory",
       call("c1").arguments,
       ["C:\\notes"],
       [],
       undefined,
+      true,
     );
     expect(toolRows()).toHaveLength(1);
     expect(toolRows()[0]).toMatchObject({
@@ -805,6 +841,7 @@ describe("web_search sources", () => {
       ["C:\\notes"],
       ["hacker_news"],
       undefined,
+      true,
     );
   });
 

@@ -103,7 +103,8 @@ fn without_site_name(title: &str) -> &str {
     title
 }
 
-fn enough_text(text: &str) -> bool {
+/// Whether a page's text is long enough to be its readable content (`MIN_MAIN_CHARS`).
+pub(super) fn enough_text(text: &str) -> bool {
     text.trim().chars().count() >= MIN_MAIN_CHARS
 }
 

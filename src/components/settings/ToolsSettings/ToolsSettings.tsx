@@ -24,6 +24,7 @@ import { OcrBlock } from "./MediaTools/OcrBlock";
 import { SpeechBlock } from "./MediaTools/SpeechBlock";
 import { TranscribeBlock } from "./MediaTools/TranscribeBlock";
 import { UpscaleModelBlock } from "./MediaTools/UpscaleModelBlock";
+import { RenderPagesBlock } from "./RenderPagesBlock";
 import { SearchSourcesBlock } from "./SearchSourcesBlock/SearchSourcesBlock";
 import { ToolCard } from "./ToolCard/ToolCard";
 import { ToolGrid } from "./ToolGrid/ToolGrid";
@@ -85,6 +86,7 @@ export default function ToolsSettings() {
               {category.tools.map((tool) => (
                 <ToolCard key={tool.name} tool={tool}>
                   {tool.name === "web_search" && <SearchSourcesBlock />}
+                  {tool.name === "web_fetch" && <RenderPagesBlock />}
                   {tool.name === GENERATE_IMAGE_TOOL && <ImageModelBlock tool="generate" />}
                   {tool.name === EDIT_IMAGE_TOOL && <ImageModelBlock tool="edit" />}
                   {tool.name === UPSCALE_IMAGE_TOOL && <UpscaleModelBlock />}

@@ -314,7 +314,8 @@ export function requestToolApproval(
  * Runs a call with the saved folders. A `read_image` of a picture the conversation holds is read from its stored
  * path instead (see `conversationImageResult`). A thrown error becomes an error outcome, so the model still gets a
  * result. A successful image result is kept only when the model may receive images. The result is capped at
- * `resultMaxChars` when the run sets a budget (a Dispatch conversation); a chat passes none.
+ * `resultMaxChars` when the run sets a budget (a Dispatch conversation); a chat passes none. The saved
+ * "Read pages that need JavaScript" setting goes with every call, for both chats and Dispatch; only `web_fetch` reads it.
  */
 async function runCall(
   call: ChatToolCall,
@@ -332,6 +333,7 @@ async function runCall(
         tools.allowedFolders,
         activeSourceIds(tools.enabledSearchSources, tools.searchSources),
         rules.resultMaxChars,
+        tools.renderPages,
       ));
     const { attachment } = result;
     if (!result.ok || attachment === undefined) return resultOutcome(result, approval);

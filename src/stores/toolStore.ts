@@ -2,10 +2,12 @@ import { create } from "zustand";
 import {
   loadAllowedFolders,
   loadDispatchToolStates,
+  loadRenderPages,
   loadSearchSourceIds,
   loadToolStates,
   saveAllowedFolders,
   saveDispatchToolState,
+  saveRenderPages,
   saveSearchSourceIds,
   saveToolState,
 } from "../services/toolSettings";
@@ -34,6 +36,8 @@ interface ToolStoreState {
   searchSources: SearchSourceInfo[];
   /** The ids of the search sources the user turned on. An id the source list no longer has is ignored when used. */
   enabledSearchSources: string[];
+  /** Whether `web_fetch` may render a page that needs JavaScript in a hidden window. On unless the user turned it off. */
+  renderPages: boolean;
   /** True once the tool list, the states, the folders and the search sources have all been read. Writes wait for it. */
   loaded: boolean;
   /** The first-load failure, kept as the raw error. Null when the last load worked or has not failed. */
@@ -67,6 +71,8 @@ interface ToolStoreState {
   removeFolder: (path: string) => Promise<void>;
   /** Turns one search source on or off and saves the list. Writes queue, so quick toggles all stick. */
   setSourceEnabled: (id: string, on: boolean) => Promise<void>;
+  /** Saves the "Read pages that need JavaScript" setting, then shows it. A failed save keeps the old value and shows a toast. */
+  setRenderPages: (on: boolean) => Promise<void>;
   /** Records that the chat may run this tool without asking again. */
   grantForChat: (sessionId: string, toolName: string) => void;
   hasChatGrant: (sessionId: string, toolName: string) => boolean;
@@ -96,6 +102,7 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
   tools: [],
   searchSources: [],
   enabledSearchSources: [],
+  renderPages: true,
   loaded: false,
   loadError: null,
   chatGrants: {},
@@ -104,12 +111,14 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
   load: async () => {
     set({ loadError: null });
     try {
-      const [tools, allowedFolders, searchSources, enabledSearchSources] = await Promise.all([
-        readTools(),
-        loadAllowedFolders(),
-        listSearchSources(),
-        loadSearchSourceIds(),
-      ]);
+      const [tools, allowedFolders, searchSources, enabledSearchSources, renderPages] =
+        await Promise.all([
+          readTools(),
+          loadAllowedFolders(),
+          listSearchSources(),
+          loadSearchSourceIds(),
+          loadRenderPages(),
+        ]);
       const names = tools.map((tool) => tool.name);
       const [states, dispatchStates] = await Promise.all([
         loadToolStates(names),
@@ -121,6 +130,7 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
         allowedFolders,
         searchSources,
         enabledSearchSources,
+        renderPages,
         states: { ...states, ...current.states },
         dispatchStates: { ...dispatchStates, ...current.dispatchStates },
         loaded: true,
@@ -179,6 +189,16 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
       return;
     }
     set((current) => ({ dispatchStates: { ...current.dispatchStates, [name]: state } }));
+  },
+
+  setRenderPages: async (on) => {
+    try {
+      await saveRenderPages(on);
+    } catch (err) {
+      toast.error("Could not save the setting for reading pages", errorMessage(err));
+      return;
+    }
+    set({ renderPages: on });
   },
 
   addFolder: async (path) => {

@@ -27,7 +27,7 @@ use spec::{
 };
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use tauri::State;
+use tauri::{AppHandle, State};
 use web::search::SearchSourceInfo;
 
 const TIMED_OUT: &str = "The tool timed out";
@@ -85,16 +85,23 @@ pub async fn web_search_sources() -> Result<Vec<SearchSourceInfo>, String> {
 /// folders the user allowed for file tools. `enabled_search_sources` are the source ids the user
 /// turned on for `web_search` (null or empty when none). `result_max_chars` is the most characters
 /// of text one result carries, clamped to 1000 to 40000 (null is 8000); it applies to file, web and
-/// MCP results. Each call runs under its own time limit.
+/// MCP results. `app` runs the hidden webview that renders a JavaScript page for `web_fetch`.
+/// `render_pages` turns that rendering on or off for the call (null is on). Each call runs under its
+/// own time limit.
+// The frontend sends one key per argument (`mcp` and `app` are injected by Tauri); an options struct would change that contract.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn tool_execute(
     mcp: State<'_, McpManager>,
+    app: tauri::AppHandle,
     name: String,
     arguments: String,
     allowed_folders: Vec<String>,
     enabled_search_sources: Option<Vec<String>>,
     result_max_chars: Option<usize>,
+    render_pages: Option<bool>,
 ) -> Result<ToolResult, String> {
+    let renderer = render_pages.unwrap_or(true).then_some(&app);
     execute_tool(
         &mcp,
         name,
@@ -102,10 +109,13 @@ pub async fn tool_execute(
         allowed_folders,
         enabled_search_sources,
         result_max_chars,
+        renderer,
     )
     .await
 }
 
+/// Run one call under its time limit. `renderer` is the app whose hidden webview may render pages
+/// for `web_fetch`; `None` turns rendering off.
 async fn execute_tool(
     manager: &McpManager,
     name: String,
@@ -113,6 +123,7 @@ async fn execute_tool(
     allowed_folders: Vec<String>,
     enabled_search_sources: Option<Vec<String>>,
     result_max_chars: Option<usize>,
+    renderer: Option<&AppHandle>,
 ) -> Result<ToolResult, String> {
     let started = Instant::now();
     let limit = Duration::from_secs(timeout_secs(&name));
@@ -126,6 +137,7 @@ async fn execute_tool(
         &allowed_folders,
         &enabled,
         budget,
+        renderer,
     );
     let outcome = match tokio::time::timeout(limit, call).await {
         Err(_elapsed) => Err(timed_out),
@@ -163,13 +175,14 @@ async fn run_call(
     allowed_folders: &[String],
     enabled_sources: &[String],
     max_chars: usize,
+    renderer: Option<&AppHandle>,
 ) -> Result<ToolOutput, String> {
     match name {
         LIST_DIRECTORY | READ_TEXT_FILE | READ_IMAGE | WRITE_TEXT_FILE => {
             run_file_call(name, arguments, allowed_folders, max_chars).await
         }
         SYSTEM_INFO => system_info::run().await,
-        WEB_FETCH => web::fetch_tool(arguments, max_chars).await,
+        WEB_FETCH => web::fetch_tool(arguments, max_chars, renderer).await,
         WEB_SEARCH => web::search_tool(arguments, enabled_sources, max_chars).await,
         other if mcp::is_mcp_name(other) => {
             mcp::call_tool_output(manager, other, arguments, max_chars).await
@@ -302,6 +315,7 @@ fn parse_arguments(arguments: &str) -> Result<serde_json::Value, String> {
 #[cfg(test)]
 mod tests {
     use super::{execute_tool, list_specs, tool_result, ToolAttachment, ToolOutput, ToolResult};
+    use crate::commands::tools::limits::RENDER_TIMEOUT_SECS;
     use crate::commands::tools::mcp::McpManager;
     use crate::commands::tools::paths::display_path;
     use crate::commands::tools::test_support::TempTree;
@@ -310,12 +324,14 @@ mod tests {
     /// A PNG header with padding, enough for `read_image` to accept the file.
     const PNG_BYTES: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
 
+    // Tests run without an app, so the web_fetch renderer is off.
     async fn execute(name: &str, arguments: &str, allowed: Vec<String>) -> ToolResult {
         execute_tool(
             &McpManager::default(),
             name.into(),
             arguments.into(),
             allowed,
+            None,
             None,
             None,
         )
@@ -331,6 +347,7 @@ mod tests {
             arguments.into(),
             vec![],
             Some(sources),
+            None,
             None,
         )
         .await
@@ -366,6 +383,7 @@ mod tests {
                 allowed.clone(),
                 None,
                 budget,
+                None,
             )
             .await
             .expect("execute_tool returns Ok");
@@ -701,6 +719,8 @@ mod tests {
         assert!(super::timed_out_message("web_search").starts_with("Could not reach the web:"));
         assert_eq!(super::timed_out_message("list_directory"), super::TIMED_OUT);
         assert_eq!(super::timeout_secs("web_search"), 60);
+        // The read and the render both fit in the web_fetch limit, so a slow read cannot eat the render time.
+        assert_eq!(super::timeout_secs("web_fetch"), 45 + RENDER_TIMEOUT_SECS);
         assert_eq!(super::timeout_secs("read_text_file"), 10);
         assert_eq!(super::timeout_secs("mcp__docs__search"), 60);
         assert_eq!(

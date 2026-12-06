@@ -15,7 +15,9 @@ export async function listSearchSources(): Promise<SearchSourceInfo[]> {
  * Run one tool call. `args` is the raw JSON string the model sent. `allowedFolders` limits the file
  * tools to the folders the user allowed; `enabledSearchSources` limits `web_search` to the sources the
  * user turned on (null when not given). `resultMaxChars` (optional) caps the result's length; it is sent only when
- * given, so the backend default applies otherwise. A failed call comes back as `ok: false`, not as a rejection.
+ * given, so the backend default applies otherwise. `renderPages` (optional) says whether `web_fetch` may render a
+ * JavaScript page in a hidden window; it is sent only when given, so the backend default (on) applies otherwise.
+ * A failed call comes back as `ok: false`, not as a rejection.
  */
 export async function executeTool(
   name: string,
@@ -23,6 +25,7 @@ export async function executeTool(
   allowedFolders: string[],
   enabledSearchSources: string[] | null = null,
   resultMaxChars?: number,
+  renderPages?: boolean,
 ): Promise<ToolResult> {
   const raw: RawToolResult = await invoke("tool_execute", {
     name,
@@ -30,6 +33,7 @@ export async function executeTool(
     allowedFolders,
     enabledSearchSources,
     ...(resultMaxChars === undefined ? {} : { resultMaxChars }),
+    ...(renderPages === undefined ? {} : { renderPages }),
   });
   return toToolResult(raw);
 }

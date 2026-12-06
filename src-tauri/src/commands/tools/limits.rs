@@ -23,8 +23,20 @@ pub const RESULT_MAX_CHARS_MIN: usize = 1000;
 /// Largest result budget a caller may ask for (`result_max_chars` of `tool_execute`).
 pub const RESULT_MAX_CHARS_MAX: usize = 40_000;
 
-/// Longest time a `web_fetch` call may run: the robots check and the page, with redirects.
-pub const WEB_FETCH_TIMEOUT_SECS: u64 = 45;
+/// Longest time the static read of a `web_fetch` page may run: the robots check and the page, with redirects.
+pub const WEB_FETCH_READ_SECS: u64 = 45;
+
+/// Longest time one page render in the hidden webview may run, from the start of the window to the HTML.
+pub const RENDER_TIMEOUT_SECS: u64 = 20;
+
+/// Longest time a `web_fetch` call may run: the static read, then a render that can still take its full time.
+pub const WEB_FETCH_TIMEOUT_SECS: u64 = WEB_FETCH_READ_SECS + RENDER_TIMEOUT_SECS;
+
+/// Longest the rendered page is waited on after its load event, for scripts that still change the DOM.
+pub const RENDER_SETTLE_MAX_SECS: u64 = 8;
+
+/// Longest a render waits for one host name to resolve. A name that does not resolve in time is refused.
+pub const RENDER_RESOLVE_TIMEOUT_SECS: u64 = 3;
 
 /// Longest time a `web_search` call may run. Each source has its own `SEARCH_TIMEOUT_SECS`.
 pub const WEB_SEARCH_TIMEOUT_SECS: u64 = 60;

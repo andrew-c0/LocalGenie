@@ -8,6 +8,7 @@ import {
   type ToolState,
   toolStateKey,
 } from "../utils/toolAccess";
+import { parseRenderPages, WEB_FETCH_RENDER_KEY } from "../utils/webFetchRender";
 import {
   parseSourceIds,
   serializeSourceIds,
@@ -76,4 +77,15 @@ export async function loadSearchSourceIds(): Promise<string[]> {
 /** Saves the whole list of enabled search source ids, as JSON text inside the preference. */
 export async function saveSearchSourceIds(ids: string[]): Promise<void> {
   await db.setPreference(WEB_SEARCH_SOURCES_KEY, serializeSourceIds(ids), "string");
+}
+
+/** The saved "Read pages that need JavaScript" setting. On when nothing valid is saved. */
+export async function loadRenderPages(): Promise<boolean> {
+  const raw = await db.getPreference<unknown>(WEB_FETCH_RENDER_KEY);
+  return parseRenderPages(raw);
+}
+
+/** Saves the "Read pages that need JavaScript" setting as a boolean. */
+export async function saveRenderPages(on: boolean): Promise<void> {
+  await db.setPreference(WEB_FETCH_RENDER_KEY, on, "boolean");
 }

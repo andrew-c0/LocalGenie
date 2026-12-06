@@ -6,7 +6,7 @@
 use crate::commands::tools::limits::WEB_REQUEST_TIMEOUT_SECS;
 use flate2::read::GzDecoder;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
-use reqwest::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_TYPE, LOCATION};
+use reqwest::header::{ACCEPT, ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_TYPE, LOCATION};
 use reqwest::{Client, Response, StatusCode};
 use std::io::{self, Read};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -196,10 +196,15 @@ fn check_literal(ip: IpAddr) -> Result<(), String> {
     }
 }
 
+/// What a page request accepts, as a browser asks. Some sites (crates.io) answer 404 to a request
+/// that does not name HTML.
+const PAGE_ACCEPT: &str = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
 /// One GET without following redirects. The caller checks the URL before it calls this.
 pub(super) async fn send_get(client: &Client, url: Url) -> Result<Response, WebError> {
     client
         .get(url)
+        .header(ACCEPT, PAGE_ACCEPT)
         .header(ACCEPT_ENCODING, "gzip")
         .send()
         .await

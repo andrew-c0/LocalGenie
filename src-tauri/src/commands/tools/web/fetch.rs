@@ -3,13 +3,14 @@
 //! `start`, so a long page reads in parts.
 use super::charset::decode_text;
 use super::client::{self, check_destination};
-use super::markdown::html_page_text;
+use super::render::{self, PageText};
 use super::robots::RobotsCache;
 use crate::commands::tools::limits::{FETCH_MAX_BYTES, MAX_REDIRECTS};
 use crate::commands::tools::output::{shorten_chars, text_window, NOTE_RESERVE};
 use crate::commands::tools::ToolOutput;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, Response, StatusCode};
+use tauri::AppHandle;
 use url::Url;
 
 const ROBOTS_REFUSED: &str = "The site's robots.txt does not allow this page.";
@@ -28,13 +29,15 @@ enum BodyKind {
 }
 
 /// Read the page at `input` and return the window of its text that starts at `start` characters.
-/// The window is at most `max_chars` characters long, the result budget of the call.
+/// The window is at most `max_chars` characters long, the result budget of the call. `renderer` is
+/// the app whose hidden webview renders a page that needs JavaScript; `None` turns rendering off.
 pub(super) async fn fetch_page(
     input: &str,
     start: usize,
     max_chars: usize,
     client: &Client,
     robots: &RobotsCache,
+    renderer: Option<&AppHandle>,
 ) -> Result<ToolOutput, String> {
     let mut url = parse_public_url(input)?;
     let mut hops = 0;
@@ -44,7 +47,7 @@ pub(super) async fn fetch_page(
         }
         let response = client::send_get(client, url.clone()).await?;
         match client::redirect_target(&url, &response)? {
-            None => return read_page(&url, response, start, max_chars).await,
+            None => return read_page(&url, response, start, max_chars, renderer).await,
             Some(next) => {
                 hops += 1;
                 if hops > MAX_REDIRECTS {
@@ -67,12 +70,13 @@ fn parse_public_url(input: &str) -> Result<Url, String> {
 }
 
 /// Turn a final response into the tool output: a status check, a content type check, the capped
-/// body, its readable text, and the window of `max_chars`.
+/// body, its readable text (rendered when the static text is too thin), and the window of `max_chars`.
 async fn read_page(
     url: &Url,
     response: Response,
     start: usize,
     max_chars: usize,
+    renderer: Option<&AppHandle>,
 ) -> Result<ToolOutput, String> {
     let status = response.status();
     if !status.is_success() {
@@ -82,11 +86,19 @@ async fn read_page(
     let kind = kind_for(content_type.as_deref())?;
     let body = client::read_body(response, FETCH_MAX_BYTES).await?;
     let raw = decode_text(&body.bytes, content_type.as_deref());
-    let text = match kind {
-        BodyKind::Html => html_page_text(raw, url.clone()).await,
-        BodyKind::Text => plain_text(&raw),
+    let page = match kind {
+        BodyKind::Html => render::html_page(raw, url, renderer).await,
+        BodyKind::Text => PageText::plain(plain_text(&raw)),
     };
-    page_output(url.as_str(), status, &text, body.cut, start, max_chars)
+    page_output(
+        url.as_str(),
+        status,
+        &page.text,
+        body.cut || page.cut,
+        &page.notes,
+        start,
+        max_chars,
+    )
 }
 
 fn content_type(response: &Response) -> Option<String> {
@@ -123,13 +135,15 @@ fn plain_text(raw: &str) -> String {
     raw.replace("\r\n", "\n").trim().to_string()
 }
 
-/// The tool output: a `Source:` and `Status:` header, a blank line, then the text from `start`
-/// up to the size budget `max_chars`. A window that stops early says where to continue.
+/// The tool output: a `Source:` and `Status:` header, the header `notes` (one line each), a blank
+/// line, then the text from `start` up to the size budget `max_chars`. A window that stops early
+/// says where to continue.
 fn page_output(
     source: &str,
     status: StatusCode,
     text: &str,
     cut: bool,
+    notes: &[String],
     start: usize,
     max_chars: usize,
 ) -> Result<ToolOutput, String> {
@@ -138,6 +152,10 @@ fn page_output(
         "Source: {}\nStatus: {status}\n",
         shorten_chars(source, source_limit)
     );
+    for note in notes {
+        header.push_str(note);
+        header.push('\n');
+    }
     if cut {
         header.push_str("Note: only the first 2 MiB of the page was read.\n");
     }
@@ -170,6 +188,8 @@ mod tests {
     use super::*;
     use crate::commands::tools::limits::CONTENT_MAX_CHARS;
     use crate::commands::tools::web::client::web_client;
+    use crate::commands::tools::web::markdown::html_page_text;
+    use crate::commands::tools::web::render::{unrendered_note, RENDERED_NOTE};
 
     fn check_input(input: &str) -> Result<Url, String> {
         parse_public_url(input)
@@ -185,6 +205,7 @@ mod tests {
             StatusCode::OK,
             text,
             false,
+            &[],
             start,
             max_chars,
         )
@@ -287,6 +308,7 @@ mod tests {
             StatusCode::OK,
             "Hello",
             false,
+            &[],
             0,
             CONTENT_MAX_CHARS,
         )
@@ -296,6 +318,44 @@ mod tests {
             "Source: https://example.com/final\nStatus: 200 OK\n\nHello"
         );
         assert!(!output.truncated);
+    }
+
+    #[test]
+    fn a_rendered_page_says_so_in_the_header_under_the_status() {
+        let notes = [RENDERED_NOTE.to_string()];
+        let output = page_output(
+            "https://example.com/app",
+            StatusCode::OK,
+            "Hello",
+            false,
+            &notes,
+            0,
+            CONTENT_MAX_CHARS,
+        )
+        .expect("rendered");
+        assert_eq!(
+            output.content,
+            "Source: https://example.com/app\nStatus: 200 OK\nNote: the page was rendered with JavaScript.\n\nHello"
+        );
+    }
+
+    #[test]
+    fn a_page_that_could_not_be_rendered_keeps_its_static_text_and_names_the_reason() {
+        let notes = [unrendered_note("timed out after 20 seconds")];
+        let output = page_output(
+            "https://example.com/app",
+            StatusCode::OK,
+            "# Shell",
+            false,
+            &notes,
+            0,
+            CONTENT_MAX_CHARS,
+        )
+        .expect("static");
+        assert!(output.content.contains(
+            "\nNote: the page needs JavaScript and could not be rendered (timed out after 20 seconds).\n\n# Shell"
+        ));
+        assert!(!output.content.contains("rendered with JavaScript."));
     }
 
     #[test]
@@ -323,7 +383,8 @@ mod tests {
     fn a_small_window_with_a_long_source_still_leaves_room_for_text() {
         let long = format!("https://example.com/{}", "p".repeat(5000));
         let text = "t".repeat(20_000);
-        let output = page_output(&long, StatusCode::OK, &text, false, 0, 1000).expect("window");
+        let output =
+            page_output(&long, StatusCode::OK, &text, false, &[], 0, 1000).expect("window");
         assert!(output.truncated);
         assert!(output.content.chars().count() <= 1000);
         let body = body_after_header(&output.content);
@@ -393,6 +454,7 @@ mod tests {
             StatusCode::OK,
             "text",
             true,
+            &[],
             0,
             CONTENT_MAX_CHARS,
         )
@@ -407,8 +469,16 @@ mod tests {
     fn a_very_long_source_address_cannot_crowd_out_the_text() {
         let long = format!("https://example.com/{}", "p".repeat(5000));
         let text = "t".repeat(CONTENT_MAX_CHARS * 2);
-        let output = page_output(&long, StatusCode::OK, &text, false, 0, CONTENT_MAX_CHARS)
-            .expect("long source");
+        let output = page_output(
+            &long,
+            StatusCode::OK,
+            &text,
+            false,
+            &[],
+            0,
+            CONTENT_MAX_CHARS,
+        )
+        .expect("long source");
         assert!(output.content.chars().count() <= CONTENT_MAX_CHARS);
         assert!(output
             .content
@@ -484,14 +554,15 @@ mod tests {
             .and_then(|value| value.parse().ok())
             .unwrap_or(4000);
         for url in urls {
-            let head = match fetch_page(&url, start, CONTENT_MAX_CHARS, &client, &robots).await {
-                Ok(output) => {
-                    let total = output.content.chars().count();
-                    let shown = output.content.chars().take(show).collect::<String>();
-                    format!("[{total} characters in this window]\n{shown}")
-                }
-                Err(refusal) => refusal,
-            };
+            let head =
+                match fetch_page(&url, start, CONTENT_MAX_CHARS, &client, &robots, None).await {
+                    Ok(output) => {
+                        let total = output.content.chars().count();
+                        let shown = output.content.chars().take(show).collect::<String>();
+                        format!("[{total} characters in this window]\n{shown}")
+                    }
+                    Err(refusal) => refusal,
+                };
             eprintln!("===== {url}\n{head}\n");
         }
     }
@@ -506,13 +577,21 @@ mod tests {
             CONTENT_MAX_CHARS,
             &client,
             &robots,
+            None,
         )
         .await
         .expect_err("private");
         assert_eq!(refusal, client::NON_PUBLIC_ADDRESS);
-        let scheme = fetch_page("file:///etc/hosts", 0, CONTENT_MAX_CHARS, &client, &robots)
-            .await
-            .expect_err("file");
+        let scheme = fetch_page(
+            "file:///etc/hosts",
+            0,
+            CONTENT_MAX_CHARS,
+            &client,
+            &robots,
+            None,
+        )
+        .await
+        .expect_err("file");
         assert!(scheme.starts_with("Only http and https"));
     }
 }

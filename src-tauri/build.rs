@@ -1,6 +1,22 @@
 fn main() {
     tauri_build::build();
     compile_aihub_protos();
+    embed_test_manifest();
+}
+
+/// Declares the Common Controls v6 dependency that `tauri_build` declares for the app, on the MSVC
+/// Windows link. Without it the test executable loads Common Controls v5, and the window code (which
+/// the hidden render window reaches) fails at start with STATUS_ENTRYPOINT_NOT_FOUND. The app binary
+/// already has its own manifest from `tauri_build`, which the linker keeps.
+fn embed_test_manifest() {
+    let is_msvc_windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
+    if !is_msvc_windows {
+        return;
+    }
+    println!(
+        "cargo:rustc-link-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
+    );
 }
 
 /// Generates the AI Hub protobuf types into `OUT_DIR/qaihm.rs`.

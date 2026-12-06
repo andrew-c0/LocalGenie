@@ -287,7 +287,16 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - A page with no results and no explanation reads "DuckDuckGo returned a page this app cannot read. The source may have changed." Failed requests start with "Failed to reach DuckDuckGo", so the frontend reads them as offline.
 - A marker word (captcha, unusual traffic and so on) on a page that has results does not pause the source; only a page with no results is checked for one. This goes beyond the rule as first written, so a result that quotes such a word cannot pause the source.
 
+## Web page rendering for `web_fetch` (2026-12-07 working tree; built and unit-tested; the user checked crates.io/crates/serde in the app and the chat worked after)
+- Windows only; other platforms keep the static text. Only that one page was run in the app; other sites and the switch set to off are not run.
+- DNS rebinding is only narrowed: LocalGenie checks a host name's addresses once (`lookup_host`, 3 s), then WebView2 resolves the name again when it loads the request, so a name whose answer changes between the two can reach a private address. Literal addresses are checked on every request.
+- An iframe might get an unstubbed WebSocket if the document-created script does not run there (not verified).
+- Whether top-level navigation and WebSocket requests raise `WebResourceRequested` is unverified, so the request filter may not see them.
+- A failed script registration leaves the window at `about:blank` (the navigation never starts) until the 20 s limit, and the note then gives the timeout as the reason.
+
 ## Resolved (code-verified; runtime-unverified)
+- `web_fetch` 404 from crates.io (2026-12-07 working tree; `client.rs` `send_get`; the user fetched crates.io/crates/serde in the app): crates.io answered 404 to a request with no `Accept` header, so `send_get` now sends a browser-style one.
+- Closing the hidden render window stopped the GenieX server (2026-12-07 working tree; `lib.rs` `on_window_event`; code-read, not run separately): `cleanup_children` now runs only on the `main` window's `Destroyed` event.
 - Dispatch had no attachment composer, so a Dispatch conversation could not take a picture or audio file from its input (2026-12-05; the user tested it in the app; `components/dispatch/DispatchInput/`, `hooks/useFileInput.ts`, `services/dispatchRunner/`).
 - Unload left the model in memory when an earlier app run's server still listened on the port (2026-12-05 working tree; the user tested generate image after the fix): the adopted server was never stopped, so Unload and the tool swap freed nothing. `unload_all_models` now calls `server::unload_server`, which stops every `geniex.exe` on the port on Windows (`commands/server.rs`, `commands/chat.rs`).
 - Biome format errors listed under Benchmarks (63f1fbc) (2026-12-04 working tree: `npm run lint` passed, so none remain).

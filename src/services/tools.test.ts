@@ -62,4 +62,31 @@ describe("executeTool", () => {
       resultMaxChars: 4301,
     });
   });
+
+  it("sends no render flag when none is given, so the backend default applies", async () => {
+    await executeTool("web_fetch", "{}", [], null, undefined);
+    const payload = invokeMock.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("renderPages");
+  });
+
+  it("sends renderPages as given, on or off", async () => {
+    await executeTool("web_fetch", "{}", [], null, undefined, false);
+    expect(invokeMock).toHaveBeenLastCalledWith("tool_execute", {
+      name: "web_fetch",
+      arguments: "{}",
+      allowedFolders: [],
+      enabledSearchSources: null,
+      renderPages: false,
+    });
+
+    await executeTool("web_fetch", "{}", [], null, 4301, true);
+    expect(invokeMock).toHaveBeenLastCalledWith("tool_execute", {
+      name: "web_fetch",
+      arguments: "{}",
+      allowedFolders: [],
+      enabledSearchSources: null,
+      resultMaxChars: 4301,
+      renderPages: true,
+    });
+  });
 });

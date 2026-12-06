@@ -9,8 +9,10 @@ vi.mock("./database", () => ({
 
 import {
   loadDispatchToolStates,
+  loadRenderPages,
   loadSearchSourceIds,
   saveDispatchToolState,
+  saveRenderPages,
   saveSearchSourceIds,
 } from "./toolSettings";
 
@@ -63,5 +65,33 @@ describe("search source preference", () => {
     setPreference.mockResolvedValue(undefined);
     await saveSearchSourceIds(["wikipedia"]);
     expect(setPreference).toHaveBeenCalledWith("web_search_sources", '["wikipedia"]', "string");
+  });
+});
+
+describe("read pages that need JavaScript preference", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("reads on when nothing is saved", async () => {
+    getPreference.mockResolvedValue(null);
+    await expect(loadRenderPages()).resolves.toBe(true);
+    expect(getPreference).toHaveBeenCalledWith("web_fetch_render_pages");
+  });
+
+  it("reads a saved false as off", async () => {
+    getPreference.mockResolvedValue(false);
+    await expect(loadRenderPages()).resolves.toBe(false);
+  });
+
+  it("reads a value that is not a boolean as on", async () => {
+    getPreference.mockResolvedValue("false");
+    await expect(loadRenderPages()).resolves.toBe(true);
+  });
+
+  it("saves the setting as a boolean preference", async () => {
+    setPreference.mockResolvedValue(undefined);
+    await saveRenderPages(false);
+    expect(setPreference).toHaveBeenCalledWith("web_fetch_render_pages", false, "boolean");
   });
 });

@@ -284,7 +284,10 @@ pub fn run() {
                     background::show_tray_hint_once(window.app_handle());
                 }
             }
-            tauri::WindowEvent::Destroyed => background::cleanup_children(window.app_handle()),
+            // Only the main window ends the app's children; the hidden page-render window must not.
+            tauri::WindowEvent::Destroyed if window.label() == "main" => {
+                background::cleanup_children(window.app_handle())
+            }
             _ => {}
         })
         .build(tauri::generate_context!())
