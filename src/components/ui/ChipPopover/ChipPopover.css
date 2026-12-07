@@ -1,0 +1,5 @@
+/* A narrow panel for a composer chip: one block per row, with the foot at the bottom. Shared by the tools and skills chips. */
+.chip-popover__surface {
+  width: min(320px, 80vw);
+  box-sizing: border-box;
+}

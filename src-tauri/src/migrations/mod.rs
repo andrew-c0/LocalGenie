@@ -26,6 +26,7 @@ mod m20261038_000001_message_tool_fields;
 mod m20261039_000001_create_mcp_servers;
 mod m20261040_000001_mcp_server_slug_and_cwd;
 mod m20261041_000001_create_dispatch_tasks;
+mod m20261042_000001_create_dispatch_skills;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -58,6 +59,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261039_000001_create_mcp_servers::Migration),
             Box::new(m20261040_000001_mcp_server_slug_and_cwd::Migration),
             Box::new(m20261041_000001_create_dispatch_tasks::Migration),
+            Box::new(m20261042_000001_create_dispatch_skills::Migration),
         ]
     }
 }
@@ -239,8 +241,8 @@ mod tests {
         assert_eq!(msg.token_count, Some(42));
         assert_eq!(msg.prompt_chars, Some(7));
 
-        // Twenty-two steps: this one, then the model settings, capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug and dispatch tasks migrations.
-        Migrator::down(&db, Some(22))
+        // Twenty-three steps: this one, then the model settings, capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks and dispatch skills migrations.
+        Migrator::down(&db, Some(23))
             .await
             .expect("revert stats migration");
         let after_down = columns(db.clone()).await;
@@ -270,8 +272,8 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
         // Put back the old JSON row, then apply the migrations again so it copies it.
-        // Twenty-one steps: the settings one, then the capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug and dispatch tasks migrations.
-        Migrator::down(&db, Some(21))
+        // Twenty-two steps: the settings one, then the capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks and dispatch skills migrations.
+        Migrator::down(&db, Some(22))
             .await
             .expect("revert settings migration");
         db.execute(Statement::from_string(
@@ -606,8 +608,8 @@ mod tests {
         assert_eq!(row.facets.as_deref(), Some(facets));
 
         // Reverting drops the column; reapplying brings it back as null for old rows.
-        // Nine steps: this one, then the installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug and dispatch tasks migrations.
-        Migrator::down(&db, Some(9)).await.expect("revert facets");
+        // Ten steps: this one, then the installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks and dispatch skills migrations.
+        Migrator::down(&db, Some(10)).await.expect("revert facets");
         assert!(!columns(db.clone()).await.iter().any(|c| c == "facets"));
         Migrator::up(&db, None).await.expect("reapply facets");
         let row = downloaded_model::Entity::find_by_id("org/model")
@@ -766,8 +768,8 @@ mod tests {
         assert_eq!(row.context_ram_bytes, Some(512));
         assert_eq!(row.ram_approximate, Some(true));
 
-        // Reverting drops the three columns (and the later tool fields, MCP servers, MCP slug and dispatch tasks migrations); reapplying brings them back as null.
-        Migrator::down(&db, Some(6))
+        // Reverting drops the three columns (and the later tool fields, MCP servers, MCP slug, dispatch tasks and dispatch skills migrations); reapplying brings them back as null.
+        Migrator::down(&db, Some(7))
             .await
             .expect("revert RAM columns");
         let after_down = columns(db.clone()).await;
@@ -879,8 +881,8 @@ mod tests {
         let tmp = TempDb::new("migrate-tool-old");
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
-        // Drop the tool fields (and the MCP servers table, its slug columns and the dispatch tasks above them), write a row the way an older build did, then apply the migrations again.
-        Migrator::down(&db, Some(4))
+        // Drop the tool fields (and the MCP servers table, its slug columns, the dispatch tasks and the dispatch skills above them), write a row the way an older build did, then apply the migrations again.
+        Migrator::down(&db, Some(5))
             .await
             .expect("revert tool fields");
         // Raw SQL: the session entity now has the `kind` column, which this older schema does not.
@@ -925,11 +927,111 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn dispatch_skills_table_and_task_snapshot_column_round_trip() {
+        use crate::entities::{dispatch_skill, dispatch_task};
+
+        let tmp = TempDb::new("migrate-dispatch-skills");
+        let db = init_database(&tmp.url()).await.expect("migrations apply");
+
+        let table_exists = |db: sea_orm::DatabaseConnection| async move {
+            !db.query_all(Statement::from_string(
+                DatabaseBackend::Sqlite,
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'dispatch_skills'"
+                    .to_owned(),
+            ))
+            .await
+            .expect("sqlite_master")
+            .is_empty()
+        };
+        let task_columns = |db: sea_orm::DatabaseConnection| async move {
+            db.query_all(Statement::from_string(
+                DatabaseBackend::Sqlite,
+                "PRAGMA table_info(dispatch_tasks)".to_owned(),
+            ))
+            .await
+            .expect("table_info")
+            .iter()
+            .map(|r| r.try_get::<String>("", "name").expect("name"))
+            .collect::<Vec<_>>()
+        };
+        assert!(
+            table_exists(db.clone()).await,
+            "dispatch_skills missing after up"
+        );
+        assert!(task_columns(db.clone()).await.iter().any(|c| c == "skills"));
+
+        // Rows written before the migration read the snapshot as an empty list.
+        chat_session::ActiveModel {
+            id: Set("s1".into()),
+            title: Set("t".into()),
+            model_id: Set(None),
+            context_chars: Set(0),
+            created_at: Set(1),
+            updated_at: Set(1),
+            pinned: Set(false),
+            settings_overrides: Set(None),
+            kind: Set("dispatch".into()),
+        }
+        .insert(&db)
+        .await
+        .expect("insert session");
+        db.execute(Statement::from_string(
+            DatabaseBackend::Sqlite,
+            "INSERT INTO dispatch_tasks (id, session_id, goal, status, allowed_tools, limits, notes, steps, created_at) \
+             VALUES ('t1', 's1', 'goal', 'queued', '[]', '{\"maxSteps\":0,\"maxMinutes\":0}', '', 0, 1)"
+                .to_owned(),
+        ))
+        .await
+        .expect("insert task without a snapshot");
+        let task = dispatch_task::Entity::find_by_id("t1")
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("row exists");
+        assert_eq!(task.skills, "[]");
+
+        dispatch_skill::ActiveModel {
+            id: Set("k1".into()),
+            name: Set("Summarise".into()),
+            description: Set(String::new()),
+            body: Set("1. Read the file.".into()),
+            enabled: Set(true),
+            created_at: Set(2),
+            updated_at: Set(2),
+        }
+        .insert(&db)
+        .await
+        .expect("insert skill");
+        let skill = dispatch_skill::Entity::find_by_id("k1")
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("row exists");
+        assert!(skill.enabled);
+        assert_eq!(skill.body, "1. Read the file.");
+
+        // Reverting the newest step drops the table and the column; reapplying brings both back.
+        Migrator::down(&db, Some(1))
+            .await
+            .expect("revert dispatch skills");
+        assert!(
+            !table_exists(db.clone()).await,
+            "dispatch_skills left after down"
+        );
+        assert!(!task_columns(db.clone()).await.iter().any(|c| c == "skills"));
+        Migrator::up(&db, None)
+            .await
+            .expect("reapply dispatch skills");
+        assert!(table_exists(db.clone()).await);
+        assert!(task_columns(db.clone()).await.iter().any(|c| c == "skills"));
+    }
+
+    #[tokio::test]
     async fn mcp_slug_migration_fills_existing_servers_in_creation_order() {
         let tmp = TempDb::new("migrate-mcp-slug");
         let db = init_database(&tmp.url()).await.expect("migrations apply");
-        // Two steps: the dispatch tasks migration, then the slug migration.
-        Migrator::down(&db, Some(2))
+        // Three steps: the dispatch skills migration, the dispatch tasks migration, then the slug migration.
+        Migrator::down(&db, Some(3))
             .await
             .expect("revert the slug migration");
         // Rows as the previous schema stored them, inserted out of creation order.

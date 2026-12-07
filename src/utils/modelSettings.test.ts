@@ -6,6 +6,7 @@ import {
   defaultContextFor,
   draftModelDisabledReason,
   engineOf,
+  hasFixedContext,
   loadSettingDisabledReason,
   modelSettingsKey,
   resolveLoadParams,
@@ -14,6 +15,16 @@ import {
   sameServerOptions,
   usesDraftModel,
 } from "./modelSettings";
+
+describe("hasFixedContext", () => {
+  it("is true for a QAIRT bundle, whose window is fixed when it is compiled", () => {
+    expect(hasFixedContext("qairt")).toBe(true);
+  });
+
+  it("is false for a llama.cpp model, whose window a load can set", () => {
+    expect(hasFixedContext("llama_cpp")).toBe(false);
+  });
+});
 
 describe("SCAN_RECIPE", () => {
   it("is the default context window and nothing else", () => {

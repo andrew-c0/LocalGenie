@@ -11,11 +11,12 @@ import type {
 import { chatErrorContent } from "../utils/chatError";
 import { applyChatOverrides } from "../utils/chatOverrides";
 import { latestSummary, systemPromptWithSummary } from "../utils/compaction";
-import { withDispatchSampling } from "../utils/dispatchSampling";
+import { withDispatchSampling, withDispatchWindow } from "../utils/dispatchSampling";
 import {
   chatSettingsFor,
   contextWindowFor,
   engineOf,
+  hasFixedContext,
   modelSettingsKey,
   resolveLoadParams,
 } from "../utils/modelSettings";
@@ -69,32 +70,43 @@ async function savedSettingsFor(
 
 /**
  * The model, its settings and the chat's overrides, resolved the same way for every request of a send. The order is
- * the model's saved settings, then the Dispatch sampling profile (Dispatch conversations only), then the
- * conversation's own overrides.
+ * the model's saved settings, then the Dispatch profile (Dispatch conversations only: its sampling, and its context
+ * window in `nctx`, see `withDispatchWindow`), then the conversation's own overrides.
  */
 export async function resolveModelRun(sessionId: string): Promise<ModelRun> {
   const modelId = useModelStore.getState().activeModelId;
   const key = modelId ? modelSettingsKey(modelId) : null;
   const { saved, nativeContext } = await savedSettingsFor(key);
-  const modelSettings = withSystemBlocks({ ...defaultSettings, ...saved });
-  const sampled =
-    kindOf(sessionId) === "dispatch"
-      ? withDispatchSampling(modelSettings, await db.loadDispatchSampling())
-      : modelSettings;
-  // The chat's own overrides replace the model's settings for this conversation.
-  const stored = applyChatOverrides(sampled, overridesOf(sessionId));
   const model = key
     ? useModelStore.getState().models.find((m) => modelSettingsKey(m.name) === key)
     : undefined;
   const engine = engineOf(model);
   const compute = useModelStore.getState().compute;
+  const profile = kindOf(sessionId) === "dispatch" ? await db.loadDispatchSampling() : null;
+  // The window a load uses: a QAIRT model's is fixed, so the Dispatch window never replaces it.
+  const windowed = profile
+    ? withDispatchWindow(saved, profile, nativeContext, hasFixedContext(engine))
+    : saved;
+  const modelSettings = withSystemBlocks({ ...defaultSettings, ...windowed });
+  const sampled = profile ? withDispatchSampling(modelSettings, profile) : modelSettings;
+  // The chat's own overrides replace the model's settings for this conversation.
+  const stored = applyChatOverrides(sampled, overridesOf(sessionId));
   return {
     modelId,
     settings: chatSettingsFor(stored, engine, compute, nativeContext),
     load: resolveLoadParams(stored, engine, compute, nativeContext),
     systemBlocks: knownBlocks(stored.systemBlocks ?? []),
-    contextWindow: contextWindowFor(saved, nativeContext),
+    contextWindow: contextWindowFor(windowed, nativeContext),
   };
+}
+
+/**
+ * Records the window a request loads the model with. The server reloads the model when a request's load parameters
+ * differ from the loaded ones (a Dispatch window differs from a chat's), so the window the shell shows follows the
+ * request. A request without a window leaves it as it is.
+ */
+export function noteLoadedWindow(load: ModelLoadParams): void {
+  if (load.nctx !== undefined) useModelStore.getState().setLoadedContext(load.nctx);
 }
 
 /**
@@ -191,6 +203,7 @@ async function streamOnServer(
     const settings = await requestSettingsFor(sessionId, run);
     // The reply records the compute target it was generated on.
     chat.setActiveStream({ streamId, sessionId, compute: settings.compute });
+    noteLoadedWindow(run.load);
     await geniex.chatCompletion(
       history,
       settings,

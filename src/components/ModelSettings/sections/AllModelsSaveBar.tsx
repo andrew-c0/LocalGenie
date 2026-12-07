@@ -1,7 +1,7 @@
 import { Button, Spinner } from "@fluentui/react-components";
 import { ArrowResetRegular, SaveRegular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { allModelsStatus } from "../../../utils/settingsSaveStatus";
+import { draftsStatus } from "../../../utils/settingsSaveStatus";
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { SettingsSaveBar } from "../SettingsSaveBar/SettingsSaveBar";
 import type { AllModelsDrafts } from "./useAllModelsDrafts";
@@ -16,7 +16,7 @@ export default function AllModelsSaveBar({ drafts }: Props) {
 
   return (
     <>
-      <SettingsSaveBar status={allModelsStatus(drafts.unsavedLabels)}>
+      <SettingsSaveBar status={draftsStatus(drafts.unsavedLabels)}>
         <Button
           appearance="secondary"
           icon={<ArrowResetRegular />}
@@ -38,7 +38,7 @@ export default function AllModelsSaveBar({ drafts }: Props) {
       {confirmingReset && (
         <ConfirmDialog
           title="Reset settings for all models"
-          message="Memory, Conversation compaction and Dispatch sampling go back to their defaults in the form. Nothing is saved until you press Save."
+          message="Memory and Conversation compaction go back to their defaults in the form. Nothing is saved until you press Save."
           confirmLabel="Reset"
           onConfirm={() => {
             setConfirmingReset(false);

@@ -1,6 +1,6 @@
 import { messagesOf, overridesOf } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
-import type { Message, ToolDefinition } from "../../types";
+import type { Message, SystemPromptBlock, ToolDefinition } from "../../types";
 import { isContextOverflow } from "../../utils/chatError";
 import { effectiveCompaction } from "../../utils/compactionSettings";
 import { compactionDue, requestOverheadTokens } from "../../utils/compactionTrigger";
@@ -11,6 +11,8 @@ import {
   dispatchPromptBlock,
   notesMessageText,
 } from "../../utils/dispatchPrompt";
+import { dispatchWindowReason } from "../../utils/dispatchSampling";
+import { dispatchSkillsBlock, skillsBudgetReason } from "../../utils/dispatchSkills";
 import { modelChangeFault } from "../../utils/dispatchStart";
 import type { TurnEnd } from "../../utils/dispatchTask";
 import { errorMessage } from "../../utils/errorMessage";
@@ -78,6 +80,12 @@ async function runStep(turn: Turn, overflowRetried: boolean): Promise<TurnEnd | 
         "The model does not call tools (its settings scan says so), so a Dispatch conversation cannot run on it.",
     };
   }
+  // The window is known only now, from the model's settings, so the window and the skills' budget are checked here
+  // (before any request).
+  const windowFault = dispatchWindowReason(model.contextWindow, model.modelId ?? "the model");
+  if (windowFault) return { status: "failed", error: windowFault };
+  const skillsFault = skillsBudgetReason(taskNamed(turn.taskId).skills, model.contextWindow);
+  if (skillsFault) return { status: "failed", error: skillsFault };
   logSamplingOnce(turn, model);
   await compactIfDue(turn, model);
   if (turn.stopRequested) return { status: "stopped" };
@@ -99,9 +107,18 @@ function logSamplingOnce(turn: Turn, model: ModelRun): void {
 }
 
 /**
+ * The system blocks every request of a turn sends: the model's, then the Dispatch block, then the conversation's
+ * skills (when it attaches any). The order is fixed, so the prefix the server caches stays the same.
+ */
+function requestSystemBlocks(turn: Turn, model: ModelRun): SystemPromptBlock[] {
+  const skillsBlock = dispatchSkillsBlock(taskNamed(turn.taskId).skills);
+  return [...model.systemBlocks, dispatchPromptBlock(), ...(skillsBlock ? [skillsBlock] : [])];
+}
+
+/**
  * Summarises the conversation when the context reaches the threshold. Its compaction is on by session override.
- * The overhead is what each request adds to the conversation: the system blocks (the model's and Dispatch's),
- * the tools and the notes message.
+ * The overhead is what each request adds to the conversation: the system blocks (the model's, Dispatch's and the
+ * skills), the tools and the notes message.
  */
 async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
   const settings = effectiveCompaction(await getCompactionSettings(), overridesOf(turn.sessionId));
@@ -115,7 +132,7 @@ async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
     prompt,
     windowTokens: model.contextWindow,
     overheadTokens: requestOverheadTokens({
-      systemBlocks: [...model.systemBlocks, dispatchPromptBlock()],
+      systemBlocks: requestSystemBlocks(turn, model),
       tools: await toolsFor(turn),
       extraText: notesMessageText(taskNamed(turn.taskId).notes),
     }),
@@ -153,6 +170,16 @@ export const EMPTY_REPLY_RETRIES = 2;
 /** The turn's failure when the model returned an empty reply on every try of a step (the first try and each retry). */
 export const EMPTY_REPLY_FAILURE = `The model returned an empty reply ${EMPTY_REPLY_RETRIES + 1} times in a row. Send a message to continue, or try another model.`;
 
+/**
+ * The turn's failure when a reply stopped at the length limit. The reply is cut short, so it is not an answer and its
+ * calls are not run; the partial reply stays in the conversation.
+ */
+export const CUT_OFF_FAILURE =
+  "The reply was cut off at the length limit (the context window is full or Max tokens is too small), so the turn stopped. Raise the Dispatch context window or Max tokens, or switch some tools off.";
+
+/** The finish reason the server gives a reply that ran out of tokens. */
+const LENGTH_FINISH = "length";
+
 /** Where a request stands within its step: the step's number and the empty replies asked for again so far. */
 interface RequestAttempt {
   step: number;
@@ -189,10 +216,7 @@ async function requestStep(
   const { history, unavailable } = await historyFor(messagesOf(turn.sessionId), undefined, options);
   if (unavailable.length > 0) warnUnavailable(unavailable);
   // The system prompt is the same for every request; the notes go last, for this request only.
-  const request: ModelRun = {
-    ...model,
-    systemBlocks: [...model.systemBlocks, dispatchPromptBlock()],
-  };
+  const request: ModelRun = { ...model, systemBlocks: requestSystemBlocks(turn, model) };
   const sent = historyWithNotes(history, taskNamed(turn.taskId).notes);
   const tools = await toolsFor(turn);
   const messageCountBefore = messagesOf(turn.sessionId).length;
@@ -267,7 +291,8 @@ async function onStreamFailure(
 }
 
 /**
- * The end of a step from its reply. A reply with calls runs them and the turn goes on, unless the stall guard ends
+ * The end of a step from its reply. A reply cut off at the length limit fails the turn: it is not an answer, and
+ * its calls (if any) do not run. A reply with calls runs them and the turn goes on, unless the stall guard ends
  * it. A reply with no call is the answer: the turn ends as done with its text. Each result is capped at the
  * model's result budget.
  */
@@ -281,6 +306,7 @@ async function handleReply(
     return { status: "stopped" };
   }
   if (!reply) return { status: "failed", error: EMPTY_REPLY_FAILURE };
+  if (reply.finishReason === LENGTH_FINISH) return { status: "failed", error: CUT_OFF_FAILURE };
   const calls = reply.toolCalls ?? [];
   if (calls.length === 0)
     return { status: "done", answer: parseThinking(reply.content).answer.trim() };

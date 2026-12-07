@@ -25,11 +25,13 @@ import {
   dispatchPromptBlock,
   NOTES_HEADING,
 } from "../../utils/dispatchPrompt";
+import { DISPATCH_SKILLS_BLOCK_ID, dispatchSkillsBlock } from "../../utils/dispatchSkills";
 import type { TurnEnd } from "../../utils/dispatchTask";
 import type { ToolState } from "../../utils/toolAccess";
 import type { ModelRun, SendFailure } from "../chatRun";
 import type { ChatMessage } from "../geniex";
 import { continueTask, sendMessage, stopTask, turnBlockReason } from "./index";
+import { CUT_OFF_FAILURE } from "./turnLoop";
 
 // The service boundary: the conversations live in this fake table, updated the way the backend does.
 let savedTasks: DispatchTask[] = [];
@@ -182,6 +184,7 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     report: null,
     error: null,
     steps: 0,
+    skills: [],
     createdAt: 100,
     startedAt: null,
     finishedAt: null,
@@ -1489,6 +1492,109 @@ describe("files of a Dispatch message", () => {
   });
 });
 
+describe("a reply cut off at the length limit", () => {
+  /** A scripted reply the server stopped at its length limit, stored with that finish reason as the chat does. */
+  function cutReply(text: string, calls: ChatToolCall[] = []): Step {
+    return (sessionId) => {
+      useChatStore.getState().addMessage(sessionId, {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: text,
+        timestamp: Date.now(),
+        toolCalls: calls.length > 0 ? calls : undefined,
+        finishReason: "length",
+      });
+    };
+  }
+
+  it("fails the turn with the cut-off message, keeps the partial reply and sets no report", async () => {
+    setUp();
+    script = [cutReply("<tool_call>\n<function")];
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(savedTask()).toMatchObject({ status: "failed", error: CUT_OFF_FAILURE });
+    expect(savedTask().report).toBeNull();
+    expect(messagesOf("s1").some((m) => m.content === "<tool_call>\n<function")).toBe(true);
+    expect(showChatError).toHaveBeenCalledWith("s1", { error: CUT_OFF_FAILURE });
+    expect(notifyIfHidden).toHaveBeenCalledWith(
+      "Dispatch replied",
+      `Dispatch stopped: ${CUT_OFF_FAILURE}`,
+    );
+  });
+
+  it("does not run the calls of a cut-off reply", async () => {
+    setUp();
+    script = [cutReply("", [call("read_text_file", { path: "a.txt" })])];
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(savedTask()).toMatchObject({ status: "failed", error: CUT_OFF_FAILURE });
+  });
+
+  it("still ends a turn whose reply stopped normally as done, with its report", async () => {
+    setUp();
+    script = [
+      (sessionId) => {
+        useChatStore.getState().addMessage(sessionId, {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: "All done.",
+          timestamp: Date.now(),
+          finishReason: "stop",
+        });
+      },
+    ];
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(savedTask()).toMatchObject({ status: "done", report: "All done." });
+  });
+});
+
+describe("the Dispatch window on the model", () => {
+  it("fails the turn at its first step, before any request, when the model supports less than 8K", async () => {
+    setUp();
+    resolveModelRun.mockImplementation(() =>
+      Promise.resolve({
+        modelId: "m",
+        settings: {},
+        load: {},
+        systemBlocks: [],
+        contextWindow: 4096,
+      }),
+    );
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(streamReply).not.toHaveBeenCalled();
+    expect(savedTask()).toMatchObject({
+      status: "failed",
+      steps: 0,
+      error: "Dispatch needs a context window of at least 8192 tokens, and m supports only 4096.",
+    });
+  });
+
+  it("runs a turn on a window of 8K", async () => {
+    setUp();
+    resolveModelRun.mockImplementation(() =>
+      Promise.resolve({
+        modelId: "m",
+        settings: {},
+        load: {},
+        systemBlocks: [],
+        contextWindow: 8192,
+      }),
+    );
+    script = [reply([], "Fine.")];
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(savedTask()).toMatchObject({ status: "done", report: "Fine." });
+  });
+});
+
 describe("an empty model reply", () => {
   const EMPTY_TEXT =
     "The model returned an empty reply 3 times in a row. Send a message to continue, or try another model.";
@@ -2104,5 +2210,96 @@ describe("the Dispatch offered list with ask_user", () => {
 
     expect(lastToolRow("s1")).toMatchObject({ toolRecord: { status: "denied", name: "ask_user" } });
     expect(savedTask()).toMatchObject({ status: "done", report: "carrying on" });
+  });
+});
+
+describe("the attached skills", () => {
+  const SKILLS = [
+    { name: "Sort files", body: "1. List the folder.\n2. Sort by date." },
+    { name: "Reply short", body: "Answer in three lines." },
+  ];
+
+  /** The model's window for the next runs (tokens), or null when it is not known. */
+  function windowIs(contextWindow: number | null): void {
+    resolveModelRun.mockImplementation(() =>
+      Promise.resolve({
+        modelId: useModelStore.getState().activeModelId,
+        settings: {},
+        load: {},
+        systemBlocks: [],
+        contextWindow,
+      }),
+    );
+  }
+
+  it("sends the skills block after the Dispatch block, in every request of the turn", async () => {
+    setUp({ skills: SKILLS });
+    script = [reply([call("dispatch_notes", { text: "1. list" })]), reply([], "done")];
+    await sendMessage("t1", "sort them");
+    await settle();
+
+    expect(runs).toHaveLength(2);
+    for (const run of runs) {
+      const ids = run.systemBlocks.map((block) => block.id);
+      expect(ids.slice(-2)).toEqual([DISPATCH_BLOCK_ID, DISPATCH_SKILLS_BLOCK_ID]);
+      expect(run.systemBlocks[run.systemBlocks.length - 1]).toEqual(dispatchSkillsBlock(SKILLS));
+    }
+  });
+
+  it("sends no skills block for a conversation with no skills", async () => {
+    setUp();
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    const ids = runs[0].systemBlocks.map((block) => block.id);
+    expect(ids).not.toContain(DISPATCH_SKILLS_BLOCK_ID);
+    expect(ids[ids.length - 1]).toBe(DISPATCH_BLOCK_ID);
+  });
+
+  it("counts the skills block in the summary check's overhead", async () => {
+    setUp({ skills: SKILLS });
+    script = [reply([], "done")];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    const block = dispatchSkillsBlock(SKILLS);
+    const input = compactionDue.mock.calls[0]?.[0];
+    expect(block).not.toBeNull();
+    expect(input?.overheadTokens).toBeGreaterThanOrEqual(
+      requestOverheadTokens({
+        systemBlocks: [dispatchPromptBlock(), ...(block ? [block] : [])],
+      }),
+    );
+  });
+
+  it("fails the turn before any request when the skills take more than 15% of the window", async () => {
+    // 6000 characters is about 1500 tokens: more than 15% of an 8K window (about 1230 tokens).
+    setUp({ skills: [{ name: "Long", body: "x".repeat(6000) }] });
+    windowIs(8192);
+    script = [reply([], "never sent")];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    expect(runs).toHaveLength(0);
+    expect(savedTask()).toMatchObject({ status: "failed" });
+    expect(savedTask().error).toContain("15%");
+    expect(savedTask().error).toContain("new conversation");
+  });
+
+  it("runs the turn when the skills fit the window, and when the window is not known", async () => {
+    setUp({ skills: [{ name: "Long", body: "x".repeat(2000) }] });
+    windowIs(8192);
+    script = [reply([], "done")];
+    await sendMessage("t1", "hi");
+    await settle();
+    expect(savedTask()).toMatchObject({ status: "done", report: "done" });
+
+    setUp({ skills: [{ name: "Long", body: "x".repeat(2000) }] });
+    windowIs(null);
+    script = [reply([], "done again")];
+    await sendMessage("t1", "hi again");
+    await settle();
+    expect(savedTask()).toMatchObject({ status: "done", report: "done again" });
   });
 });

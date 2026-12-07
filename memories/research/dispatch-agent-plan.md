@@ -1,6 +1,6 @@
 # Dispatch as a light personal agent: comparison and plan (research, 2026-12-07)
 
-Status: plan only, nothing built. Backlog #1 in `tasks-ordered.md`. Builds on `dispatch-plan.md` (the current design).
+Status: step 1 (attached skills) built (2026-12-07 working tree; the user tested it in the app); steps 2 to 5 are plans. Backlog #1 in `tasks-ordered.md`. Builds on `dispatch-plan.md` (the current design).
 
 ## Goal
 Make Dispatch a lighter OpenClaw/Hermes: works well with small local models (Qwen3.5-4B at 8k is the test case), runs from the tray, remembers, repeats jobs, and is extended with text files rather than code.
@@ -32,7 +32,7 @@ Not for us: subagents (GenieX serializes every request on one model), full brows
 4. Command tool, approval-gated.
 5. Later: Telegram channel, grammar-constrained tool calls (depends on GenieX), model switch between tasks.
 
-## 1. Skills
+## 1. Skills (built 2026-12-07: attached skills, stored in the database; SKILL.md import and export, model-loaded skills and auto-discovery are still plans)
 - A skill is a folder with `SKILL.md` (name, one-line description, numbered steps); the agentskills.io format, so existing skills can be read. Text only: no bundled scripts. User-installed only, because a skill is instructions the model obeys (injection route). Approvals still apply whatever a skill says. The Dispatch prompt ranks above skills.
 - **Attached skills first.** The user (or a schedule) attaches skills to a conversation or task at creation. The app does the loading, so the model makes no decision (the weak step for small models).
 - **Placement:** attached skill text goes in the system block, fixed at creation. It is not in the history, so compaction never summarises it, and it is stable text, so the server's KV cache prefills it once. The summary prompt says not to copy skill text.

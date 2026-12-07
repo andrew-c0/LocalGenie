@@ -24,6 +24,7 @@ use commands::cli;
 use commands::compaction;
 use commands::database;
 use commands::dispatch;
+use commands::dispatch_skills;
 use commands::files;
 use commands::hub;
 use commands::import;
@@ -259,6 +260,10 @@ pub fn run() {
             dispatch::dispatch_create,
             dispatch::dispatch_update,
             dispatch::dispatch_delete,
+            // Dispatch skills (text attached to a task)
+            dispatch_skills::dispatch_skill_list,
+            dispatch_skills::dispatch_skill_save,
+            dispatch_skills::dispatch_skill_delete,
             database::save_message,
             database::delete_message,
             database::save_chat_error,

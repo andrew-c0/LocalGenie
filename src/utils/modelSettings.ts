@@ -162,6 +162,11 @@ export function loadSettingDisabledReason(
   }
 }
 
+/** True when the model fixes its own context window (a QAIRT bundle, compiled with it), so no load setting changes it. */
+export function hasFixedContext(engine: ModelEngine): boolean {
+  return loadSettingDisabledReason("nctx", engine, undefined) !== undefined;
+}
+
 /** Why the draft model field is disabled, or undefined when a draft model applies. */
 export function draftModelDisabledReason(
   engine: ModelEngine,

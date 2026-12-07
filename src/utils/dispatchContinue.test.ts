@@ -123,6 +123,12 @@ describe("isIncompleteReply", () => {
     );
   });
 
+  it("is true for a reply stopped at the length limit, which is not a final answer", () => {
+    expect(isIncompleteReply(message("assistant", "Here it", { finishReason: "length" }))).toBe(
+      true,
+    );
+  });
+
   it("is false for a reply that finished normally", () => {
     expect(isIncompleteReply(finished("Here it is."))).toBe(false);
   });

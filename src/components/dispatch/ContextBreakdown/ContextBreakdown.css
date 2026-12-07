@@ -1,0 +1,50 @@
+/* The breakdown is a popover's or a card's body, so it keeps a readable width of its own. */
+.context-breakdown {
+  min-width: 260px;
+}
+
+/* The thin bar: the window's track, with each part's segment filled from the left. */
+.context-breakdown__bar {
+  display: flex;
+  height: 6px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--borderRadiusSmall);
+  background-color: var(--colorNeutralBackground5);
+}
+
+.context-breakdown__segment {
+  flex: none;
+  height: 100%;
+}
+
+.context-breakdown__swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--borderRadiusCircular);
+}
+
+.context-breakdown__segment--rules {
+  background-color: var(--colorBrandBackground);
+}
+
+.context-breakdown__segment--model {
+  background-color: var(--colorPaletteBerryBackground2);
+}
+
+.context-breakdown__segment--tools {
+  background-color: var(--colorPaletteGreenBackground2);
+}
+
+.context-breakdown__segment--skills {
+  background-color: var(--colorPaletteMarigoldBackground2);
+}
+
+.context-breakdown__segment--notes {
+  background-color: var(--colorPalettePurpleBackground2);
+}
+
+.context-breakdown__segment--conversation {
+  background-color: var(--colorPaletteTealBackground2);
+}

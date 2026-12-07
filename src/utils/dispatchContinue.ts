@@ -29,14 +29,14 @@ export function finalAnswerOf(messages: readonly Message[]): string {
 }
 
 /**
- * True for a reply that was cut off: no tool call, and either cancelled, or with neither a finish reason nor stats.
- * A reply that finished normally has both. A reply cut off by closing the app is stored with neither, since its
- * stream never reported the end.
+ * True for a reply that was cut off: no tool call, and either cancelled or stopped at the length limit, or with neither
+ * a finish reason nor stats. A reply that finished normally has both. A reply cut off by closing the app is stored with
+ * neither, since its stream never reported the end. A reply that hit the length limit is not a final answer either.
  */
 export function isIncompleteReply(message: Message): boolean {
   if (!isReplyMessage(message)) return false;
   if ((message.toolCalls?.length ?? 0) > 0) return false;
-  if (message.finishReason === "cancelled") return true;
+  if (message.finishReason === "cancelled" || message.finishReason === "length") return true;
   return message.finishReason === undefined && message.stats === undefined;
 }
 

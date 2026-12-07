@@ -50,9 +50,11 @@ describe("canSaveDrafts", () => {
 describe("joinLabels", () => {
   it("joins one, two and three labels", () => {
     expect(joinLabels(["Memory"])).toBe("Memory");
-    expect(joinLabels(["Memory", "Dispatch sampling"])).toBe("Memory and Dispatch sampling");
-    expect(joinLabels(["Memory", "Conversation compaction", "Dispatch sampling"])).toBe(
-      "Memory, Conversation compaction and Dispatch sampling",
+    expect(joinLabels(["Memory", "Conversation compaction"])).toBe(
+      "Memory and Conversation compaction",
+    );
+    expect(joinLabels(["Memory", "Conversation compaction", "Dispatch settings"])).toBe(
+      "Memory, Conversation compaction and Dispatch settings",
     );
   });
 });
@@ -63,11 +65,11 @@ describe("saveOutcome", () => {
   });
 
   it("names the failed parts and keeps each reason", () => {
-    expect(saveOutcome(["Memory"], [{ label: "Dispatch sampling", message: "disk full" }])).toEqual(
+    expect(saveOutcome(["Memory"], [{ label: "Dispatch settings", message: "disk full" }])).toEqual(
       {
         kind: "error",
-        title: "Could not save Dispatch sampling",
-        body: "Dispatch sampling: disk full",
+        title: "Could not save Dispatch settings",
+        body: "Dispatch settings: disk full",
       },
     );
   });

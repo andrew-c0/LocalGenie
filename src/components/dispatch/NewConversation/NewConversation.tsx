@@ -1,14 +1,18 @@
 import { useTurnAvailability } from "../../../hooks/useTurnAvailability";
 import { DispatchInput } from "../DispatchInput/DispatchInput";
+import { SkillsChip } from "../SkillsChip/SkillsChip";
+import { useSkillPicks } from "../SkillsChip/useSkillPicks";
 import { useNewConversation } from "./useNewConversation";
 
 /**
  * The message field at the bottom of the Dispatch landing. Sending its first message creates the conversation
- * and opens it. The tools popup chooses the tools the conversation may use.
+ * and opens it. The tools chip chooses the tools the conversation may use, and the skills chip the skills it
+ * attaches.
  */
 export function NewConversation() {
   const { blocker, queuedNote } = useTurnAvailability(null);
-  const { switches, send } = useNewConversation();
+  const picks = useSkillPicks();
+  const { switches, send } = useNewConversation(picks.attached);
 
   return (
     <DispatchInput
@@ -17,6 +21,7 @@ export function NewConversation() {
       showStop={false}
       onSend={send}
       switches={switches}
+      extraTools={<SkillsChip picks={picks} switchedOff={switches.disabled} />}
       placeholder="Message Dispatch… (Shift+Enter for new line)"
     />
   );

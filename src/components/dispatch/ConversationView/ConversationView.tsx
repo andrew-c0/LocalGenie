@@ -7,6 +7,7 @@ import { isBusy } from "../../../utils/dispatchTask";
 import { streamBelongsTo, summaryBelongsTo } from "../../../utils/streamOwner";
 import MessageList from "../../chat/MessageList/MessageList";
 import { Secondary } from "../../ui/Typography/Typography";
+import { AttachedSkillsLine } from "../AttachedSkillsLine/AttachedSkillsLine";
 import { ConversationNotes } from "../ConversationNotes/ConversationNotes";
 import { DispatchHeaderActions } from "../DispatchHeaderActions/DispatchHeaderActions";
 import { DispatchInput } from "../DispatchInput/DispatchInput";
@@ -49,6 +50,7 @@ export function ConversationView({ task }: ConversationViewProps) {
             messages so far.
           </Secondary>
         )}
+        <AttachedSkillsLine skills={task.skills} />
         <ConversationNotes notes={task.notes} />
         <ToolActivityPanel entries={toolActivity} />
       </div>

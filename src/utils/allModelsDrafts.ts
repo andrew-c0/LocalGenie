@@ -21,7 +21,7 @@ export function canSaveDrafts(
   return !saving && changed.length > 0 && changed.every((part) => part.problem === null);
 }
 
-/** "Memory", "Memory and Dispatch sampling", or "Memory, Conversation compaction and Dispatch sampling". */
+/** "Memory", "Memory and Conversation compaction", or "Memory, Conversation compaction and Dispatch settings". */
 export function joinLabels(labels: string[]): string {
   if (labels.length <= 1) return labels.join("");
   return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;

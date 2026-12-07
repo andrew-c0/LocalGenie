@@ -13,6 +13,9 @@ use sea_orm::{
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::database::{now_millis, remove_session};
+use super::dispatch_skills::{
+    snapshot_from_json, snapshot_to_json, validate_attached, AttachedSkill,
+};
 use crate::entities::{chat_session, dispatch_task};
 
 /// The session title is the goal cut to this many characters.
@@ -91,6 +94,8 @@ pub struct DispatchTask {
     pub status: DispatchStatus,
     pub allowed_tools: Vec<String>,
     pub limits: Limits,
+    /// The skills attached at creation, a frozen snapshot. Set once; `dispatch_update` does not change it.
+    pub skills: Vec<AttachedSkill>,
     pub notes: String,
     pub report: Option<String>,
     pub error: Option<String>,
@@ -190,6 +195,7 @@ fn task_from_row(row: dispatch_task::Model) -> Result<DispatchTask, String> {
             .map_err(|e| format!("stored allowed tools are unreadable: {e}"))?,
         limits: serde_json::from_str(&row.limits)
             .map_err(|e| format!("stored limits are unreadable: {e}"))?,
+        skills: snapshot_from_json(&row.skills),
         steps: u32::try_from(row.steps).unwrap_or(u32::MAX),
         id: row.id,
         session_id: row.session_id,
@@ -211,6 +217,7 @@ fn row_from_task(task: &DispatchTask) -> Result<dispatch_task::Model, String> {
         status: task.status.as_str().to_owned(),
         allowed_tools: serde_json::to_string(&task.allowed_tools).map_err(|e| e.to_string())?,
         limits: serde_json::to_string(&task.limits).map_err(|e| e.to_string())?,
+        skills: snapshot_to_json(&task.skills)?,
         notes: task.notes.clone(),
         report: task.report.clone(),
         error: task.error.clone(),
@@ -230,6 +237,7 @@ fn active_row(row: dispatch_task::Model) -> dispatch_task::ActiveModel {
         status: Set(row.status),
         allowed_tools: Set(row.allowed_tools),
         limits: Set(row.limits),
+        skills: Set(row.skills),
         notes: Set(row.notes),
         report: Set(row.report),
         error: Set(row.error),
@@ -256,13 +264,16 @@ pub async fn list_tasks(db: &DatabaseConnection) -> Result<Vec<DispatchTask>, St
 }
 
 /// Creates a task and its dispatch session in one transaction. The task starts queued with no limits.
+/// The attached skills are stored as a snapshot on the task row.
 pub async fn create_task(
     db: &DatabaseConnection,
     goal: &str,
     allowed_tools: Vec<String>,
+    skills: Vec<AttachedSkill>,
 ) -> Result<DispatchTask, String> {
     let goal = validate_goal(goal)?;
     let allowed_tools = validate_tools(allowed_tools)?;
+    let skills = validate_attached(skills)?;
     let now = now_millis();
     let task = DispatchTask {
         id: uuid::Uuid::new_v4().to_string(),
@@ -271,6 +282,7 @@ pub async fn create_task(
         status: DispatchStatus::Queued,
         allowed_tools,
         limits: NO_LIMITS,
+        skills,
         notes: String::new(),
         report: None,
         error: None,
@@ -374,8 +386,9 @@ pub async fn dispatch_create(
     db: tauri::State<'_, DatabaseConnection>,
     goal: String,
     allowed_tools: Vec<String>,
+    skills: Option<Vec<AttachedSkill>>,
 ) -> Result<DispatchTask, String> {
-    create_task(&db, &goal, allowed_tools).await
+    create_task(&db, &goal, allowed_tools, skills.unwrap_or_default()).await
 }
 
 #[tauri::command]
@@ -429,6 +442,7 @@ mod tests {
             status: DispatchStatus::Running,
             allowed_tools: vec!["read".into()],
             limits: limits(40, 60),
+            skills: vec![],
             notes: String::new(),
             report: Some("old report".into()),
             error: Some("old error".into()),
@@ -593,6 +607,7 @@ mod tests {
             &db,
             "  Find the report and summarise it for the team meeting tomorrow morning  ",
             vec!["read".into(), "read".into()],
+            vec![],
         )
         .await
         .expect("create");
@@ -669,9 +684,73 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn attached_skills_are_stored_as_a_snapshot_and_listed_back() {
+        let (_tmp, db) = open("dispatch-skills-snapshot").await;
+        let skills = vec![AttachedSkill {
+            name: "Summarise".into(),
+            body: "1. Read the file.\n2. Reply in three lines.".into(),
+        }];
+        let created = create_task(&db, "Summarise the file", vec![], skills.clone())
+            .await
+            .expect("create");
+        assert_eq!(created.skills, skills);
+
+        let row = dispatch_task::Entity::find_by_id(created.id.as_str())
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("task row");
+        assert_eq!(
+            row.skills,
+            r#"[{"name":"Summarise","body":"1. Read the file.\n2. Reply in three lines."}]"#
+        );
+
+        let listed = list_tasks(&db).await.expect("list");
+        assert_eq!(listed[0].skills, skills);
+
+        let patched = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                status: Some(DispatchStatus::Running),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("update");
+        assert_eq!(patched.skills, skills, "an update keeps the snapshot");
+    }
+
+    #[tokio::test]
+    async fn a_task_refuses_bad_skills_and_stores_nothing() {
+        let (_tmp, db) = open("dispatch-skills-refuse").await;
+        let too_many: Vec<AttachedSkill> = (0..9)
+            .map(|i| AttachedSkill {
+                name: format!("skill {i}"),
+                body: "step".into(),
+            })
+            .collect();
+        assert!(create_task(&db, "goal", vec![], too_many).await.is_err());
+        let blank_body = vec![AttachedSkill {
+            name: "Empty".into(),
+            body: " ".into(),
+        }];
+        assert!(create_task(&db, "goal", vec![], blank_body).await.is_err());
+        assert!(list_tasks(&db).await.expect("list").is_empty());
+    }
+
+    #[test]
+    fn a_bad_stored_snapshot_loads_as_no_skills() {
+        let mut row = row_from_task(&sample_task()).expect("row");
+        row.skills = "{not a list".into();
+        let task = task_from_row(row).expect("a bad snapshot is not an error");
+        assert!(task.skills.is_empty());
+    }
+
+    #[tokio::test]
     async fn create_needs_no_limits_and_stores_zeros() {
         let (_tmp, db) = open("dispatch-no-limits").await;
-        let created = create_task(&db, "Tidy the notes folder", vec![])
+        let created = create_task(&db, "Tidy the notes folder", vec![], vec![])
             .await
             .expect("create");
         assert_eq!(created.limits, limits(0, 0));
@@ -687,8 +766,8 @@ mod tests {
     #[tokio::test]
     async fn create_refuses_an_empty_goal_and_stores_nothing() {
         let (_tmp, db) = open("dispatch-refuse").await;
-        assert!(create_task(&db, " ", vec![]).await.is_err());
-        assert!(create_task(&db, "", vec![]).await.is_err());
+        assert!(create_task(&db, " ", vec![], vec![]).await.is_err());
+        assert!(create_task(&db, "", vec![], vec![]).await.is_err());
         assert!(list_tasks(&db).await.expect("list").is_empty());
         assert!(chat_session::Entity::find()
             .all(&db)
@@ -707,9 +786,13 @@ mod tests {
     #[tokio::test]
     async fn list_puts_the_newest_task_first() {
         let (_tmp, db) = open("dispatch-order").await;
-        let first = create_task(&db, "first", vec![]).await.expect("first");
+        let first = create_task(&db, "first", vec![], vec![])
+            .await
+            .expect("first");
         tokio::time::sleep(std::time::Duration::from_millis(3)).await;
-        let second = create_task(&db, "second", vec![]).await.expect("second");
+        let second = create_task(&db, "second", vec![], vec![])
+            .await
+            .expect("second");
         let ids: Vec<String> = list_tasks(&db)
             .await
             .expect("list")
@@ -724,7 +807,9 @@ mod tests {
         let (_tmp, db) = open("dispatch-interrupt").await;
         let mut ids = Vec::new();
         for goal in ["queued", "running", "needs you", "done"] {
-            let task = create_task(&db, goal, vec![]).await.expect("create");
+            let task = create_task(&db, goal, vec![], vec![])
+                .await
+                .expect("create");
             ids.push(task.id);
         }
         let statuses = [

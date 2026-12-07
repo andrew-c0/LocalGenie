@@ -4,7 +4,7 @@ import { sendMessage, turnBlockReason } from "../../../services/dispatchRunner";
 import { ensureToolsLoaded } from "../../../services/toolLoop";
 import { useDispatchStore } from "../../../stores/dispatchStore";
 import { useToolStore } from "../../../stores/toolStore";
-import type { DispatchTask } from "../../../types";
+import type { AttachedSkill, DispatchTask } from "../../../types";
 import type { PendingAttachment } from "../../../utils/attachments";
 import { allowedToolNames, effectiveDispatchStates } from "../../../utils/dispatchTools";
 import { errorMessage } from "../../../utils/errorMessage";
@@ -24,10 +24,11 @@ export interface NewConversationState {
 
 /**
  * The new-conversation pane's state. The tool choice is a local draft: it is written to the session once the
- * conversation is created, before its first turn. Sending the first message creates the conversation, stores
- * the message and starts the turn.
+ * conversation is created, before its first turn. The skills picked in the picker are copied into the conversation
+ * at creation (`attachedSkills`). Sending the first message creates the conversation, stores the message and starts
+ * the turn.
  */
-export function useNewConversation(): NewConversationState {
+export function useNewConversation(attachedSkills: AttachedSkill[]): NewConversationState {
   const navigate = useNavigate();
   const [switchedOff, setSwitchedOff] = useState<string[]>([]);
 
@@ -46,7 +47,7 @@ export function useNewConversation(): NewConversationState {
     }
     // A conversation started from files only is titled with their names.
     const goal = text.trim() !== "" ? text : files.map((file) => file.name).join(", ");
-    const created = await createConversation(goal, switchedOff);
+    const created = await createConversation(goal, switchedOff, attachedSkills);
     if (!created) return false;
     navigate(`/dispatch/${created.id}`);
     try {
@@ -67,6 +68,7 @@ export function useNewConversation(): NewConversationState {
 async function createConversation(
   text: string,
   switchedOff: string[],
+  skills: AttachedSkill[],
 ): Promise<DispatchTask | null> {
   // The recorded tools come from the registry, so its settings are loaded first.
   await ensureToolsLoaded();
@@ -82,6 +84,7 @@ async function createConversation(
         ),
         switchedOff,
       ),
+      skills,
     );
     for (const name of switchedOff) tools.setChatToolEnabled(task.sessionId, name, false);
     return task;

@@ -13,7 +13,7 @@ export interface DispatchSamplingDraft extends DraftPart {
   updateDraft: (patch: Partial<DispatchSampling>) => void;
 }
 
-/** The saved Dispatch sampling profile as an editable draft. The composing Save writes it. */
+/** The saved Dispatch profile (sampling and context window) as an editable draft. The tab's Save writes it. */
 export function useDispatchSamplingDraft(): DispatchSamplingDraft {
   const [saved, setSaved] = useState<DispatchSampling | null>(null);
   const [draft, setDraft] = useState<DispatchSampling>(DISPATCH_SAMPLING_DEFAULTS);
@@ -28,7 +28,7 @@ export function useDispatchSamplingDraft(): DispatchSamplingDraft {
   }, []);
 
   return {
-    label: "Dispatch sampling",
+    label: "Dispatch settings",
     draft,
     dirty: saved !== null && !sameDispatchSampling(saved, draft),
     problem: dispatchSamplingProblem(draft),

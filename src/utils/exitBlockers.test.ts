@@ -44,6 +44,7 @@ const task = (goal: string, status: DispatchTask["status"]): DispatchTask => ({
   report: null,
   error: null,
   steps: 0,
+  skills: [],
   createdAt: 0,
   startedAt: null,
   finishedAt: null,

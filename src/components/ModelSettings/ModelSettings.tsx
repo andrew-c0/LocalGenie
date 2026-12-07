@@ -12,10 +12,13 @@ import { Flex } from "../ui/Flex/Flex";
 import { Body, Meta } from "../ui/Typography/Typography";
 import AllModelsSaveBar from "./sections/AllModelsSaveBar";
 import AllModelsSettings from "./sections/AllModelsSettings";
+import DispatchSaveBar from "./sections/DispatchSaveBar";
+import DispatchSettings from "./sections/DispatchSettings";
 import PerModelSaveBar from "./sections/PerModelSaveBar";
 import PerModelSettings from "./sections/PerModelSettings";
 import type { ActionState } from "./sections/types";
 import { useAllModelsDrafts } from "./sections/useAllModelsDrafts";
+import { useDispatchDrafts } from "./sections/useDispatchDrafts";
 import { useCapabilityScan } from "./useCapabilityScan";
 import { useDisplayedModel } from "./useDisplayedModel";
 import { useModelCapabilities } from "./useModelCapabilities";
@@ -23,9 +26,9 @@ import { useModelSettingsForm } from "./useModelSettingsForm";
 import "./ModelSettings.css";
 
 /**
- * Inference settings, in two views: the settings for all models, or the settings of one model. One
- * view shows at a time, with its own save bar at the bottom. The drafts live here, so they survive
- * a switch between the views.
+ * Inference settings, in three views: the settings for all models, the settings of one model, or the
+ * settings of Dispatch. One view shows at a time, with its own save bar at the bottom. The drafts live
+ * here, so they survive a switch between the views.
  */
 export default function ModelSettings() {
   const activeModelId = useModelStore((s) => s.activeModelId);
@@ -34,6 +37,7 @@ export default function ModelSettings() {
 
   const [scope, setScope] = useState<SettingsScope>("all");
   const allDrafts = useAllModelsDrafts();
+  const dispatchDrafts = useDispatchDrafts();
   const { displayModel, selectModel } = useDisplayedModel(
     activeModelId,
     downloadedModels[0]?.name ?? null,
@@ -81,38 +85,48 @@ export default function ModelSettings() {
         <Meta>{scopeDescription(scope)}</Meta>
       </Flex>
 
-      {scope === "all" ? (
+      {scope === "all" && (
         <>
           <AllModelsSettings drafts={allDrafts} />
           <AllModelsSaveBar drafts={allDrafts} />
         </>
-      ) : displayModel && settingsKey ? (
-        <>
-          <PerModelSettings
-            modelNames={downloadedModels.map((m) => m.name)}
-            modelName={displayModel}
-            settingsKey={settingsKey}
-            engine={engineOf(model)}
-            compute={compute}
-            onSelectModel={selectModel}
-            form={form}
-            scan={scan}
-            capabilities={capabilities}
-            capabilitiesError={capabilitiesError}
-            scanButtons={scanButtons}
-            actions={actions}
-          />
-          <PerModelSaveBar
-            modelName={displayModel}
-            dirty={form.dirty}
-            saveButtons={saveButtons}
-            actions={actions}
-            onReset={() => void form.reset()}
-          />
-        </>
-      ) : (
-        <Body>Download a model to set its own settings.</Body>
       )}
+
+      {scope === "dispatch" && (
+        <>
+          <DispatchSettings drafts={dispatchDrafts} />
+          <DispatchSaveBar drafts={dispatchDrafts} />
+        </>
+      )}
+
+      {scope === "perModel" &&
+        (displayModel && settingsKey ? (
+          <>
+            <PerModelSettings
+              modelNames={downloadedModels.map((m) => m.name)}
+              modelName={displayModel}
+              settingsKey={settingsKey}
+              engine={engineOf(model)}
+              compute={compute}
+              onSelectModel={selectModel}
+              form={form}
+              scan={scan}
+              capabilities={capabilities}
+              capabilitiesError={capabilitiesError}
+              scanButtons={scanButtons}
+              actions={actions}
+            />
+            <PerModelSaveBar
+              modelName={displayModel}
+              dirty={form.dirty}
+              saveButtons={saveButtons}
+              actions={actions}
+              onReset={() => void form.reset()}
+            />
+          </>
+        ) : (
+          <Body>Download a model to set its own settings.</Body>
+        ))}
     </div>
   );
 }

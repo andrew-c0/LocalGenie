@@ -1267,9 +1267,37 @@ export interface DispatchTask {
   report: string | null;
   error: string | null;
   steps: number;
+  /** The skills attached at creation: a snapshot, unchanged by later edits to the skill. */
+  skills: AttachedSkill[];
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
+}
+
+/** A skill as a Dispatch conversation keeps it: its name and text, frozen when the conversation is created. */
+export interface AttachedSkill {
+  name: string;
+  body: string;
+}
+
+/** A Dispatch skill as Settings lists it: text the model follows when it is attached to a conversation. */
+export interface DispatchSkill {
+  id: string;
+  name: string;
+  description: string;
+  body: string;
+  enabled: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** What Settings sends to save a skill. A null id creates one; `enabled` is always sent. */
+export interface DispatchSkillInput {
+  id: string | null;
+  name: string;
+  description: string;
+  body: string;
+  enabled: boolean;
 }
 
 /**

@@ -5,7 +5,7 @@ import {
   listDispatchTasks,
   updateDispatchTask,
 } from "../services/dispatch";
-import type { DispatchPatch, DispatchTask } from "../types";
+import type { AttachedSkill, DispatchPatch, DispatchTask } from "../types";
 import {
   dispatchTitle,
   dispatchTitlesOf,
@@ -32,10 +32,10 @@ interface DispatchState {
   /** Reads the conversation list. Safe to call again to retry. */
   load: () => Promise<void>;
   /**
-   * Creates a queued conversation and its session, titled by the goal (the first message). Resolves with
-   * the conversation; rejects when it cannot be created.
+   * Creates a queued conversation and its session, titled by the goal (the first message), with the skills
+   * attached as a snapshot. Resolves with the conversation; rejects when it cannot be created.
    */
-  create: (goal: string, allowedTools: string[]) => Promise<DispatchTask>;
+  create: (goal: string, allowedTools: string[], skills: AttachedSkill[]) => Promise<DispatchTask>;
   /** Saves a change to a conversation and shows it as it is now. Rejects when the save fails. */
   update: (id: string, patch: DispatchPatch) => Promise<DispatchTask>;
   /** Removes a conversation and its session. A conversation whose turn is working cannot be removed. */
@@ -77,8 +77,8 @@ export const useDispatchStore = create<DispatchState>((set, get) => ({
     }
   },
 
-  create: async (goal, allowedTools) => {
-    const task = await createDispatchTask(goal, allowedTools);
+  create: async (goal, allowedTools, skills) => {
+    const task = await createDispatchTask(goal, allowedTools, skills);
     useChatStore.getState().addSession(newDispatchSession(task));
     get().applyTask(task);
     return task;

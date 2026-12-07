@@ -26,6 +26,7 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     report: null,
     error: null,
     steps: 0,
+    skills: [],
     createdAt: 100,
     startedAt: null,
     finishedAt: null,
@@ -65,9 +66,12 @@ describe("create", () => {
     const created = task({ id: "new", sessionId: "sess-new", goal: "Read the notes" });
     createDispatchTask.mockResolvedValue(created);
 
-    const result = await useDispatchStore.getState().create("Read the notes", ["read_text_file"]);
+    const skills = [{ name: "Summarise", body: "1. Read the file.\n2. Summarise it." }];
+    const result = await useDispatchStore
+      .getState()
+      .create("Read the notes", ["read_text_file"], skills);
 
-    expect(createDispatchTask).toHaveBeenCalledWith("Read the notes", ["read_text_file"]);
+    expect(createDispatchTask).toHaveBeenCalledWith("Read the notes", ["read_text_file"], skills);
     expect(result).toBe(created);
     expect(useDispatchStore.getState().tasks[0]).toBe(created);
     const session = useChatStore.getState().sessions.find((s) => s.id === "sess-new");
@@ -78,7 +82,7 @@ describe("create", () => {
 
   it("adds nothing when the conversation cannot be created", async () => {
     createDispatchTask.mockRejectedValue(new Error("A Dispatch conversation needs a goal."));
-    await expect(useDispatchStore.getState().create("  ", [])).rejects.toThrow("needs a goal");
+    await expect(useDispatchStore.getState().create("  ", [], [])).rejects.toThrow("needs a goal");
     expect(useDispatchStore.getState().tasks).toEqual([]);
     expect(useChatStore.getState().sessions).toEqual([]);
   });

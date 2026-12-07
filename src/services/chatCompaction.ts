@@ -12,7 +12,7 @@ import {
 import { parseThinking } from "../utils/thinking";
 import { toast } from "../utils/toast";
 import { saveSystemLine } from "./chatEvents";
-import { type ModelRun, resolveModelRun } from "./chatRun";
+import { type ModelRun, noteLoadedWindow, resolveModelRun } from "./chatRun";
 import { cancelCompaction, compactConversation } from "./compaction";
 import { serverBaseUrl } from "./geniex";
 import { acquireShared, releaseShared } from "./serverLease";
@@ -65,6 +65,7 @@ async function summariseInto(
   const jobId = crypto.randomUUID();
   const chat = useChatStore.getState();
   chat.setCompacting(jobId, sessionId);
+  noteLoadedWindow(run.load);
   try {
     const result = await requestSummary(sessionId, jobId, {
       jobId,

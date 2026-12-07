@@ -1,6 +1,5 @@
 import { Accordion } from "@fluentui/react-components";
 import CompactionGroup from "../../settings/CompactionGroup/CompactionGroup";
-import DispatchSamplingGroup from "../../settings/DispatchSamplingGroup/DispatchSamplingGroup";
 import RamHeadroomGroup from "../../settings/RamHeadroomGroup/RamHeadroomGroup";
 import type { AllModelsDrafts } from "./useAllModelsDrafts";
 
@@ -14,7 +13,6 @@ export default function AllModelsSettings({ drafts }: Props) {
     <Accordion multiple collapsible defaultOpenItems={["memory"]}>
       <RamHeadroomGroup draft={drafts.memory} />
       <CompactionGroup draft={drafts.compaction} />
-      <DispatchSamplingGroup draft={drafts.dispatch} />
     </Accordion>
   );
 }

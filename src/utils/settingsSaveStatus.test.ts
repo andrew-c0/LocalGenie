@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { allModelsStatus, perModelStatus, settingsChanged } from "./settingsSaveStatus";
+import { draftsStatus, perModelStatus, settingsChanged } from "./settingsSaveStatus";
 
-describe("allModelsStatus", () => {
+describe("draftsStatus", () => {
   it("says all changes are saved when no part differs", () => {
-    expect(allModelsStatus([])).toBe("All changes saved");
+    expect(draftsStatus([])).toBe("All changes saved");
   });
 
   it("names the parts that differ", () => {
-    expect(allModelsStatus(["Memory", "Conversation compaction"])).toBe(
+    expect(draftsStatus(["Memory", "Conversation compaction"])).toBe(
       "Unsaved: Memory, Conversation compaction",
     );
   });

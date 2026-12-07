@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useFileInput } from "../../../hooks/useFileInput";
 import type { PendingAttachment } from "../../../utils/attachments";
 import { toast } from "../../../utils/toast";
@@ -18,6 +18,8 @@ interface DispatchInputProps {
   onStop?: () => void;
   /** The conversation's tool switches, for the tools popup under the field. */
   switches: ToolSwitches;
+  /** More chips for the row under the field, after the tools chip (the new-conversation skills chip). */
+  extraTools?: ReactNode;
   placeholder: string;
 }
 
@@ -32,6 +34,7 @@ export function DispatchInput({
   onSend,
   onStop,
   switches,
+  extraTools,
   placeholder,
 }: DispatchInputProps) {
   const [text, setText] = useState("");
@@ -71,7 +74,12 @@ export function DispatchInput({
           : { kind: "send", disabled: !canSend, onSend: send }
       }
       note={blocker ?? queuedNote}
-      tools={<DispatchToolsChip switches={switches} />}
+      tools={
+        <>
+          <DispatchToolsChip switches={switches} />
+          {extraTools}
+        </>
+      }
       files={files}
     />
   );

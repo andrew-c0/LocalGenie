@@ -1,0 +1,4 @@
+/* The line that warns when the attached skills take more than the share of the window. */
+.skills-chip-body__warning {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}

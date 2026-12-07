@@ -2,7 +2,6 @@ import { SpinButton } from "@fluentui/react-components";
 import { REPETITION_PENALTY_DECIMALS, SAMPLING_RANGES } from "../../../utils/modelSettings";
 import { spinDisplayValue, spinNumber } from "../../../utils/spinValue";
 import { CompactSlider } from "../../ui/CompactSlider/CompactSlider";
-import { Flex } from "../../ui/Flex/Flex";
 import { SettingRow } from "../../ui/SettingRow/SettingRow";
 import { SettingSection } from "../../ui/SettingSection/SettingSection";
 import { Meta } from "../../ui/Typography/Typography";
@@ -15,9 +14,9 @@ interface Props {
   draft: DispatchSamplingDraft;
 }
 
-/** The Dispatch sampling section. It edits the draft; the card's footer saves it. Load settings are not here. */
+/** The Dispatch sampling card. It edits the draft; the tab's Save writes it. Load settings are not here. */
 export default function DispatchSamplingGroup({ draft }: Props) {
-  const { draft: profile, problem, updateDraft } = draft;
+  const { draft: profile, updateDraft } = draft;
 
   return (
     <SettingSection
@@ -126,13 +125,10 @@ export default function DispatchSamplingGroup({ draft }: Props) {
         />
       </SettingRow>
 
-      <Flex direction="column" gap="xs">
-        {problem && <Meta>{problem}</Meta>}
-        <Meta>
-          Idle models unload after the keepalive set in Settings &gt; Application &amp; Runtime &gt;
-          Server.
-        </Meta>
-      </Flex>
+      <Meta>
+        Idle models unload after the keepalive set in Settings &gt; Application &amp; Runtime &gt;
+        Server.
+      </Meta>
     </SettingSection>
   );
 }

@@ -1,8 +1,8 @@
 /**
- * The status on the left of the All models save bar: the parts that differ from their saved value,
- * or that everything is saved.
+ * The status on the left of a shared save bar (All models, Dispatch): the parts that differ from their
+ * saved value, or that everything is saved.
  */
-export function allModelsStatus(unsavedLabels: string[]): string {
+export function draftsStatus(unsavedLabels: string[]): string {
   return unsavedLabels.length === 0 ? "All changes saved" : `Unsaved: ${unsavedLabels.join(", ")}`;
 }
 

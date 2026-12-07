@@ -1,20 +1,11 @@
-import {
-  Button,
-  MessageBar,
-  MessageBarBody,
-  Popover,
-  PopoverSurface,
-  PopoverTrigger,
-} from "@fluentui/react-components";
+import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
 import { WrenchRegular } from "@fluentui/react-icons";
 import { useNavigate } from "react-router-dom";
 import { routeById } from "../../../../navigation/routeUtils";
 import type { ToolEntry } from "../../../../utils/toolsChip";
 import { checkedCount } from "../../../../utils/toolsChip";
-import { Flex } from "../../../ui/Flex/Flex";
-import { BodyStrong } from "../../../ui/Typography/Typography";
+import { ChipPopover } from "../../../ui/ChipPopover/ChipPopover";
 import { ToolsPopoverRows } from "../ToolsPopoverRows";
-import "./ToolsChipPanel.css";
 
 const TOOL_SETTINGS_PATH = routeById("settings-tools")?.path ?? "/settings/tools";
 
@@ -57,33 +48,23 @@ export function ToolsChipPanel({
   const active = checkedCount(entries);
 
   return (
-    <Popover positioning="above-start">
-      <PopoverTrigger disableButtonEnhancement>
-        <Button
-          type="button"
-          size="small"
-          appearance="secondary"
-          icon={<WrenchRegular />}
-          title={label}
-          aria-label={label}
-        >
-          {`Tools ${active}`}
+    <ChipPopover
+      icon={<WrenchRegular />}
+      text={`Tools ${active}`}
+      label={label}
+      heading={heading}
+      footer={
+        <Button appearance="subtle" onClick={() => navigate(TOOL_SETTINGS_PATH)}>
+          Tool settings
         </Button>
-      </PopoverTrigger>
-      <PopoverSurface className="tools-chip__surface">
-        <Flex direction="column" gap="s">
-          <BodyStrong>{heading}</BodyStrong>
-          {warning !== null && (
-            <MessageBar intent="warning">
-              <MessageBarBody>{warning}</MessageBarBody>
-            </MessageBar>
-          )}
-          <ToolsPopoverRows entries={entries} switchLabel={switchLabel} onToggle={onToggle} />
-          <Button appearance="subtle" onClick={() => navigate(TOOL_SETTINGS_PATH)}>
-            Tool settings
-          </Button>
-        </Flex>
-      </PopoverSurface>
-    </Popover>
+      }
+    >
+      {warning !== null && (
+        <MessageBar intent="warning">
+          <MessageBarBody>{warning}</MessageBarBody>
+        </MessageBar>
+      )}
+      <ToolsPopoverRows entries={entries} switchLabel={switchLabel} onToggle={onToggle} />
+    </ChipPopover>
   );
 }

@@ -13,6 +13,7 @@ import { BreadcrumbActions } from "../../ui/Breadcrumbs/BreadcrumbActions";
 import { StatusBadge } from "../../ui/StatusBadge/StatusBadge";
 import { Meta } from "../../ui/Typography/Typography";
 import type { ConversationActionHandlers } from "../ConversationView/useConversationActions";
+import { DispatchContextMeter } from "../DispatchContextMeter/DispatchContextMeter";
 import { RenameConversationDialog } from "../RenameConversationDialog/RenameConversationDialog";
 
 interface DispatchHeaderActionsProps {
@@ -53,6 +54,7 @@ export function DispatchHeaderActions({ task, actions }: DispatchHeaderActionsPr
             Continue
           </Button>
         )}
+        <DispatchContextMeter task={task} />
         <Toolbar aria-label="Conversation actions">
           <ConversationMenu
             title={title}
