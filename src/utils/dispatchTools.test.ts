@@ -107,10 +107,16 @@ describe("dispatchStateOf", () => {
 });
 
 describe("dispatchDefaultState", () => {
-  it("is Off only for write_text_file; every other tool, including a new one, is On", () => {
+  it("is Off for write_text_file and the past-conversation search; every other tool, including a new one, is On", () => {
     expect(dispatchDefaultState("write_text_file")).toBe("off");
     expect(dispatchDefaultState("read_text_file")).toBe("on");
     expect(dispatchDefaultState("some_new_tool")).toBe("on");
+  });
+
+  it("is Off for search_history until the user sets it in Dispatch", () => {
+    expect(dispatchDefaultState("search_history")).toBe("off");
+    expect(dispatchStateOf("search_history", {})).toBe("off");
+    expect(dispatchStateOf("search_history", { search_history: "ask" })).toBe("ask");
   });
 });
 
@@ -162,6 +168,13 @@ describe("riskWarning", () => {
     expect(riskWarning(withSystem, ["system_info", "fetch"])).toBe(false);
     expect(riskWarning(withSystem, ["system_info", "read_file", "fetch"])).toBe(true);
   });
+
+  it("counts the past-conversation search with a network tool, so the warning includes it", () => {
+    const withSearch = [...tools, spec("search_history", "read")];
+    expect(riskWarning(withSearch, ["search_history", "fetch"])).toBe(true);
+    expect(riskWarning(withSearch, ["search_history", "list"])).toBe(false);
+    expect(riskWarning(withSearch, ["search_history"])).toBe(false);
+  });
 });
 
 describe("riskWarningText", () => {
@@ -182,7 +195,7 @@ describe("riskWarningText", () => {
 
   it("joins the read-and-network warning and the write warning", () => {
     const text = riskWarningText(tools, ["read_file", "fetch", "write_text_file"]);
-    expect(text).toContain("can read files and reach the internet");
+    expect(text).toContain("can read files or past conversations, and reach the internet");
     expect(text).toContain(WRITE_WARNING);
   });
 });

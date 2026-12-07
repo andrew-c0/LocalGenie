@@ -1,6 +1,7 @@
 import type { SearchSourceInfo, ToolApproval, ToolRisk, ToolStatus } from "../types";
 import { formatDuration } from "./format";
 import { mcpDisplayName } from "./mcpTools";
+import { HISTORY_READ_NOTE, SEARCH_HISTORY_TOOL } from "./searchHistory";
 import { readsFiles } from "./toolAccess";
 import { parseJsonObject } from "./toolRecords";
 
@@ -22,6 +23,7 @@ const TOOL_LABELS = new Map<string, string>([
   ["speak_text", "Spoke text"],
   ["transcribe_audio", "Transcribed audio"],
   ["read_text_from_image", "Read text from image"],
+  [SEARCH_HISTORY_TOOL, "Searched past conversations"],
 ]);
 
 /**
@@ -144,6 +146,7 @@ export function approvalNote(
   activeSources: SearchSourceInfo[],
 ): string | null {
   if (toolName === "web_fetch") return FETCH_NOTE;
+  if (toolName === SEARCH_HISTORY_TOOL) return HISTORY_READ_NOTE;
   if (toolName === "web_search") return searchNote(args, activeSources);
   if (risk === "write") return WRITE_NOTE;
   if (risk === "read" && readsFiles({ name: toolName, risk })) return READ_NOTE;

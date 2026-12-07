@@ -5,6 +5,7 @@
 
 import type { ToolSpec } from "../types";
 import { groupToolsBySource } from "./mcpTools";
+import { isDispatchOnlyTool } from "./searchHistory";
 import type { ToolState } from "./toolAccess";
 
 /** The global state as the chip's popover shows it. A tool that is off is not listed, so only two appear. */
@@ -25,9 +26,21 @@ export function chatToolStateText(state: ToolState, offerable: boolean): string 
   return offerable ? CHAT_TOOL_STATE_TEXT[state] : NO_SOURCE_STATE_TEXT;
 }
 
-/** The tools whose global state is not off, in registry order. These are the tools the chip lists. */
+/**
+ * The chat state of a tool: its saved state, except that a Dispatch-only tool is always off in a chat. The chat's run
+ * and its Settings card both read this, so a chat never offers such a tool.
+ */
+export function chatStateOf(name: string, states: Record<string, ToolState>): ToolState {
+  if (isDispatchOnlyTool(name)) return "off";
+  return states[name] ?? "off";
+}
+
+/**
+ * The tools whose chat state is not off, in registry order. These are the tools the chip lists. A Dispatch-only tool
+ * is never listed.
+ */
 export function chatToolRows(tools: ToolSpec[], states: Record<string, ToolState>): ToolSpec[] {
-  return tools.filter((tool) => (states[tool.name] ?? "off") !== "off");
+  return tools.filter((tool) => chatStateOf(tool.name, states) !== "off");
 }
 
 /** One part of the chip's list: the built-in tools (no title) or the tools of one MCP server. */

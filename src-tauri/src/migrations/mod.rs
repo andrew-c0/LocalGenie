@@ -31,6 +31,7 @@ mod m20261043_000001_create_dispatch_schedules;
 mod m20261044_000001_add_dispatch_task_schedule_id;
 mod m20261045_000001_add_dispatch_schedule_reuse;
 mod m20261046_000001_create_dispatch_memories;
+mod m20261047_000001_create_message_search;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -68,6 +69,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261044_000001_add_dispatch_task_schedule_id::Migration),
             Box::new(m20261045_000001_add_dispatch_schedule_reuse::Migration),
             Box::new(m20261046_000001_create_dispatch_memories::Migration),
+            Box::new(m20261047_000001_create_message_search::Migration),
         ]
     }
 }
@@ -249,8 +251,8 @@ mod tests {
         assert_eq!(msg.token_count, Some(42));
         assert_eq!(msg.prompt_chars, Some(7));
 
-        // Twenty-seven steps: this one, then the model settings, capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse and dispatch memories migrations.
-        Migrator::down(&db, Some(27))
+        // Twenty-eight steps: this one, then the model settings, capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories and message search migrations.
+        Migrator::down(&db, Some(28))
             .await
             .expect("revert stats migration");
         let after_down = columns(db.clone()).await;
@@ -280,8 +282,8 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
         // Put back the old JSON row, then apply the migrations again so it copies it.
-        // Twenty-six steps: the settings one, then the capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse and dispatch memories migrations.
-        Migrator::down(&db, Some(26))
+        // Twenty-seven steps: the settings one, then the capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories and message search migrations.
+        Migrator::down(&db, Some(27))
             .await
             .expect("revert settings migration");
         db.execute(Statement::from_string(
@@ -616,8 +618,8 @@ mod tests {
         assert_eq!(row.facets.as_deref(), Some(facets));
 
         // Reverting drops the column; reapplying brings it back as null for old rows.
-        // Fourteen steps: this one, then the installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse and dispatch memories migrations.
-        Migrator::down(&db, Some(14)).await.expect("revert facets");
+        // Fifteen steps: this one, then the installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories and message search migrations.
+        Migrator::down(&db, Some(15)).await.expect("revert facets");
         assert!(!columns(db.clone()).await.iter().any(|c| c == "facets"));
         Migrator::up(&db, None).await.expect("reapply facets");
         let row = downloaded_model::Entity::find_by_id("org/model")
@@ -776,8 +778,8 @@ mod tests {
         assert_eq!(row.context_ram_bytes, Some(512));
         assert_eq!(row.ram_approximate, Some(true));
 
-        // Reverting drops the three columns (and the later tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse and dispatch memories migrations); reapplying brings them back as null.
-        Migrator::down(&db, Some(11))
+        // Reverting drops the three columns (and the later tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories and message search migrations); reapplying brings them back as null.
+        Migrator::down(&db, Some(12))
             .await
             .expect("revert RAM columns");
         let after_down = columns(db.clone()).await;
@@ -889,8 +891,8 @@ mod tests {
         let tmp = TempDb::new("migrate-tool-old");
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
-        // Drop the tool fields (and the MCP servers table, its slug columns, the dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse and dispatch memories above them), write a row the way an older build did, then apply the migrations again.
-        Migrator::down(&db, Some(9))
+        // Drop the tool fields (and the MCP servers table, its slug columns, the dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories and message search above them), write a row the way an older build did, then apply the migrations again.
+        Migrator::down(&db, Some(10))
             .await
             .expect("revert tool fields");
         // Raw SQL: the session entity now has the `kind` column, which this older schema does not.
@@ -1018,8 +1020,8 @@ mod tests {
         assert!(skill.enabled);
         assert_eq!(skill.body, "1. Read the file.");
 
-        // Reverting the five newest steps (dispatch memories, dispatch schedule reuse, dispatch task schedule id, dispatch schedules, then dispatch skills) drops the skills table and the column; reapplying brings them back.
-        Migrator::down(&db, Some(5))
+        // Reverting the six newest steps (message search, dispatch memories, dispatch schedule reuse, dispatch task schedule id, dispatch schedules, then dispatch skills) drops the skills table and the column; reapplying brings them back.
+        Migrator::down(&db, Some(6))
             .await
             .expect("revert dispatch skills");
         assert!(
@@ -1054,8 +1056,8 @@ mod tests {
             "dispatch_schedules missing after up"
         );
 
-        // Reverting the four newest steps (dispatch memories, dispatch schedule reuse, dispatch task schedule id, then dispatch schedules) drops the table; reapplying brings it back.
-        Migrator::down(&db, Some(4))
+        // Reverting the five newest steps (message search, dispatch memories, dispatch schedule reuse, dispatch task schedule id, then dispatch schedules) drops the table; reapplying brings it back.
+        Migrator::down(&db, Some(5))
             .await
             .expect("revert dispatch schedules");
         assert!(
@@ -1072,8 +1074,8 @@ mod tests {
     async fn mcp_slug_migration_fills_existing_servers_in_creation_order() {
         let tmp = TempDb::new("migrate-mcp-slug");
         let db = init_database(&tmp.url()).await.expect("migrations apply");
-        // Seven steps: the dispatch memories migration, the dispatch schedule reuse migration, the dispatch task schedule id migration, the dispatch schedules migration, the dispatch skills migration, the dispatch tasks migration, then the slug migration.
-        Migrator::down(&db, Some(7))
+        // Eight steps: the message search migration, the dispatch memories migration, the dispatch schedule reuse migration, the dispatch task schedule id migration, the dispatch schedules migration, the dispatch skills migration, the dispatch tasks migration, then the slug migration.
+        Migrator::down(&db, Some(8))
             .await
             .expect("revert the slug migration");
         // Rows as the previous schema stored them, inserted out of creation order.
@@ -1139,8 +1141,8 @@ mod tests {
             .iter()
             .any(|c| c == "schedule_id"));
 
-        // Reverting the three newest steps (dispatch memories, dispatch schedule reuse, then dispatch task schedule id) drops the column. The rows below are written the way the previous schema stores them.
-        Migrator::down(&db, Some(3))
+        // Reverting the four newest steps (message search, dispatch memories, dispatch schedule reuse, then dispatch task schedule id) drops the column. The rows below are written the way the previous schema stores them.
+        Migrator::down(&db, Some(4))
             .await
             .expect("revert schedule id");
         assert!(
@@ -1228,8 +1230,8 @@ mod tests {
         assert!(!row.same_conversation);
         assert!(!row.use_history);
 
-        // Reverting the two newest steps (dispatch memories, then dispatch schedule reuse) drops both columns; reapplying brings them back.
-        Migrator::down(&db, Some(2))
+        // Reverting the three newest steps (message search, dispatch memories, then dispatch schedule reuse) drops both columns; reapplying brings them back.
+        Migrator::down(&db, Some(3))
             .await
             .expect("revert schedule reuse");
         let after_down = schedule_columns(db.clone()).await;
@@ -1346,8 +1348,8 @@ mod tests {
         assert_eq!(memory.status, "suggested");
         assert_eq!(memory.source_task_id.as_deref(), Some("t1"));
 
-        // Reverting the newest step drops the table and the three columns; reapplying brings them back.
-        Migrator::down(&db, Some(1))
+        // Reverting the two newest steps (message search, then dispatch memories) drops the table and the three columns; reapplying brings them back.
+        Migrator::down(&db, Some(2))
             .await
             .expect("revert dispatch memories");
         assert!(!table_exists(db.clone()).await, "dispatch_memories left after down");
@@ -1365,5 +1367,123 @@ mod tests {
             .expect("query")
             .expect("task row");
         assert_eq!(reapplied.memory, "[]");
+    }
+
+    /// The number in the `n` column of the one row `sql` returns.
+    async fn count_of(db: &sea_orm::DatabaseConnection, sql: &str) -> i64 {
+        let row = db
+            .query_one(Statement::from_string(
+                DatabaseBackend::Sqlite,
+                sql.to_owned(),
+            ))
+            .await
+            .expect("count query")
+            .expect("count row");
+        row.try_get("", "n").expect("n")
+    }
+
+    #[tokio::test]
+    async fn message_search_backfills_chat_text_and_reverts_cleanly() {
+        let tmp = TempDb::new("migrate-message-search");
+        let db = init_database(&tmp.url()).await.expect("migrations apply");
+        Migrator::down(&db, Some(1))
+            .await
+            .expect("revert message search");
+        let index_objects = "SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'message_search%'";
+        assert_eq!(count_of(&db, index_objects).await, 0, "index left after down");
+
+        chat_session::ActiveModel {
+            id: Set("s1".into()),
+            title: Set("t".into()),
+            model_id: Set(None),
+            context_chars: Set(0),
+            created_at: Set(1),
+            updated_at: Set(1),
+            pinned: Set(false),
+            settings_overrides: Set(None),
+            kind: Set("dispatch".into()),
+        }
+        .insert(&db)
+        .await
+        .expect("insert session");
+        // Written while the index is absent, so only the backfill can index them.
+        for (id, role, kind, content) in [
+            ("user", "user", "text", "alpha question"),
+            ("reply", "assistant", "text", "alpha answer"),
+            ("tool", "assistant", "tool", "alpha tool output"),
+            ("system", "system", "system", "alpha model line"),
+        ] {
+            message::ActiveModel {
+                id: Set(id.into()),
+                session_id: Set("s1".into()),
+                role: Set(role.into()),
+                content: Set(content.into()),
+                model_id: Set(None),
+                created_at: Set(2),
+                kind: Set(kind.into()),
+                system_type: Set((kind == "system").then(|| "model_changed".to_owned())),
+                ..Default::default()
+            }
+            .insert(&db)
+            .await
+            .expect("insert message");
+        }
+
+        Migrator::up(&db, None)
+            .await
+            .expect("reapply message search");
+        let indexed = db
+            .query_all(Statement::from_string(
+                DatabaseBackend::Sqlite,
+                "SELECT message_id FROM message_search ORDER BY message_id".to_owned(),
+            ))
+            .await
+            .expect("list index");
+        let ids: Vec<String> = indexed
+            .iter()
+            .map(|row| row.try_get("", "message_id").expect("message_id"))
+            .collect();
+        assert_eq!(ids, ["reply", "user"], "only user and assistant text is backfilled");
+        assert_eq!(
+            count_of(
+                &db,
+                "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'message_search_%'",
+            )
+            .await,
+            3
+        );
+
+        message::ActiveModel {
+            id: Set("later".into()),
+            session_id: Set("s1".into()),
+            role: Set("user".into()),
+            content: Set("alpha later".into()),
+            model_id: Set(None),
+            created_at: Set(3),
+            kind: Set("text".into()),
+            ..Default::default()
+        }
+        .insert(&db)
+        .await
+        .expect("insert after reapply");
+        assert_eq!(
+            count_of(
+                &db,
+                "SELECT COUNT(*) AS n FROM message_search WHERE message_id = 'later'",
+            )
+            .await,
+            1,
+            "the insert trigger is back"
+        );
+
+        Migrator::down(&db, Some(1))
+            .await
+            .expect("revert again");
+        assert_eq!(count_of(&db, index_objects).await, 0, "index left after down");
+        assert_eq!(
+            count_of(&db, "SELECT COUNT(*) AS n FROM messages").await,
+            5,
+            "the messages stay"
+        );
     }
 }

@@ -14,6 +14,7 @@ describe("toolCategoryOf", () => {
     expect(toolCategoryOf("web_fetch").id).toBe("web");
     expect(toolCategoryOf("system_info").id).toBe("system");
     expect(toolCategoryOf("ask_user").id).toBe("system");
+    expect(toolCategoryOf("search_history").id).toBe("system");
   });
 
   it("puts a tool no category lists in Other", () => {

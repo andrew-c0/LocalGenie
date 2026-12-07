@@ -21,6 +21,7 @@ const SETTINGS_NAMES = new Map<string, string>([
   ["speak_text", "Speak text"],
   ["transcribe_audio", "Transcribe audio"],
   ["read_text_from_image", "Read text from image"],
+  ["search_history", "Search past conversations"],
 ]);
 
 /**

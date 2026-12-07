@@ -8,6 +8,7 @@ import {
   UPSCALE_IMAGE_TOOL,
 } from "./appTools";
 import { ASK_USER } from "./askUser";
+import { SEARCH_HISTORY_TOOL } from "./searchHistory";
 
 /**
  * Pure rules for grouping the built-in tools in Settings > Tools: which category each tool sits in, and
@@ -44,7 +45,7 @@ export const TOOL_CATEGORIES: readonly ToolCategory[] = [
   {
     id: "system",
     title: "System and conversation",
-    toolNames: ["system_info", ASK_USER],
+    toolNames: ["system_info", ASK_USER, SEARCH_HISTORY_TOOL],
   },
 ];
 

@@ -22,8 +22,8 @@ use limits::{
 use mcp::McpManager;
 use serde::Serialize;
 use spec::{
-    ToolSpec, LIST_DIRECTORY, READ_IMAGE, READ_TEXT_FILE, SYSTEM_INFO, WEB_FETCH, WEB_SEARCH,
-    WRITE_TEXT_FILE,
+    ToolSpec, LIST_DIRECTORY, READ_IMAGE, READ_TEXT_FILE, SEARCH_HISTORY, SYSTEM_INFO, WEB_FETCH,
+    WEB_SEARCH, WRITE_TEXT_FILE,
 };
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -32,6 +32,9 @@ use web::search::SearchSourceInfo;
 
 const TIMED_OUT: &str = "The tool timed out";
 const PATH_REQUIRED: &str = "The argument 'path' is required and must be a string";
+/// The answer to a call of `search_history` that reaches the native runner. The app answers that tool itself,
+/// from the Dispatch history, so nothing is searched here.
+const SEARCH_HISTORY_IN_APP: &str = "search_history runs in the app, not in the native tool runner, so nothing was searched.";
 
 /// What a tool produced when it succeeded. A failure is an `Err` message the model can read.
 #[derive(Debug, PartialEq, Eq)]
@@ -182,6 +185,7 @@ async fn run_call(
             run_file_call(name, arguments, allowed_folders, max_chars).await
         }
         SYSTEM_INFO => system_info::run().await,
+        SEARCH_HISTORY => Err(SEARCH_HISTORY_IN_APP.to_owned()),
         WEB_FETCH => web::fetch_tool(arguments, max_chars, renderer).await,
         WEB_SEARCH => web::search_tool(arguments, enabled_sources, max_chars).await,
         other if mcp::is_mcp_name(other) => {
@@ -314,7 +318,10 @@ fn parse_arguments(arguments: &str) -> Result<serde_json::Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{execute_tool, list_specs, tool_result, ToolAttachment, ToolOutput, ToolResult};
+    use super::{
+        execute_tool, list_specs, tool_result, ToolAttachment, ToolOutput, ToolResult,
+        SEARCH_HISTORY_IN_APP,
+    };
     use crate::commands::tools::limits::RENDER_TIMEOUT_SECS;
     use crate::commands::tools::mcp::McpManager;
     use crate::commands::tools::paths::display_path;
@@ -409,9 +416,18 @@ mod tests {
                 "write_text_file",
                 "web_fetch",
                 "web_search",
-                "system_info"
+                "system_info",
+                "search_history"
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn search_history_reaching_the_runner_is_a_readable_failure() {
+        let result = execute("search_history", r#"{"query": "Iasi"}"#, vec![]).await;
+        assert!(!result.ok);
+        assert_eq!(result.content, SEARCH_HISTORY_IN_APP);
+        assert!(result.attachment.is_none());
     }
 
     #[tokio::test]

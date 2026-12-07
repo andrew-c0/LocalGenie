@@ -1,5 +1,6 @@
 import { GENERATE_IMAGE_TOOL, SPEAK_TEXT_TOOL } from "./appTools";
 import { ASK_USER } from "./askUser";
+import { SEARCH_HISTORY_TOOL } from "./searchHistory";
 
 /**
  * Pure rules for the tool settings: the saved states, the list of folders the file tools may read,
@@ -55,19 +56,29 @@ export function parseToolState(raw: unknown): ToolState {
 
 /**
  * Tools whose risk is "read" but that do not read files. Their risk stays "read" (they touch nothing on the network);
- * the file-access wording and the Dispatch "reads files" warning leave them out. The Playground tools run a local
- * model and read no file the user allowed.
+ * the file-access wording leaves them out. The Playground tools run a local model and read no file the user allowed.
+ * The search of past Dispatch conversations reads no file either; `readsPrivateData` counts it for the risk warning.
  */
 const READ_RISK_WITHOUT_FILES = new Set([
   "system_info",
   ASK_USER,
   GENERATE_IMAGE_TOOL,
   SPEAK_TEXT_TOOL,
+  SEARCH_HISTORY_TOOL,
 ]);
 
 /** True for a tool that reads files in the allowed folders: a "read" tool that is not in `READ_RISK_WITHOUT_FILES`. */
 export function readsFiles(tool: { name: string; risk: string }): boolean {
   return tool.risk === "read" && !READ_RISK_WITHOUT_FILES.has(tool.name);
+}
+
+/**
+ * True for a tool that reads the user's own data the app keeps: a file in an allowed folder, or the notes of past
+ * Dispatch conversations. The read-and-network risk warning counts both, since a page could make the conversation
+ * send either one out.
+ */
+export function readsPrivateData(tool: { name: string; risk: string }): boolean {
+  return readsFiles(tool) || (tool.risk === "read" && tool.name === SEARCH_HISTORY_TOOL);
 }
 
 /**

@@ -5,7 +5,9 @@ import type { ChatToolCall, ToolApproval, ToolDefinition } from "../types";
 import { isAppTool } from "../utils/appTools";
 import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT, isAskTool, parseAskCall } from "../utils/askUser";
 import { attachmentGate } from "../utils/attachments";
+import { chatStateOf } from "../utils/chatTools";
 import { errorMessage } from "../utils/errorMessage";
+import { isDispatchOnlyTool, SEARCH_HISTORY_TOOL } from "../utils/searchHistory";
 import { toast } from "../utils/toast";
 import { type ToolState, toolAccess } from "../utils/toolAccess";
 import {
@@ -36,6 +38,7 @@ import { type ModelRun, type SendFailure, streamReply } from "./chatRun";
 import { conversationImageResult } from "./conversationImage";
 import * as db from "./database";
 import type { ChatMessage } from "./geniex";
+import { runHistorySearch } from "./historySearchTool";
 import { loadModelCapabilities } from "./models";
 import { withRunningCall } from "./runningCall";
 import { executeTool } from "./tools";
@@ -229,7 +232,7 @@ export function runRules(
 export function chatRunRules(sessionId: string): RunRules {
   return runRules(
     sessionId,
-    (name) => useToolStore.getState().states[name] ?? "off",
+    (name) => chatStateOf(name, useToolStore.getState().states),
     (call) => requestToolApproval(sessionId, call),
     () => isStopped(sessionId),
   );
@@ -278,7 +281,10 @@ export async function outcomeForCall(
   }
 }
 
-/** Runs a call that was allowed: an app tool in the app (with the run's stop check), any other through the backend. */
+/**
+ * Runs a call that was allowed: an app tool in the app (with the run's stop check), the Dispatch history search in the
+ * app (leaving out the run's conversation), any other through the backend.
+ */
 function runTool(
   call: ChatToolCall,
   approval: ToolApproval,
@@ -291,6 +297,13 @@ function runTool(
       approval,
       isStopped: rules.isStopped,
       messages: messagesOf(rules.sessionId),
+      resultMaxChars: rules.resultMaxChars,
+    });
+  }
+  if (call.name === SEARCH_HISTORY_TOOL) {
+    return runHistorySearch(call, {
+      sessionId: rules.sessionId,
+      approval,
       resultMaxChars: rules.resultMaxChars,
     });
   }
@@ -437,7 +450,9 @@ export async function toolsForRun(
   await ensureToolsLoaded();
   const store = useToolStore.getState();
   const { states, enabledSearchSources, searchSources, allowedFolders } = store;
-  const chatTools = store.tools.filter((spec) => store.isToolEnabledInChat(sessionId, spec.name));
+  const chatTools = store.tools.filter(
+    (spec) => !isDispatchOnlyTool(spec.name) && store.isToolEnabledInChat(sessionId, spec.name),
+  );
   const offered = offeredTools(
     chatTools,
     states,

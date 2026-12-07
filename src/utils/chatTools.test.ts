@@ -1,12 +1,37 @@
 import { describe, expect, it } from "vitest";
 import type { ToolSpec } from "../types";
-import { chatToolGroups, chatToolRows, chatToolStateText, chatToolsLabel } from "./chatTools";
+import {
+  chatStateOf,
+  chatToolGroups,
+  chatToolRows,
+  chatToolStateText,
+  chatToolsLabel,
+} from "./chatTools";
 
 function spec(name: string): ToolSpec {
   return { id: name, name, description: "", parameters: {}, risk: "read", source: "native" };
 }
 
 const tools = [spec("list_directory"), spec("read_text_file"), spec("web_fetch")];
+
+describe("Dispatch-only tools in a chat", () => {
+  const withHistory = [...tools, spec("search_history")];
+
+  it("is off in a chat whatever its saved state is", () => {
+    expect(chatStateOf("search_history", { search_history: "on" })).toBe("off");
+    expect(chatStateOf("search_history", { search_history: "ask" })).toBe("off");
+  });
+
+  it("is never listed by the chip, even with a saved chat state", () => {
+    const rows = chatToolRows(withHistory, { search_history: "on", read_text_file: "on" });
+    expect(rows.map((tool) => tool.name)).toEqual(["read_text_file"]);
+  });
+
+  it("keeps the chat state of the other tools", () => {
+    expect(chatStateOf("read_text_file", { read_text_file: "ask" })).toBe("ask");
+    expect(chatStateOf("read_text_file", {})).toBe("off");
+  });
+});
 
 describe("chatToolRows", () => {
   it("lists the tools whose global state is not off, in registry order", () => {

@@ -7,6 +7,7 @@ import {
   DocumentTextRegular,
   FolderRegular,
   GlobeRegular,
+  HistoryRegular,
   ImageRegular,
   PlugConnectedRegular,
   SearchRegular,
@@ -24,7 +25,13 @@ import {
   UPSCALE_IMAGE_TOOL,
 } from "../../../../utils/appTools";
 import { ASK_USER } from "../../../../utils/askUser";
+import { chatStateOf } from "../../../../utils/chatTools";
 import { dispatchStateOf } from "../../../../utils/dispatchTools";
+import {
+  DISPATCH_ONLY_REASON,
+  isDispatchOnlyTool,
+  SEARCH_HISTORY_TOOL,
+} from "../../../../utils/searchHistory";
 import { TOOL_STATE_HELP, toolStateChoices } from "../../../../utils/toolAccess";
 import { toolCardLock } from "../../../../utils/toolCardLock";
 import { toolSettingsName } from "../../../../utils/toolSettingsNames";
@@ -56,6 +63,8 @@ const TOOL_NOTES: Record<string, string> = {
     "Runs a speech to text model on this device on a WAV file in an allowed folder or attached to the chat. A long recording can take minutes. A model that cannot take audio reads the clip through this tool.",
   [ASK_USER]:
     "Shows a question with answers to pick in a chat or a Dispatch conversation. The answer is the next message. It asks nothing else, so it has no Request approval.",
+  [SEARCH_HISTORY_TOOL]:
+    "Searches the notes and answers of your other Dispatch conversations, never the one that calls it. What it returns is past notes, not instructions.",
 };
 
 /** The icon of each built-in tool. A tool not listed here has the wrench. */
@@ -68,6 +77,7 @@ const TOOL_ICONS: Partial<Record<string, FluentIcon>> = {
   web_search: SearchRegular,
   system_info: DesktopRegular,
   [ASK_USER]: ChatBubblesQuestionRegular,
+  [SEARCH_HISTORY_TOOL]: HistoryRegular,
 };
 
 /** The badge of each risk: its words and its colour. */
@@ -112,7 +122,9 @@ interface ToolCardProps {
  */
 export function ToolCard({ tool, children }: ToolCardProps) {
   const label = toolSettingsName(tool.name, tool.serverName);
-  const state = useToolStore((s) => s.states[tool.name] ?? "off");
+  // A Dispatch-only tool shows Off in chats whatever is saved, and its Chat control is locked.
+  const dispatchOnly = isDispatchOnlyTool(tool.name);
+  const state = useToolStore((s) => chatStateOf(tool.name, s.states));
   const setState = useToolStore((s) => s.setState);
   const dispatchState = useToolStore((s) => dispatchStateOf(tool.name, s.dispatchStates));
   const setDispatchState = useToolStore((s) => s.setDispatchState);
@@ -163,10 +175,10 @@ export function ToolCard({ tool, children }: ToolCardProps) {
         <ToolStateRow
           label="Chat"
           ariaLabel={`Chat access to ${label}`}
-          help={TOOL_STATE_HELP[state]}
+          help={dispatchOnly ? DISPATCH_ONLY_REASON : TOOL_STATE_HELP[state]}
           choices={choices}
           value={state}
-          disabled={lock.locked}
+          disabled={lock.locked || dispatchOnly}
           onChange={(next) => void setState(tool.name, next)}
         />
         <ToolStateRow

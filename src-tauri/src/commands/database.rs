@@ -240,6 +240,16 @@ pub async fn save_message(
     session_id: String,
     message: message::Model,
 ) -> Result<(), String> {
+    save_message_rows(&db, session_id, message).await
+}
+
+/// The save behind `save_message`: check the row, upsert it by id and touch the session. Kept apart so
+/// tests can run the real save without a Tauri state.
+pub(super) async fn save_message_rows(
+    db: &DatabaseConnection,
+    session_id: String,
+    message: message::Model,
+) -> Result<(), String> {
     check_message_kind(&message)?;
     // A reply names the model that produced it, so it can be checked for thinking evidence.
     let reply_evidence = match (message.role.as_str(), message.model_id.as_deref()) {
@@ -293,7 +303,7 @@ pub async fn save_message(
             ])
             .to_owned(),
     )
-    .exec(&*db)
+    .exec(db)
     .await
     .map_err(|e| e.to_string())?;
 
@@ -302,13 +312,13 @@ pub async fn save_message(
     chat_session::Entity::update_many()
         .col_expr(chat_session::Column::UpdatedAt, Expr::value(now))
         .filter(chat_session::Column::Id.eq(&session_id))
-        .exec(&*db)
+        .exec(db)
         .await
         .map_err(|e| e.to_string())?;
 
     // The message is saved either way. A failed capability note is logged, not returned.
     if let Some((model, content)) = reply_evidence {
-        if let Err(e) = capability_scan::note_saved_reply(&db, &model, &content).await {
+        if let Err(e) = capability_scan::note_saved_reply(db, &model, &content).await {
             eprintln!("[capabilities] could not record thinking from a saved reply: {e}");
         }
     }

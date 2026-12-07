@@ -1215,6 +1215,21 @@ export interface ToolResult {
   attachment?: ToolResultAttachment;
 }
 
+/** One past Dispatch conversation a `search_history` call found (`dispatch_history_search`). */
+export interface HistoryHit {
+  sessionId: string;
+  taskId: string;
+  title: string;
+  /** True when a schedule started the conversation. */
+  scheduled: boolean;
+  /** When the matching note was written, in milliseconds since the Unix epoch. */
+  at: number;
+  /** The part of the conversation that matched the query. */
+  snippet: string;
+  /** The conversation's answer, when it has one. */
+  answer: string | null;
+}
+
 /** An OpenAI-style tool object, the shape the `tools` argument of `chat_completion` takes. */
 export interface ToolDefinition {
   type: "function";

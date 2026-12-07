@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HISTORY_READ_NOTE } from "./searchHistory";
 import {
   allowForScopeLabel,
   approvalNote,
@@ -12,6 +13,17 @@ import {
   toolTargetSummary,
   truncateText,
 } from "./toolLines";
+
+describe("past-conversation search lines", () => {
+  it("labels the search and shows its query on the line", () => {
+    expect(toolLabel("search_history")).toBe("Searched past conversations");
+    expect(toolTargetSummary('{"query":"invoice totals"}')).toBe("invoice totals");
+  });
+
+  it("explains in the approval dialog that it reads past Dispatch notes", () => {
+    expect(approvalNote("search_history", "read", '{"query":"x"}', [])).toBe(HISTORY_READ_NOTE);
+  });
+});
 
 describe("toolLabel", () => {
   it("labels the built-in tools", () => {

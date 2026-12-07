@@ -7,7 +7,8 @@ import {
   TRANSCRIBE_AUDIO_TOOL,
   UPSCALE_IMAGE_TOOL,
 } from "./appTools";
-import { readsFiles, type ToolState } from "./toolAccess";
+import { SEARCH_HISTORY_TOOL } from "./searchHistory";
+import { readsPrivateData, type ToolState } from "./toolAccess";
 import { parseJsonObject } from "./toolRecords";
 
 export const DISPATCH_NOTES = "dispatch_notes";
@@ -75,11 +76,12 @@ export function dispatchToolNote(state: ToolState): string | null {
 export const DISPATCH_DEFAULT_STATE: ToolState = "on";
 
 /**
- * Tools whose Dispatch default is not On. A tool that changes files, or runs a model for a long job, starts Off in
- * Dispatch until the user turns it on.
+ * Tools whose Dispatch default is not On. A tool that changes files, runs a model for a long job, or reads past
+ * conversations starts Off in Dispatch until the user turns it on.
  */
 const DISPATCH_DEFAULT_STATES: Record<string, ToolState> = {
   write_text_file: "off",
+  [SEARCH_HISTORY_TOOL]: "off",
   [GENERATE_IMAGE_TOOL]: "off",
   [EDIT_IMAGE_TOOL]: "off",
   [UPSCALE_IMAGE_TOOL]: "off",
@@ -115,7 +117,7 @@ export function effectiveDispatchStates(
 
 /** Shown when a read tool and a network tool can both run: a page could make the conversation send what it read. */
 export const RISK_WARNING =
-  "This conversation can read files and reach the internet. A page it opens could try to make it send what it read. Switch one off if you do not need both.";
+  "This conversation can read files or past conversations, and reach the internet. A page it opens could try to make it send what it read. Switch one off if you do not need both.";
 
 /**
  * True when a registry tool is offered to a conversation: its Dispatch state is On or Request approval, and the
@@ -144,14 +146,15 @@ export const WRITE_WARNING =
   "This conversation can change files in the folders you allowed. Switch Write file off if you do not need it.";
 
 /**
- * True when the names include a tool that reads files and a network tool. The conversation then shows the warning.
- * A "read" tool that reads no files (see `readsFiles`) does not count.
+ * True when the names include a tool that reads the user's files or past conversations (see `readsPrivateData`) and a
+ * network tool. The conversation then shows the warning. A "read" tool with no private data (system info, say) does
+ * not count.
  */
 export function riskWarning(tools: readonly ToolSpec[], offered: readonly string[]): boolean {
   const offeredTools = tools.filter((tool) => offered.includes(tool.name));
-  const readsAFile = offeredTools.some(readsFiles);
+  const readsPrivate = offeredTools.some(readsPrivateData);
   const reachesNetwork = offeredTools.some((tool) => tool.risk === "network");
-  return readsAFile && reachesNetwork;
+  return readsPrivate && reachesNetwork;
 }
 
 /**
