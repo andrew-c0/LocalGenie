@@ -1260,6 +1260,8 @@ export interface DispatchTask {
   sessionId: string;
   /** The first message the conversation was started with. It is the session's title. */
   goal: string;
+  /** The schedule that started this conversation, or null when it was started by hand. */
+  scheduleId: string | null;
   status: DispatchStatus;
   allowedTools: string[];
   limits: DispatchLimits;
@@ -1300,6 +1302,57 @@ export interface DispatchSkillInput {
   enabled: boolean;
 }
 
+/** A Dispatch schedule as the list returns it: a saved goal started on a recurrence, with its last run. */
+export interface DispatchSchedule {
+  id: string;
+  name: string;
+  /** The first message of each conversation the schedule starts. */
+  goal: string;
+  /** The recurrence as JSON text (see `utils/dispatchSchedule.ts`). */
+  recurrence: string;
+  /** The skills attached to each conversation. A skill that is off or deleted is left out when it runs. */
+  skillIds: string[];
+  /** The model each conversation runs on, or null for the model that is loaded. */
+  modelId: string | null;
+  /** True when each run goes into the conversation the last run started (while it exists), not a new one. */
+  sameConversation: boolean;
+  /** With sameConversation, true when the model also sees the earlier runs. Off: each run starts fresh for the model. */
+  useHistory: boolean;
+  enabled: boolean;
+  /** When the next run is due (epoch ms), or null when none is set. */
+  nextRunAt: number | null;
+  lastRunAt: number | null;
+  /** The conversation the last run started, or null when it started none. */
+  lastTaskId: string | null;
+  /** What the last run did, in words for the schedule's row. */
+  lastOutcome: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** What the schedule form sends to save a schedule. A null id creates one. */
+export interface DispatchScheduleInput {
+  id: string | null;
+  name: string;
+  goal: string;
+  recurrence: string;
+  skillIds: string[];
+  modelId: string | null;
+  sameConversation: boolean;
+  useHistory: boolean;
+  enabled: boolean;
+  nextRunAt: number | null;
+}
+
+/** The record of one scheduler decision: when it ran, the next due time, the conversation started and what happened. */
+export interface DispatchScheduleRun {
+  id: string;
+  lastRunAt: number;
+  nextRunAt: number | null;
+  lastTaskId: string | null;
+  outcome: string;
+}
+
 /**
  * The fields `dispatch_update` changes. A field left out is not changed. `report` and `error` take null
  * to clear them; the other fields take a value only.
@@ -1312,4 +1365,8 @@ export interface DispatchPatch {
   finishedAt?: number;
   report?: string | null;
   error?: string | null;
+  /** Replaces the skills the conversation keeps: a snapshot taken now. */
+  skills?: AttachedSkill[];
+  /** Replaces the tools the conversation may use: the record taken now. */
+  allowedTools?: string[];
 }

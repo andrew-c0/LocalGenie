@@ -2,6 +2,7 @@ import { messagesOf, useChatStore } from "../stores/chatStore";
 import { dispatchTitleNow, useDispatchStore } from "../stores/dispatchStore";
 import { useModelStore } from "../stores/modelStore";
 import type { DispatchTask } from "../types";
+import { contextMessagesOf } from "../utils/contextMessages";
 import { continueAction } from "../utils/dispatchContinue";
 import { patchForEnd } from "../utils/dispatchTask";
 import { errorMessage } from "../utils/errorMessage";
@@ -19,7 +20,9 @@ import { continueTask } from "./dispatchRunner";
 export async function continueInterrupted(tasks: readonly DispatchTask[]): Promise<void> {
   const first = tasks[0];
   const model =
-    first && continueAction(messagesOf(first.sessionId)) === "run" ? recordedModelOf(first) : null;
+    first && continueAction(contextMessagesOf(messagesOf(first.sessionId))) === "run"
+      ? recordedModelOf(first)
+      : null;
   if (model !== null && !isActive(model)) toast.info("Loading model", model);
   for (const task of tasks) {
     try {

@@ -1,5 +1,6 @@
 import type { Message } from "../types";
 import { summaryInputBefore } from "./compaction";
+import { contextMessagesOf } from "./contextMessages";
 
 /** What decides whether a conversation can be summarised now, without a prompt. */
 export interface CompactNowState {
@@ -23,7 +24,8 @@ export function compactNowBlocker(state: CompactNowState): string | null {
   if (state.dispatchRunning) return "Dispatch is using the model.";
   if (state.modelId === null) return "Select a model to summarise this conversation.";
   if (!state.serverRunning) return "Start the GenieX server to summarise this conversation.";
-  if (summaryInputBefore(state.messages).items.length === 0) {
+  // The same messages the run summarises (see `contextMessagesOf`), so a button that is enabled has something to do.
+  if (summaryInputBefore(contextMessagesOf(state.messages)).items.length === 0) {
     return "Nothing to summarise yet: no messages since the last summary.";
   }
   return null;

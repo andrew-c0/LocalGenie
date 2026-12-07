@@ -11,6 +11,7 @@ import type {
 import { chatErrorContent } from "../utils/chatError";
 import { applyChatOverrides } from "../utils/chatOverrides";
 import { latestSummary, systemPromptWithSummary } from "../utils/compaction";
+import { contextMessagesOf } from "../utils/contextMessages";
 import { withDispatchSampling, withDispatchWindow } from "../utils/dispatchSampling";
 import {
   chatSettingsFor,
@@ -124,7 +125,7 @@ async function requestSettingsFor(sessionId: string, run: ModelRun): Promise<Cha
       `Could not read ${composed.skipped.join(", ")}. The reply uses the rest of the system prompt.`,
     );
   }
-  const summary = latestSummary(messagesOf(sessionId))?.content ?? null;
+  const summary = latestSummary(contextMessagesOf(messagesOf(sessionId)))?.content ?? null;
   return { ...run.settings, systemPrompt: systemPromptWithSummary(composed.prompt, summary) };
 }
 

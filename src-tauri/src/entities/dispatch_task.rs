@@ -2,8 +2,8 @@ use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// One Dispatch task (see `commands/dispatch`). Its messages live in the chat session it names.
-/// `allowed_tools`, `limits` and `skills` (the attached skills snapshot) are JSON text. Timestamps are
-/// Unix epoch milliseconds.
+/// `allowed_tools`, `limits` and `skills` (the attached skills snapshot) are JSON text. `schedule_id` is
+/// the schedule that started the conversation, or null. Timestamps are Unix epoch milliseconds.
 #[derive(DeriveEntityModel, Serialize, Deserialize, Debug, Clone)]
 #[sea_orm(table_name = "dispatch_tasks")]
 pub struct Model {
@@ -15,6 +15,7 @@ pub struct Model {
     pub allowed_tools: String,
     pub limits: String,
     pub skills: String,
+    pub schedule_id: Option<String>,
     pub notes: String,
     pub report: Option<String>,
     pub error: Option<String>,

@@ -27,6 +27,8 @@ const NO_LIMITS: Limits = Limits {
     max_steps: 0,
     max_minutes: 0,
 };
+/// The longest schedule id a task may store, in characters.
+const SCHEDULE_ID_CHARS: usize = 100;
 /// Every task's session runs compaction on at the 70 percent threshold (the per-chat override).
 const TASK_SESSION_OVERRIDES: &str = r#"{"compaction":true,"compactionThreshold":70}"#;
 
@@ -94,8 +96,10 @@ pub struct DispatchTask {
     pub status: DispatchStatus,
     pub allowed_tools: Vec<String>,
     pub limits: Limits,
-    /// The skills attached at creation, a frozen snapshot. Set once; `dispatch_update` does not change it.
+    /// The skills attached to the task, a snapshot. Replaced when a patch sends `skills`.
     pub skills: Vec<AttachedSkill>,
+    /// The schedule that started this conversation, or none. Set once; deleting the schedule keeps it.
+    pub schedule_id: Option<String>,
     pub notes: String,
     pub report: Option<String>,
     pub error: Option<String>,
@@ -106,7 +110,8 @@ pub struct DispatchTask {
 }
 
 /// The fields of a task that change. A field left out keeps its value. For `report` and `error`, an
-/// explicit `null` clears the field and a value sets it.
+/// explicit `null` clears the field and a value sets it. `allowed_tools` and `skills` replace the stored
+/// list when sent, and are checked the same way as on create.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DispatchPatch {
@@ -119,6 +124,8 @@ pub struct DispatchPatch {
     pub steps: Option<u32>,
     pub started_at: Option<i64>,
     pub finished_at: Option<i64>,
+    pub allowed_tools: Option<Vec<String>>,
+    pub skills: Option<Vec<AttachedSkill>>,
 }
 
 /// Reads a field that may be `null`. A `null` becomes `Some(None)`, so the patch clears the field. A
@@ -141,6 +148,19 @@ pub fn validate_goal(goal: &str) -> Result<String, String> {
     Ok(goal.to_owned())
 }
 
+/// The schedule id as given. A blank id reads as none. An id longer than the limit is refused.
+pub fn validate_schedule_id(schedule_id: Option<String>) -> Result<Option<String>, String> {
+    let Some(schedule_id) = schedule_id.filter(|id| !id.trim().is_empty()) else {
+        return Ok(None);
+    };
+    if schedule_id.chars().count() > SCHEDULE_ID_CHARS {
+        return Err(format!(
+            "A schedule id can be at most {SCHEDULE_ID_CHARS} characters."
+        ));
+    }
+    Ok(Some(schedule_id))
+}
+
 /// Tool names, trimmed and without repeats, in the order given. An empty name is refused.
 pub fn validate_tools(names: Vec<String>) -> Result<Vec<String>, String> {
     let mut kept: Vec<String> = Vec::with_capacity(names.len());
@@ -161,7 +181,18 @@ pub fn cut_chars(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
 }
 
-/// Applies `patch` to `task`. Notes are cut to the notes length.
+/// Checks the tool list and skills a patch sends, with the same rules as create. A list left out stays
+/// `None`, so the patch keeps the stored list.
+pub fn validate_patch(patch: DispatchPatch) -> Result<DispatchPatch, String> {
+    Ok(DispatchPatch {
+        allowed_tools: patch.allowed_tools.map(validate_tools).transpose()?,
+        skills: patch.skills.map(validate_attached).transpose()?,
+        ..patch
+    })
+}
+
+/// Applies `patch` to `task`. Notes are cut to the notes length. The patch must have passed
+/// `validate_patch` first.
 pub fn apply_patch(task: &mut DispatchTask, patch: DispatchPatch) {
     if let Some(status) = patch.status {
         task.status = status;
@@ -184,6 +215,12 @@ pub fn apply_patch(task: &mut DispatchTask, patch: DispatchPatch) {
     if let Some(finished_at) = patch.finished_at {
         task.finished_at = Some(finished_at);
     }
+    if let Some(allowed_tools) = patch.allowed_tools {
+        task.allowed_tools = allowed_tools;
+    }
+    if let Some(skills) = patch.skills {
+        task.skills = skills;
+    }
 }
 
 // ─── Rows ──────────────────────────────────────────────────────────
@@ -196,6 +233,7 @@ fn task_from_row(row: dispatch_task::Model) -> Result<DispatchTask, String> {
         limits: serde_json::from_str(&row.limits)
             .map_err(|e| format!("stored limits are unreadable: {e}"))?,
         skills: snapshot_from_json(&row.skills),
+        schedule_id: row.schedule_id,
         steps: u32::try_from(row.steps).unwrap_or(u32::MAX),
         id: row.id,
         session_id: row.session_id,
@@ -218,6 +256,7 @@ fn row_from_task(task: &DispatchTask) -> Result<dispatch_task::Model, String> {
         allowed_tools: serde_json::to_string(&task.allowed_tools).map_err(|e| e.to_string())?,
         limits: serde_json::to_string(&task.limits).map_err(|e| e.to_string())?,
         skills: snapshot_to_json(&task.skills)?,
+        schedule_id: task.schedule_id.clone(),
         notes: task.notes.clone(),
         report: task.report.clone(),
         error: task.error.clone(),
@@ -238,6 +277,7 @@ fn active_row(row: dispatch_task::Model) -> dispatch_task::ActiveModel {
         allowed_tools: Set(row.allowed_tools),
         limits: Set(row.limits),
         skills: Set(row.skills),
+        schedule_id: Set(row.schedule_id),
         notes: Set(row.notes),
         report: Set(row.report),
         error: Set(row.error),
@@ -264,16 +304,19 @@ pub async fn list_tasks(db: &DatabaseConnection) -> Result<Vec<DispatchTask>, St
 }
 
 /// Creates a task and its dispatch session in one transaction. The task starts queued with no limits.
-/// The attached skills are stored as a snapshot on the task row.
+/// The attached skills are stored as a snapshot on the task row. `schedule_id` names the schedule that
+/// started the conversation, if one did.
 pub async fn create_task(
     db: &DatabaseConnection,
     goal: &str,
     allowed_tools: Vec<String>,
     skills: Vec<AttachedSkill>,
+    schedule_id: Option<String>,
 ) -> Result<DispatchTask, String> {
     let goal = validate_goal(goal)?;
     let allowed_tools = validate_tools(allowed_tools)?;
     let skills = validate_attached(skills)?;
+    let schedule_id = validate_schedule_id(schedule_id)?;
     let now = now_millis();
     let task = DispatchTask {
         id: uuid::Uuid::new_v4().to_string(),
@@ -283,6 +326,7 @@ pub async fn create_task(
         allowed_tools,
         limits: NO_LIMITS,
         skills,
+        schedule_id,
         notes: String::new(),
         report: None,
         error: None,
@@ -311,12 +355,14 @@ pub async fn create_task(
     Ok(task)
 }
 
-/// Applies `patch` to a task and returns it as stored. A missing task is an error.
+/// Applies `patch` to a task and returns it as stored. A patch that fails the checks is refused before
+/// anything is read or written. A missing task is an error.
 pub async fn update_task(
     db: &DatabaseConnection,
     id: &str,
     patch: DispatchPatch,
 ) -> Result<DispatchTask, String> {
+    let patch = validate_patch(patch)?;
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let row = dispatch_task::Entity::find_by_id(id)
         .one(&txn)
@@ -387,8 +433,16 @@ pub async fn dispatch_create(
     goal: String,
     allowed_tools: Vec<String>,
     skills: Option<Vec<AttachedSkill>>,
+    schedule_id: Option<String>,
 ) -> Result<DispatchTask, String> {
-    create_task(&db, &goal, allowed_tools, skills.unwrap_or_default()).await
+    create_task(
+        &db,
+        &goal,
+        allowed_tools,
+        skills.unwrap_or_default(),
+        schedule_id,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -443,6 +497,7 @@ mod tests {
             allowed_tools: vec!["read".into()],
             limits: limits(40, 60),
             skills: vec![],
+            schedule_id: None,
             notes: String::new(),
             report: Some("old report".into()),
             error: Some("old error".into()),
@@ -608,6 +663,7 @@ mod tests {
             "  Find the report and summarise it for the team meeting tomorrow morning  ",
             vec!["read".into(), "read".into()],
             vec![],
+            None,
         )
         .await
         .expect("create");
@@ -690,7 +746,7 @@ mod tests {
             name: "Summarise".into(),
             body: "1. Read the file.\n2. Reply in three lines.".into(),
         }];
-        let created = create_task(&db, "Summarise the file", vec![], skills.clone())
+        let created = create_task(&db, "Summarise the file", vec![], skills.clone(), None)
             .await
             .expect("create");
         assert_eq!(created.skills, skills);
@@ -730,13 +786,156 @@ mod tests {
                 body: "step".into(),
             })
             .collect();
-        assert!(create_task(&db, "goal", vec![], too_many).await.is_err());
+        assert!(create_task(&db, "goal", vec![], too_many, None)
+            .await
+            .is_err());
         let blank_body = vec![AttachedSkill {
             name: "Empty".into(),
             body: " ".into(),
         }];
-        assert!(create_task(&db, "goal", vec![], blank_body).await.is_err());
+        assert!(create_task(&db, "goal", vec![], blank_body, None)
+            .await
+            .is_err());
         assert!(list_tasks(&db).await.expect("list").is_empty());
+    }
+
+    #[test]
+    fn patch_reads_tools_and_skills_and_a_missing_key_is_none() {
+        let patch: DispatchPatch = serde_json::from_str(
+            r#"{"allowedTools":["read"],"skills":[{"name":"Summarise","body":"Read it."}]}"#,
+        )
+        .expect("patch");
+        assert_eq!(patch.allowed_tools, Some(vec!["read".to_owned()]));
+        assert_eq!(patch.skills.map(|skills| skills.len()), Some(1));
+        let empty: DispatchPatch = serde_json::from_str("{}").expect("empty");
+        assert_eq!(empty, DispatchPatch::default());
+    }
+
+    #[tokio::test]
+    async fn patch_replaces_skills_and_tools_and_keeps_them_when_absent() {
+        let (_tmp, db) = open("dispatch-patch-replace").await;
+        let first = vec![AttachedSkill {
+            name: "Summarise".into(),
+            body: "Read it.".into(),
+        }];
+        let created = create_task(&db, "goal", vec!["read".into()], first, None)
+            .await
+            .expect("create");
+
+        let replacement = vec![AttachedSkill {
+            name: "Reply".into(),
+            body: "Reply briefly.".into(),
+        }];
+        let replaced = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                skills: Some(replacement.clone()),
+                // Tools go through the create rules: trimmed and without repeats.
+                allowed_tools: Some(vec![" web ".into(), "web".into()]),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("replace");
+        assert_eq!(replaced.skills, replacement);
+        assert_eq!(replaced.allowed_tools, vec!["web".to_owned()]);
+
+        let row = dispatch_task::Entity::find_by_id(created.id.as_str())
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("task row");
+        assert_eq!(row.allowed_tools, r#"["web"]"#);
+        assert_eq!(snapshot_from_json(&row.skills), replacement);
+
+        let status_only = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                status: Some(DispatchStatus::Running),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("status only");
+        assert_eq!(status_only.skills, replacement, "absent skills are kept");
+        assert_eq!(status_only.allowed_tools, vec!["web".to_owned()]);
+
+        let cleared = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                skills: Some(vec![]),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("clear skills");
+        assert!(
+            cleared.skills.is_empty(),
+            "an empty list replaces the skills"
+        );
+        assert_eq!(cleared.allowed_tools, vec!["web".to_owned()]);
+    }
+
+    #[tokio::test]
+    async fn patch_with_bad_skills_or_tools_is_refused_and_stores_nothing() {
+        let (_tmp, db) = open("dispatch-patch-refuse").await;
+        let skills = vec![AttachedSkill {
+            name: "Summarise".into(),
+            body: "Read it.".into(),
+        }];
+        let created = create_task(&db, "goal", vec!["read".into()], skills, None)
+            .await
+            .expect("create");
+        let before = list_tasks(&db).await.expect("list");
+
+        let blank_body = DispatchPatch {
+            status: Some(DispatchStatus::Running),
+            skills: Some(vec![AttachedSkill {
+                name: "Empty".into(),
+                body: " ".into(),
+            }]),
+            ..DispatchPatch::default()
+        };
+        assert!(update_task(&db, &created.id, blank_body).await.is_err());
+
+        let too_many = DispatchPatch {
+            skills: Some(
+                (0..9)
+                    .map(|i| AttachedSkill {
+                        name: format!("skill {i}"),
+                        body: "step".into(),
+                    })
+                    .collect(),
+            ),
+            ..DispatchPatch::default()
+        };
+        assert!(update_task(&db, &created.id, too_many).await.is_err());
+
+        let repeated_name = DispatchPatch {
+            skills: Some(vec![
+                AttachedSkill {
+                    name: "Same".into(),
+                    body: "one".into(),
+                },
+                AttachedSkill {
+                    name: "Same".into(),
+                    body: "two".into(),
+                },
+            ]),
+            ..DispatchPatch::default()
+        };
+        assert!(update_task(&db, &created.id, repeated_name).await.is_err());
+
+        let blank_tool = DispatchPatch {
+            allowed_tools: Some(vec!["read".into(), " ".into()]),
+            ..DispatchPatch::default()
+        };
+        assert!(update_task(&db, &created.id, blank_tool).await.is_err());
+
+        assert_eq!(list_tasks(&db).await.expect("list"), before);
     }
 
     #[test]
@@ -750,7 +949,7 @@ mod tests {
     #[tokio::test]
     async fn create_needs_no_limits_and_stores_zeros() {
         let (_tmp, db) = open("dispatch-no-limits").await;
-        let created = create_task(&db, "Tidy the notes folder", vec![], vec![])
+        let created = create_task(&db, "Tidy the notes folder", vec![], vec![], None)
             .await
             .expect("create");
         assert_eq!(created.limits, limits(0, 0));
@@ -766,8 +965,8 @@ mod tests {
     #[tokio::test]
     async fn create_refuses_an_empty_goal_and_stores_nothing() {
         let (_tmp, db) = open("dispatch-refuse").await;
-        assert!(create_task(&db, " ", vec![], vec![]).await.is_err());
-        assert!(create_task(&db, "", vec![], vec![]).await.is_err());
+        assert!(create_task(&db, " ", vec![], vec![], None).await.is_err());
+        assert!(create_task(&db, "", vec![], vec![], None).await.is_err());
         assert!(list_tasks(&db).await.expect("list").is_empty());
         assert!(chat_session::Entity::find()
             .all(&db)
@@ -786,11 +985,11 @@ mod tests {
     #[tokio::test]
     async fn list_puts_the_newest_task_first() {
         let (_tmp, db) = open("dispatch-order").await;
-        let first = create_task(&db, "first", vec![], vec![])
+        let first = create_task(&db, "first", vec![], vec![], None)
             .await
             .expect("first");
         tokio::time::sleep(std::time::Duration::from_millis(3)).await;
-        let second = create_task(&db, "second", vec![], vec![])
+        let second = create_task(&db, "second", vec![], vec![], None)
             .await
             .expect("second");
         let ids: Vec<String> = list_tasks(&db)
@@ -807,7 +1006,7 @@ mod tests {
         let (_tmp, db) = open("dispatch-interrupt").await;
         let mut ids = Vec::new();
         for goal in ["queued", "running", "needs you", "done"] {
-            let task = create_task(&db, goal, vec![], vec![])
+            let task = create_task(&db, goal, vec![], vec![], None)
                 .await
                 .expect("create");
             ids.push(task.id);
@@ -852,5 +1051,116 @@ mod tests {
         assert_eq!(status_of("needs you"), DispatchStatus::Interrupted);
         assert_eq!(status_of("done"), DispatchStatus::Done);
         assert_eq!(interrupt_unfinished(&db).await, Ok(0));
+    }
+
+    #[tokio::test]
+    async fn create_stores_the_schedule_that_started_the_task() {
+        let (_tmp, db) = open("dispatch-schedule-create").await;
+        let created = create_task(
+            &db,
+            "Check the inbox",
+            vec![],
+            vec![],
+            Some("sched-1".into()),
+        )
+        .await
+        .expect("create");
+        assert_eq!(created.schedule_id.as_deref(), Some("sched-1"));
+
+        let row = dispatch_task::Entity::find_by_id(created.id.as_str())
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("task row");
+        assert_eq!(row.schedule_id.as_deref(), Some("sched-1"));
+
+        let listed = list_tasks(&db).await.expect("list");
+        assert_eq!(listed[0].schedule_id.as_deref(), Some("sched-1"));
+        let json = serde_json::to_value(&created).expect("json");
+        assert_eq!(json["scheduleId"], "sched-1");
+    }
+
+    #[tokio::test]
+    async fn create_without_a_schedule_stores_none_and_a_blank_id_reads_as_none() {
+        let (_tmp, db) = open("dispatch-schedule-none").await;
+        let created = create_task(&db, "Tidy the inbox", vec![], vec![], None)
+            .await
+            .expect("create");
+        assert_eq!(created.schedule_id, None);
+        let json = serde_json::to_value(&created).expect("json");
+        assert!(json["scheduleId"].is_null());
+
+        let blank = create_task(&db, "Tidy again", vec![], vec![], Some("  ".into()))
+            .await
+            .expect("create");
+        assert_eq!(blank.schedule_id, None);
+        let row = dispatch_task::Entity::find_by_id(blank.id.as_str())
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("task row");
+        assert_eq!(row.schedule_id, None);
+    }
+
+    #[tokio::test]
+    async fn update_keeps_the_schedule_id() {
+        let (_tmp, db) = open("dispatch-schedule-update").await;
+        let created = create_task(
+            &db,
+            "Check the inbox",
+            vec![],
+            vec![],
+            Some("sched-1".into()),
+        )
+        .await
+        .expect("create");
+
+        let patched = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                status: Some(DispatchStatus::Running),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("update");
+        assert_eq!(patched.schedule_id.as_deref(), Some("sched-1"));
+
+        let row = dispatch_task::Entity::find_by_id(created.id.as_str())
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("task row");
+        assert_eq!(row.schedule_id.as_deref(), Some("sched-1"));
+    }
+
+    #[test]
+    fn a_schedule_id_is_kept_as_given_up_to_the_character_limit() {
+        assert_eq!(validate_schedule_id(None), Ok(None));
+        assert_eq!(validate_schedule_id(Some(String::new())), Ok(None));
+        assert_eq!(validate_schedule_id(Some(" \t".into())), Ok(None));
+        assert_eq!(
+            validate_schedule_id(Some(" sched ".into())),
+            Ok(Some(" sched ".to_owned()))
+        );
+
+        let longest = "é".repeat(SCHEDULE_ID_CHARS);
+        assert_eq!(
+            validate_schedule_id(Some(longest.clone())),
+            Ok(Some(longest))
+        );
+        let too_long = "s".repeat(SCHEDULE_ID_CHARS + 1);
+        assert!(validate_schedule_id(Some(too_long)).is_err());
+    }
+
+    #[tokio::test]
+    async fn create_refuses_a_schedule_id_over_the_limit_and_stores_nothing() {
+        let (_tmp, db) = open("dispatch-schedule-refuse").await;
+        let too_long = "s".repeat(SCHEDULE_ID_CHARS + 1);
+        assert!(create_task(&db, "goal", vec![], vec![], Some(too_long))
+            .await
+            .is_err());
+        assert!(list_tasks(&db).await.expect("list").is_empty());
     }
 }

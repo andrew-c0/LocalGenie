@@ -1,0 +1,17 @@
+/* The group is a fieldset with no box of its own: its legend is the label, and the controls sit below it. */
+.labelled-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.labelled-group__legend {
+  padding: 0;
+  margin-bottom: var(--spacingVerticalXS);
+}
+
+/* The error line of a labelled group: the danger colour, as a Fluent field's own validation message. */
+.labelled-group__error {
+  color: var(--colorPaletteRedForeground1);
+}

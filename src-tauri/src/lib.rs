@@ -24,6 +24,7 @@ use commands::cli;
 use commands::compaction;
 use commands::database;
 use commands::dispatch;
+use commands::dispatch_schedules;
 use commands::dispatch_skills;
 use commands::files;
 use commands::hub;
@@ -264,6 +265,11 @@ pub fn run() {
             dispatch_skills::dispatch_skill_list,
             dispatch_skills::dispatch_skill_save,
             dispatch_skills::dispatch_skill_delete,
+            // Dispatch schedules (recurring conversations, run by the frontend)
+            dispatch_schedules::dispatch_schedule_list,
+            dispatch_schedules::dispatch_schedule_save,
+            dispatch_schedules::dispatch_schedule_delete,
+            dispatch_schedules::dispatch_schedule_record_run,
             database::save_message,
             database::delete_message,
             database::save_chat_error,

@@ -11,6 +11,7 @@ import { messagesOf, useChatStore } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useToolApprovalStore } from "../../stores/toolApprovalStore";
 import type { PendingAttachment } from "../../utils/attachments";
+import { contextMessagesOf } from "../../utils/contextMessages";
 import {
   continueAction,
   FINISHED_REPORT_MAX_CHARS,
@@ -20,18 +21,21 @@ import {
 import { turnRefusal } from "../../utils/dispatchStart";
 import { canContinue, cutChars } from "../../utils/dispatchTask";
 import { startOrQueue } from "./queue";
-import { dropIncompleteReply, recordEnd, userMessage } from "./records";
+import { dropIncompleteReply, recordEnd, recordModel, userMessage } from "./records";
 import {
   currentTurn,
   isQueued,
   isTurnRunning,
   loadableState,
+  modelState,
   ownStateOf,
   removeFromQueue,
   sendModelState,
   taskNamed,
 } from "./state";
 import { interruptModel } from "./turnLoop";
+
+export { isTurnRunning, recordModel };
 
 /**
  * Why a message cannot be sent to a conversation now, or null when it can. A new conversation has no id yet
@@ -44,6 +48,17 @@ export function turnBlockReason(taskId: string | null): string | null {
     chatBusy: chatBlocksTurn(),
     ...sendModelState(taskId),
   });
+}
+
+/**
+ * Why a new conversation cannot start now, or null. Used by a scheduled run, which has no conversation yet. With
+ * `loadsOwnModel` the run names a model of its own, and its turn loads it, so no model needs to be loaded first (the
+ * CLI and the chat check still apply).
+ */
+export function newConversationBlockReason(loadsOwnModel: boolean): string | null {
+  const model = modelState();
+  const state = loadsOwnModel ? { ...model, serverRunning: true, modelLoaded: true } : model;
+  return turnRefusal({ own: "idle", chatBusy: chatBlocksTurn(), ...state });
 }
 
 /** A chat reply or summary holds the model. Not a Dispatch turn of its own, which is checked separately. */
@@ -86,7 +101,8 @@ export async function continueTask(taskId: string): Promise<void> {
       `Only a stopped or interrupted conversation can continue. This one is ${task.status}.`,
     );
   }
-  const messages = messagesOf(task.sessionId);
+  // Only what the model sees decides whether a turn is still needed (see contextMessagesOf).
+  const messages = contextMessagesOf(messagesOf(task.sessionId));
   if (continueAction(messages) === "finished") {
     await recordEnd(taskId, {
       status: "done",

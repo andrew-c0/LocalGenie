@@ -9,6 +9,7 @@ import {
   summaryInputFor,
   summaryRowFor,
 } from "../utils/compaction";
+import { contextMessagesOf } from "../utils/contextMessages";
 import { parseThinking } from "../utils/thinking";
 import { toast } from "../utils/toast";
 import { saveSystemLine } from "./chatEvents";
@@ -128,7 +129,7 @@ export function summariseBeforePrompt(
   prompt: Message,
   run: ModelRun,
 ): Promise<SummaryOutcome> {
-  const input = summaryInputFor(messagesOf(sessionId), prompt.id);
+  const input = summaryInputFor(contextMessagesOf(messagesOf(sessionId)), prompt.id);
   return summariseIfNeeded(sessionId, input, run, { kind: "beforePrompt", prompt });
 }
 
@@ -145,7 +146,12 @@ export function summariseConversation(sessionId: string, run: ModelRun): Promise
     lastTimestamp: last?.timestamp ?? 0,
     now: Date.now(),
   };
-  return summariseIfNeeded(sessionId, summaryInputBefore(messages), run, placement);
+  return summariseIfNeeded(
+    sessionId,
+    summaryInputBefore(contextMessagesOf(messages)),
+    run,
+    placement,
+  );
 }
 
 /**

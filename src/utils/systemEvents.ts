@@ -4,6 +4,28 @@ import { shortName } from "./format";
 /** The type of a system line that says the conversation now uses another model. */
 export const MODEL_CHANGED = "model_changed";
 
+/** The type of the divider before a scheduled run that continues the conversation's history. */
+export const SCHEDULED_RUN_CONTINUES = "scheduled_run_continues";
+
+/**
+ * The type of the divider before a scheduled run that starts fresh: the model sees nothing before it (see
+ * `contextMessagesOf`). The history stays on screen.
+ */
+export const SCHEDULED_RUN_FRESH = "scheduled_run_fresh";
+
+/** True for a divider that starts a scheduled run, of either type. */
+export function isScheduledRunLine(message: Pick<Message, "kind" | "systemType">): boolean {
+  return (
+    message.kind === "system" &&
+    (message.systemType === SCHEDULED_RUN_CONTINUES || message.systemType === SCHEDULED_RUN_FRESH)
+  );
+}
+
+/** True for the divider of a fresh scheduled run: the model sees the conversation from here on. */
+export function isFreshRunLine(message: Pick<Message, "kind" | "systemType">): boolean {
+  return message.kind === "system" && message.systemType === SCHEDULED_RUN_FRESH;
+}
+
 /** True for a system line the app added, which is never sent to the model. */
 export function isSystemEvent(message: Pick<Message, "kind">): boolean {
   return message.kind === "system";

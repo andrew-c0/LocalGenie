@@ -12,6 +12,7 @@ import {
   describeCompaction,
 } from "../../../utils/compactionSettings";
 import { CompactSlider } from "../../ui/CompactSlider/CompactSlider";
+import { LabelledGroup } from "../../ui/LabelledGroup/LabelledGroup";
 
 const CHOICES: { value: CompactionChoice; label: string }[] = [
   { value: "app", label: "Use app setting" },
@@ -78,7 +79,8 @@ export function CompactionOverride({ value, onChange }: CompactionOverrideProps)
       </Field>
 
       {choice === "on" && (
-        <Field
+        // A labelled group, not a Field: the checkbox and the slider under it would share one id.
+        <LabelledGroup
           label="Threshold"
           hint="Summarises when the context reaches this share of the window."
         >
@@ -101,7 +103,7 @@ export function CompactionOverride({ value, onChange }: CompactionOverrideProps)
               onChange={(threshold) => onChange({ compactionThreshold: threshold })}
             />
           )}
-        </Field>
+        </LabelledGroup>
       )}
     </>
   );

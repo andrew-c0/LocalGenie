@@ -1,6 +1,6 @@
 # Dispatch as a light personal agent: comparison and plan (research, 2026-12-07)
 
-Status: step 1 (attached skills) built (2026-12-07 working tree; the user tested it in the app); steps 2 to 5 are plans. Backlog #1 in `tasks-ordered.md`. Builds on `dispatch-plan.md` (the current design).
+Status: steps 1 (attached skills) and 2 (scheduler) built (2026-12-07 working tree; the user tested both in the app); steps 3 to 5 are plans. Backlog #1 in `tasks-ordered.md`. Builds on `dispatch-plan.md` (the current design).
 
 ## Goal
 Make Dispatch a lighter OpenClaw/Hermes: works well with small local models (Qwen3.5-4B at 8k is the test case), runs from the tray, remembers, repeats jobs, and is extended with text files rather than code.
@@ -16,7 +16,7 @@ Sources: OpenClaw (blogs, secondary), Hermes Agent (README and docs), Atomic Age
 | Approvals, per-tool On/Ask/Off | Yes | Yes | Yes | Yes |
 | MCP, web (with JS render), files, media tools | Yes | Yes | Yes | Yes |
 | Skills | No | Markdown files | Self-written `SKILL.md` | Yes, plus Claude Code plugins |
-| Scheduled and recurring runs | No | Heartbeat, cron | Cron | Cron, interval, webhook |
+| Scheduled and recurring runs | Yes, while the app runs | Heartbeat, cron | Cron | Cron, interval, webhook |
 | Memory across conversations | No | Files | Curated files, session search | Recall, lessons |
 | Shell tool | No | Yes | Yes | Yes (approval) |
 | Chat channels | No | 12+ | 6+ | Telegram reports |
@@ -27,7 +27,7 @@ Not for us: subagents (GenieX serializes every request on one model), full brows
 
 ## Order of work
 1. Skills, attached first.
-2. Scheduler (and a silent "heartbeat" as a recurring task).
+2. Scheduler (built 2026-12-07; the silent "heartbeat" is still a plan).
 3. Memory across conversations.
 4. Command tool, approval-gated.
 5. Later: Telegram channel, grammar-constrained tool calls (depends on GenieX), model switch between tasks.
@@ -42,7 +42,7 @@ Not for us: subagents (GenieX serializes every request on one model), full brows
 - Show "Used skill X" on the tool card. A "Save as skill" button on a finished conversation drafts a skill, which the user approves.
 - Risks: missed or wrong triggers; the skill list competes with tool definitions for context (measure the current tool definition size first); a skill that contradicts the Dispatch prompt.
 
-## 2. Scheduler
+## 2. Scheduler (built 2026-12-07: schedules in the database, a frontend timer, daily, weekly and interval recurrences, reuse of one conversation with optional history; see `codebase-map.md`, "Dispatch"; the heartbeat is still a plan)
 Recurring schedules (daily at a time, every N hours) that start a conversation from a saved goal, notes and attached skills. Runs from the tray, with the existing approvals, resume and notifications. Needs: a rule when the model is busy (queue or skip), a load policy, and a missed-run rule after sleep or a closed app. A heartbeat is a recurring task that stays silent unless it has something to report.
 
 ## 3. Memory across conversations

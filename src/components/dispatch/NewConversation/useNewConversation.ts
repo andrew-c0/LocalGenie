@@ -1,12 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { createDispatchConversation } from "../../../services/dispatchCreate";
 import { sendMessage, turnBlockReason } from "../../../services/dispatchRunner";
-import { ensureToolsLoaded } from "../../../services/toolLoop";
-import { useDispatchStore } from "../../../stores/dispatchStore";
-import { useToolStore } from "../../../stores/toolStore";
 import type { AttachedSkill, DispatchTask } from "../../../types";
 import type { PendingAttachment } from "../../../utils/attachments";
-import { allowedToolNames, effectiveDispatchStates } from "../../../utils/dispatchTools";
 import { errorMessage } from "../../../utils/errorMessage";
 import { toast } from "../../../utils/toast";
 import type { ToolSwitches } from "../../ChatInput/ToolsChip/ToolsChipPanel/ToolsChipPanel";
@@ -47,8 +44,13 @@ export function useNewConversation(attachedSkills: AttachedSkill[]): NewConversa
     }
     // A conversation started from files only is titled with their names.
     const goal = text.trim() !== "" ? text : files.map((file) => file.name).join(", ");
-    const created = await createConversation(goal, switchedOff, attachedSkills);
-    if (!created) return false;
+    let created: DispatchTask;
+    try {
+      created = await createDispatchConversation(goal, switchedOff, attachedSkills, null);
+    } catch (err) {
+      toast.error("Could not create the conversation", errorMessage(err));
+      return false;
+    }
     navigate(`/dispatch/${created.id}`);
     try {
       await sendMessage(created.id, text, files);
@@ -59,37 +61,4 @@ export function useNewConversation(attachedSkills: AttachedSkill[]): NewConversa
   };
 
   return { switches: { disabled: switchedOff, onToggle: toggleTool }, send };
-}
-
-/**
- * Creates the conversation recorded with the tools On or Request approval (Dispatch states) and not switched off in the draft, then writes the
- * draft's switches to its session. Null, with a toast, when it cannot be created.
- */
-async function createConversation(
-  text: string,
-  switchedOff: string[],
-  skills: AttachedSkill[],
-): Promise<DispatchTask | null> {
-  // The recorded tools come from the registry, so its settings are loaded first.
-  await ensureToolsLoaded();
-  const tools = useToolStore.getState();
-  try {
-    const task = await useDispatchStore.getState().create(
-      text,
-      allowedToolNames(
-        tools.tools,
-        effectiveDispatchStates(
-          tools.tools.map((spec) => spec.name),
-          tools.dispatchStates,
-        ),
-        switchedOff,
-      ),
-      skills,
-    );
-    for (const name of switchedOff) tools.setChatToolEnabled(task.sessionId, name, false);
-    return task;
-  } catch (err) {
-    toast.error("Could not create the conversation", errorMessage(err));
-    return null;
-  }
 }

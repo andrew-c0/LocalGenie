@@ -25,6 +25,7 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     id: "t1",
     sessionId: "s1",
     goal: "Read the notes",
+    scheduleId: null,
     status: "queued",
     allowedTools: [],
     limits: { maxSteps: 0, maxMinutes: 0 },

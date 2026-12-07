@@ -8,20 +8,23 @@ import { filterDispatchTasks, normalizeQuery } from "../../../utils/dispatchSear
 import { isBusy } from "../../../utils/dispatchTask";
 import { Flex } from "../../ui/Flex/Flex";
 import { PagedList } from "../../ui/PagedList/PagedList";
+import { StateBlock } from "../../ui/StateBlock/StateBlock";
 import { NoMatchingConversations } from "../NoMatchingConversations/NoMatchingConversations";
 import { TaskRow } from "./TaskRow";
 import "./RecentDispatch.css";
 
 interface RecentDispatchProps {
-  /** Newest first. */
+  /** Newest first. The tab's conversations: the caller splits them. */
   tasks: DispatchTask[];
+  /** What to show when the tab has no conversations. When not given, the list shows nothing. */
+  emptyMessage?: string;
 }
 
 /**
- * The Dispatch conversations on the landing, 10 to a page, with a search over their titles and first messages. A
+ * The Dispatch conversations of one landing tab, 10 to a page, with a search over their titles and first messages. A
  * row opens its conversation. A new query starts the list on its first page.
  */
-export function RecentDispatch({ tasks }: RecentDispatchProps) {
+export function RecentDispatch({ tasks, emptyMessage }: RecentDispatchProps) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const titles = useDispatchTitles();
@@ -30,6 +33,8 @@ export function RecentDispatch({ tasks }: RecentDispatchProps) {
   const needle = normalizeQuery(query);
   const shown = filterDispatchTasks(tasks, query, titles);
   const noMatch = needle !== "" && shown.length === 0;
+  // The empty message shows only for a tab with no conversations at all, not for a search that finds none.
+  const emptyText = tasks.length === 0 ? emptyMessage : undefined;
 
   return (
     <Flex className="recent-dispatch" direction="column" gap="s">
@@ -43,9 +48,11 @@ export function RecentDispatch({ tasks }: RecentDispatchProps) {
           onChange={(_, data) => setQuery(data.value)}
         />
       )}
-      {noMatch ? (
+      {emptyText && <StateBlock message={emptyText} />}
+      {!emptyText && noMatch && (
         <NoMatchingConversations query={query} onClear={() => setQuery("")} />
-      ) : (
+      )}
+      {!emptyText && !noMatch && (
         // Keyed by the query, so a new search starts on page 1.
         <PagedList
           key={needle}

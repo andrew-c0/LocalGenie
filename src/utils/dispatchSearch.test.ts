@@ -6,6 +6,7 @@ const task = (id: string, goal: string): DispatchTask => ({
   id,
   sessionId: `s-${id}`,
   goal,
+  scheduleId: null,
   status: "done",
   allowedTools: [],
   limits: { maxSteps: 0, maxMinutes: 0 },

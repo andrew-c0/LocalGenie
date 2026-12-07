@@ -17,6 +17,7 @@ function task(id: string, overrides: Partial<DispatchTask> = {}): DispatchTask {
     id,
     sessionId: `s-${id}`,
     goal: `Goal ${id}`,
+    scheduleId: null,
     status: "interrupted",
     allowedTools: [],
     limits: { maxSteps: 0, maxMinutes: 0 },

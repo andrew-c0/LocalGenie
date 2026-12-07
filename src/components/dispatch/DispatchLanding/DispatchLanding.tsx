@@ -2,18 +2,21 @@ import { useDispatchStore } from "../../../stores/dispatchStore";
 import { useModelStore } from "../../../stores/modelStore";
 import { WelcomeLanding } from "../../ui/WelcomeLanding/WelcomeLanding";
 import { DispatchLoadStatus } from "../DispatchLoadStatus/DispatchLoadStatus";
+import { DispatchTabs } from "../DispatchTabs/DispatchTabs";
 import { NewConversation } from "../NewConversation/NewConversation";
-import { RecentDispatch } from "../RecentDispatch/RecentDispatch";
 
 /**
- * The Dispatch landing on `/dispatch`, laid out as the chat's: the server status and what Dispatch does, the
- * recent conversations (or their load state), and the message field at the bottom, which starts a conversation.
+ * The Dispatch landing on `/dispatch`, laid out as the chat's: the server status and what Dispatch does, then the two
+ * tabs over the conversations (or their load state). The message field that starts a conversation shows on the
+ * Conversations tab only; the Scheduled tab links to the schedules.
  */
 export function DispatchLanding() {
   const serverRunning = useModelStore((s) => s.serverStatus.running);
   const modelCount = useModelStore((s) => s.serverStatus.models.length);
   const loaded = useDispatchStore((s) => s.loaded);
   const tasks = useDispatchStore((s) => s.tasks);
+  const tab = useDispatchStore((s) => s.landingTab);
+  const setTab = useDispatchStore((s) => s.setLandingTab);
 
   return (
     <>
@@ -24,9 +27,13 @@ export function DispatchLanding() {
         title="Dispatch"
         text="Conversations are worked on in the background, on the model you load. They keep going while LocalGenie runs in the tray."
       >
-        {loaded ? <RecentDispatch tasks={tasks} /> : <DispatchLoadStatus />}
+        {loaded ? (
+          <DispatchTabs tasks={tasks} tab={tab} onTabChange={setTab} />
+        ) : (
+          <DispatchLoadStatus />
+        )}
       </WelcomeLanding>
-      <NewConversation />
+      {tab === "conversations" && <NewConversation />}
     </>
   );
 }

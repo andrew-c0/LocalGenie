@@ -296,6 +296,11 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - Whether top-level navigation and WebSocket requests raise `WebResourceRequested` is unverified, so the request filter may not see them.
 - A failed script registration leaves the window at `about:blank` (the navigation never starts) until the 20 s limit, and the note then gives the timeout as the reason.
 
+## Dispatch schedules (2026-12-07 working tree; the user tested runs, skips, toggles, tabs and the form in the app)
+- Not seen in the app: the deleted-schedule mark (`components/dispatch/DeletedScheduleMark/`), and the report of a scheduled run that waits for an approval (not verified).
+- Daylight saving: the local-time recurrence is unit-tested only (`utils/dispatchSchedule.test.ts`).
+- The 2026-12-07 migration `m20261044_000001_add_dispatch_task_schedule_id` links a conversation to its schedule only when it is that schedule's `last_task_id`; earlier conversations of the same schedule stay hand-started (the migration test covers this). Intended by the migration, but it means the Scheduled tab shows only the latest run before this migration.
+
 ## Resolved (code-verified; runtime-unverified)
 - `web_fetch` 404 from crates.io (`87e84a2`, 2026-12-07; `client.rs` `send_get`; the user fetched crates.io/crates/serde in the app): crates.io answered 404 to a request with no `Accept` header, so `send_get` now sends a browser-style one.
 - Closing the hidden render window stopped the GenieX server (`87e84a2`, 2026-12-07; `lib.rs` `on_window_event`; code-read, not run separately): `cleanup_children` now runs only on the `main` window's `Destroyed` event.

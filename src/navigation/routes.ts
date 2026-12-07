@@ -11,6 +11,7 @@ import {
   BotRegular,
   BrainCircuitRegular,
   ChatRegular,
+  ClockRegular,
   CloudArrowDownRegular,
   CubeRegular,
   DataBarVerticalRegular,
@@ -375,6 +376,14 @@ export const ROUTES: RouteMeta[] = [
     icon: createElement(BotRegular),
     description: "Long-running conversations LocalGenie works on in the background.",
     children: [
+      // Before `dispatch-task`: the route matcher takes the first match, and `schedules` would read as a conversation id.
+      {
+        id: "dispatch-schedules",
+        path: "/dispatch/schedules",
+        title: "Schedules",
+        icon: createElement(ClockRegular),
+        description: "Conversations Dispatch starts on a timer, while LocalGenie is open.",
+      },
       {
         id: "dispatch-task",
         path: "/dispatch/:taskId",

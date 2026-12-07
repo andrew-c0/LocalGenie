@@ -36,6 +36,7 @@ const runtimeInstall = (id: string, status: DownloadItem["status"]): DownloadIte
 const task = (goal: string, status: DispatchTask["status"]): DispatchTask => ({
   id: goal,
   sessionId: `s-${goal}`,
+  scheduleId: null,
   goal,
   status,
   allowedTools: [],

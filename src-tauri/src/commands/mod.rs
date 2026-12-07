@@ -15,6 +15,7 @@ pub mod compaction;
 pub mod constants;
 pub mod database;
 pub mod dispatch;
+pub mod dispatch_schedules;
 pub mod dispatch_skills;
 pub mod download;
 pub mod files;

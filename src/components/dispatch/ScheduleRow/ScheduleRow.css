@@ -1,0 +1,17 @@
+/* A row of the schedule list: the rows are separated by a hairline, and a long name or goal wraps or cuts off on a narrow window. */
+.schedule-row {
+  padding: var(--spacingVerticalS) 0;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.schedule-row__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The goal is one line; the full text is in the title attribute. */
+.schedule-row__goal {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

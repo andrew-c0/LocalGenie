@@ -4,6 +4,7 @@ import type { Message, SystemPromptBlock, ToolDefinition } from "../../types";
 import { isContextOverflow } from "../../utils/chatError";
 import { effectiveCompaction } from "../../utils/compactionSettings";
 import { compactionDue, requestOverheadTokens } from "../../utils/compactionTrigger";
+import { contextMessagesOf } from "../../utils/contextMessages";
 import { mustAnswerNow } from "../../utils/dispatchGuards";
 import { stepLogLine } from "../../utils/dispatchLog";
 import {
@@ -122,7 +123,7 @@ function requestSystemBlocks(turn: Turn, model: ModelRun): SystemPromptBlock[] {
  */
 async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
   const settings = effectiveCompaction(await getCompactionSettings(), overridesOf(turn.sessionId));
-  const messages = messagesOf(turn.sessionId);
+  const messages = contextMessagesOf(messagesOf(turn.sessionId));
   const prompt = lastSpokenMessage(messages);
   if (!prompt) return;
   const due = compactionDue({
@@ -148,7 +149,10 @@ async function summarise(turn: Turn, model: ModelRun): Promise<boolean> {
   const outcome = await summariseConversation(turn.sessionId, model);
   if (outcome.status === "done") {
     turn.summaries += 1;
-    const line = continuationText(messagesOf(turn.sessionId), mustAnswerNow(turn.summaries));
+    const line = continuationText(
+      contextMessagesOf(messagesOf(turn.sessionId)),
+      mustAnswerNow(turn.summaries),
+    );
     addMessage(turn.sessionId, userMessage(line));
     return true;
   }
@@ -213,7 +217,11 @@ async function requestStep(
   attempt: RequestAttempt,
 ): Promise<TurnEnd | null> {
   const options = await historyOptionsFor(turn.sessionId, model.modelId, "dispatch");
-  const { history, unavailable } = await historyFor(messagesOf(turn.sessionId), undefined, options);
+  const { history, unavailable } = await historyFor(
+    contextMessagesOf(messagesOf(turn.sessionId)),
+    undefined,
+    options,
+  );
   if (unavailable.length > 0) warnUnavailable(unavailable);
   // The system prompt is the same for every request; the notes go last, for this request only.
   const request: ModelRun = { ...model, systemBlocks: requestSystemBlocks(turn, model) };

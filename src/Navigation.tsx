@@ -15,6 +15,7 @@ import BenchmarkSuiteItem from "./pages/benchmark/BenchmarkSuiteItem/BenchmarkSu
 import BenchmarkSuites from "./pages/benchmark/BenchmarkSuites/BenchmarkSuites";
 import ChatPage from "./pages/ChatPage/ChatPage";
 import DispatchPage from "./pages/DispatchPage/DispatchPage";
+import DispatchSchedulesPage from "./pages/DispatchSchedulesPage/DispatchSchedulesPage";
 import HubModelsPage from "./pages/HubModelsPage/HubModelsPage";
 import LocalModelsBrowserPage from "./pages/LocalModelsBrowserPage/LocalModelsBrowserPage";
 import ModelsLandingPage from "./pages/ModelsLandingPage/ModelsLandingPage";
@@ -44,7 +45,8 @@ import { audioTaskUrl } from "./utils/audioTask";
  * - `/models/huggingface` Hugging Face browser, `/models/huggingface/:repoId` its detail
  * - `/models/aihub` Qualcomm AI Hub catalog, `/models/aihub/:id` its detail
  * - `/chat` default content, `/chat/:sessionId` one conversation
- * - `/dispatch` the landing (recent conversations and the message field that starts one), `/dispatch/:taskId` one conversation
+ * - `/dispatch` the landing (recent conversations and the message field that starts one), `/dispatch/schedules` the
+ *   schedules, `/dispatch/:taskId` one conversation
  * - `/playground` landing, `/playground/text-to-image|image-to-image|image-upscaling|ocr|audio` one tool each; the old
  *   `speech-to-text|text-to-speech|audio-to-audio` paths redirect to `audio` with `?task=`
  * - `/settings` landing, `/settings/app|runtimes|inference|tools|logs|about` one page each
@@ -81,6 +83,7 @@ export default function Navigation() {
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/chat/:sessionId" element={<ChatPage />} />
           <Route path="/dispatch" element={<DispatchPage />} />
+          <Route path="/dispatch/schedules" element={<DispatchSchedulesPage />} />
           <Route path="/dispatch/:taskId" element={<DispatchPage />} />
           <Route path="/benchmarks">
             <Route index element={<BenchmarksLandingPage />} />

@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import type { Message } from "../../types";
 import { isSummaryMessage } from "../../utils/compaction";
 import { shortName } from "../../utils/format";
-import { MODEL_CHANGED, parseSystemContent } from "../../utils/systemEvents";
+import { isScheduledRunLine, MODEL_CHANGED, parseSystemContent } from "../../utils/systemEvents";
 import { MarkdownContent } from "../ui/MarkdownContent/MarkdownContent";
 import { Meta } from "../ui/Typography/Typography";
 import "./SystemEventLine.css";
@@ -54,6 +54,16 @@ export default function SystemEventLine({ message }: SystemEventLineProps) {
           </div>
         )}
       </>
+    );
+  }
+
+  // A run's divider carries its own date, so it shows the text alone.
+  if (isScheduledRunLine(message)) {
+    return (
+      <div className="system-event" role="note">
+        <ArrowSyncRegular className="system-event__icon" aria-hidden />
+        <Meta>{message.content}</Meta>
+      </div>
     );
   }
 

@@ -3,6 +3,7 @@ import { useContextWindow } from "../../../hooks/useContextWindow";
 import { useDispatchToolDefinitions } from "../../../hooks/useDispatchToolDefinitions";
 import { useSessionMessages } from "../../../hooks/useSessionMessages";
 import type { DispatchTask } from "../../../types";
+import { contextMessagesOf } from "../../../utils/contextMessages";
 import { dispatchContextBreakdown } from "../../../utils/dispatchContextBreakdown";
 import { formatWhole } from "../../../utils/format";
 import { Flex } from "../../ui/Flex/Flex";
@@ -34,7 +35,7 @@ export function DispatchContextMeter({ task }: DispatchContextMeterProps) {
     tools,
     skills: task.skills,
     notes: task.notes,
-    messages,
+    messages: contextMessagesOf(messages),
   });
   const label = `Context ${breakdown.percentUsed}% of ${formatWhole(windowTokens)} tokens`;
 

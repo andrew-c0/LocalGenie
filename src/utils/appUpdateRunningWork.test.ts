@@ -31,6 +31,7 @@ const download = (label: string, status: DownloadItem["status"]): DownloadItem =
 const task = (goal: string, status: DispatchTask["status"]): DispatchTask => ({
   id: goal,
   sessionId: `s-${goal}`,
+  scheduleId: null,
   goal,
   status,
   allowedTools: [],
