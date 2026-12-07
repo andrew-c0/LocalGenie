@@ -17,8 +17,14 @@ import type {
 import { ASK_USER_SPEC } from "../../utils/appTools";
 import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT } from "../../utils/askUser";
 import type { PendingAttachment } from "../../utils/attachments";
+import { requestOverheadTokens } from "../../utils/compactionTrigger";
 import { CYCLE_NUDGE_TEXT, REPEAT_NUDGE_TEXT } from "../../utils/dispatchGuards";
-import { CONTINUATION_LEAD, DISPATCH_BLOCK_ID, NOTES_HEADING } from "../../utils/dispatchPrompt";
+import {
+  CONTINUATION_LEAD,
+  DISPATCH_BLOCK_ID,
+  dispatchPromptBlock,
+  NOTES_HEADING,
+} from "../../utils/dispatchPrompt";
 import type { TurnEnd } from "../../utils/dispatchTask";
 import type { ToolState } from "../../utils/toolAccess";
 import type { ModelRun, SendFailure } from "../chatRun";
@@ -65,9 +71,10 @@ vi.mock("../chatCompaction", () => ({
   stopSummary: () => Promise.resolve(),
 }));
 
-const compactionDue = vi.fn(() => false);
-vi.mock("../../utils/compactionTrigger", () => ({
-  compactionDue: () => compactionDue(),
+const compactionDue = vi.fn((_input: { overheadTokens?: number }) => false);
+vi.mock("../../utils/compactionTrigger", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/compactionTrigger")>()),
+  compactionDue: (input: { overheadTokens?: number }) => compactionDue(input),
 }));
 
 vi.mock("../compaction", () => ({
@@ -1902,6 +1909,20 @@ describe("the stall guard", () => {
 
     expect(executeTool).toHaveBeenCalledTimes(11);
     expect(savedTask()).toMatchObject({ status: "done", report: "done" });
+  });
+});
+
+describe("the summary check's overhead", () => {
+  it("counts the Dispatch prompt block that every request of the turn sends", async () => {
+    setUp();
+    script = [reply([], "done")];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    const input = compactionDue.mock.calls[0]?.[0];
+    expect(input?.overheadTokens).toBeGreaterThanOrEqual(
+      requestOverheadTokens({ systemBlocks: [dispatchPromptBlock()] }),
+    );
   });
 });
 

@@ -3,7 +3,7 @@ import { useDispatchStore } from "../../stores/dispatchStore";
 import type { Message, ToolDefinition } from "../../types";
 import { isContextOverflow } from "../../utils/chatError";
 import { effectiveCompaction } from "../../utils/compactionSettings";
-import { compactionDue } from "../../utils/compactionTrigger";
+import { compactionDue, requestOverheadTokens } from "../../utils/compactionTrigger";
 import { mustAnswerNow } from "../../utils/dispatchGuards";
 import { stepLogLine } from "../../utils/dispatchLog";
 import {
@@ -98,7 +98,11 @@ function logSamplingOnce(turn: Turn, model: ModelRun): void {
   });
 }
 
-/** Summarises the conversation when the context reaches the threshold. Its compaction is on by session override. */
+/**
+ * Summarises the conversation when the context reaches the threshold. Its compaction is on by session override.
+ * The overhead is what each request adds to the conversation: the system blocks (the model's and Dispatch's),
+ * the tools and the notes message.
+ */
 async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
   const settings = effectiveCompaction(await getCompactionSettings(), overridesOf(turn.sessionId));
   const messages = messagesOf(turn.sessionId);
@@ -110,6 +114,11 @@ async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
     messages,
     prompt,
     windowTokens: model.contextWindow,
+    overheadTokens: requestOverheadTokens({
+      systemBlocks: [...model.systemBlocks, dispatchPromptBlock()],
+      tools: await toolsFor(turn),
+      extraText: notesMessageText(taskNamed(turn.taskId).notes),
+    }),
   });
   if (due) await summarise(turn, model);
 }

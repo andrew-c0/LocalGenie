@@ -38,6 +38,11 @@ function sentTokensOf(message: Message): number {
   return Math.round((message.content.length - strippedChars + argumentChars) / CHARS_PER_TOKEN);
 }
 
+/** Estimated tokens for a count of characters, at the chat's ratio. */
+export function tokensOfChars(chars: number): number {
+  return Math.round(chars / CHARS_PER_TOKEN);
+}
+
 /**
  * Tokens that the text files of the sent messages add to the context. Estimated from the characters
  * each file sent, the same ratio as the message text. Refs saved before `chars` was kept fall back to
@@ -50,12 +55,12 @@ export function fileTokensOf(messages: Message[]): number {
       if (file.kind === "text") chars += file.chars ?? file.size;
     }
   }
-  return Math.round(chars / CHARS_PER_TOKEN);
+  return tokensOfChars(chars);
 }
 
 /** Estimated tokens one message adds to the context: its text and the text of its files. */
 export function estimatedTokensOf(message: Message): number {
-  return Math.round(message.content.length / CHARS_PER_TOKEN) + fileTokensOf([message]);
+  return tokensOfChars(message.content.length) + fileTokensOf([message]);
 }
 
 /** What the chat uses now: the total and the part from text files. The total is always an estimate. */

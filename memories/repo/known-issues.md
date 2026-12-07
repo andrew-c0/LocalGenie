@@ -128,6 +128,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - The main flow was tested by the user on 2026-11-02 (per the header of `manual-checklist.md`, section "Conversation compaction"). The 2026-11-13 follow-ups (per-chat override, Compact now, stripped thinking in earlier replies, error rows left out, database delete guard) were tested by the user on 2026-11-15; their section there is ticked.
 - Stripping thinking changes the prefix the server cached for earlier turns, so the server may read that history again on the next request. The extra prefill cost is not measured.
 - The trigger and the summary budget use the same character estimate as the context total, so a summary can come earlier or later than the real window would need. An unknown window disables the trigger and the splitting (code-read).
+- The trigger counts the request overhead (2026-12-07 working tree; the user tested it in the app and it works). Estimated, not measured. Not counted: the Chat's composed prompt beyond its system blocks, and the summary block (already in the context). File blocks count by byte size, not by the text sent.
 - The summary is the model's own text. The code checks only that it is not empty; nothing checks it against the conversation. A weak summary stays in effect until a later summary folds it in; summaries also stay in effect when the setting is off.
 - Covered messages cannot be deleted or retried. This is enforced in the store, the UI and `delete_message`; the database check is the cargo test `delete_refuses_covered_rows_and_keeps_later_ones` (not run in this sync). The summary row itself also cannot be removed.
 
@@ -287,7 +288,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - A page with no results and no explanation reads "DuckDuckGo returned a page this app cannot read. The source may have changed." Failed requests start with "Failed to reach DuckDuckGo", so the frontend reads them as offline.
 - A marker word (captcha, unusual traffic and so on) on a page that has results does not pause the source; only a page with no results is checked for one. This goes beyond the rule as first written, so a result that quotes such a word cannot pause the source.
 
-## Web page rendering for `web_fetch` (2026-12-07 working tree; built and unit-tested; the user checked crates.io/crates/serde in the app and the chat worked after)
+## Web page rendering for `web_fetch` (`87e84a2`, 2026-12-07; built and unit-tested; the user checked crates.io/crates/serde in the app and the chat worked after)
 - Windows only; other platforms keep the static text. Only that one page was run in the app; other sites and the switch set to off are not run.
 - DNS rebinding is only narrowed: LocalGenie checks a host name's addresses once (`lookup_host`, 3 s), then WebView2 resolves the name again when it loads the request, so a name whose answer changes between the two can reach a private address. Literal addresses are checked on every request.
 - An iframe might get an unstubbed WebSocket if the document-created script does not run there (not verified).
@@ -295,8 +296,8 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - A failed script registration leaves the window at `about:blank` (the navigation never starts) until the 20 s limit, and the note then gives the timeout as the reason.
 
 ## Resolved (code-verified; runtime-unverified)
-- `web_fetch` 404 from crates.io (2026-12-07 working tree; `client.rs` `send_get`; the user fetched crates.io/crates/serde in the app): crates.io answered 404 to a request with no `Accept` header, so `send_get` now sends a browser-style one.
-- Closing the hidden render window stopped the GenieX server (2026-12-07 working tree; `lib.rs` `on_window_event`; code-read, not run separately): `cleanup_children` now runs only on the `main` window's `Destroyed` event.
+- `web_fetch` 404 from crates.io (`87e84a2`, 2026-12-07; `client.rs` `send_get`; the user fetched crates.io/crates/serde in the app): crates.io answered 404 to a request with no `Accept` header, so `send_get` now sends a browser-style one.
+- Closing the hidden render window stopped the GenieX server (`87e84a2`, 2026-12-07; `lib.rs` `on_window_event`; code-read, not run separately): `cleanup_children` now runs only on the `main` window's `Destroyed` event.
 - Dispatch had no attachment composer, so a Dispatch conversation could not take a picture or audio file from its input (2026-12-05; the user tested it in the app; `components/dispatch/DispatchInput/`, `hooks/useFileInput.ts`, `services/dispatchRunner/`).
 - Unload left the model in memory when an earlier app run's server still listened on the port (2026-12-05 working tree; the user tested generate image after the fix): the adopted server was never stopped, so Unload and the tool swap freed nothing. `unload_all_models` now calls `server::unload_server`, which stops every `geniex.exe` on the port on Windows (`commands/server.rs`, `commands/chat.rs`).
 - Biome format errors listed under Benchmarks (63f1fbc) (2026-12-04 working tree: `npm run lint` passed, so none remain).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Message } from "../types";
+import type { Message, ToolDefinition } from "../types";
 import { effectiveCompaction } from "./compactionSettings";
-import { compactionDue } from "./compactionTrigger";
+import { compactionDue, requestOverheadTokens } from "./compactionTrigger";
 
 /** A message of `chars` characters. At four characters per token, it is `chars / 4` tokens. */
 function text(id: string, chars: number, extra: Partial<Message> = {}): Message {
@@ -117,5 +117,85 @@ describe("compactionDue", () => {
         windowTokens: 1000,
       }),
     ).toBe(true);
+  });
+
+  it("counts the request overhead: it pushes a case over the threshold that was under without it", () => {
+    // History 680 tokens + prompt 10 tokens = 690, 69% of 1000: not due. With 10 tokens of overhead: 700, due.
+    const base = {
+      enabled: true,
+      thresholdPercent: 70,
+      messages: [text("a", 2720), prompt],
+      prompt,
+      windowTokens: 1000,
+    };
+    expect(compactionDue(base)).toBe(false);
+    expect(compactionDue({ ...base, overheadTokens: 10 })).toBe(true);
+  });
+
+  it("keeps the old result when the overhead is 0 or not given", () => {
+    const base = {
+      enabled: true,
+      thresholdPercent: 70,
+      messages: [text("a", 2760), prompt],
+      prompt,
+      windowTokens: 1000,
+    };
+    expect(compactionDue({ ...base, overheadTokens: 0 })).toBe(compactionDue(base));
+    expect(compactionDue(base)).toBe(true);
+  });
+});
+
+describe("requestOverheadTokens", () => {
+  const tool: ToolDefinition = {
+    type: "function",
+    function: { name: "t", description: "d", parameters: {} },
+  };
+
+  it("is 0 for nothing sent with the conversation", () => {
+    expect(requestOverheadTokens({})).toBe(0);
+    expect(requestOverheadTokens({ systemBlocks: [], tools: [], extraText: null })).toBe(0);
+  });
+
+  it("counts text blocks at four characters per token", () => {
+    expect(
+      requestOverheadTokens({
+        systemBlocks: [{ id: "a", kind: "text", text: "x".repeat(400) }],
+      }),
+    ).toBe(100);
+  });
+
+  it("counts a file block by its size, since its text is not read here", () => {
+    expect(
+      requestOverheadTokens({
+        systemBlocks: [{ id: "f", kind: "file", path: "p", name: "skill.md", size: 800 }],
+      }),
+    ).toBe(200);
+    expect(
+      requestOverheadTokens({
+        systemBlocks: [{ id: "f", kind: "file", path: "p", name: "skill.md" }],
+      }),
+    ).toBe(0);
+  });
+
+  it("counts the tool definitions as their JSON", () => {
+    expect(requestOverheadTokens({ tools: [tool] })).toBe(
+      Math.round(JSON.stringify([tool]).length / 4),
+    );
+  });
+
+  it("counts the extra text, such as the notes message", () => {
+    expect(requestOverheadTokens({ extraText: "n".repeat(120) })).toBe(30);
+  });
+
+  it("adds the parts together and rounds once", () => {
+    // 10 characters of system text, 50 of extra text and the tool JSON, rounded once for the total.
+    const chars = 10 + 50 + JSON.stringify([tool]).length;
+    expect(
+      requestOverheadTokens({
+        systemBlocks: [{ id: "a", kind: "text", text: "x".repeat(10) }],
+        tools: [tool],
+        extraText: "y".repeat(50),
+      }),
+    ).toBe(Math.round(chars / 4));
   });
 });

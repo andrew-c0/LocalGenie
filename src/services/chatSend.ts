@@ -1,12 +1,12 @@
 import { messagesOf, overridesOf, useChatStore } from "../stores/chatStore";
 import { useModelStore } from "../stores/modelStore";
-import type { AttachmentKind, Message } from "../types";
+import type { AttachmentKind, Message, ToolDefinition } from "../types";
 import type { PendingAttachment } from "../utils/attachments";
 import { attachmentRef, sendRefusals } from "../utils/attachments";
 import { isContextOverflow } from "../utils/chatError";
 import { canRemoveFrom } from "../utils/compaction";
 import { effectiveCompaction } from "../utils/compactionSettings";
-import { compactionDue } from "../utils/compactionTrigger";
+import { compactionDue, requestOverheadTokens } from "../utils/compactionTrigger";
 import { toast } from "../utils/toast";
 import { type SummaryOutcome, summariseBeforePrompt } from "./chatCompaction";
 import { modelChangeLine, saveSystemLine, sendTargetFor } from "./chatEvents";
@@ -164,16 +164,16 @@ async function summaryForThreshold(
 }
 
 /**
- * One reply and the tool rounds it starts. The request offers the tools that are on; when it succeeds,
+ * One reply and the tool rounds it starts. The request offers the tools that are on (`tools`); when it succeeds,
  * the calls it made are run and answered. Resolves with the failure to show, or null.
  */
 async function replyWithTools(
   sessionId: string,
   history: ChatMessage[],
   run: ModelRun,
+  tools: ToolDefinition[] | undefined,
 ): Promise<SendFailure | null> {
   beginToolRun(sessionId);
-  const tools = await toolsForRun(sessionId, run);
   const failure = await streamReply(sessionId, history, run, tools, () => isStopped(sessionId));
   if (failure) return failure;
   return runToolRounds(sessionId, run);
@@ -188,12 +188,13 @@ async function retryAfterOverflow(
   prompt: Message,
   freshFiles: PendingAttachment[] | undefined,
   run: ModelRun,
+  tools: ToolDefinition[] | undefined,
   failure: SendFailure,
 ): Promise<SendFailure | null> {
   const outcome = await summariseBeforePrompt(sessionId, prompt, run);
   if (outcome.status === "done") {
     const history = await promptOnlyHistory(sessionId, run.modelId, prompt, freshFiles);
-    return replyWithTools(sessionId, history, run);
+    return replyWithTools(sessionId, history, run, tools);
   }
   if (outcome.status === "cancelled") {
     toast.info("Summary stopped", "The message was not sent again.");
@@ -217,6 +218,7 @@ export async function sendPrompt(
   try {
     const run = await resolveModelRun(sessionId);
     const compaction = effectiveCompaction(await getCompactionSettings(), overridesOf(sessionId));
+    const tools = await toolsForRun(sessionId, run);
 
     let toSend: ChatMessage[] | null = history;
     if (
@@ -226,16 +228,24 @@ export async function sendPrompt(
         messages: messagesOf(sessionId),
         prompt,
         windowTokens: run.contextWindow,
+        overheadTokens: requestOverheadTokens({ systemBlocks: run.systemBlocks, tools }),
       })
     ) {
       toSend = await summaryForThreshold(sessionId, prompt, history, freshFiles, run);
       if (toSend === null) return;
     }
 
-    const failure = await replyWithTools(sessionId, toSend, run);
+    const failure = await replyWithTools(sessionId, toSend, run, tools);
     if (!failure) return;
     if (compaction.enabled && isContextOverflow(failure.error)) {
-      const remaining = await retryAfterOverflow(sessionId, prompt, freshFiles, run, failure);
+      const remaining = await retryAfterOverflow(
+        sessionId,
+        prompt,
+        freshFiles,
+        run,
+        tools,
+        failure,
+      );
       if (remaining) showChatError(sessionId, remaining);
       return;
     }
