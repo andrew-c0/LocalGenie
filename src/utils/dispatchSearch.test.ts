@@ -15,6 +15,8 @@ const task = (id: string, goal: string): DispatchTask => ({
   error: null,
   steps: 0,
   skills: [],
+  useMemory: true,
+  memory: [],
   createdAt: 0,
   startedAt: null,
   finishedAt: null,

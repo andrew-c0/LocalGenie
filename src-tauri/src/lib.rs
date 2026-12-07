@@ -24,6 +24,7 @@ use commands::cli;
 use commands::compaction;
 use commands::database;
 use commands::dispatch;
+use commands::dispatch_memories;
 use commands::dispatch_schedules;
 use commands::dispatch_skills;
 use commands::files;
@@ -265,6 +266,11 @@ pub fn run() {
             dispatch_skills::dispatch_skill_list,
             dispatch_skills::dispatch_skill_save,
             dispatch_skills::dispatch_skill_delete,
+            // Dispatch memory (notes sent with tasks; suggestions wait for review)
+            dispatch_memories::dispatch_memory_list,
+            dispatch_memories::dispatch_memory_save,
+            dispatch_memories::dispatch_memory_suggest,
+            dispatch_memories::dispatch_memory_delete,
             // Dispatch schedules (recurring conversations, run by the frontend)
             dispatch_schedules::dispatch_schedule_list,
             dispatch_schedules::dispatch_schedule_save,

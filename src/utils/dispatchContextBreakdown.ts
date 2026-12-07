@@ -1,6 +1,7 @@
 import type { AttachedSkill, Message, SystemPromptBlock, ToolDefinition } from "../types";
 import { requestOverheadTokens } from "./compactionTrigger";
 import { contextUsageOf } from "./contextUsage";
+import { memoryTokens } from "./dispatchMemory";
 import { dispatchPromptBlock, notesMessageText } from "./dispatchPrompt";
 import { skillsTokens } from "./dispatchSkills";
 import { countLabel, formatWhole } from "./format";
@@ -11,6 +12,7 @@ export type ContextRowId =
   | "model"
   | "tools"
   | "skills"
+  | "memory"
   | "notes"
   | "conversation"
   | "free";
@@ -33,6 +35,8 @@ export interface DispatchContextInput {
   tools: readonly ToolDefinition[];
   /** The skills the conversation attached. */
   skills: readonly AttachedSkill[];
+  /** The memory entries the request sends (empty when memory is not used for the conversation). */
+  memory: readonly string[];
   /** The conversation's notes text, as stored. */
   notes: string;
   /** The conversation's messages, from the newest summary on counts as the context does. */
@@ -86,6 +90,12 @@ export function dispatchContextBreakdown(input: DispatchContextInput): DispatchC
       detail: countLabel(input.skills.length, "skill", "skills"),
     },
     {
+      id: "memory",
+      label: "Memory",
+      tokens: memoryTokens(input.memory),
+      detail: countLabel(input.memory.length, "entry", "entries"),
+    },
+    {
       id: "notes",
       label: "Notes",
       tokens: requestOverheadTokens({ extraText: notesMessageText(input.notes) }),
@@ -127,7 +137,7 @@ export function fixedBudgetLine(tokens: number, windowTokens: number | null): st
     windowTokens !== null && windowTokens > 0
       ? ` (${percentOf(tokens, windowTokens)}% of the ${formatWhole(windowTokens)}-token window)`
       : "";
-  return `Rules, tools and skills take about ${formatWhole(tokens)} tokens${share}.`;
+  return `Rules, tools, skills and memory take about ${formatWhole(tokens)} tokens${share}.`;
 }
 
 /**
@@ -135,5 +145,5 @@ export function fixedBudgetLine(tokens: number, windowTokens: number | null): st
  * window the field holds. An estimate.
  */
 export function settingsBudgetLine(tokens: number): string {
-  return `Dispatch rules and the tools set On for Dispatch take about ${formatWhole(tokens)} tokens of this window.`;
+  return `Dispatch rules, the tools set On for Dispatch and the memory take about ${formatWhole(tokens)} tokens of this window.`;
 }

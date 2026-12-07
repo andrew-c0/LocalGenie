@@ -6,6 +6,7 @@ import { backfillModelRam } from "../services/modelRam";
 import { useAppUpdateStore } from "../stores/appUpdateStore";
 import { useBackgroundStore } from "../stores/backgroundStore";
 import { useChatStore } from "../stores/chatStore";
+import { useDispatchMemoryStore } from "../stores/dispatchMemoryStore";
 import { useDispatchScheduleStore } from "../stores/dispatchScheduleStore";
 import { useDispatchSkillStore } from "../stores/dispatchSkillStore";
 import { useDispatchStore } from "../stores/dispatchStore";
@@ -23,7 +24,7 @@ import { readChipset } from "../utils/deviceChipset";
 /**
  * Startup only: loads the runtime list (which also sets the CLI state), saved sessions, installed
  * models, server status, the sidebar's saved state, the saved theme mode, the runtime update checks, the saved runtime notice state and the
- * saved app update notified version, the tool settings (states, allowed folders), the MCP server list, the background settings, the Dispatch tasks, skills and schedules and the first-run setup check once. The Dispatch scheduler starts after the skills and schedules are read. It marks the model and server reads done
+ * saved app update notified version, the tool settings (states, allowed folders), the MCP server list, the background settings, the Dispatch tasks, skills, memory and schedules and the first-run setup check once. The Dispatch scheduler starts after the skills, memory and schedules are read. It marks the model and server reads done
  * when they finish (`startupRead`), which the Dispatch resume offer waits for. Everything that runs afterwards is owned by
  * the component that uses it (model loading in the header, downloads in the drawer, streaming in `ChatRuntime`, MCP status events in `McpRuntime`).
  */
@@ -94,13 +95,14 @@ export default function AppBootstrap({ children }: { children: ReactNode }) {
     })();
   }, [loadSessions, setModels, setServerStatus, setServerPort, setChipset]);
 
-  // The Dispatch scheduler starts once the skills and schedules are read, so a run never sees an empty list. It runs
-  // while the app is open (or in the tray) and stops when this component unmounts.
+  // The Dispatch scheduler starts once the skills, the memory and the schedules are read, so a run never sees an empty
+  // list. It runs while the app is open (or in the tray) and stops when this component unmounts.
   useEffect(() => {
     let isMounted = true;
     let stopScheduler: (() => void) | null = null;
     void Promise.all([
       useDispatchSkillStore.getState().load(),
+      useDispatchMemoryStore.getState().load(),
       useDispatchScheduleStore.getState().load(),
     ]).then(() => {
       if (isMounted) stopScheduler = startDispatchScheduler();

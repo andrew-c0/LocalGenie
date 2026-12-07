@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useChatStore } from "../../stores/chatStore";
+import { useDispatchMemoryStore } from "../../stores/dispatchMemoryStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useModelStore } from "../../stores/modelStore";
 import { useToolApprovalStore } from "../../stores/toolApprovalStore";
@@ -7,6 +8,7 @@ import { useToolStore } from "../../stores/toolStore";
 import type {
   ChatSession,
   ChatToolCall,
+  DispatchMemory,
   DispatchPatch,
   DispatchTask,
   Message,
@@ -20,6 +22,11 @@ import type { PendingAttachment } from "../../utils/attachments";
 import { requestOverheadTokens } from "../../utils/compactionTrigger";
 import { CYCLE_NUDGE_TEXT, REPEAT_NUDGE_TEXT } from "../../utils/dispatchGuards";
 import {
+  dispatchMemoryBlock,
+  MEMORY_BLOCK_ID,
+  REMEMBER_SAVED_TEXT,
+} from "../../utils/dispatchMemory";
+import {
   CONTINUATION_LEAD,
   DISPATCH_BLOCK_ID,
   dispatchPromptBlock,
@@ -32,6 +39,17 @@ import type { ModelRun, SendFailure } from "../chatRun";
 import type { ChatMessage } from "../geniex";
 import { continueTask, sendMessage, stopTask, turnBlockReason } from "./index";
 import { CUT_OFF_FAILURE } from "./turnLoop";
+
+// The memory service: a suggestion is stored as the backend would (the test sets what it returns or refuses).
+const suggestMemory = vi.fn();
+vi.mock("../dispatchMemory", () => ({
+  listDispatchMemory: () => Promise.resolve([]),
+  saveDispatchMemory: () => Promise.reject(new Error("not used")),
+  suggestDispatchMemory: (content: string, taskId: string) => suggestMemory(content, taskId),
+  deleteDispatchMemory: () => Promise.resolve(),
+  loadDispatchMemoryEnabled: () => Promise.resolve(null),
+  saveDispatchMemoryEnabled: () => Promise.resolve(),
+}));
 
 // The service boundary: the conversations live in this fake table, updated the way the backend does.
 let savedTasks: DispatchTask[] = [];
@@ -186,6 +204,8 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     error: null,
     steps: 0,
     skills: [],
+    useMemory: false,
+    memory: [],
     createdAt: 100,
     startedAt: null,
     finishedAt: null,
@@ -326,6 +346,17 @@ function setUp(...overrides: Partial<DispatchTask>[]): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useDispatchMemoryStore.setState({ memories: [], enabled: true, loaded: true, loadError: null });
+  suggestMemory.mockImplementation((content: string, taskId: string) =>
+    Promise.resolve({
+      id: `m-${content}`,
+      content,
+      status: "suggested",
+      sourceTaskId: taskId,
+      createdAt: 3,
+      updatedAt: 3,
+    }),
+  );
   compactionDue.mockReturnValue(false);
   summariseConversation.mockImplementation(() => Promise.resolve({ status: "skipped" }));
   endWriteFailure = null;
@@ -2302,5 +2333,183 @@ describe("the attached skills", () => {
     await sendMessage("t1", "hi again");
     await settle();
     expect(savedTask()).toMatchObject({ status: "done", report: "done again" });
+  });
+});
+
+describe("the remember tool and Dispatch memory", () => {
+  const ENTRIES: DispatchMemory[] = [
+    {
+      id: "m1",
+      content: "Lives in Lisbon",
+      status: "active",
+      sourceTaskId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    {
+      id: "m2",
+      content: "Maybe likes tea",
+      status: "suggested",
+      sourceTaskId: "t9",
+      createdAt: 2,
+      updatedAt: 2,
+    },
+  ];
+
+  beforeEach(() => {
+    useDispatchMemoryStore.setState({ memories: [...ENTRIES], enabled: true });
+  });
+
+  function offeredNames(index = 0): string[] {
+    return (offered[index] ?? []).map((tool) => tool.function.name);
+  }
+
+  it("offers remember only when the conversation uses memory and the global switch is on", async () => {
+    setUp({ useMemory: true, memory: ["Lives in Lisbon"] });
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+    expect(offeredNames()).toContain("remember");
+  });
+
+  it("does not offer remember when the global switch is off, even for a conversation that uses memory", async () => {
+    useDispatchMemoryStore.setState({ enabled: false });
+    setUp({ useMemory: true, memory: ["Lives in Lisbon"] });
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+    expect(offeredNames()).not.toContain("remember");
+  });
+
+  it("does not offer remember to a conversation started without memory", async () => {
+    setUp({ useMemory: false });
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+    expect(offeredNames()).not.toContain("remember");
+  });
+
+  it("stores a remember call as a suggestion for the conversation, runs it with no approval, and ends the turn", async () => {
+    setUp({ useMemory: true });
+    script = [reply([call("remember", { fact: "Prefers short answers" })]), reply([], "done")];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    expect(suggestMemory).toHaveBeenCalledWith("Prefers short answers", "t1");
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(toolRowsOf("s1")[0]?.content).toBe(REMEMBER_SAVED_TEXT);
+    expect(toolRowsOf("s1")[0]?.toolRecord).toMatchObject({ name: "remember", status: "ok" });
+    expect(savedTask()).toMatchObject({ status: "done", report: "done" });
+    expect(
+      useDispatchMemoryStore
+        .getState()
+        .memories.some((entry) => entry.content === "Prefers short answers"),
+    ).toBe(true);
+  });
+
+  it("returns the backend's refusal as the tool result and keeps the turn going", async () => {
+    suggestMemory.mockRejectedValueOnce(new Error("Too many suggestions are waiting."));
+    setUp({ useMemory: true });
+    script = [reply([call("remember", { fact: "A fact" })]), reply([], "done")];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    expect(toolRowsOf("s1")[0]?.content).toBe("Too many suggestions are waiting.");
+    expect(toolRowsOf("s1")[0]?.toolRecord?.status).toBe("error");
+    expect(savedTask()).toMatchObject({ status: "done" });
+  });
+
+  it("does not end the turn when many remember calls are refused in a row", async () => {
+    suggestMemory.mockRejectedValue(new Error("Full."));
+    setUp({ useMemory: true });
+    script = [
+      ...Array.from({ length: 7 }, (_, index) =>
+        reply([call("remember", { fact: `Fact ${index}` })]),
+      ),
+      reply([], "done"),
+    ];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    expect(toolRowsOf("s1")).toHaveLength(7);
+    expect(savedTask()).toMatchObject({ status: "done" });
+  });
+
+  it("refuses a fact longer than 200 characters without storing it", async () => {
+    setUp({ useMemory: true });
+    script = [reply([call("remember", { fact: "x".repeat(201) })]), reply([], "done")];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    expect(suggestMemory).not.toHaveBeenCalled();
+    expect(toolRowsOf("s1")[0]?.toolRecord?.status).toBe("error");
+    expect(toolRowsOf("s1")[0]?.content).toContain("200 characters");
+  });
+
+  it("does not store a call made while the global switch is off, and says why", async () => {
+    useDispatchMemoryStore.setState({ enabled: false });
+    setUp({ useMemory: true });
+    script = [reply([call("remember", { fact: "A fact" })]), reply([], "done")];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    expect(suggestMemory).not.toHaveBeenCalled();
+    expect(toolRowsOf("s1")[0]?.content).toContain("not used");
+  });
+
+  it("sends the memory block after the Dispatch and skills blocks, in every request", async () => {
+    const skills = [{ name: "Sort files", body: "1. List the folder." }];
+    setUp({ useMemory: true, memory: ["Lives in Lisbon", "Prefers short answers"], skills });
+    script = [reply([call("dispatch_notes", { text: "1. list" })]), reply([], "done")];
+    await sendMessage("t1", "sort them");
+    await settle();
+
+    expect(runs).toHaveLength(2);
+    for (const run of runs) {
+      const ids = run.systemBlocks.map((block) => block.id);
+      expect(ids.slice(-3)).toEqual([DISPATCH_BLOCK_ID, DISPATCH_SKILLS_BLOCK_ID, MEMORY_BLOCK_ID]);
+      expect(run.systemBlocks[run.systemBlocks.length - 1]).toEqual(
+        dispatchMemoryBlock(["Lives in Lisbon", "Prefers short answers"]),
+      );
+    }
+  });
+
+  it("sends no memory block when the global switch is off, the conversation has no memory, or the snapshot is empty", async () => {
+    useDispatchMemoryStore.setState({ enabled: false });
+    setUp({ useMemory: true, memory: ["Lives in Lisbon"] });
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi");
+    await settle();
+    expect(runs[0]?.systemBlocks.map((block) => block.id)).not.toContain(MEMORY_BLOCK_ID);
+
+    useDispatchMemoryStore.setState({ enabled: true });
+    setUp({ useMemory: false, memory: ["Lives in Lisbon"] });
+    script = [reply([], "ok")];
+    await sendMessage("t1", "hi again");
+    await settle();
+    expect(runs[1]?.systemBlocks.map((block) => block.id)).not.toContain(MEMORY_BLOCK_ID);
+
+    setUp({ useMemory: true, memory: [] });
+    script = [reply([], "ok")];
+    await sendMessage("t1", "third");
+    await settle();
+    expect(runs[2]?.systemBlocks.map((block) => block.id)).not.toContain(MEMORY_BLOCK_ID);
+  });
+
+  it("counts the memory block in the summary check's overhead", async () => {
+    const memory = ["Lives in Lisbon"];
+    setUp({ useMemory: true, memory });
+    script = [reply([], "done")];
+    await sendMessage("t1", "hi");
+    await settle();
+
+    const block = dispatchMemoryBlock(memory);
+    const input = compactionDue.mock.calls[0]?.[0];
+    expect(block).not.toBeNull();
+    expect(input?.overheadTokens).toBeGreaterThanOrEqual(
+      requestOverheadTokens({
+        systemBlocks: [dispatchPromptBlock(), ...(block ? [block] : [])],
+      }),
+    );
   });
 });

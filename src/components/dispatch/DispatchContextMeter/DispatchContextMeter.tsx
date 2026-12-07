@@ -2,9 +2,11 @@ import { Button, Popover, PopoverSurface, PopoverTrigger } from "@fluentui/react
 import { useContextWindow } from "../../../hooks/useContextWindow";
 import { useDispatchToolDefinitions } from "../../../hooks/useDispatchToolDefinitions";
 import { useSessionMessages } from "../../../hooks/useSessionMessages";
+import { useDispatchMemoryStore } from "../../../stores/dispatchMemoryStore";
 import type { DispatchTask } from "../../../types";
 import { contextMessagesOf } from "../../../utils/contextMessages";
 import { dispatchContextBreakdown } from "../../../utils/dispatchContextBreakdown";
+import { memoryInUse, memoryOnFor } from "../../../utils/dispatchMemory";
 import { formatWhole } from "../../../utils/format";
 import { Flex } from "../../ui/Flex/Flex";
 import { BodyStrong, Meta } from "../../ui/Typography/Typography";
@@ -26,7 +28,8 @@ export function DispatchContextMeter({ task }: DispatchContextMeterProps) {
   const windowTokens = useContextWindow("dispatch");
   const modelBlocks = useModelPromptBlocks(task.sessionId);
   const switches = useSessionToolSwitches(task.sessionId);
-  const tools = useDispatchToolDefinitions(switches.disabled);
+  const memoryEnabled = useDispatchMemoryStore((s) => s.enabled);
+  const tools = useDispatchToolDefinitions(switches.disabled, memoryOnFor(task, memoryEnabled));
 
   if (windowTokens === null) return null;
   const breakdown = dispatchContextBreakdown({
@@ -34,6 +37,7 @@ export function DispatchContextMeter({ task }: DispatchContextMeterProps) {
     modelBlocks,
     tools,
     skills: task.skills,
+    memory: memoryInUse(task, memoryEnabled),
     notes: task.notes,
     messages: contextMessagesOf(messages),
   });
@@ -50,7 +54,7 @@ export function DispatchContextMeter({ task }: DispatchContextMeterProps) {
         <Flex direction="column" gap="s">
           <BodyStrong>Context for the next request</BodyStrong>
           <Meta>
-            Dispatch rules, the model's prompt, the tools, the skills, the notes and the
+            Dispatch rules, the model's prompt, the tools, the skills, the memory, the notes and the
             conversation.
           </Meta>
           <ContextBreakdown breakdown={breakdown} />

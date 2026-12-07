@@ -40,6 +40,7 @@ pub struct DispatchSchedule {
     pub enabled: bool,
     pub same_conversation: bool,
     pub use_history: bool,
+    pub use_memory: bool,
     pub next_run_at: Option<i64>,
     pub last_run_at: Option<i64>,
     pub last_task_id: Option<String>,
@@ -65,7 +66,15 @@ pub struct DispatchScheduleInput {
     /// Missing reads as false. Stored as false unless `same_conversation` is also true.
     #[serde(default)]
     pub use_history: bool,
+    /// Missing reads as true, so a save from an older frontend keeps the runs on Dispatch memory.
+    #[serde(default = "default_use_memory")]
+    pub use_memory: bool,
     pub next_run_at: Option<i64>,
+}
+
+/// The default for a save that leaves `useMemory` out: memory is on.
+fn default_use_memory() -> bool {
+    true
 }
 
 /// What the frontend records after a run starts. The run fields of a schedule are set only here.
@@ -167,6 +176,7 @@ fn schedule_from_row(row: dispatch_schedule::Model) -> DispatchSchedule {
         enabled: row.enabled,
         same_conversation: row.same_conversation,
         use_history: row.use_history,
+        use_memory: row.use_memory,
         next_run_at: row.next_run_at,
         last_run_at: row.last_run_at,
         last_task_id: row.last_task_id,
@@ -188,6 +198,7 @@ fn active_row(row: dispatch_schedule::Model) -> dispatch_schedule::ActiveModel {
         enabled: Set(row.enabled),
         same_conversation: Set(row.same_conversation),
         use_history: Set(row.use_history),
+        use_memory: Set(row.use_memory),
         next_run_at: Set(row.next_run_at),
         last_run_at: Set(row.last_run_at),
         last_task_id: Set(row.last_task_id),
@@ -248,6 +259,7 @@ fn plan_schedule_write(
                 enabled: input.enabled,
                 same_conversation,
                 use_history,
+                use_memory: input.use_memory,
                 next_run_at: input.next_run_at,
                 last_run_at: None,
                 last_task_id: None,
@@ -271,6 +283,7 @@ fn plan_schedule_write(
                 enabled: input.enabled,
                 same_conversation,
                 use_history,
+                use_memory: input.use_memory,
                 next_run_at: input.next_run_at,
                 last_run_at: stored.last_run_at,
                 last_task_id: stored.last_task_id.clone(),
@@ -393,6 +406,7 @@ mod tests {
     use super::*;
     use crate::commands::database::init_database;
     use crate::commands::database::test_support::TempDb;
+    use sea_orm::ConnectionTrait;
 
     const RECURRENCE: &str = r#"{"every":"day","at":"09:00"}"#;
 
@@ -407,6 +421,7 @@ mod tests {
             enabled: true,
             same_conversation: false,
             use_history: false,
+            use_memory: true,
             next_run_at: Some(1_000),
         }
     }
@@ -516,6 +531,7 @@ mod tests {
             enabled: true,
             same_conversation: true,
             use_history: false,
+            use_memory: false,
             next_run_at: Some(5),
             last_run_at: None,
             last_task_id: None,
@@ -529,6 +545,7 @@ mod tests {
         assert_eq!(json["nextRunAt"], 5);
         assert_eq!(json["sameConversation"], true);
         assert_eq!(json["useHistory"], false);
+        assert_eq!(json["useMemory"], false);
         assert!(json.get("skill_ids").is_none());
         assert!(json.get("same_conversation").is_none());
     }
@@ -633,6 +650,53 @@ mod tests {
         let read: DispatchScheduleInput = serde_json::from_str(text).expect("older save");
         assert!(!read.same_conversation);
         assert!(!read.use_history);
+    }
+
+    #[test]
+    fn use_memory_reads_as_true_when_a_save_leaves_it_out() {
+        let text =
+            r#"{"name":"Mail","goal":"Read mail","recurrence":"{}","skillIds":[],"enabled":true}"#;
+        let read: DispatchScheduleInput = serde_json::from_str(text).expect("older save");
+        assert!(read.use_memory, "a save without useMemory keeps memory on");
+        let off: DispatchScheduleInput = serde_json::from_str(
+            r#"{"name":"Mail","goal":"Read mail","recurrence":"{}","skillIds":[],"enabled":true,"useMemory":false}"#,
+        )
+        .expect("save with memory off");
+        assert!(!off.use_memory);
+    }
+
+    #[tokio::test]
+    async fn use_memory_round_trips_through_save_and_update() {
+        let (_tmp, db) = open("schedules-use-memory").await;
+        let created = save_schedule(
+            &db,
+            DispatchScheduleInput {
+                use_memory: false,
+                ..input(None, "Mail", "Read mail")
+            },
+        )
+        .await
+        .expect("create");
+        assert!(!created.use_memory);
+
+        let saved = save_schedule(&db, input(Some(&created.id), "Mail", "Read mail"))
+            .await
+            .expect("update");
+        assert!(saved.use_memory, "the input's flag is stored on update");
+        assert_eq!(list_schedules(&db).await.expect("list"), vec![saved]);
+    }
+
+    #[tokio::test]
+    async fn schedules_saved_before_the_memory_migration_read_memory_on() {
+        let (_tmp, db) = open("schedules-memory-old").await;
+        db.execute_unprepared(
+            "INSERT INTO dispatch_schedules (id, name, goal, recurrence, enabled, created_at, updated_at) \
+             VALUES ('sch1', 'Daily', 'goal', '{}', 1, 1, 1)",
+        )
+        .await
+        .expect("insert old row");
+        let listed = list_schedules(&db).await.expect("list");
+        assert!(listed[0].use_memory);
     }
 
     #[tokio::test]
@@ -766,6 +830,7 @@ mod tests {
                 enabled: Set(true),
                 same_conversation: Set(false),
                 use_history: Set(false),
+                use_memory: Set(true),
                 next_run_at: Set(None),
                 last_run_at: Set(None),
                 last_task_id: Set(None),

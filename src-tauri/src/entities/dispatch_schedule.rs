@@ -20,6 +20,8 @@ pub struct Model {
     pub same_conversation: bool,
     /// Runs read the earlier runs of the conversation. Only true when `same_conversation` is true.
     pub use_history: bool,
+    /// Each run's conversation uses the Dispatch memory.
+    pub use_memory: bool,
     pub next_run_at: Option<i64>,
     pub last_run_at: Option<i64>,
     pub last_task_id: Option<String>,

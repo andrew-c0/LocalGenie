@@ -5,7 +5,7 @@ import {
   listDispatchTasks,
   updateDispatchTask,
 } from "../services/dispatch";
-import type { AttachedSkill, DispatchPatch, DispatchTask } from "../types";
+import type { AttachedSkill, DispatchCreateInput, DispatchPatch, DispatchTask } from "../types";
 import type { DispatchLandingTab } from "../utils/dispatchTabs";
 import {
   dispatchTitle,
@@ -21,10 +21,13 @@ export function dispatchTitleNow(task: DispatchTask): string {
   return dispatchTitle(task, dispatchTitlesOf(useChatStore.getState().sessions));
 }
 
-/** The skills and tool record a conversation keeps, as they are taken now. */
+/** The skills, tool record and memory a conversation keeps, as they are taken now. */
 export interface DispatchSnapshot {
   skills: AttachedSkill[];
   allowedTools: string[];
+  memory: string[];
+  /** Whether the conversation uses memory from now on (the schedule's switch and the global one). */
+  useMemory: boolean;
 }
 
 interface DispatchState {
@@ -43,21 +46,15 @@ interface DispatchState {
   /** Reads the conversation list. Safe to call again to retry. */
   load: () => Promise<void>;
   /**
-   * Creates a queued conversation and its session, titled by the goal (the first message), with the skills
-   * attached as a snapshot. `scheduleId` is the schedule that starts it, or null for one started by hand. Resolves
-   * with the conversation; rejects when it cannot be created.
+   * Creates a queued conversation and its session, titled by the goal (the first message), with the skills and the
+   * memory attached as snapshots. Resolves with the conversation; rejects when it cannot be created.
    */
-  create: (
-    goal: string,
-    allowedTools: string[],
-    skills: AttachedSkill[],
-    scheduleId: string | null,
-  ) => Promise<DispatchTask>;
+  create: (input: DispatchCreateInput) => Promise<DispatchTask>;
   /** Saves a change to a conversation and shows it as it is now. Rejects when the save fails. */
   update: (id: string, patch: DispatchPatch) => Promise<DispatchTask>;
   /**
-   * Replaces a conversation's skills and tool record with a snapshot taken now, as a scheduled run that reuses the
-   * conversation does. Rejects when the save fails.
+   * Replaces a conversation's skills, tool record and memory with a snapshot taken now, as a scheduled run that
+   * reuses the conversation does. Rejects when the save fails.
    */
   refreshSnapshot: (id: string, snapshot: DispatchSnapshot) => Promise<DispatchTask>;
   /** Removes a conversation and its session. A conversation whose turn is working cannot be removed. */
@@ -102,8 +99,8 @@ export const useDispatchStore = create<DispatchState>((set, get) => ({
     }
   },
 
-  create: async (goal, allowedTools, skills, scheduleId) => {
-    const task = await createDispatchTask(goal, allowedTools, skills, scheduleId);
+  create: async (input) => {
+    const task = await createDispatchTask(input);
     useChatStore.getState().addSession(newDispatchSession(task));
     get().applyTask(task);
     return task;
@@ -126,7 +123,12 @@ export const useDispatchStore = create<DispatchState>((set, get) => ({
   },
 
   refreshSnapshot: (id, snapshot) =>
-    get().update(id, { skills: snapshot.skills, allowedTools: snapshot.allowedTools }),
+    get().update(id, {
+      skills: snapshot.skills,
+      allowedTools: snapshot.allowedTools,
+      memory: snapshot.memory,
+      useMemory: snapshot.useMemory,
+    }),
 
   applyTask: (task) => {
     set((state) => ({

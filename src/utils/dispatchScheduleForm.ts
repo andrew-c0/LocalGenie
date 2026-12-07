@@ -43,6 +43,8 @@ export interface ScheduleDraft {
   sameConversation: boolean;
   /** With sameConversation, true when the model sees the earlier runs (off for a new schedule). */
   useHistory: boolean;
+  /** True when the conversations each run starts use Dispatch memory (on for a new schedule). */
+  useMemory: boolean;
 }
 
 const WEEKDAYS = [1, 2, 3, 4, 5];
@@ -99,6 +101,7 @@ export function draftOf(schedule: DispatchSchedule | null): ScheduleDraft {
     modelId: schedule?.modelId ?? null,
     sameConversation: schedule?.sameConversation ?? true,
     useHistory: schedule?.useHistory ?? false,
+    useMemory: schedule?.useMemory ?? true,
   };
 }
 
@@ -162,6 +165,7 @@ export function scheduleInputOf(
     sameConversation: draft.sameConversation,
     // The earlier runs only count when the runs share a conversation; the form hides the switch otherwise.
     useHistory: draft.sameConversation && draft.useHistory,
+    useMemory: draft.useMemory,
     enabled,
     nextRunAt: nextRunOnSave(schedule, enabled, recurrence, now),
   };
@@ -182,6 +186,7 @@ export function storedScheduleInput(
     modelId: schedule.modelId,
     sameConversation: schedule.sameConversation,
     useHistory: schedule.useHistory,
+    useMemory: schedule.useMemory,
     enabled,
     nextRunAt,
   };

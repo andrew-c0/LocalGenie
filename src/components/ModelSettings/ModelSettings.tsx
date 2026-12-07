@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useModelStore } from "../../stores/modelStore";
 import { engineOf, modelSettingsKey } from "../../utils/modelSettings";
 import { type SettingsAction, settingsButtons } from "../../utils/settingsButtons";
@@ -6,6 +7,7 @@ import {
   SETTINGS_SCOPE_OPTIONS,
   type SettingsScope,
   scopeDescription,
+  scopeFromState,
 } from "../../utils/settingsScope";
 import { ChipRow } from "../ui/ChipRow/ChipRow";
 import { Flex } from "../ui/Flex/Flex";
@@ -35,7 +37,8 @@ export default function ModelSettings() {
   const downloadedModels = useModelStore((s) => s.models);
   const compute = useModelStore((s) => s.compute);
 
-  const [scope, setScope] = useState<SettingsScope>("all");
+  const location = useLocation();
+  const [scope, setScope] = useState<SettingsScope>(() => scopeFromState(location.state));
   const allDrafts = useAllModelsDrafts();
   const dispatchDrafts = useDispatchDrafts();
   const { displayModel, selectModel } = useDisplayedModel(

@@ -13,6 +13,7 @@ const TOOL_LABELS = new Map<string, string>([
   ["web_search", "Searched the web"],
   ["web_fetch", "Fetched page"],
   ["dispatch_notes", "Updated notes"],
+  ["remember", "Suggested a memory"],
   ["ask_user", "Ask the user"],
   ["system_info", "System info"],
   ["generate_image", "Generated image"],
@@ -32,7 +33,7 @@ const TOOL_LINE_TEXT = new Map<string, string>([
 ]);
 
 /** Argument keys that name what a call worked on, in the order they are preferred. */
-const TARGET_KEYS = ["path", "query", "url", "question"] as const;
+const TARGET_KEYS = ["path", "query", "url", "question", "fact"] as const;
 
 /** Longest argument summary shown on the line. The details show the full arguments. */
 export const TARGET_MAX_LENGTH = 80;

@@ -1,6 +1,6 @@
 # Dispatch as a light personal agent: comparison and plan (research, 2026-12-07)
 
-Status: steps 1 (attached skills) and 2 (scheduler) built (2026-12-07 working tree; the user tested both in the app); steps 3 to 5 are plans. Backlog #1 in `tasks-ordered.md`. Builds on `dispatch-plan.md` (the current design).
+Status: steps 1 (attached skills) and 2 (scheduler) built (2026-12-07 working tree; the user tested both in the app); memory step 1 (section 3) built (2026-12-07 working tree; the user verified it in the app); memory steps 2 and 3 and steps 4 and 5 are plans. Backlog #1 in `tasks-ordered.md`. Builds on `dispatch-plan.md` (the current design).
 
 ## Goal
 Make Dispatch a lighter OpenClaw/Hermes: works well with small local models (Qwen3.5-4B at 8k is the test case), runs from the tray, remembers, repeats jobs, and is extended with text files rather than code.
@@ -28,7 +28,7 @@ Not for us: subagents (GenieX serializes every request on one model), full brows
 ## Order of work
 1. Skills, attached first.
 2. Scheduler (built 2026-12-07; the silent "heartbeat" is still a plan).
-3. Memory across conversations.
+3. Memory across conversations (step 1 built 2026-12-07; steps 2 and 3 are plans).
 4. Command tool, approval-gated.
 5. Later: Telegram channel, grammar-constrained tool calls (depends on GenieX), model switch between tasks.
 
@@ -45,8 +45,10 @@ Not for us: subagents (GenieX serializes every request on one model), full brows
 ## 2. Scheduler (built 2026-12-07: schedules in the database, a frontend timer, daily, weekly and interval recurrences, reuse of one conversation with optional history; see `codebase-map.md`, "Dispatch"; the heartbeat is still a plan)
 Recurring schedules (daily at a time, every N hours) that start a conversation from a saved goal, notes and attached skills. Runs from the tray, with the existing approvals, resume and notifications. Needs: a rule when the model is busy (queue or skip), a load policy, and a missed-run rule after sleep or a closed app. A heartbeat is a recurring task that stays silent unless it has something to report.
 
-## 3. Memory across conversations
-A small bounded memory (who the user is, preferences, standing facts), sent last like the notes; a `remember` tool; search over past Dispatch conversations (SQLite full-text search). Keep it small so it does not eat a small model's window.
+## 3. Memory across conversations (step 1 built 2026-12-07; steps 2 and 3 are plans)
+Built (step 1): a small bounded memory of facts about the user (200 characters an entry, 50 entries, 2,000 characters in all), in the database (`dispatch_memories`). Each conversation keeps a snapshot taken at creation, and each scheduled run takes a fresh one. The memory sits in its own system block after the skills, so it counts in the overhead and the context breakdown. The `remember` tool only suggests a fact (no approval; the user accepts it by saving or rejects it by deleting). Details: `codebase-map.md`, "Dispatch", Memory.
+Plans: step 2, suggestions after a conversation. Step 3, search over past Dispatch conversations (SQLite full-text search; FTS5 availability not checked). Keep the memory small so it does not eat a small model's window.
+Defaults the user chose for these steps: review and approval required before any suggestion is kept; memory holds facts about the user, not task results; one shared memory, with a per-schedule switch (built in step 1).
 
 ## 4. Command tool
 Approval on every call, a working-folder limit, a timeout and an output cap. The safety design is the work, so it comes after 1 to 3.

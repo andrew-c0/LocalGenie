@@ -41,6 +41,10 @@
   background-color: var(--colorPaletteMarigoldBackground2);
 }
 
+.context-breakdown__segment--memory {
+  background-color: var(--colorPaletteRedBackground2);
+}
+
 .context-breakdown__segment--notes {
   background-color: var(--colorPalettePurpleBackground2);
 }

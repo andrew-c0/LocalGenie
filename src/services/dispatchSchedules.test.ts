@@ -33,6 +33,7 @@ describe("the schedule commands", () => {
       modelId: null,
       sameConversation: true,
       useHistory: false,
+      useMemory: true,
       enabled: true,
       nextRunAt: 1,
     };

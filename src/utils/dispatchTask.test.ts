@@ -34,6 +34,8 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     error: null,
     steps: 0,
     skills: [],
+    useMemory: true,
+    memory: [],
     createdAt: 100,
     startedAt: null,
     finishedAt: null,

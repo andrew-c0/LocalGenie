@@ -32,6 +32,7 @@ function schedule(
     modelId: null,
     sameConversation: false,
     useHistory: false,
+    useMemory: true,
     enabled: true,
     nextRunAt: null,
     lastRunAt: null,
@@ -107,6 +108,7 @@ describe("save, remove and recordRun", () => {
       modelId: null,
       sameConversation: false,
       useHistory: false,
+      useMemory: true,
       enabled: true,
       nextRunAt: null,
     };
@@ -128,6 +130,7 @@ describe("save, remove and recordRun", () => {
         modelId: null,
         sameConversation: false,
         useHistory: false,
+        useMemory: true,
         enabled: true,
         nextRunAt: null,
       }),

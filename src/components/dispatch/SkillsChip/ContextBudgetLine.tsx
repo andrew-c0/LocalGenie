@@ -1,6 +1,7 @@
 import { Button } from "@fluentui/react-components";
 import { useState } from "react";
 import { useDispatchToolDefinitions } from "../../../hooks/useDispatchToolDefinitions";
+import { useDispatchMemoryStore } from "../../../stores/dispatchMemoryStore";
 import type { AttachedSkill } from "../../../types";
 import {
   dispatchContextBreakdown,
@@ -8,6 +9,7 @@ import {
   rulesTokens,
   toolsTokens,
 } from "../../../utils/dispatchContextBreakdown";
+import { activeMemoryOf, memoryTokens } from "../../../utils/dispatchMemory";
 import { skillsTokens } from "../../../utils/dispatchSkills";
 import { Flex } from "../../ui/Flex/Flex";
 import { Meta } from "../../ui/Typography/Typography";
@@ -28,8 +30,12 @@ interface ContextBudgetLineProps {
  */
 export function ContextBudgetLine({ skills, switchedOff, windowTokens }: ContextBudgetLineProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const tools = useDispatchToolDefinitions(switchedOff);
-  const tokens = rulesTokens() + toolsTokens(tools) + skillsTokens(skills);
+  // A new conversation uses memory when the global switch is on; its entries are the snapshot it would take.
+  const memoryEnabled = useDispatchMemoryStore((s) => s.enabled);
+  const entries = useDispatchMemoryStore((s) => s.memories);
+  const memory = memoryEnabled ? activeMemoryOf(entries) : [];
+  const tools = useDispatchToolDefinitions(switchedOff, memoryEnabled);
+  const tokens = rulesTokens() + toolsTokens(tools) + skillsTokens(skills) + memoryTokens(memory);
   const breakdown =
     windowTokens === null
       ? null
@@ -38,6 +44,7 @@ export function ContextBudgetLine({ skills, switchedOff, windowTokens }: Context
           modelBlocks: [],
           tools,
           skills,
+          memory,
           notes: "",
           messages: [],
         });

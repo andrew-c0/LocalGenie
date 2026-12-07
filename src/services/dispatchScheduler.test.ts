@@ -98,6 +98,7 @@ function schedule(overrides: Partial<DispatchSchedule> = {}): DispatchSchedule {
     modelId: null,
     sameConversation: false,
     useHistory: false,
+    useMemory: true,
     enabled: true,
     nextRunAt: NOW - 60_000,
     lastRunAt: null,
@@ -123,6 +124,8 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     error: null,
     steps: 0,
     skills: [],
+    useMemory: true,
+    memory: [],
     createdAt: 1,
     startedAt: null,
     finishedAt: null,
@@ -208,6 +211,7 @@ describe("a due run", () => {
       [],
       [{ name: "Skill a", body: "a steps" }],
       due.id,
+      true,
     );
     expect(sendMessage).toHaveBeenCalledWith("task-new", "Summarise my notes", []);
     expect(lastRecordedRun()).toEqual({
@@ -241,6 +245,7 @@ describe("a due run", () => {
       [],
       [{ name: "Skill a", body: "a steps" }],
       due.id,
+      true,
     );
     expect(lastRecordedRun().outcome).toBe("Started (2 skills were off or deleted)");
   });
@@ -509,6 +514,7 @@ describe("a run that keeps one conversation", () => {
         id: "kept-1",
         sameConversation: true,
         useHistory: true,
+        useMemory: true,
         skillIds: ["a"],
         lastTaskId: "task-old",
       }),
@@ -520,6 +526,7 @@ describe("a run that keeps one conversation", () => {
     expect(prepareReusedConversation).toHaveBeenCalledWith(
       kept,
       [{ name: "Skill a", body: "a steps" }],
+      true,
       true,
     );
     expect(sendMessage).toHaveBeenCalledWith("task-old", "Summarise my notes", []);
@@ -533,6 +540,7 @@ describe("a run that keeps one conversation", () => {
         id: "kept-2",
         sameConversation: true,
         useHistory: false,
+        useMemory: true,
         lastTaskId: "task-gone",
       }),
     ]);
@@ -540,7 +548,13 @@ describe("a run that keeps one conversation", () => {
     await runDueSchedules(NOW);
 
     expect(prepareReusedConversation).not.toHaveBeenCalled();
-    expect(createDispatchConversation).toHaveBeenCalledWith("Summarise my notes", [], [], "kept-2");
+    expect(createDispatchConversation).toHaveBeenCalledWith(
+      "Summarise my notes",
+      [],
+      [],
+      "kept-2",
+      true,
+    );
     expect(saveSystemLine).toHaveBeenCalledWith(
       "session-new",
       expect.objectContaining({ systemType: SCHEDULED_RUN_FRESH, kind: "system" }),
@@ -595,7 +609,7 @@ describe("a run that keeps one conversation", () => {
 
     await runDueSchedules(NOW);
 
-    expect(prepareReusedConversation).toHaveBeenCalledWith(kept, [], false);
+    expect(prepareReusedConversation).toHaveBeenCalledWith(kept, [], false, true);
     expect(saveSystemLine).toHaveBeenCalledWith(
       "session-old",
       expect.objectContaining({ systemType: SCHEDULED_RUN_FRESH }),

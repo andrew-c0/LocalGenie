@@ -13,6 +13,7 @@ use sea_orm::{
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::database::{now_millis, remove_session};
+use super::dispatch_memories::normalize_content;
 use super::dispatch_skills::{
     snapshot_from_json, snapshot_to_json, validate_attached, AttachedSkill,
 };
@@ -29,6 +30,8 @@ const NO_LIMITS: Limits = Limits {
 };
 /// The longest schedule id a task may store, in characters.
 const SCHEDULE_ID_CHARS: usize = 100;
+/// The most memory entries one task keeps. The entries are a snapshot of the active Dispatch memory.
+pub const MAX_TASK_MEMORY: usize = 50;
 /// Every task's session runs compaction on at the 70 percent threshold (the per-chat override).
 const TASK_SESSION_OVERRIDES: &str = r#"{"compaction":true,"compactionThreshold":70}"#;
 
@@ -86,6 +89,14 @@ pub struct Limits {
     pub max_minutes: u32,
 }
 
+/// The memory a new task starts with: the entries the user sent, and whether the task uses memory at all.
+/// A task that does not use memory stores no entries, but the entries are still checked.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TaskMemory {
+    pub entries: Vec<String>,
+    pub use_memory: bool,
+}
+
 /// A task as the frontend sees it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -98,6 +109,10 @@ pub struct DispatchTask {
     pub limits: Limits,
     /// The skills attached to the task, a snapshot. Replaced when a patch sends `skills`.
     pub skills: Vec<AttachedSkill>,
+    /// The active Dispatch memory the task uses, a snapshot. Empty when `use_memory` is off.
+    pub memory: Vec<String>,
+    /// Whether the conversation uses Dispatch memory.
+    pub use_memory: bool,
     /// The schedule that started this conversation, or none. Set once; deleting the schedule keeps it.
     pub schedule_id: Option<String>,
     pub notes: String,
@@ -110,8 +125,8 @@ pub struct DispatchTask {
 }
 
 /// The fields of a task that change. A field left out keeps its value. For `report` and `error`, an
-/// explicit `null` clears the field and a value sets it. `allowed_tools` and `skills` replace the stored
-/// list when sent, and are checked the same way as on create.
+/// explicit `null` clears the field and a value sets it. `allowed_tools`, `skills` and `memory` replace the
+/// stored list when sent, and are checked the same way as on create.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DispatchPatch {
@@ -126,6 +141,9 @@ pub struct DispatchPatch {
     pub finished_at: Option<i64>,
     pub allowed_tools: Option<Vec<String>>,
     pub skills: Option<Vec<AttachedSkill>>,
+    pub memory: Option<Vec<String>>,
+    /// Turns memory on or off for the task. A missing value keeps the stored setting.
+    pub use_memory: Option<bool>,
 }
 
 /// Reads a field that may be `null`. A `null` becomes `Some(None)`, so the patch clears the field. A
@@ -181,18 +199,44 @@ pub fn cut_chars(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
 }
 
-/// Checks the tool list and skills a patch sends, with the same rules as create. A list left out stays
-/// `None`, so the patch keeps the stored list.
+/// The memory entries a task keeps: at most `MAX_TASK_MEMORY`, each stored as `normalize_content` gives it
+/// (trimmed, whitespace collapsed, 1 to 200 characters).
+pub fn validate_task_memory(entries: Vec<String>) -> Result<Vec<String>, String> {
+    if entries.len() > MAX_TASK_MEMORY {
+        return Err(format!(
+            "A Dispatch task can keep at most {MAX_TASK_MEMORY} memory entries."
+        ));
+    }
+    entries
+        .iter()
+        .map(|entry| normalize_content(entry))
+        .collect()
+}
+
+/// The JSON text stored in `dispatch_tasks.memory`.
+fn memory_to_json(memory: &[String]) -> Result<String, String> {
+    serde_json::to_string(memory).map_err(|e| e.to_string())
+}
+
+/// Reads the stored memory snapshot. A value that is not a list of strings reads as no memory, never an
+/// error.
+fn memory_from_json(text: &str) -> Vec<String> {
+    serde_json::from_str(text).unwrap_or_default()
+}
+
+/// Checks the tool list, skills and memory a patch sends, with the same rules as create. A list left out
+/// stays `None`, so the patch keeps the stored list.
 pub fn validate_patch(patch: DispatchPatch) -> Result<DispatchPatch, String> {
     Ok(DispatchPatch {
         allowed_tools: patch.allowed_tools.map(validate_tools).transpose()?,
         skills: patch.skills.map(validate_attached).transpose()?,
+        memory: patch.memory.map(validate_task_memory).transpose()?,
         ..patch
     })
 }
 
-/// Applies `patch` to `task`. Notes are cut to the notes length. The patch must have passed
-/// `validate_patch` first.
+/// Applies `patch` to `task`. Notes are cut to the notes length. A task that ends up without memory stores
+/// no entries. The patch must have passed `validate_patch` first.
 pub fn apply_patch(task: &mut DispatchTask, patch: DispatchPatch) {
     if let Some(status) = patch.status {
         task.status = status;
@@ -221,6 +265,15 @@ pub fn apply_patch(task: &mut DispatchTask, patch: DispatchPatch) {
     if let Some(skills) = patch.skills {
         task.skills = skills;
     }
+    if let Some(use_memory) = patch.use_memory {
+        task.use_memory = use_memory;
+    }
+    // A task that does not use memory keeps no entries, whether or not the patch carried a list.
+    if !task.use_memory {
+        task.memory = Vec::new();
+    } else if let Some(memory) = patch.memory {
+        task.memory = memory;
+    }
 }
 
 // ─── Rows ──────────────────────────────────────────────────────────
@@ -233,6 +286,8 @@ fn task_from_row(row: dispatch_task::Model) -> Result<DispatchTask, String> {
         limits: serde_json::from_str(&row.limits)
             .map_err(|e| format!("stored limits are unreadable: {e}"))?,
         skills: snapshot_from_json(&row.skills),
+        memory: memory_from_json(&row.memory),
+        use_memory: row.use_memory,
         schedule_id: row.schedule_id,
         steps: u32::try_from(row.steps).unwrap_or(u32::MAX),
         id: row.id,
@@ -256,6 +311,8 @@ fn row_from_task(task: &DispatchTask) -> Result<dispatch_task::Model, String> {
         allowed_tools: serde_json::to_string(&task.allowed_tools).map_err(|e| e.to_string())?,
         limits: serde_json::to_string(&task.limits).map_err(|e| e.to_string())?,
         skills: snapshot_to_json(&task.skills)?,
+        memory: memory_to_json(&task.memory)?,
+        use_memory: task.use_memory,
         schedule_id: task.schedule_id.clone(),
         notes: task.notes.clone(),
         report: task.report.clone(),
@@ -277,6 +334,8 @@ fn active_row(row: dispatch_task::Model) -> dispatch_task::ActiveModel {
         allowed_tools: Set(row.allowed_tools),
         limits: Set(row.limits),
         skills: Set(row.skills),
+        memory: Set(row.memory),
+        use_memory: Set(row.use_memory),
         schedule_id: Set(row.schedule_id),
         notes: Set(row.notes),
         report: Set(row.report),
@@ -304,19 +363,23 @@ pub async fn list_tasks(db: &DatabaseConnection) -> Result<Vec<DispatchTask>, St
 }
 
 /// Creates a task and its dispatch session in one transaction. The task starts queued with no limits.
-/// The attached skills are stored as a snapshot on the task row. `schedule_id` names the schedule that
-/// started the conversation, if one did.
+/// The attached skills and the memory are stored as snapshots on the task row. The memory is stored only
+/// when the task uses memory. `schedule_id` names the schedule that started the conversation, if one did.
 pub async fn create_task(
     db: &DatabaseConnection,
     goal: &str,
     allowed_tools: Vec<String>,
     skills: Vec<AttachedSkill>,
     schedule_id: Option<String>,
+    memory: TaskMemory,
 ) -> Result<DispatchTask, String> {
     let goal = validate_goal(goal)?;
     let allowed_tools = validate_tools(allowed_tools)?;
     let skills = validate_attached(skills)?;
     let schedule_id = validate_schedule_id(schedule_id)?;
+    let use_memory = memory.use_memory;
+    let memory = validate_task_memory(memory.entries)?;
+    let memory = if use_memory { memory } else { Vec::new() };
     let now = now_millis();
     let task = DispatchTask {
         id: uuid::Uuid::new_v4().to_string(),
@@ -326,6 +389,8 @@ pub async fn create_task(
         allowed_tools,
         limits: NO_LIMITS,
         skills,
+        memory,
+        use_memory,
         schedule_id,
         notes: String::new(),
         report: None,
@@ -434,13 +499,20 @@ pub async fn dispatch_create(
     allowed_tools: Vec<String>,
     skills: Option<Vec<AttachedSkill>>,
     schedule_id: Option<String>,
+    memory: Option<Vec<String>>,
+    use_memory: Option<bool>,
 ) -> Result<DispatchTask, String> {
+    let memory = TaskMemory {
+        entries: memory.unwrap_or_default(),
+        use_memory: use_memory.unwrap_or(true),
+    };
     create_task(
         &db,
         &goal,
         allowed_tools,
         skills.unwrap_or_default(),
         schedule_id,
+        memory,
     )
     .await
 }
@@ -497,6 +569,8 @@ mod tests {
             allowed_tools: vec!["read".into()],
             limits: limits(40, 60),
             skills: vec![],
+            memory: vec![],
+            use_memory: true,
             schedule_id: None,
             notes: String::new(),
             report: Some("old report".into()),
@@ -664,6 +738,7 @@ mod tests {
             vec!["read".into(), "read".into()],
             vec![],
             None,
+            TaskMemory { entries: vec![], use_memory: true },
         )
         .await
         .expect("create");
@@ -746,7 +821,7 @@ mod tests {
             name: "Summarise".into(),
             body: "1. Read the file.\n2. Reply in three lines.".into(),
         }];
-        let created = create_task(&db, "Summarise the file", vec![], skills.clone(), None)
+        let created = create_task(&db, "Summarise the file", vec![], skills.clone(), None, TaskMemory { entries: vec![], use_memory: true })
             .await
             .expect("create");
         assert_eq!(created.skills, skills);
@@ -786,14 +861,14 @@ mod tests {
                 body: "step".into(),
             })
             .collect();
-        assert!(create_task(&db, "goal", vec![], too_many, None)
+        assert!(create_task(&db, "goal", vec![], too_many, None, TaskMemory { entries: vec![], use_memory: true })
             .await
             .is_err());
         let blank_body = vec![AttachedSkill {
             name: "Empty".into(),
             body: " ".into(),
         }];
-        assert!(create_task(&db, "goal", vec![], blank_body, None)
+        assert!(create_task(&db, "goal", vec![], blank_body, None, TaskMemory { entries: vec![], use_memory: true })
             .await
             .is_err());
         assert!(list_tasks(&db).await.expect("list").is_empty());
@@ -818,7 +893,7 @@ mod tests {
             name: "Summarise".into(),
             body: "Read it.".into(),
         }];
-        let created = create_task(&db, "goal", vec!["read".into()], first, None)
+        let created = create_task(&db, "goal", vec!["read".into()], first, None, TaskMemory { entries: vec![], use_memory: true })
             .await
             .expect("create");
 
@@ -886,7 +961,7 @@ mod tests {
             name: "Summarise".into(),
             body: "Read it.".into(),
         }];
-        let created = create_task(&db, "goal", vec!["read".into()], skills, None)
+        let created = create_task(&db, "goal", vec!["read".into()], skills, None, TaskMemory { entries: vec![], use_memory: true })
             .await
             .expect("create");
         let before = list_tasks(&db).await.expect("list");
@@ -949,7 +1024,7 @@ mod tests {
     #[tokio::test]
     async fn create_needs_no_limits_and_stores_zeros() {
         let (_tmp, db) = open("dispatch-no-limits").await;
-        let created = create_task(&db, "Tidy the notes folder", vec![], vec![], None)
+        let created = create_task(&db, "Tidy the notes folder", vec![], vec![], None, TaskMemory { entries: vec![], use_memory: true })
             .await
             .expect("create");
         assert_eq!(created.limits, limits(0, 0));
@@ -965,8 +1040,8 @@ mod tests {
     #[tokio::test]
     async fn create_refuses_an_empty_goal_and_stores_nothing() {
         let (_tmp, db) = open("dispatch-refuse").await;
-        assert!(create_task(&db, " ", vec![], vec![], None).await.is_err());
-        assert!(create_task(&db, "", vec![], vec![], None).await.is_err());
+        assert!(create_task(&db, " ", vec![], vec![], None, TaskMemory { entries: vec![], use_memory: true }).await.is_err());
+        assert!(create_task(&db, "", vec![], vec![], None, TaskMemory { entries: vec![], use_memory: true }).await.is_err());
         assert!(list_tasks(&db).await.expect("list").is_empty());
         assert!(chat_session::Entity::find()
             .all(&db)
@@ -985,11 +1060,11 @@ mod tests {
     #[tokio::test]
     async fn list_puts_the_newest_task_first() {
         let (_tmp, db) = open("dispatch-order").await;
-        let first = create_task(&db, "first", vec![], vec![], None)
+        let first = create_task(&db, "first", vec![], vec![], None, TaskMemory { entries: vec![], use_memory: true })
             .await
             .expect("first");
         tokio::time::sleep(std::time::Duration::from_millis(3)).await;
-        let second = create_task(&db, "second", vec![], vec![], None)
+        let second = create_task(&db, "second", vec![], vec![], None, TaskMemory { entries: vec![], use_memory: true })
             .await
             .expect("second");
         let ids: Vec<String> = list_tasks(&db)
@@ -1006,7 +1081,7 @@ mod tests {
         let (_tmp, db) = open("dispatch-interrupt").await;
         let mut ids = Vec::new();
         for goal in ["queued", "running", "needs you", "done"] {
-            let task = create_task(&db, goal, vec![], vec![], None)
+            let task = create_task(&db, goal, vec![], vec![], None, TaskMemory { entries: vec![], use_memory: true })
                 .await
                 .expect("create");
             ids.push(task.id);
@@ -1062,6 +1137,7 @@ mod tests {
             vec![],
             vec![],
             Some("sched-1".into()),
+            TaskMemory { entries: vec![], use_memory: true },
         )
         .await
         .expect("create");
@@ -1083,14 +1159,14 @@ mod tests {
     #[tokio::test]
     async fn create_without_a_schedule_stores_none_and_a_blank_id_reads_as_none() {
         let (_tmp, db) = open("dispatch-schedule-none").await;
-        let created = create_task(&db, "Tidy the inbox", vec![], vec![], None)
+        let created = create_task(&db, "Tidy the inbox", vec![], vec![], None, TaskMemory { entries: vec![], use_memory: true })
             .await
             .expect("create");
         assert_eq!(created.schedule_id, None);
         let json = serde_json::to_value(&created).expect("json");
         assert!(json["scheduleId"].is_null());
 
-        let blank = create_task(&db, "Tidy again", vec![], vec![], Some("  ".into()))
+        let blank = create_task(&db, "Tidy again", vec![], vec![], Some("  ".into()), TaskMemory { entries: vec![], use_memory: true })
             .await
             .expect("create");
         assert_eq!(blank.schedule_id, None);
@@ -1111,6 +1187,7 @@ mod tests {
             vec![],
             vec![],
             Some("sched-1".into()),
+            TaskMemory { entries: vec![], use_memory: true },
         )
         .await
         .expect("create");
@@ -1158,9 +1235,286 @@ mod tests {
     async fn create_refuses_a_schedule_id_over_the_limit_and_stores_nothing() {
         let (_tmp, db) = open("dispatch-schedule-refuse").await;
         let too_long = "s".repeat(SCHEDULE_ID_CHARS + 1);
-        assert!(create_task(&db, "goal", vec![], vec![], Some(too_long))
+        assert!(create_task(&db, "goal", vec![], vec![], Some(too_long), TaskMemory { entries: vec![], use_memory: true })
             .await
             .is_err());
         assert!(list_tasks(&db).await.expect("list").is_empty());
+    }
+
+    fn memory_entries(count: usize) -> Vec<String> {
+        (0..count).map(|i| format!("fact {i}")).collect()
+    }
+
+    #[test]
+    fn task_memory_is_normalized_and_limited_to_fifty_entries_of_200_characters() {
+        assert_eq!(
+            validate_task_memory(vec!["  Likes\n tea  ".into(), "Owns a dog.".into()]),
+            Ok(vec!["Likes tea".to_owned(), "Owns a dog.".to_owned()])
+        );
+        assert_eq!(validate_task_memory(vec![]), Ok(vec![]));
+        assert!(validate_task_memory(vec!["  ".into()]).is_err());
+        assert!(validate_task_memory(vec!["a".repeat(201)]).is_err());
+        assert_eq!(
+            validate_task_memory(vec!["é".repeat(200)]),
+            Ok(vec!["é".repeat(200)])
+        );
+        assert_eq!(validate_task_memory(memory_entries(50)).map(|m| m.len()), Ok(50));
+        assert_eq!(
+            validate_task_memory(memory_entries(51)),
+            Err("A Dispatch task can keep at most 50 memory entries.".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_bad_stored_memory_reads_as_no_memory() {
+        assert_eq!(memory_from_json("not json"), Vec::<String>::new());
+        assert_eq!(memory_from_json(r#"{"a":1}"#), Vec::<String>::new());
+        assert_eq!(memory_from_json(r#"["a","b"]"#), vec!["a", "b"]);
+
+        let mut row = row_from_task(&sample_task()).expect("row");
+        row.memory = "{not a list".into();
+        let task = task_from_row(row).expect("a bad memory is not an error");
+        assert!(task.memory.is_empty());
+    }
+
+    #[test]
+    fn task_json_has_memory_fields_in_camel_case() {
+        let mut task = sample_task();
+        task.memory = vec!["Likes tea.".into()];
+        let json = serde_json::to_value(&task).expect("serialize");
+        assert_eq!(json["memory"], serde_json::json!(["Likes tea."]));
+        assert_eq!(json["useMemory"], true);
+        assert!(json.get("use_memory").is_none());
+    }
+
+    #[tokio::test]
+    async fn create_stores_memory_when_on_and_nothing_when_off() {
+        let (_tmp, db) = open("dispatch-memory-create").await;
+        let on = create_task(
+            &db,
+            "Plan the trip",
+            vec![],
+            vec![],
+            None,
+            TaskMemory { entries: vec!["  Lives in Leeds. ".into()], use_memory: true },
+        )
+        .await
+        .expect("create with memory");
+        assert_eq!(on.memory, vec!["Lives in Leeds.".to_owned()]);
+        assert!(on.use_memory);
+
+        let row = dispatch_task::Entity::find_by_id(on.id.as_str())
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("task row");
+        assert_eq!(row.memory, r#"["Lives in Leeds."]"#);
+        assert!(row.use_memory);
+
+        let off = create_task(
+            &db,
+            "Plan the trip again",
+            vec![],
+            vec![],
+            None,
+            TaskMemory { entries: vec!["Lives in Leeds.".into()], use_memory: false },
+        )
+        .await
+        .expect("create without memory");
+        assert!(off.memory.is_empty(), "a task with memory off stores none");
+        assert!(!off.use_memory);
+        let listed = list_tasks(&db).await.expect("list");
+        assert_eq!(listed.iter().filter(|t| !t.use_memory).count(), 1);
+    }
+
+    #[tokio::test]
+    async fn create_refuses_bad_memory_and_stores_nothing() {
+        let (_tmp, db) = open("dispatch-memory-refuse").await;
+        assert!(create_task(&db, "goal", vec![], vec![], None, TaskMemory { entries: memory_entries(51), use_memory: true })
+            .await
+            .is_err());
+        assert!(create_task(&db, "goal", vec![], vec![], None, TaskMemory { entries: vec![" ".into()], use_memory: true })
+            .await
+            .is_err());
+        assert!(
+            create_task(&db, "goal", vec![], vec![], None, TaskMemory { entries: vec!["a".repeat(201)], use_memory: true })
+                .await
+                .is_err()
+        );
+        assert!(list_tasks(&db).await.expect("list").is_empty());
+    }
+
+    #[tokio::test]
+    async fn patch_replaces_memory_and_keeps_it_when_absent() {
+        let (_tmp, db) = open("dispatch-memory-patch").await;
+        let created = create_task(&db, "goal", vec![], vec![], None, TaskMemory { entries: memory_entries(2), use_memory: true })
+            .await
+            .expect("create");
+
+        let replaced = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                memory: Some(vec!["Owns a dog.".into()]),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("replace memory");
+        assert_eq!(replaced.memory, vec!["Owns a dog.".to_owned()]);
+
+        let status_only = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                status: Some(DispatchStatus::Running),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("status only");
+        assert_eq!(status_only.memory, vec!["Owns a dog.".to_owned()]);
+
+        let cleared = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                memory: Some(vec![]),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("clear memory");
+        assert!(cleared.memory.is_empty());
+    }
+
+    #[tokio::test]
+    async fn patch_memory_on_a_task_with_memory_off_stores_nothing() {
+        let (_tmp, db) = open("dispatch-memory-patch-off").await;
+        let created = create_task(&db, "goal", vec![], vec![], None, TaskMemory { entries: vec![], use_memory: false })
+            .await
+            .expect("create");
+        let patched = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                memory: Some(memory_entries(3)),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("patch");
+        assert!(patched.memory.is_empty());
+        let row = dispatch_task::Entity::find_by_id(created.id.as_str())
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("task row");
+        assert_eq!(row.memory, "[]");
+    }
+
+    #[tokio::test]
+    async fn patch_with_bad_memory_is_refused_and_stores_nothing() {
+        let (_tmp, db) = open("dispatch-memory-patch-refuse").await;
+        let created = create_task(&db, "goal", vec![], vec![], None, TaskMemory { entries: memory_entries(1), use_memory: true })
+            .await
+            .expect("create");
+        let before = list_tasks(&db).await.expect("list");
+
+        let too_many = DispatchPatch {
+            status: Some(DispatchStatus::Running),
+            memory: Some(memory_entries(51)),
+            ..DispatchPatch::default()
+        };
+        assert!(update_task(&db, &created.id, too_many).await.is_err());
+        let blank = DispatchPatch {
+            memory: Some(vec!["  ".into()]),
+            ..DispatchPatch::default()
+        };
+        assert!(update_task(&db, &created.id, blank).await.is_err());
+
+        assert_eq!(list_tasks(&db).await.expect("list"), before);
+    }
+
+    #[tokio::test]
+    async fn patch_switches_memory_off_and_on_and_keeps_it_when_absent() {
+        let (_tmp, db) = open("dispatch-memory-switch").await;
+        let created = create_task(
+            &db,
+            "goal",
+            vec![],
+            vec![],
+            None,
+            TaskMemory {
+                entries: memory_entries(2),
+                use_memory: true,
+            },
+        )
+        .await
+        .expect("create");
+
+        // Switching off clears the stored entries, even with no memory list in the patch.
+        let off = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                use_memory: Some(false),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("switch off");
+        assert!(!off.use_memory);
+        assert!(off.memory.is_empty());
+
+        // While off, a memory list in the patch is stored as nothing.
+        let off_with_list = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                memory: Some(memory_entries(3)),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("memory while off");
+        assert!(!off_with_list.use_memory);
+        assert!(off_with_list.memory.is_empty());
+
+        // A missing useMemory keeps the switch off.
+        let still_off = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                status: Some(DispatchStatus::Running),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("status only");
+        assert!(!still_off.use_memory);
+
+        // Switching on takes the list sent in the same patch.
+        let on = update_task(
+            &db,
+            &created.id,
+            DispatchPatch {
+                use_memory: Some(true),
+                memory: Some(vec!["Owns a dog.".into()]),
+                ..DispatchPatch::default()
+            },
+        )
+        .await
+        .expect("switch on");
+        assert!(on.use_memory);
+        assert_eq!(on.memory, vec!["Owns a dog.".to_owned()]);
+
+        let row = dispatch_task::Entity::find_by_id(created.id.as_str())
+            .one(&db)
+            .await
+            .expect("query")
+            .expect("task row");
+        assert!(row.use_memory);
+        assert_eq!(row.memory, r#"["Owns a dog."]"#);
     }
 }

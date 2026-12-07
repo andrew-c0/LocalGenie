@@ -1,10 +1,12 @@
 import { SpinButton } from "@fluentui/react-components";
 import { useDispatchToolDefinitions } from "../../../hooks/useDispatchToolDefinitions";
+import { useDispatchMemoryStore } from "../../../stores/dispatchMemoryStore";
 import {
   rulesTokens,
   settingsBudgetLine,
   toolsTokens,
 } from "../../../utils/dispatchContextBreakdown";
+import { activeMemoryOf, memoryTokens } from "../../../utils/dispatchMemory";
 import { DISPATCH_CONTEXT_RANGE } from "../../../utils/dispatchSampling";
 import { spinNumber } from "../../../utils/spinValue";
 import { SettingRow } from "../../ui/SettingRow/SettingRow";
@@ -23,8 +25,13 @@ interface Props {
  */
 export default function DispatchContextGroup({ draft }: Props) {
   const { draft: profile, updateDraft } = draft;
-  const toolDefinitions = useDispatchToolDefinitions();
-  const fixedTokens = rulesTokens() + toolsTokens(toolDefinitions);
+  const memoryEnabled = useDispatchMemoryStore((s) => s.enabled);
+  const entries = useDispatchMemoryStore((s) => s.memories);
+  const toolDefinitions = useDispatchToolDefinitions([], memoryEnabled);
+  const fixedTokens =
+    rulesTokens() +
+    toolsTokens(toolDefinitions) +
+    memoryTokens(memoryEnabled ? activeMemoryOf(entries) : []);
 
   return (
     <SettingSection

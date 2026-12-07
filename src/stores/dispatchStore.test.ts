@@ -28,6 +28,8 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     error: null,
     steps: 0,
     skills: [],
+    useMemory: true,
+    memory: [],
     createdAt: 100,
     startedAt: null,
     finishedAt: null,
@@ -68,16 +70,23 @@ describe("create", () => {
     createDispatchTask.mockResolvedValue(created);
 
     const skills = [{ name: "Summarise", body: "1. Read the file.\n2. Summarise it." }];
-    const result = await useDispatchStore
-      .getState()
-      .create("Read the notes", ["read_text_file"], skills, null);
-
-    expect(createDispatchTask).toHaveBeenCalledWith(
-      "Read the notes",
-      ["read_text_file"],
+    const result = await useDispatchStore.getState().create({
+      goal: "Read the notes",
+      allowedTools: ["read_text_file"],
       skills,
-      null,
-    );
+      scheduleId: null,
+      memory: [],
+      useMemory: true,
+    });
+
+    expect(createDispatchTask).toHaveBeenCalledWith({
+      goal: "Read the notes",
+      allowedTools: ["read_text_file"],
+      skills,
+      scheduleId: null,
+      memory: [],
+      useMemory: true,
+    });
     expect(result).toBe(created);
     expect(useDispatchStore.getState().tasks[0]).toBe(created);
     const session = useChatStore.getState().sessions.find((s) => s.id === "sess-new");
@@ -88,9 +97,16 @@ describe("create", () => {
 
   it("adds nothing when the conversation cannot be created", async () => {
     createDispatchTask.mockRejectedValue(new Error("A Dispatch conversation needs a goal."));
-    await expect(useDispatchStore.getState().create("  ", [], [], null)).rejects.toThrow(
-      "needs a goal",
-    );
+    await expect(
+      useDispatchStore.getState().create({
+        goal: "  ",
+        allowedTools: [],
+        skills: [],
+        scheduleId: null,
+        memory: [],
+        useMemory: true,
+      }),
+    ).rejects.toThrow("needs a goal");
     expect(useDispatchStore.getState().tasks).toEqual([]);
     expect(useChatStore.getState().sessions).toEqual([]);
   });
@@ -166,5 +182,29 @@ describe("remove", () => {
     expect(deleteDispatchTask).toHaveBeenCalledWith("t1");
     expect(useDispatchStore.getState().tasks).toEqual([]);
     expect(useChatStore.getState().sessions).toEqual([]);
+  });
+});
+
+describe("refreshSnapshot", () => {
+  it("sends the skills, tool record, memory and memory flag of a scheduled run as one patch", async () => {
+    const refreshed = task({ id: "t1", useMemory: true, memory: ["Lives in Lisbon"] });
+    useDispatchStore.setState({ tasks: [task({ id: "t1" })] });
+    updateDispatchTask.mockResolvedValue(refreshed);
+    const skills = [{ name: "Plan", body: "1. Plan it." }];
+
+    await useDispatchStore.getState().refreshSnapshot("t1", {
+      skills,
+      allowedTools: ["read_text_file"],
+      memory: ["Lives in Lisbon"],
+      useMemory: true,
+    });
+
+    expect(updateDispatchTask).toHaveBeenCalledWith("t1", {
+      skills,
+      allowedTools: ["read_text_file"],
+      memory: ["Lives in Lisbon"],
+      useMemory: true,
+    });
+    expect(useDispatchStore.getState().tasks[0]).toBe(refreshed);
   });
 });

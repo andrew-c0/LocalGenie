@@ -3,6 +3,7 @@ import { useModelStore } from "../../../stores/modelStore";
 import { WelcomeLanding } from "../../ui/WelcomeLanding/WelcomeLanding";
 import { DispatchLoadStatus } from "../DispatchLoadStatus/DispatchLoadStatus";
 import { DispatchTabs } from "../DispatchTabs/DispatchTabs";
+import { MemorySuggestionsLine } from "../MemorySuggestionsLine/MemorySuggestionsLine";
 import { NewConversation } from "../NewConversation/NewConversation";
 
 /**
@@ -28,7 +29,10 @@ export function DispatchLanding() {
         text="Conversations are worked on in the background, on the model you load. They keep going while LocalGenie runs in the tray."
       >
         {loaded ? (
-          <DispatchTabs tasks={tasks} tab={tab} onTabChange={setTab} />
+          <>
+            <MemorySuggestionsLine />
+            <DispatchTabs tasks={tasks} tab={tab} onTabChange={setTab} />
+          </>
         ) : (
           <DispatchLoadStatus />
         )}

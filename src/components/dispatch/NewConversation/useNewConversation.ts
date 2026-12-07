@@ -46,7 +46,7 @@ export function useNewConversation(attachedSkills: AttachedSkill[]): NewConversa
     const goal = text.trim() !== "" ? text : files.map((file) => file.name).join(", ");
     let created: DispatchTask;
     try {
-      created = await createDispatchConversation(goal, switchedOff, attachedSkills, null);
+      created = await createDispatchConversation(goal, switchedOff, attachedSkills, null, true);
     } catch (err) {
       toast.error("Could not create the conversation", errorMessage(err));
       return false;

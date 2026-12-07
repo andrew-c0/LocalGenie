@@ -1271,9 +1271,33 @@ export interface DispatchTask {
   steps: number;
   /** The skills attached at creation: a snapshot, unchanged by later edits to the skill. */
   skills: AttachedSkill[];
+  /** Whether the conversation uses Dispatch memory. Set at creation; a scheduled run that reuses it sets it again. */
+  useMemory: boolean;
+  /** The active memory entries the conversation was given: a snapshot, unchanged by later edits to the memory. */
+  memory: string[];
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
+}
+
+/** Whether a Dispatch memory entry is kept (`active`) or only suggested by a conversation, waiting for the user. */
+export type DispatchMemoryStatus = "active" | "suggested";
+
+/** A fact about the user kept for Dispatch conversations. Suggestions wait until the user accepts them. */
+export interface DispatchMemory {
+  id: string;
+  content: string;
+  status: DispatchMemoryStatus;
+  /** The conversation that suggested the entry, or null when the user wrote it. */
+  sourceTaskId: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** What Settings sends to add or edit an entry. Saving a suggestion accepts it. A null id adds one. */
+export interface DispatchMemoryInput {
+  id: string | null;
+  content: string;
 }
 
 /** A skill as a Dispatch conversation keeps it: its name and text, frozen when the conversation is created. */
@@ -1318,6 +1342,8 @@ export interface DispatchSchedule {
   sameConversation: boolean;
   /** With sameConversation, true when the model also sees the earlier runs. Off: each run starts fresh for the model. */
   useHistory: boolean;
+  /** True when the conversations the schedule starts use Dispatch memory (a new conversation's choice). */
+  useMemory: boolean;
   enabled: boolean;
   /** When the next run is due (epoch ms), or null when none is set. */
   nextRunAt: number | null;
@@ -1340,6 +1366,7 @@ export interface DispatchScheduleInput {
   modelId: string | null;
   sameConversation: boolean;
   useHistory: boolean;
+  useMemory: boolean;
   enabled: boolean;
   nextRunAt: number | null;
 }
@@ -1369,4 +1396,21 @@ export interface DispatchPatch {
   skills?: AttachedSkill[];
   /** Replaces the tools the conversation may use: the record taken now. */
   allowedTools?: string[];
+  /** Replaces the memory the conversation keeps: a snapshot taken now. */
+  memory?: string[];
+  /** Replaces the flag that says whether the conversation uses memory. False stores no memory. */
+  useMemory?: boolean;
+}
+
+/** What `dispatch_create` takes: the goal, the recorded tools and skills, the schedule, and the memory the conversation keeps. */
+export interface DispatchCreateInput {
+  goal: string;
+  allowedTools: string[];
+  skills: AttachedSkill[];
+  /** The schedule that starts the conversation, or null for one started by hand. */
+  scheduleId: string | null;
+  /** The active memory entries the conversation keeps (empty when memory is not used). */
+  memory: string[];
+  /** True when the conversation uses Dispatch memory. */
+  useMemory: boolean;
 }

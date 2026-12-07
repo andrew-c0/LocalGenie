@@ -15,6 +15,7 @@ import {
   scheduleDraftErrors,
   scheduleInputOf,
   scheduleToggleInput,
+  storedScheduleInput,
 } from "./dispatchScheduleForm";
 import { scheduleFormIsValid } from "./dispatchScheduleLimits";
 
@@ -31,6 +32,7 @@ function schedule(overrides: Partial<DispatchSchedule> = {}): DispatchSchedule {
     modelId: null,
     sameConversation: false,
     useHistory: false,
+    useMemory: true,
     enabled: true,
     nextRunAt: NEXT_0800,
     lastRunAt: null,
@@ -55,6 +57,7 @@ function draft(overrides: Partial<ScheduleDraft> = {}): ScheduleDraft {
     modelId: null,
     sameConversation: true,
     useHistory: false,
+    useMemory: true,
     ...overrides,
   };
 }
@@ -81,10 +84,12 @@ describe("draftOf", () => {
     expect(draftOf(schedule({ sameConversation: false, useHistory: false }))).toMatchObject({
       sameConversation: false,
       useHistory: false,
+      useMemory: true,
     });
     expect(draftOf(schedule({ sameConversation: true, useHistory: true }))).toMatchObject({
       sameConversation: true,
       useHistory: true,
+      useMemory: true,
     });
   });
 
@@ -286,6 +291,7 @@ describe("scheduleInputOf", () => {
       modelId: null,
       sameConversation: true,
       useHistory: false,
+      useMemory: true,
       enabled: true,
       nextRunAt: NEXT_0800,
     });
@@ -333,6 +339,7 @@ describe("scheduleToggleInput", () => {
       modelId: "gemma",
       sameConversation: false,
       useHistory: false,
+      useMemory: true,
       enabled: false,
       nextRunAt: NEXT_0800,
     });
@@ -350,5 +357,18 @@ describe("the model field's value", () => {
     expect(modelIdOfValue(LOADED_MODEL_VALUE)).toBeNull();
     expect(modelValueOf("gemma")).toBe("gemma");
     expect(modelIdOfValue("gemma")).toBe("gemma");
+  });
+});
+
+describe("the memory switch of a schedule", () => {
+  it("is on for a new schedule and kept from a stored one", () => {
+    expect(draftOf(null).useMemory).toBe(true);
+    expect(draftOf(schedule({ useMemory: false })).useMemory).toBe(false);
+  });
+
+  it("is sent as the draft has it, and kept by a stored schedule's run record", () => {
+    expect(scheduleInputOf(draft({ useMemory: false }), null, NOW).useMemory).toBe(false);
+    expect(scheduleInputOf(draft({ useMemory: true }), null, NOW).useMemory).toBe(true);
+    expect(storedScheduleInput(schedule({ useMemory: false }), 5).useMemory).toBe(false);
   });
 });

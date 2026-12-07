@@ -9,6 +9,7 @@ import {
   settingsBudgetLine,
   toolsTokens,
 } from "./dispatchContextBreakdown";
+import { memoryTokens } from "./dispatchMemory";
 import { DISPATCH_PROMPT_TEXT } from "./dispatchPrompt";
 import { skillsTokens } from "./dispatchSkills";
 
@@ -35,6 +36,7 @@ function input(overrides: Partial<DispatchContextInput> = {}): DispatchContextIn
     modelBlocks: [],
     tools: [],
     skills: [],
+    memory: [],
     notes: "",
     messages: [],
     ...overrides,
@@ -67,10 +69,19 @@ describe("dispatchContextBreakdown", () => {
       "model",
       "tools",
       "skills",
+      "memory",
       "notes",
       "conversation",
       "free",
     ]);
+  });
+
+  it("counts the memory entries with the send path's estimator, and shows the memory row", () => {
+    const memory = ["Lives in Lisbon", "Prefers short answers"];
+    const breakdown = dispatchContextBreakdown(input({ memory }));
+    expect(rowOf(breakdown, "memory").tokens).toBe(memoryTokens(memory));
+    expect(rowOf(breakdown, "memory").detail).toBe("2 entries");
+    expect(rowOf(breakdown, "memory").tokens).toBeGreaterThan(0);
   });
 
   it("counts the rules, the tools, the skills and the model's blocks with the send path's estimators", () => {
@@ -131,19 +142,21 @@ describe("dispatchContextBreakdown", () => {
 describe("fixedBudgetLine", () => {
   it("gives the tokens and their share of the window", () => {
     expect(fixedBudgetLine(2048, 8192)).toBe(
-      "Rules, tools and skills take about 2,048 tokens (25% of the 8,192-token window).",
+      "Rules, tools, skills and memory take about 2,048 tokens (25% of the 8,192-token window).",
     );
   });
 
   it("gives the tokens alone when the window is not known", () => {
-    expect(fixedBudgetLine(2048, null)).toBe("Rules, tools and skills take about 2,048 tokens.");
+    expect(fixedBudgetLine(2048, null)).toBe(
+      "Rules, tools, skills and memory take about 2,048 tokens.",
+    );
   });
 });
 
 describe("settingsBudgetLine", () => {
   it("names the rules and the tools On for Dispatch, with the estimate", () => {
     expect(settingsBudgetLine(1500)).toBe(
-      "Dispatch rules and the tools set On for Dispatch take about 1,500 tokens of this window.",
+      "Dispatch rules, the tools set On for Dispatch and the memory take about 1,500 tokens of this window.",
     );
   });
 });

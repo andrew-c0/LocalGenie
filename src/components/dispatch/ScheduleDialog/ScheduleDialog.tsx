@@ -21,6 +21,7 @@ import { Flex } from "../../ui/Flex/Flex";
 import { Meta } from "../../ui/Typography/Typography";
 import { RecurrenceFields } from "./RecurrenceFields";
 import { RunHistoryFields } from "./RunHistoryFields";
+import { ScheduleMemoryField } from "./ScheduleMemoryField";
 import { ScheduleModelField } from "./ScheduleModelField";
 import { ScheduleSkillsField } from "./ScheduleSkillsField";
 import { useScheduleForm } from "./useScheduleForm";
@@ -107,6 +108,11 @@ export function ScheduleDialog({ schedule, onClose }: ScheduleDialogProps) {
                   sameConversation={draft.sameConversation}
                   useHistory={draft.useHistory}
                   onChange={form.update}
+                />
+
+                <ScheduleMemoryField
+                  useMemory={draft.useMemory}
+                  onChange={(useMemory) => form.update({ useMemory })}
                 />
 
                 <Meta>

@@ -1,8 +1,16 @@
+import { useDispatchMemoryStore } from "../../stores/dispatchMemoryStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useToolStore } from "../../stores/toolStore";
 import type { ChatToolCall, ToolDefinition } from "../../types";
 import { ASK_NOT_RUN_TEXT } from "../../utils/askUser";
 import { judgeCall, judgeResult, NOT_RUN_TEXT } from "../../utils/dispatchGuards";
+import {
+  isRememberTool,
+  memoryOnFor,
+  parseRememberCall,
+  REMEMBER_SAVED_TEXT,
+  REMEMBER_TOOL,
+} from "../../utils/dispatchMemory";
 import type { TurnEnd } from "../../utils/dispatchTask";
 import {
   conversationMayUse,
@@ -35,14 +43,15 @@ import {
   runRules,
 } from "../toolLoop";
 import { askWhileNeedsYou } from "./approval";
-import type { Turn } from "./state";
+import { type Turn, taskNamed } from "./state";
 
 /**
  * The tools a request offers: the registry tools whose Dispatch state is On or Request approval and that are
- * switched on for this conversation, plus the notes tool. An Off tool is not offered. The Dispatch states are read
- * at each request. A tool with no Dispatch state of its own is On.
+ * switched on for this conversation, plus the notes tool, and the remember tool when `rememberOn` (memory is used
+ * for the conversation). An Off tool is not offered. The Dispatch states are read at each request. A tool with no
+ * Dispatch state of its own is On.
  */
-export function conversationTools(sessionId: string): ToolDefinition[] {
+export function conversationTools(sessionId: string, rememberOn: boolean): ToolDefinition[] {
   const store = useToolStore.getState();
   const states = dispatchStates();
   const mayUse = store.tools.filter((spec) =>
@@ -55,7 +64,7 @@ export function conversationTools(sessionId: string): ToolDefinition[] {
     store.searchSources,
     store.allowedFolders,
   );
-  return [...registry, NOTES_TOOL];
+  return [...registry, NOTES_TOOL, ...(rememberOn ? [REMEMBER_TOOL] : [])];
 }
 
 /**
@@ -98,9 +107,19 @@ async function guardedStep(
     return { outcome: notRunOutcome(judgement.nudge), halt: guardHalt(judgement.stop) };
   }
   const outcome = await resultOf(turn, call, resultMaxChars);
-  const judged = judgeResult(turn.guard, outcome.status, outcome.content);
+  const judged = countsTowardFailures(call)
+    ? judgeResult(turn.guard, outcome.status, outcome.content)
+    : { state: turn.guard, stop: null };
   turn.guard = judged.state;
   return { outcome, halt: askHaltOf(call, outcome) ?? guardHalt(judged.stop) };
+}
+
+/**
+ * True for a call whose error results count toward the failure streak. A remember call does not: a suggestion the
+ * backend refuses (a full list, say) is an answer for the model, not a reason to end the turn.
+ */
+function countsTowardFailures(call: ChatToolCall): boolean {
+  return !isRememberTool(call.name);
 }
 
 /** The halt of a guard stop message, or null when the guard does not stop the turn. */
@@ -127,9 +146,9 @@ function resultOf(
   call: ChatToolCall,
   resultMaxChars: number | undefined,
 ): Promise<ToolOutcome> {
-  return isDispatchTool(call.name)
-    ? notesOutcome(turn, call)
-    : registryOutcome(turn, call, resultMaxChars);
+  if (isDispatchTool(call.name)) return notesOutcome(turn, call);
+  if (isRememberTool(call.name)) return rememberOutcome(turn, call);
+  return registryOutcome(turn, call, resultMaxChars);
 }
 
 /** The Dispatch state of a tool now: the one the user set, else On. */
@@ -173,6 +192,29 @@ async function notesOutcome(turn: Turn, call: ChatToolCall): Promise<ToolOutcome
   try {
     await useDispatchStore.getState().update(turn.taskId, { notes: cutNotes(parsed.text) });
     return { status: "ok", content: NOTES_SAVED_TEXT, approval: "auto" };
+  } catch (err) {
+    return failedOutcome(errorMessage(err), "auto");
+  }
+}
+
+/**
+ * The remember tool: suggests one fact for the user to review. It is never a stored memory until the user accepts it,
+ * so it needs no approval and never waits for one. A call made where memory is not used fails with the reason. The
+ * backend's refusal (for example a full list of suggestions) is the result text, and the turn goes on.
+ */
+async function rememberOutcome(turn: Turn, call: ChatToolCall): Promise<ToolOutcome> {
+  const task = taskNamed(turn.taskId);
+  if (!memoryOnFor(task, useDispatchMemoryStore.getState().enabled)) {
+    return failedOutcome(
+      "Memory is not used in this conversation, so this tool is not available.",
+      "auto",
+    );
+  }
+  const parsed = parseRememberCall(call);
+  if (!parsed.ok) return failedOutcome(parsed.error, "auto");
+  try {
+    await useDispatchMemoryStore.getState().suggest(parsed.fact, turn.taskId);
+    return { status: "ok", content: REMEMBER_SAVED_TEXT, approval: "auto" };
   } catch (err) {
     return failedOutcome(errorMessage(err), "auto");
   }

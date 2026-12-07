@@ -229,13 +229,21 @@ async function conversationFor(
   skills: AttachedSkill[],
 ): Promise<DispatchTask> {
   if (!schedule.sameConversation) {
-    const task = await createDispatchConversation(schedule.goal, [], skills, schedule.id);
+    const task = await createDispatchConversation(
+      schedule.goal,
+      [],
+      skills,
+      schedule.id,
+      schedule.useMemory,
+    );
     if (schedule.modelId !== null) recordModel(task.sessionId, schedule.modelId);
     return task;
   }
   const kept = keptConversationOf(schedule.lastTaskId);
-  const task = kept ?? (await createDispatchConversation(schedule.goal, [], skills, schedule.id));
-  if (kept) await prepareReusedConversation(kept, skills, schedule.useHistory);
+  const task =
+    kept ??
+    (await createDispatchConversation(schedule.goal, [], skills, schedule.id, schedule.useMemory));
+  if (kept) await prepareReusedConversation(kept, skills, schedule.useHistory, schedule.useMemory);
   const modelId = schedule.modelId ?? useModelStore.getState().activeModelId;
   if (modelId !== null) recordModel(task.sessionId, modelId);
   saveSystemLine(

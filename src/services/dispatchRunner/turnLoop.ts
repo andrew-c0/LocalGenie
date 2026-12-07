@@ -1,4 +1,5 @@
 import { messagesOf, overridesOf } from "../../stores/chatStore";
+import { useDispatchMemoryStore } from "../../stores/dispatchMemoryStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import type { Message, SystemPromptBlock, ToolDefinition } from "../../types";
 import { isContextOverflow } from "../../utils/chatError";
@@ -7,6 +8,7 @@ import { compactionDue, requestOverheadTokens } from "../../utils/compactionTrig
 import { contextMessagesOf } from "../../utils/contextMessages";
 import { mustAnswerNow } from "../../utils/dispatchGuards";
 import { stepLogLine } from "../../utils/dispatchLog";
+import { dispatchMemoryBlock, memoryInUse, memoryOnFor } from "../../utils/dispatchMemory";
 import {
   continuationText,
   dispatchPromptBlock,
@@ -109,17 +111,30 @@ function logSamplingOnce(turn: Turn, model: ModelRun): void {
 
 /**
  * The system blocks every request of a turn sends: the model's, then the Dispatch block, then the conversation's
- * skills (when it attaches any). The order is fixed, so the prefix the server caches stays the same.
+ * skills (when it attaches any), then its memory (when memory is in use and has entries). The order is fixed, so the
+ * prefix the server caches stays the same.
  */
 function requestSystemBlocks(turn: Turn, model: ModelRun): SystemPromptBlock[] {
-  const skillsBlock = dispatchSkillsBlock(taskNamed(turn.taskId).skills);
-  return [...model.systemBlocks, dispatchPromptBlock(), ...(skillsBlock ? [skillsBlock] : [])];
+  const task = taskNamed(turn.taskId);
+  const skillsBlock = dispatchSkillsBlock(task.skills);
+  const memoryBlock = dispatchMemoryBlock(memoryInUse(task, memoryEnabledNow()));
+  return [
+    ...model.systemBlocks,
+    dispatchPromptBlock(),
+    ...(skillsBlock ? [skillsBlock] : []),
+    ...(memoryBlock ? [memoryBlock] : []),
+  ];
+}
+
+/** The global "Use memory in Dispatch" switch, as it is now. */
+function memoryEnabledNow(): boolean {
+  return useDispatchMemoryStore.getState().enabled;
 }
 
 /**
  * Summarises the conversation when the context reaches the threshold. Its compaction is on by session override.
- * The overhead is what each request adds to the conversation: the system blocks (the model's, Dispatch's and the
- * skills), the tools and the notes message.
+ * The overhead is what each request adds to the conversation: the system blocks (the model's, Dispatch's, the
+ * skills and the memory), the tools and the notes message.
  */
 async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
   const settings = effectiveCompaction(await getCompactionSettings(), overridesOf(turn.sessionId));
@@ -251,7 +266,8 @@ async function requestStep(
 async function toolsFor(turn: Turn): Promise<ToolDefinition[]> {
   if (mustAnswerNow(turn.summaries)) return [];
   await ensureToolsLoaded();
-  return conversationTools(turn.sessionId);
+  const rememberOn = memoryOnFor(taskNamed(turn.taskId), memoryEnabledNow());
+  return conversationTools(turn.sessionId, rememberOn);
 }
 
 /**

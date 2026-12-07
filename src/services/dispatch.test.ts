@@ -16,21 +16,39 @@ beforeEach(() => {
 describe("createDispatchTask", () => {
   it("sends the goal, the tools and the attached skills as the snapshot", async () => {
     const skills = [{ name: "Plan", body: "1. Plan it." }];
-    await createDispatchTask("Sort files", ["read_text_file"], skills, null);
+    await createDispatchTask({
+      goal: "Sort files",
+      allowedTools: ["read_text_file"],
+      skills,
+      scheduleId: null,
+      memory: ["Lives in Lisbon"],
+      useMemory: true,
+    });
     expect(invoke).toHaveBeenCalledWith("dispatch_create", {
       goal: "Sort files",
       allowedTools: ["read_text_file"],
       skills,
       scheduleId: null,
+      memory: ["Lives in Lisbon"],
+      useMemory: true,
     });
   });
 
   it("sends the schedule that starts the conversation", async () => {
-    await createDispatchTask("Morning digest", [], [], "schedule-1");
+    await createDispatchTask({
+      goal: "Morning digest",
+      allowedTools: [],
+      skills: [],
+      scheduleId: "schedule-1",
+      memory: [],
+      useMemory: false,
+    });
     expect(invoke).toHaveBeenCalledWith("dispatch_create", {
       goal: "Morning digest",
       allowedTools: [],
       skills: [],
+      useMemory: false,
+      memory: [],
       scheduleId: "schedule-1",
     });
   });
