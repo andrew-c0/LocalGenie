@@ -38,6 +38,7 @@ Source: the official GenieX repo (github.com/qualcomm/GenieX, read-only), checke
 - History: an assistant message with `tool_calls` must be followed by `role: "tool"` replies that answer each call id. The server renders a tool reply only from the `tool_calls` of the turn before it, so the pairing must stay exact.
 - No `tool_choice` handling (not found in the server): a request cannot force or forbid a call. "No tools" means the `tools` field is not sent.
 - `parallel_tool_calls` defaults to true on the server; LocalGenie does not send it.
+- Live, 2026-12-08 (CLI v0.12.2, `openbmb/MiniCPM5-15B-A2.5B-GGUF` Q4_K_M, direct requests, not through the app): the model writes calls as `<function name="..."><param name="...">value</param></function>` (CDATA for multi-line values) and the server returns them as normal `tool_calls`, streamed with `index` and with array, object, boolean and integer arguments typed. LocalGenie needs no parser of its own. Whether it calls at all depends on the prompt and on thinking: with `enable_think` false it often answers that it has no tools, with true it called in every try where a tool applied. The scan therefore retries the tool probe with thinking on (`capability_scan/probes.rs`).
 
 ## Runtimes in the AI Hub catalog (what the tab lists)
 - `src-tauri/proto/shared/runtime.proto` values: 2 `QNN_DLC`, 3 `QNN_CONTEXT_BINARY`, 6 `GENIE`, 11 `GENIEX_QAIRT`, 12 `GENIEX_LLAMACPP`.

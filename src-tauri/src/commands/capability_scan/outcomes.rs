@@ -28,6 +28,47 @@ pub(super) fn tool_call_count(reply: &Value) -> usize {
         .map_or(0, Vec::len)
 }
 
+/// True when the tool-call probe should ask again with thinking on: the thinking-off reply made no
+/// call, and the template does not say the model has no thinking (`Some(false)`).
+pub(super) fn needs_thinking_retry(off: &Value, thinking_hint: Option<bool>) -> bool {
+    tool_call_count(off) == 0 && thinking_hint != Some(false)
+}
+
+/// Outcome of the tool-call probe. `off` is the reply with thinking off. `on` is the retry with
+/// thinking on, when it was sent.
+///
+/// - A call in `off`: `works`.
+/// - A call only in `on`: `works`, and the detail says the call came only with thinking on.
+/// - No call in either: `accepted`, the field was taken but the tool was not called. The detail names
+///   both switch settings when both replies were read.
+pub(super) fn tool_call_outcome(off: &Value, on: Option<&Value>) -> (CapabilityStatus, String) {
+    let off_calls = tool_call_count(off);
+    if off_calls > 0 {
+        return (
+            CapabilityStatus::Works,
+            format!("The reply has {off_calls} tool call(s) for get_weather."),
+        );
+    }
+    match on.map(tool_call_count) {
+        Some(n) if n > 0 => (
+            CapabilityStatus::Works,
+            format!(
+                "The reply has {n} tool call(s) for get_weather, with thinking on. With thinking off it made none."
+            ),
+        ),
+        Some(_) => (
+            CapabilityStatus::Accepted,
+            "HTTP 200 with no tool call, with thinking off and on. The tools field was accepted, but the model did not call the tool."
+                .to_owned(),
+        ),
+        None => (
+            CapabilityStatus::Accepted,
+            "HTTP 200 with no tool call. The tools field was accepted, but the model did not call the tool."
+                .to_owned(),
+        ),
+    }
+}
+
 /// True when `word` occurs in `text` as a whole word, ignoring ASCII case. A word is a run of ASCII
 /// letters and digits, so `red` is not in `scared` or `hundred`, and `3` is not in `13` or `30`.
 pub(super) fn has_word(text: &str, word: &str) -> bool {

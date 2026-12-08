@@ -195,6 +195,222 @@ fn tool_call_probe_counts_a_non_empty_tool_calls_array() {
     assert_eq!(tool_call_count(&json!({})), 0);
 }
 
+/// A reply with one `get_weather` call.
+fn weather_call_reply() -> (u16, String) {
+    let message = json!({
+        "content": null,
+        "tool_calls": [{ "type": "function", "function": { "name": "get_weather", "arguments": "{\"city\":\"Paris\"}" } }]
+    });
+    (200, reply_with(message).to_string())
+}
+
+/// A 200 reply with no tool call.
+fn no_call_reply() -> (u16, String) {
+    (
+        200,
+        reply_with(json!({ "content": "It is sunny." })).to_string(),
+    )
+}
+
+/// Serves `replies` (status and body), one per connection, and sends each request body to the
+/// channel as it arrives. A probe that sends fewer requests than there are replies leaves the task
+/// waiting for the next connection, which the test never waits on: it reads the channel with
+/// `try_recv` once the probe has its answer.
+async fn fake_server(
+    replies: Vec<(u16, String)>,
+) -> (String, tokio::sync::mpsc::UnboundedReceiver<Value>) {
+    use tokio::io::AsyncWriteExt;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind a local port");
+    let addr = listener.local_addr().expect("local address");
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        for (status, body) in replies {
+            let Ok((mut stream, _)) = listener.accept().await else {
+                return;
+            };
+            let _ = tx.send(read_request_body(&mut stream).await);
+            let response = format!(
+                "HTTP/1.1 {status} Test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(response.as_bytes()).await;
+            let _ = stream.shutdown().await;
+        }
+    });
+    (format!("http://{addr}/v1/chat/completions"), rx)
+}
+
+/// Reads one HTTP request and returns its JSON body, or `Null` when it cannot be read.
+async fn read_request_body(stream: &mut tokio::net::TcpStream) -> Value {
+    use tokio::io::AsyncReadExt;
+
+    let mut raw = Vec::new();
+    loop {
+        let mut chunk = [0u8; 4096];
+        match stream.read(&mut chunk).await {
+            Ok(0) | Err(_) => return Value::Null,
+            Ok(n) => raw.extend_from_slice(&chunk[..n]),
+        }
+        let Some(head_end) = raw.windows(4).position(|w| w == b"\r\n\r\n") else {
+            continue;
+        };
+        let head = String::from_utf8_lossy(&raw[..head_end]).to_ascii_lowercase();
+        let length = head
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length:"))
+            .and_then(|value| value.trim().parse::<usize>().ok())
+            .unwrap_or(0);
+        let body_start = head_end + 4;
+        if raw.len() >= body_start + length {
+            return serde_json::from_slice(&raw[body_start..body_start + length])
+                .unwrap_or(Value::Null);
+        }
+    }
+}
+
+/// Runs the tool-call probe against a fake server that answers `replies` in order. Returns the verdict
+/// and the request bodies the server received.
+async fn tool_probe(replies: Vec<(u16, String)>, hints: TemplateHints) -> (Verdict, Vec<Value>) {
+    let (url, mut bodies) = fake_server(replies).await;
+    let client = reqwest::Client::new();
+    let cancel = AtomicBool::new(false);
+    let session = Session {
+        client: &client,
+        url,
+        model: "org/model".to_owned(),
+        load: probe_recipe(),
+        hints,
+        cancel: &cancel,
+    };
+    let verdict = probe_tool_calls(&session, weather_tool()).await;
+    let mut seen = Vec::new();
+    while let Ok(body) = bodies.try_recv() {
+        seen.push(body);
+    }
+    (verdict, seen)
+}
+
+#[test]
+fn the_tool_retry_is_asked_only_without_a_call_and_unless_the_template_has_no_thinking() {
+    let no_call = reply_with(json!({ "content": "It is sunny." }));
+    let with_call: Value = serde_json::from_str(&weather_call_reply().1).expect("reply json");
+    assert!(needs_thinking_retry(&no_call, None));
+    assert!(needs_thinking_retry(&no_call, Some(true)));
+    assert!(!needs_thinking_retry(&no_call, Some(false)));
+    assert!(!needs_thinking_retry(&with_call, None));
+}
+
+#[test]
+fn the_tool_retry_body_has_thinking_on_the_larger_cap_and_the_think_token_when_read() {
+    let tools = weather_tool();
+    let load = ModelLoadParams::default();
+    let plain = tool_call_think_body("m", &load, &tools, false);
+    assert_eq!(plain["enable_think"], true);
+    assert_eq!(plain["max_tokens"], 512);
+    assert_eq!(plain["stream"], false);
+    assert_eq!(plain["tools"], tools);
+    assert_eq!(plain["messages"].as_array().map(Vec::len), Some(1));
+    assert_eq!(plain["messages"][0]["content"], TOOL_PROMPT);
+
+    let with_token = tool_call_think_body("m", &load, &tools, true);
+    assert_eq!(with_token["messages"][0]["role"], "system");
+    assert_eq!(with_token["messages"].as_array().map(Vec::len), Some(2));
+    assert_eq!(with_token["enable_think"], true);
+}
+
+#[tokio::test]
+async fn a_tool_call_on_the_first_reply_is_works_with_one_request() {
+    let (verdict, seen) = tool_probe(vec![weather_call_reply()], TemplateHints::default()).await;
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0]["enable_think"], false);
+    match verdict {
+        Verdict::Status(CapabilityStatus::Works, detail) => {
+            assert_eq!(detail, "The reply has 1 tool call(s) for get_weather.");
+        }
+        other => panic!("expected works, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_call_only_with_thinking_on_is_works_and_the_detail_says_so() {
+    let (verdict, seen) = tool_probe(
+        vec![no_call_reply(), weather_call_reply()],
+        TemplateHints::default(),
+    )
+    .await;
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[1]["enable_think"], true);
+    assert_eq!(seen[1]["max_tokens"], TOOL_THINK_MAX_TOKENS);
+    match verdict {
+        Verdict::Status(CapabilityStatus::Works, detail) => assert_eq!(
+            detail,
+            "The reply has 1 tool call(s) for get_weather, with thinking on. With thinking off it made none."
+        ),
+        other => panic!("expected works, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn no_call_with_thinking_off_or_on_is_accepted_and_names_both() {
+    let (verdict, seen) = tool_probe(
+        vec![no_call_reply(), no_call_reply()],
+        TemplateHints::default(),
+    )
+    .await;
+    assert_eq!(seen.len(), 2);
+    match verdict {
+        Verdict::Status(CapabilityStatus::Accepted, detail) => assert_eq!(
+            detail,
+            "HTTP 200 with no tool call, with thinking off and on. The tools field was accepted, but the model did not call the tool."
+        ),
+        other => panic!("expected accepted, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_thinking_hint_of_false_skips_the_tool_retry() {
+    let hints = TemplateHints {
+        thinking: Some(false),
+        ..Default::default()
+    };
+    let (verdict, seen) = tool_probe(vec![no_call_reply(), no_call_reply()], hints).await;
+    assert_eq!(seen.len(), 1, "no thinking-on request");
+    match verdict {
+        Verdict::Status(CapabilityStatus::Accepted, detail) => assert_eq!(
+            detail,
+            "HTTP 200 with no tool call. The tools field was accepted, but the model did not call the tool."
+        ),
+        other => panic!("expected accepted, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_refusal_of_the_retry_that_names_tools_rejects_tools() {
+    let refusal = (400, "tools: expected an array".to_owned());
+    let (verdict, seen) =
+        tool_probe(vec![no_call_reply(), refusal], TemplateHints::default()).await;
+    assert_eq!(seen.len(), 2);
+    assert!(
+        matches!(verdict, Verdict::Status(CapabilityStatus::Rejected, _)),
+        "{verdict:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_refusal_of_the_retry_about_thinking_does_not_reject_tools() {
+    let refusal = (400, "enable_think is not a boolean".to_owned());
+    let (verdict, _) = tool_probe(vec![no_call_reply(), refusal], TemplateHints::default()).await;
+    match verdict {
+        Verdict::Status(CapabilityStatus::Accepted, detail) => {
+            assert!(detail.contains("Thinking on was refused: 400"), "{detail}");
+        }
+        other => panic!("expected accepted, got {other:?}"),
+    }
+}
+
 #[test]
 fn a_400_that_names_the_thinking_field_is_rejected() {
     match classify(

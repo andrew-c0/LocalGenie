@@ -23,6 +23,10 @@ pub(super) const THINK_STREAM_MAX_TOKENS: u64 = 1024;
 /// `max_tokens` for the tool-call probe. A tool call is short, so this is ample.
 pub(super) const TOOL_MAX_TOKENS: u64 = 100;
 
+/// `max_tokens` for the tool-call retry with thinking on. The thinking text comes before the call,
+/// so the cap is larger than `TOOL_MAX_TOKENS`.
+pub(super) const TOOL_THINK_MAX_TOKENS: u64 = 512;
+
 /// Prompt for the tool-call probe. It only makes sense with the `get_weather` tool offered.
 pub(super) const TOOL_PROMPT: &str = "What is the weather in Paris? Use the tool.";
 
@@ -197,30 +201,79 @@ pub(super) async fn probe_grammar(session: &Session<'_>, grammar: Value) -> Verd
     }
 }
 
-/// Tool-call probe: one prompt that needs the `get_weather` tool, with thinking off.
+/// Body of the tool-call retry: the same prompt and tools as the thinking-off request, with thinking
+/// on and the larger cap. With `think_token`, the think token is added too, as in `thinking_body`.
+pub(super) fn tool_call_think_body(
+    model: &str,
+    load: &ModelLoadParams,
+    tools: &Value,
+    think_token: bool,
+) -> Value {
+    let mut messages = vec![json!({ "role": "user", "content": TOOL_PROMPT })];
+    if think_token {
+        with_think_token(&mut messages);
+    }
+    request_body(
+        model,
+        load,
+        0.0,
+        &[
+            ("messages", json!(messages)),
+            ("tools", tools.clone()),
+            ("enable_think", json!(true)),
+            ("max_tokens", json!(TOOL_THINK_MAX_TOKENS)),
+        ],
+    )
+}
+
+/// Sends the tool-call retry with thinking on. Its error is returned as the verdict.
+async fn ask_tool_calls_thinking_on(
+    session: &Session<'_>,
+    tools: &Value,
+) -> Result<Value, Verdict> {
+    let think_token = capabilities::summary_for(&session.model)
+        .await
+        .map(|summary| summary.think_token)
+        .unwrap_or(false);
+    let body = tool_call_think_body(&session.model, &session.load, tools, think_token);
+    ask_body(session, &body, &["tools"]).await
+}
+
+/// Tool-call probe: one prompt that needs the `get_weather` tool, with thinking off. Some models
+/// answer without a call unless thinking is on, so a 200 reply with no call is asked again with
+/// thinking on (see `needs_thinking_retry`). A call in either reply is a `works`.
+///
+/// A refusal of the retry that does not name `tools` is about the thinking switch. The thinking-off
+/// reply already showed the field accepted, so that refusal does not reject tool calls.
 pub(super) async fn probe_tool_calls(session: &Session<'_>, tools: Value) -> Verdict {
     let fields = [
         (
             "messages",
             json!([{ "role": "user", "content": TOOL_PROMPT }]),
         ),
-        ("tools", tools),
+        ("tools", tools.clone()),
         ("max_tokens", json!(TOOL_MAX_TOKENS)),
     ];
-    match ask_naming(session, 0.0, &fields, &["tools"]).await {
-        Ok(reply) => match tool_call_count(&reply) {
-            0 => Verdict::Status(
-                CapabilityStatus::Accepted,
-                "HTTP 200 with no tool call. The tools field was accepted, but the model did not call the tool."
-                    .to_owned(),
-            ),
-            n => Verdict::Status(
-                CapabilityStatus::Works,
-                format!("The reply has {n} tool call(s) for get_weather."),
-            ),
-        },
-        Err(verdict) => verdict,
+    let off = match ask_naming(session, 0.0, &fields, &["tools"]).await {
+        Ok(reply) => reply,
+        Err(verdict) => return verdict,
+    };
+    if !needs_thinking_retry(&off, session.hints.thinking) {
+        let (status, detail) = tool_call_outcome(&off, None);
+        return Verdict::Status(status, detail);
     }
+    let on = match ask_tool_calls_thinking_on(session, &tools).await {
+        Ok(reply) => reply,
+        Err(Verdict::Status(CapabilityStatus::Rejected, text))
+            if !names_field(&text.to_ascii_lowercase(), "tools") =>
+        {
+            let (status, detail) = tool_call_outcome(&off, None);
+            return Verdict::Status(status, format!("{detail} Thinking on was refused: {text}"));
+        }
+        Err(verdict) => return verdict,
+    };
+    let (status, detail) = tool_call_outcome(&off, Some(&on));
+    Verdict::Status(status, detail)
 }
 
 /// Body of the vision request: one user message with the image part and the question. Temperature 0,
