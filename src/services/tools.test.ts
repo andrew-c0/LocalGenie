@@ -96,6 +96,29 @@ describe("executeTool", () => {
     expect(payload).not.toHaveProperty("ignoreRobots");
   });
 
+  it("sends no watch fields when no scheduled run is given (chat and hand-started Dispatch)", async () => {
+    await executeTool("web_fetch", "{}", [], null, undefined, undefined, true);
+    const payload = invokeMock.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("watchScope");
+    expect(payload).not.toHaveProperty("watchRun");
+  });
+
+  it("sends watchScope and watchRun when a scheduled run is given", async () => {
+    await executeTool("web_fetch", "{}", [], null, undefined, undefined, true, {
+      scope: "sched-1",
+      run: "run-9",
+    });
+    expect(invokeMock).toHaveBeenLastCalledWith("tool_execute", {
+      name: "web_fetch",
+      arguments: "{}",
+      allowedFolders: [],
+      enabledSearchSources: null,
+      ignoreRobots: true,
+      watchScope: "sched-1",
+      watchRun: "run-9",
+    });
+  });
+
   it("sends ignoreRobots as given, on or off", async () => {
     await executeTool("web_fetch", "{}", [], null, undefined, undefined, true);
     expect(invokeMock).toHaveBeenLastCalledWith("tool_execute", {

@@ -134,7 +134,7 @@ fn write_text_file_parameters() -> serde_json::Value {
     })
 }
 
-/// Schema of `web_fetch`: a `url` and an optional character offset.
+/// Schema of `web_fetch`: a `url`, an optional character offset and an optional `find` text.
 fn web_fetch_parameters() -> serde_json::Value {
     serde_json::json!({
         "type": "object",
@@ -143,7 +143,11 @@ fn web_fetch_parameters() -> serde_json::Value {
                 "type": "string",
                 "description": "The full http or https address of the page or text file."
             },
-            "start": start_property()
+            "start": start_property(),
+            "find": {
+                "type": "string",
+                "description": "A word or phrase to find on a long page. Returns only the matching passages, each headed by its character position."
+            }
         },
         "required": ["url"]
     })
@@ -237,7 +241,7 @@ pub(super) fn registry() -> Vec<ToolSpec> {
         ToolSpec::native(
             WEB_FETCH,
             ToolRisk::Network,
-            "Download a web page or text file and return its readable text. A web page comes back as Markdown, with its headings, lists, code, tables and links kept. Use `start` to continue a long page.",
+            "Download a web page or text file and return its readable text. A web page comes back as Markdown, with its headings, lists, code, tables and links kept. Use `start` to continue a long page, or `find` to look for something specific in it. Links to documents (PDF, Word, Excel, archives) show as `file:ID`; a `find` result lists their full addresses.",
             web_fetch_parameters(),
         ),
         ToolSpec::native(
@@ -317,6 +321,18 @@ mod tests {
         for name in [WEB_FETCH, WEB_SEARCH] {
             assert_eq!(spec_named(name).risk, ToolRisk::Network, "{name}");
         }
+    }
+
+    #[test]
+    fn web_fetch_takes_an_optional_find_text_beside_url_and_start() {
+        let fetch = spec_named(WEB_FETCH);
+        assert_eq!(required_of(&fetch), ["url"]);
+        let find = &fetch.parameters["properties"]["find"];
+        assert_eq!(find["type"], "string");
+        assert!(find["description"]
+            .as_str()
+            .is_some_and(|text| text.contains("long page")));
+        assert_eq!(fetch.parameters["properties"]["start"]["minimum"], 0);
     }
 
     #[test]

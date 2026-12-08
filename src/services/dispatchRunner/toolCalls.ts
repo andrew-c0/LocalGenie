@@ -169,6 +169,7 @@ function dispatchStates(): Record<string, ToolState> {
  * A registry tool call, decided by the same rule as a chat call, with the Dispatch states. The tool is switched on
  * for this conversation; a Request approval tool asks, and the conversation waits as needs_you while the question
  * is open. A Dispatch run always sends `ignoreRobots`: an unattended conversation reads pages without the robots.txt check.
+ * A conversation a schedule started also sends its `watch`, so `web_fetch` can say what changed since the previous run.
  */
 function registryOutcome(
   turn: Turn,
@@ -181,6 +182,7 @@ function registryOutcome(
     isStopped: () => turn.stopRequested,
     resultMaxChars,
     ignoreRobots: true,
+    watch: turn.watch ?? undefined,
   });
   return outcomeForCall(rules, call, turn.modelId);
 }

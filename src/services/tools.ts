@@ -1,5 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { SearchSourceInfo, ToolResult, ToolResultAttachment, ToolSpec } from "../types";
+import type {
+  SearchSourceInfo,
+  ToolResult,
+  ToolResultAttachment,
+  ToolSpec,
+  WatchRun,
+} from "../types";
 
 /** Every tool the registry knows, with its risk and source. The only wrapper of the tool commands. */
 export async function listTools(): Promise<ToolSpec[]> {
@@ -18,7 +24,9 @@ export async function listSearchSources(): Promise<SearchSourceInfo[]> {
  * given, so the backend default applies otherwise. `renderPages` (optional) says whether `web_fetch` may render a
  * JavaScript page in a hidden window; it is sent only when given, so the backend default (on) applies otherwise.
  * `ignoreRobots` (optional) tells `web_fetch` to read a page without checking its robots.txt; it is sent only when
- * given (missing means false in the backend). A failed call comes back as `ok: false`, not as a rejection.
+ * given (missing means false in the backend). `watch` (optional) names the scheduled Dispatch run the call belongs to, so
+ * `web_fetch` can report what changed since the previous run; it is sent as `watchScope` and `watchRun` only when given.
+ * A failed call comes back as `ok: false`, not as a rejection.
  */
 export async function executeTool(
   name: string,
@@ -28,6 +36,7 @@ export async function executeTool(
   resultMaxChars?: number,
   renderPages?: boolean,
   ignoreRobots?: boolean,
+  watch?: WatchRun,
 ): Promise<ToolResult> {
   const raw: RawToolResult = await invoke("tool_execute", {
     name,
@@ -37,6 +46,7 @@ export async function executeTool(
     ...(resultMaxChars === undefined ? {} : { resultMaxChars }),
     ...(renderPages === undefined ? {} : { renderPages }),
     ...(ignoreRobots === undefined ? {} : { ignoreRobots }),
+    ...(watch === undefined ? {} : { watchScope: watch.scope, watchRun: watch.run }),
   });
   return toToolResult(raw);
 }

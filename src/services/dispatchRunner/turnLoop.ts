@@ -6,19 +6,16 @@ import { isContextOverflow } from "../../utils/chatError";
 import { effectiveCompaction } from "../../utils/compactionSettings";
 import { compactionDue, requestOverheadTokens } from "../../utils/compactionTrigger";
 import { contextMessagesOf } from "../../utils/contextMessages";
-import { mustAnswerNow } from "../../utils/dispatchGuards";
+import { countSummary, mustAnswerNow, readingProgressed } from "../../utils/dispatchGuards";
 import { stepLogLine } from "../../utils/dispatchLog";
 import { dispatchMemoryBlock, memoryInUse, memoryOnFor } from "../../utils/dispatchMemory";
-import {
-  continuationText,
-  dispatchPromptBlock,
-  notesMessageText,
-} from "../../utils/dispatchPrompt";
+import { continuationText, dispatchPromptBlock, requestTailText } from "../../utils/dispatchPrompt";
 import { dispatchWindowReason } from "../../utils/dispatchSampling";
 import { dispatchSkillsBlock, skillsBudgetReason } from "../../utils/dispatchSkills";
 import { modelChangeFault } from "../../utils/dispatchStart";
 import type { TurnEnd } from "../../utils/dispatchTask";
 import { errorMessage } from "../../utils/errorMessage";
+import { readingMeasureOf, readingRecordText } from "../../utils/readingProgress";
 import { resultBudgetChars } from "../../utils/resultBudget";
 import { isSystemEvent } from "../../utils/systemEvents";
 import { parseThinking } from "../../utils/thinking";
@@ -134,7 +131,7 @@ function memoryEnabledNow(): boolean {
 /**
  * Summarises the conversation when the context reaches the threshold. Its compaction is on by session override.
  * The overhead is what each request adds to the conversation: the system blocks (the model's, Dispatch's, the
- * skills and the memory), the tools and the notes message.
+ * skills and the memory), the tools and the request tail (the notes and the reading record).
  */
 async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
   const settings = effectiveCompaction(await getCompactionSettings(), overridesOf(turn.sessionId));
@@ -150,7 +147,7 @@ async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
     overheadTokens: requestOverheadTokens({
       systemBlocks: requestSystemBlocks(turn, model),
       tools: await toolsFor(turn),
-      extraText: notesMessageText(taskNamed(turn.taskId).notes),
+      extraText: requestTailOf(turn),
     }),
   });
   if (due) await summarise(turn, model);
@@ -158,21 +155,31 @@ async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
 
 /**
  * Summarises the conversation and adds the line after the summary, which restates the user's last request. The
- * summary that reaches the limit gets the answer-now line. True when the summary was stored.
+ * summary that reaches a limit gets the answer-now line. True when the summary was stored.
  */
 async function summarise(turn: Turn, model: ModelRun): Promise<boolean> {
   const outcome = await summariseConversation(turn.sessionId, model);
   if (outcome.status === "done") {
-    turn.summaries += 1;
+    countSummaryOf(turn);
     const line = continuationText(
       contextMessagesOf(messagesOf(turn.sessionId)),
-      mustAnswerNow(turn.summaries),
+      mustAnswerNow(turn.summaryCount),
     );
     addMessage(turn.sessionId, userMessage(line));
     return true;
   }
   if (outcome.status === "failed") toast.error("Summary failed", outcome.reason);
   return false;
+}
+
+/**
+ * Counts the summary the turn stored. It is progress when the reading moved on since the previous summary (or since
+ * the turn started): the measure is the run's whole reading, so a window or a display limit does not hide it.
+ */
+function countSummaryOf(turn: Turn): void {
+  const reading = readingMeasureOf(messagesOf(turn.sessionId));
+  turn.summaryCount = countSummary(turn.summaryCount, readingProgressed(turn.reading, reading));
+  turn.reading = reading;
 }
 
 /** The newest message that is not a system line. The context is counted up to it. */
@@ -238,9 +245,10 @@ async function requestStep(
     options,
   );
   if (unavailable.length > 0) warnUnavailable(unavailable);
-  // The system prompt is the same for every request; the notes go last, for this request only.
+  // The system prompt is the same for every request; the tail (the notes and the reading record) goes last, for this
+  // request only.
   const request: ModelRun = { ...model, systemBlocks: requestSystemBlocks(turn, model) };
-  const sent = historyWithNotes(history, taskNamed(turn.taskId).notes);
+  const sent = historyWithTail(history, requestTailOf(turn));
   const tools = await toolsFor(turn);
   const messageCountBefore = messagesOf(turn.sessionId).length;
   const failure = await streamReply(turn.sessionId, sent, request, tools, () => turn.stopRequested);
@@ -264,23 +272,31 @@ async function requestStep(
  * settings are loaded. If they cannot load, the conversation offers only the notes tool and the turn goes on.
  */
 async function toolsFor(turn: Turn): Promise<ToolDefinition[]> {
-  if (mustAnswerNow(turn.summaries)) return [];
+  if (mustAnswerNow(turn.summaryCount)) return [];
   await ensureToolsLoaded();
   const rememberOn = memoryOnFor(taskNamed(turn.taskId), memoryEnabledNow());
   return conversationTools(turn.sessionId, rememberOn);
 }
 
 /**
- * The history one request sends: the stored messages, then the notes as a user message when there are notes. The
- * message is for this request only. It is not stored or shown, and it comes last, so the prompt before it does
- * not change when the notes do.
+ * The notes and the reading record one request ends with, or null when there are neither. The reading record is
+ * built from every stored message of the run, with the answer-now form once the turn must answer.
  */
-export function historyWithNotes(
+function requestTailOf(turn: Turn): string | null {
+  const record = readingRecordText(messagesOf(turn.sessionId), mustAnswerNow(turn.summaryCount));
+  return requestTailText(taskNamed(turn.taskId).notes, record);
+}
+
+/**
+ * The history one request sends: the stored messages, then the tail as a user message when there is one. The tail is
+ * for this request only. It is not stored or shown, and it comes last, so the prompt before it does not change when
+ * the notes or the record do.
+ */
+export function historyWithTail(
   history: geniex.ChatMessage[],
-  notes: string,
+  tail: string | null,
 ): geniex.ChatMessage[] {
-  const text = notesMessageText(notes);
-  return text === null ? history : [...history, { role: "user", content: text }];
+  return tail === null ? history : [...history, { role: "user", content: tail }];
 }
 
 /**

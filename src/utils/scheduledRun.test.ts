@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import type { Message } from "../types";
 import {
   conversationKeepLabel,
   HISTORY_OFF_HELP,
   HISTORY_ON_HELP,
+  latestRunIdOf,
   runDividerTypeOf,
   scheduledRunLine,
   scheduledRunText,
+  watchRunOf,
 } from "./scheduledRun";
 import {
   isFreshRunLine,
@@ -69,8 +72,51 @@ describe("conversationKeepLabel", () => {
 describe("the history help", () => {
   it("says what each setting does to the model", () => {
     expect(HISTORY_OFF_HELP).toBe(
-      "The history stays on screen, but the model only sees the current run.",
+      "The history stays on screen, but the model only sees the current run, the result of the last run and the notes it kept. The notes carry over between runs.",
     );
     expect(HISTORY_ON_HELP).toContain("The model also sees earlier runs.");
+    expect(HISTORY_ON_HELP).toContain("The notes carry over between runs too.");
+  });
+});
+
+describe("watchRunOf", () => {
+  const msg = (id: string, content = "hi"): Message => ({
+    id,
+    role: "user" as const,
+    kind: "text" as const,
+    content,
+    timestamp: 1,
+  });
+  const scheduled = { id: "task-1", scheduleId: "sched-1" };
+
+  it("is null for a conversation started by hand, whatever its messages", () => {
+    const divider = scheduledRunLine(SCHEDULED_RUN_FRESH, 1);
+    expect(watchRunOf({ id: "task-2", scheduleId: null }, [divider])).toBeNull();
+  });
+
+  it("scopes a scheduled conversation to its schedule and uses the newest divider as the run", () => {
+    const first = scheduledRunLine(SCHEDULED_RUN_CONTINUES, 1);
+    const second = scheduledRunLine(SCHEDULED_RUN_CONTINUES, 2);
+    const messages = [first, msg("a"), second, msg("b")];
+    expect(watchRunOf(scheduled, messages)).toEqual({ scope: "sched-1", run: second.id });
+  });
+
+  it("keeps the same run for a manual follow-up, which adds no divider", () => {
+    const divider = scheduledRunLine(SCHEDULED_RUN_FRESH, 1);
+    const before = watchRunOf(scheduled, [divider, msg("a")]);
+    const after = watchRunOf(scheduled, [divider, msg("a"), msg("follow-up")]);
+    expect(after).toEqual(before);
+  });
+
+  it("uses the conversation id as the run when no divider exists (a new conversation each run)", () => {
+    expect(watchRunOf(scheduled, [msg("a")])).toEqual({ scope: "sched-1", run: "task-1" });
+  });
+
+  it("gives a different run id after a new divider is added", () => {
+    const old = scheduledRunLine(SCHEDULED_RUN_FRESH, 1);
+    const next = scheduledRunLine(SCHEDULED_RUN_FRESH, 2);
+    expect(latestRunIdOf([old])).toBe(old.id);
+    expect(latestRunIdOf([old, next])).not.toBe(old.id);
+    expect(latestRunIdOf([msg("a")])).toBeUndefined();
   });
 });

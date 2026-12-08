@@ -4,30 +4,89 @@
 mod charset;
 mod client;
 mod fetch;
+mod find;
 mod html_text;
+mod links;
 mod markdown;
+mod page_cache;
+mod page_data;
 mod render;
 mod robots;
 pub(super) mod search;
+mod watch;
+pub(super) mod watch_store;
 
 pub(super) use robots::RobotsPolicy;
 
-use super::limits::{QUERY_MAX_CHARS, SEARCH_LIMIT_DEFAULT, SEARCH_LIMIT_MAX, SEARCH_LIMIT_MIN};
+use super::limits::{
+    FIND_MAX_CHARS, QUERY_MAX_CHARS, SEARCH_LIMIT_DEFAULT, SEARCH_LIMIT_MAX, SEARCH_LIMIT_MIN,
+    WATCH_ID_MAX_CHARS,
+};
 use super::{parse_arguments, start_argument, ToolOutput};
+use sea_orm::DatabaseConnection;
 use serde_json::Value;
+use std::fmt;
 use tauri::AppHandle;
 
 /// How one `web_fetch` call runs beyond its arguments: `renderer` is the app whose hidden webview
-/// may render a page that needs JavaScript (`None` reads the static HTML only), and `robots` says
-/// whether the site's robots.txt is honoured. The default renders nothing and honours robots.txt.
+/// may render a page that needs JavaScript (`None` reads the static HTML only), `robots` says
+/// whether the site's robots.txt is honoured, and `watch` is the scheduled run the call belongs to,
+/// if any. The default renders nothing, honours robots.txt and watches nothing.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct FetchOptions<'a> {
     pub(super) renderer: Option<&'a AppHandle>,
     pub(super) robots: RobotsPolicy,
+    pub(super) watch: Option<WatchRun<'a>>,
 }
 
-/// `web_fetch`: the page at the `url` argument, from the `start` character, in windows of
-/// `max_chars` characters, read under `options`.
+/// One run of a scheduled Dispatch watch, which a `web_fetch` call belongs to: the schedule (`scope`),
+/// the run (`run`, the same for every call within one run) and the database that keeps the page
+/// versions from one run to the next.
+#[derive(Clone, Copy)]
+pub(super) struct WatchRun<'a> {
+    pub(super) db: &'a DatabaseConnection,
+    pub(super) scope: &'a str,
+    pub(super) run: &'a str,
+}
+
+impl<'a> WatchRun<'a> {
+    /// The watch of a call that names both a schedule and a run, or `None` (see `watch_ids`).
+    pub(super) fn new(
+        db: &'a DatabaseConnection,
+        scope: Option<&'a str>,
+        run: Option<&'a str>,
+    ) -> Option<Self> {
+        let (scope, run) = watch_ids(scope, run)?;
+        Some(Self { db, scope, run })
+    }
+}
+
+/// The schedule and run ids of a watch, trimmed. Without both, or with a blank or over-long id, the
+/// call watches nothing and `None` is returned.
+pub(super) fn watch_ids<'a>(
+    scope: Option<&'a str>,
+    run: Option<&'a str>,
+) -> Option<(&'a str, &'a str)> {
+    Some((usable_id(scope?)?, usable_id(run?)?))
+}
+
+impl fmt::Debug for WatchRun<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WatchRun")
+            .field("scope", &self.scope)
+            .field("run", &self.run)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A schedule or run id with its white space trimmed, or `None` when it is blank or too long.
+fn usable_id(id: &str) -> Option<&str> {
+    let trimmed = id.trim();
+    (!trimmed.is_empty() && trimmed.chars().count() <= WATCH_ID_MAX_CHARS).then_some(trimmed)
+}
+
+/// `web_fetch`: the page at the `url` argument, from the `start` character, or the passages that
+/// match the `find` argument, in windows of `max_chars` characters, read under `options`.
 pub(super) async fn fetch_tool(
     arguments: &str,
     max_chars: usize,
@@ -36,16 +95,28 @@ pub(super) async fn fetch_tool(
     let args = parse_arguments(arguments)?;
     let url = string_argument(&args, "url")?;
     let start = start_argument(&args)?;
+    let find = find_argument(&args)?;
+    let read = fetch::PageRead {
+        start,
+        find: find.as_deref(),
+    };
     let client = client::web_client()?;
     fetch::fetch_page(
         &url,
-        start,
+        read,
         max_chars,
         &client,
         &robots::ROBOTS_CACHE,
         options,
     )
     .await
+}
+
+/// The `find` argument of `web_fetch`: the text to look for. Blank counts as not given, and a longer
+/// text is cut to `FIND_MAX_CHARS` characters.
+fn find_argument(args: &Value) -> Result<Option<String>, String> {
+    let find = optional_string_argument(args, "find")?;
+    Ok(find.map(|text| text.chars().take(FIND_MAX_CHARS).collect()))
 }
 
 /// `web_search`: the query on the enabled sources, or on the one `source` names. The list is
@@ -209,6 +280,41 @@ mod tests {
             optional_string_argument(&json!({ "source": 4 }), "source"),
             Err("The argument 'source' must be a string".into())
         );
+    }
+
+    #[test]
+    fn a_blank_find_is_absent_and_a_long_one_is_cut() {
+        assert_eq!(find_argument(&json!({})), Ok(None));
+        assert_eq!(find_argument(&json!({ "find": "  " })), Ok(None));
+        assert_eq!(
+            find_argument(&json!({ "find": " preț " })),
+            Ok(Some("preț".into()))
+        );
+        let long = "f".repeat(FIND_MAX_CHARS + 30);
+        let cut = find_argument(&json!({ "find": long }))
+            .expect("long")
+            .expect("some");
+        assert_eq!(cut.chars().count(), FIND_MAX_CHARS);
+        assert_eq!(
+            find_argument(&json!({ "find": 3 })),
+            Err("The argument 'find' must be a string".into())
+        );
+    }
+
+    #[test]
+    fn a_watch_needs_a_schedule_and_a_run_that_are_not_blank_or_too_long() {
+        assert_eq!(
+            watch_ids(Some(" sched-1 "), Some("run-7")),
+            Some(("sched-1", "run-7"))
+        );
+        assert_eq!(watch_ids(None, Some("run-7")), None);
+        assert_eq!(watch_ids(Some("sched-1"), None), None);
+        assert_eq!(watch_ids(Some("  "), Some("run-7")), None);
+        assert_eq!(watch_ids(Some("sched-1"), Some("")), None);
+        let long = "x".repeat(WATCH_ID_MAX_CHARS + 1);
+        assert_eq!(watch_ids(Some(&long), Some("run-7")), None);
+        let at_limit = "x".repeat(WATCH_ID_MAX_CHARS);
+        assert!(watch_ids(Some(&at_limit), Some("run-7")).is_some());
     }
 
     #[tokio::test]

@@ -1,7 +1,7 @@
 import { messagesOf, useChatStore } from "../stores/chatStore";
 import { type ApprovalDecision, useToolApprovalStore } from "../stores/toolApprovalStore";
 import { useToolStore } from "../stores/toolStore";
-import type { ChatToolCall, ToolApproval, ToolDefinition } from "../types";
+import type { ChatToolCall, ToolApproval, ToolDefinition, WatchRun } from "../types";
 import { isAppTool } from "../utils/appTools";
 import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT, isAskTool, parseAskCall } from "../utils/askUser";
 import { attachmentGate } from "../utils/attachments";
@@ -210,6 +210,11 @@ export interface RunRules {
    * chat run leaves it undefined, so the call goes out as before.
    */
   ignoreRobots?: boolean;
+  /**
+   * The scheduled Dispatch run a call belongs to, sent with every registry call so `web_fetch` can say what changed
+   * since the previous run. Undefined (not sent) for a chat and for a conversation that no schedule started.
+   */
+  watch?: WatchRun;
 }
 
 /** The rules of a run that the caller gives; `runRules` adds the session and the switched-on check. */
@@ -327,7 +332,7 @@ export function requestToolApproval(
  * result. A successful image result is kept only when the model may receive images. The result is capped at
  * `resultMaxChars` when the run sets a budget (a Dispatch conversation); a chat passes none. The saved
  * "Read pages that need JavaScript" setting goes with every call, for both chats and Dispatch; only `web_fetch` reads it.
- * `ignoreRobots` goes with every call too: set by a Dispatch run, undefined (not sent) for a chat.
+ * `ignoreRobots` and `watch` go with every call too: set by a Dispatch run, undefined (not sent) for a chat.
  */
 async function runCall(
   call: ChatToolCall,
@@ -347,6 +352,7 @@ async function runCall(
         rules.resultMaxChars,
         tools.renderPages,
         rules.ignoreRobots,
+        rules.watch,
       ));
     const { attachment } = result;
     if (!result.ok || attachment === undefined) return resultOutcome(result, approval);

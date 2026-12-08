@@ -10,6 +10,7 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 
 use super::database::now_millis;
+use super::tools::delete_watch_scope;
 use crate::entities::dispatch_schedule;
 
 /// Most schedules the user can keep.
@@ -321,13 +322,15 @@ pub async fn save_schedule(
     Ok(schedule_from_row(row))
 }
 
-/// Deletes a schedule. A missing schedule is a no-op.
+/// Deletes a schedule and the page versions its `web_fetch` watch stored. A missing schedule is a no-op.
 pub async fn delete_schedule(db: &DatabaseConnection, id: &str) -> Result<(), String> {
+    let txn = db.begin().await.map_err(|e| e.to_string())?;
     dispatch_schedule::Entity::delete_by_id(id)
-        .exec(db)
+        .exec(&txn)
         .await
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    delete_watch_scope(&txn, id).await?;
+    txn.commit().await.map_err(|e| e.to_string())
 }
 
 /// Records a run: sets the run fields and `updated_at`, and leaves the rest of the schedule alone.

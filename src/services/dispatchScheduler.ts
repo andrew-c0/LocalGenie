@@ -29,6 +29,7 @@ import {
 import { pickedSkillsOf } from "../utils/dispatchSkills";
 import { isBusy } from "../utils/dispatchTask";
 import { errorMessage } from "../utils/errorMessage";
+import { previousResultOf, runPromptOf } from "../utils/previousRun";
 import { runDividerTypeOf, scheduledRunLine } from "../utils/scheduledRun";
 import { toast } from "../utils/toast";
 import { saveSystemLine } from "./chatEvents";
@@ -48,7 +49,8 @@ import {
  * grace window (5 minutes) allows for that.
  *
  * A run starts a conversation the way the new-conversation field does (`createDispatchConversation`, then the goal as
- * its first message). A tool set to Request approval waits for the user, as in any Dispatch conversation.
+ * its first message). Without the earlier runs as context, the goal also carries the previous run's result, for
+ * comparison (see `runPromptOf`). A tool set to Request approval waits for the user, as in any Dispatch conversation.
  */
 
 /** How often the scheduler checks the schedules. */
@@ -205,6 +207,8 @@ async function startConversation(schedule: DispatchSchedule): Promise<StartResul
   const skills = pickedSkillsOf(enabledSkills(), schedule.skillIds);
   const skillsLeftOut = schedule.skillIds.length - skills.length;
   const queued = isTurnRunning();
+  // Read before the conversation is readied: a kept one loses its report when the run does not use the earlier runs.
+  const previous = previousResultOf(earlierTaskOf(schedule.lastTaskId), schedule.useHistory);
   let task: DispatchTask;
   try {
     task = await conversationFor(schedule, skills);
@@ -212,7 +216,7 @@ async function startConversation(schedule: DispatchSchedule): Promise<StartResul
     return { taskId: previousId, outcome: failedOutcome(errorMessage(err)) };
   }
   try {
-    await sendMessage(task.id, schedule.goal, []);
+    await sendMessage(task.id, runPromptOf(schedule.goal, previous), []);
   } catch (err) {
     return { taskId: task.id, outcome: failedOutcome(errorMessage(err)) };
   }
@@ -222,24 +226,27 @@ async function startConversation(schedule: DispatchSchedule): Promise<StartResul
 /**
  * The conversation a run goes into. A schedule that does not keep one conversation always creates one. One that does
  * readies its last conversation when that still exists, and otherwise creates one. A kept conversation (new or reused)
- * gets the run's divider before the goal, and the model the run names (or the one loaded now) is recorded for it.
+ * gets the run's divider before the goal, and the model the run names (or the one loaded now) is recorded for it. A
+ * conversation created for a run takes the notes of the last run's conversation, whatever its status.
  */
 async function conversationFor(
   schedule: DispatchSchedule,
   skills: AttachedSkill[],
 ): Promise<DispatchTask> {
   if (!schedule.sameConversation) {
-    const task = await createDispatchConversation(
+    const carried = earlierTaskOf(schedule.lastTaskId)?.notes ?? "";
+    const created = await createDispatchConversation(
       schedule.goal,
       [],
       skills,
       schedule.id,
       schedule.useMemory,
     );
+    const task = await carryNotes(created, carried);
     if (schedule.modelId !== null) recordModel(task.sessionId, schedule.modelId);
     return task;
   }
-  const kept = keptConversationOf(schedule.lastTaskId);
+  const kept = earlierTaskOf(schedule.lastTaskId);
   const task =
     kept ??
     (await createDispatchConversation(schedule.goal, [], skills, schedule.id, schedule.useMemory));
@@ -254,8 +261,20 @@ async function conversationFor(
   return task;
 }
 
-/** The schedule's last conversation, when it still exists. Undefined when the schedule has none or it was deleted. */
-function keptConversationOf(lastTaskId: string | null): DispatchTask | undefined {
+/**
+ * Gives a new conversation the notes its schedule carries from the last run, before the run's first request. Rejects
+ * when the save fails, so the run fails with the reason; the previous conversation keeps its notes.
+ */
+async function carryNotes(task: DispatchTask, notes: string): Promise<DispatchTask> {
+  if (notes === "") return task;
+  return useDispatchStore.getState().update(task.id, { notes });
+}
+
+/**
+ * The conversation the schedule's last run started, when it still exists. Undefined when the schedule has none or it
+ * was deleted.
+ */
+function earlierTaskOf(lastTaskId: string | null): DispatchTask | undefined {
   if (lastTaskId === null) return undefined;
   return useDispatchStore.getState().tasks.find((task) => task.id === lastTaskId);
 }

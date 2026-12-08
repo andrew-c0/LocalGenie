@@ -145,10 +145,13 @@ describe("prepareReusedConversation", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("clears the notes, report and error when the earlier runs are not used", async () => {
+  it("clears the report and error, but keeps the notes, when the earlier runs are not used", async () => {
     await prepareReusedConversation(task, skills, false, true);
 
-    expect(update).toHaveBeenCalledWith("task-1", { notes: "", report: null, error: null });
+    expect(update).toHaveBeenCalledWith("task-1", { report: null, error: null });
+    expect(update.mock.calls.flat().some((arg) => JSON.stringify(arg).includes('"notes"'))).toBe(
+      false,
+    );
   });
 
   it("answers the calls the app stopped on before anything else is written", async () => {

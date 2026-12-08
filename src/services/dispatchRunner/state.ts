@@ -1,9 +1,10 @@
 import { useChatStore } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useModelStore } from "../../stores/modelStore";
-import type { DispatchTask } from "../../types";
-import type { StallState } from "../../utils/dispatchGuards";
+import type { DispatchTask, WatchRun } from "../../types";
+import type { StallState, SummaryCount } from "../../utils/dispatchGuards";
 import { type ModelTurnState, type OwnState, serverModelRefusal } from "../../utils/dispatchStart";
+import type { ReadingMeasure } from "../../utils/readingProgress";
 
 /** The turn in progress: the conversation it belongs to and what it needs to run. */
 export interface Turn {
@@ -18,8 +19,12 @@ export interface Turn {
   guard: StallState;
   /** True once the turn logged its sampling settings, so the log has one line per turn. */
   samplingLogged: boolean;
-  /** Summaries stored in this turn. At SUMMARY_LIMIT the turn must answer: its requests offer no tools. */
-  summaries: number;
+  /** Summaries stored in this turn, and how many in a row made no new reading. At a limit the turn must answer: its requests offer no tools. */
+  summaryCount: SummaryCount;
+  /** The reading measure at the last summary, or at the turn's start, so the next summary can tell whether the reading moved on. */
+  reading: ReadingMeasure;
+  /** The scheduled run the turn belongs to, set when it starts, so every call of the turn shares it. Null when no schedule started it. */
+  watch: WatchRun | null;
 }
 
 /** The turn in progress, or null when none runs. Only the runner changes it, through the functions below. */

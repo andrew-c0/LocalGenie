@@ -22,7 +22,7 @@ export const NOTES_TOOL: ToolDefinition = {
   function: {
     name: DISPATCH_NOTES,
     description:
-      "Replace your notes for this conversation with this text: the plan and what is done so far. Keep it short; you see it at every turn.",
+      "Replace your notes for this conversation with this text: your plan, findings, and anything the user asks you to remember or compare later. Keep it short; you see it at every turn. In a scheduled task the notes are kept for the next run.",
     parameters: {
       type: "object",
       properties: { text: { type: "string", description: "The whole notes text." } },

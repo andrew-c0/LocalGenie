@@ -119,6 +119,7 @@ export function ScheduleDialog({ schedule, onClose }: ScheduleDialogProps) {
                   Tools set to Request approval wait for you; they use the tool states in Settings
                   &gt; Tools for Dispatch.
                 </Meta>
+                <Meta>Scheduled runs are told what changed on pages since the last run.</Meta>
               </Flex>
             </DialogContent>
             <DialogActions>

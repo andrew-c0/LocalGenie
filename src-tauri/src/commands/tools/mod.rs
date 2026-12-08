@@ -20,6 +20,7 @@ use limits::{
     MCP_CALL_TIMEOUT_SECS, TOOL_TIMEOUT_SECS, WEB_FETCH_TIMEOUT_SECS, WEB_SEARCH_TIMEOUT_SECS,
 };
 use mcp::McpManager;
+use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use spec::{
     ToolSpec, LIST_DIRECTORY, READ_IMAGE, READ_TEXT_FILE, SEARCH_HISTORY, SYSTEM_INFO, WEB_FETCH,
@@ -29,6 +30,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tauri::State;
 use web::search::SearchSourceInfo;
+
+// Drops the stored page versions of a scheduled `web_fetch` watch, when its schedule is deleted.
+pub(crate) use web::watch_store::delete_scope as delete_watch_scope;
 
 const TIMED_OUT: &str = "The tool timed out";
 const PATH_REQUIRED: &str = "The argument 'path' is required and must be a string";
@@ -92,12 +96,15 @@ pub async fn web_search_sources() -> Result<Vec<SearchSourceInfo>, String> {
 /// MCP results. `app` runs the hidden webview that renders a JavaScript page for `web_fetch`.
 /// `render_pages` turns that rendering on or off for the call (null is on). `ignore_robots` lets
 /// `web_fetch` read a page its site's robots.txt disallows (null is false: robots.txt is honoured).
-/// Each call runs under its own time limit.
-// The frontend sends one key per argument (`mcp` and `app` are injected by Tauri); an options struct would change that contract.
+/// `watch_scope` (a schedule id) and `watch_run` (an id shared by every call of one scheduled run, and
+/// different on the next run) make `web_fetch` compare the page with its text in the previous run; both
+/// are needed, and without them the call is unchanged. Each call runs under its own time limit.
+// The frontend sends one key per argument (`mcp`, `db` and `app` are injected by Tauri); an options struct would change that contract.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn tool_execute(
     mcp: State<'_, McpManager>,
+    db: State<'_, DatabaseConnection>,
     app: tauri::AppHandle,
     name: String,
     arguments: String,
@@ -106,10 +113,13 @@ pub async fn tool_execute(
     result_max_chars: Option<usize>,
     render_pages: Option<bool>,
     ignore_robots: Option<bool>,
+    watch_scope: Option<String>,
+    watch_run: Option<String>,
 ) -> Result<ToolResult, String> {
     let fetch = web::FetchOptions {
         renderer: render_pages.unwrap_or(true).then_some(&app),
         robots: web::RobotsPolicy::from_ignore_flag(ignore_robots),
+        watch: web::WatchRun::new(&db, watch_scope.as_deref(), watch_run.as_deref()),
     };
     execute_tool(
         &mcp,

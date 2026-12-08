@@ -4,6 +4,7 @@ import { mcpDisplayName } from "./mcpTools";
 import { HISTORY_READ_NOTE, SEARCH_HISTORY_TOOL } from "./searchHistory";
 import { readsFiles } from "./toolAccess";
 import { parseJsonObject } from "./toolRecords";
+import { findTermOf } from "./webFetchFind";
 
 /** Human labels of the built-in tools. A tool not listed here shows its raw name. */
 const TOOL_LABELS = new Map<string, string>([
@@ -58,18 +59,30 @@ export function truncateText(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+/** Longest find term shown on a line. The details show the full term. */
+const FIND_MAX_LENGTH = 40;
+
 /**
- * A short line naming what a call worked on: the path, query or url the model passed, in that order.
+ * A short line naming what a call worked on: the path, query or url the model passed, in that order. A page fetch
+ * with a find term adds the term after the target, so the line says what was looked for, not only the page.
  * Null when the arguments are not a JSON object or name none of them.
  */
 export function toolTargetSummary(args: string, max = TARGET_MAX_LENGTH): string | null {
   const parsed = parseJsonObject(args);
   if (!parsed) return null;
+  const target = targetOf(parsed);
+  if (target === null) return null;
+  const find = findTermOf(parsed);
+  if (find === null) return truncateText(target, max);
+  const findPart = ` · find: ${truncateText(find, FIND_MAX_LENGTH)}`;
+  return `${truncateText(target, max - findPart.length)}${findPart}`;
+}
+
+/** The first target argument with a non-blank text value, trimmed, or null. */
+function targetOf(parsed: Record<string, unknown>): string | null {
   for (const key of TARGET_KEYS) {
     const value = parsed[key];
-    if (typeof value === "string" && value.trim() !== "") {
-      return truncateText(value.trim(), max);
-    }
+    if (typeof value === "string" && value.trim() !== "") return value.trim();
   }
   return null;
 }

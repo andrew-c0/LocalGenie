@@ -56,6 +56,18 @@ pub const ROBOTS_MAX_BYTES: usize = 512 * 1024;
 /// Largest page body `web_fetch` reads. Longer bodies are cut and marked.
 pub const FETCH_MAX_BYTES: usize = 2 * 1024 * 1024;
 
+/// Most characters of the `find` argument of `web_fetch`. A longer one is cut to this length.
+pub const FIND_MAX_CHARS: usize = 100;
+
+/// How long an extracted page is kept for a `web_fetch` call that reads on (`start` or `find`).
+pub const PAGE_CACHE_TTL_SECS: u64 = 300;
+
+/// Most pages the `web_fetch` cache holds. The oldest goes first.
+pub const PAGE_CACHE_MAX_ENTRIES: usize = 10;
+
+/// Most bytes of page text the `web_fetch` cache holds in all. The oldest pages go first.
+pub const PAGE_CACHE_MAX_BYTES: usize = 4 * 1024 * 1024;
+
 /// Largest response body read from one search source. A bigger answer is refused.
 pub const SEARCH_MAX_BYTES: usize = 1024 * 1024;
 
@@ -104,3 +116,23 @@ pub const DUCKDUCKGO_CACHE_MAX_ENTRIES: usize = 100;
 
 /// Results on one DuckDuckGo page; a stored answer keeps all of them.
 pub const DUCKDUCKGO_PAGE_RESULTS: usize = 10;
+
+/// Most characters of a page's lines (its declared data and its text) a scheduled watch keeps per address.
+/// Lines past this cap are not compared.
+pub const WATCH_TEXT_MAX_CHARS: usize = 100_000;
+
+/// Most addresses a scheduled watch keeps for one schedule. The one read longest ago goes first.
+pub const WATCH_MAX_URLS: usize = 20;
+
+/// Longest "changes since the last check" block `web_fetch` shows for a scheduled watch.
+pub const WATCH_BLOCK_MAX_CHARS: usize = 1500;
+
+/// Largest share of the result budget the watch block may take, in percent.
+pub const WATCH_BLOCK_SHARE_PERCENT: usize = 40;
+
+/// Longest one changed line in the watch block, in characters. A longer line is shortened around the part
+/// that differs from its counterpart, or from its start.
+pub const WATCH_LINE_MAX_CHARS: usize = 200;
+
+/// Longest schedule id or run id a scheduled watch accepts. A longer id means no watch.
+pub const WATCH_ID_MAX_CHARS: usize = 200;

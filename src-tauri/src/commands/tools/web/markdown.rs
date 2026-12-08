@@ -1,11 +1,16 @@
 //! The Markdown of an HTML page for `web_fetch`. The main content comes from Readability (a port of
-//! Mozilla's algorithm); a page without one is converted whole, with its page furniture removed.
-//! The data tables Readability dropped are appended to the main content. Links get absolute
-//! addresses against the page's final URL. An image is never written as an address: a standalone
-//! one with a caption-like alt text becomes `(Image: alt)`, the rest are dropped. Edit links and
-//! citation markers go, empty list items go, and the text is tidied. When nothing readable comes
-//! out, the plain-text reader of `html_text` is used instead.
+//! Mozilla's algorithm); a page without one, a page that declares itself a product, and a page whose
+//! article keeps too little of its text is converted whole, with its page furniture removed. A form
+//! is kept as a plain block with its controls removed, so a price in an order form is read. The data
+//! tables Readability dropped are appended to the main content. Links get absolute addresses against
+//! the page's final URL. An image is never written as an address: a standalone one with a caption-like
+//! alt text becomes `(Image: alt)`, the rest are dropped. Edit links and citation markers go, empty
+//! list items go, and the text is tidied. Long links to documents the tool cannot read are shortened
+//! to markers (`links`). When nothing readable comes out, the plain-text reader of `html_text` is used
+//! instead. The data the page declares for search engines is read from the same HTML (`page_data`).
 use super::html_text::{collapse_whitespace, html_to_text};
+use super::links::{self, FileLink};
+use super::page_data::PageData;
 use dom_query::{Document, Selection};
 use dom_smoothie::Readability;
 use url::Url;
@@ -13,14 +18,53 @@ use url::Url;
 /// Fewest characters of text the main content needs to be used. A shorter one is a miss.
 const MIN_MAIN_CHARS: usize = 200;
 
-/// Elements whose content is never shown in the whole-page conversion.
-const FURNITURE: [&str; 9] = [
-    "script", "style", "noscript", "svg", "head", "nav", "footer", "aside", "form",
+/// Elements whose content is never shown in the whole-page conversion. A form is not among them.
+const FURNITURE: [&str; 8] = [
+    "script", "style", "noscript", "svg", "head", "nav", "footer", "aside",
 ];
+
+/// Form controls with no text to read: fields, menus and their options, text boxes. Their content
+/// goes; the rest of a form stays.
+const FORM_CONTROLS: &str = "input, select, option, textarea";
+
+/// Share of the whole page's visible text, in percent, that the Readability article must keep. An
+/// article that keeps less is replaced by the whole-page conversion, so the text outside it is kept.
+const ARTICLE_MIN_SHARE_PERCENT: usize = 25;
+
+/// The part of a page that is converted: the Readability article when it is long enough and keeps
+/// its share of the page (`Article`), or the whole page (`WholePage`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ContentScope {
+    Article,
+    WholePage,
+}
 
 /// Page furniture that is never content: Wikipedia's edit-section links, its citation markers (the
 /// `reference` superscripts) and text that only prints.
 const NOISE_SELECTOR: &str = ".mw-editsection, sup.reference, sup.noprint, span.noprint";
+
+/// Blocks that can be a menu: a container of links, a list, a section or a header.
+const MENU_BLOCKS: &str = "div, ul, ol, section, header";
+
+/// Elements that make a block content and never a menu: headings, tables, quotes and code.
+const MENU_CONTENT: &str = "table, h1, h2, h3, h4, h5, h6, blockquote, pre";
+
+/// Longest paragraph, in characters, that a menu block may hold: a menu's labels are short, a
+/// paragraph of text is content.
+const MENU_PARAGRAPH_MAX_CHARS: usize = 80;
+
+/// Words of a class or id that name a menu block, in lower case: `megamenu-details`, `skip-links`.
+const MENU_HINTS: [&str; 4] = ["menu", "navigation", "navbar", "skip-link"];
+
+/// Fewest links with text a block needs to be a menu by its links.
+const MENU_MIN_LINKS: usize = 6;
+
+/// Longest average link label, in characters, of a menu block. Titles of listed items are longer.
+const MENU_LABEL_AVG_MAX_CHARS: usize = 30;
+
+/// Most of a menu block's text, in percent, that may be outside its links. A dated list of titles
+/// has its dates there, so it is kept.
+const MENU_OUTSIDE_LINKS_MAX_PERCENT: usize = 10;
 
 /// The heading and note written once before the tables appended to the article, so the model can
 /// tell them apart from the article text.
@@ -48,34 +92,76 @@ const MAX_TABLE_CELLS: usize = 6;
 /// Most characters of cell text a table row may hold and still be written as a Markdown table.
 const MAX_TABLE_ROW_CHARS: usize = 200;
 
-/// The Markdown of an HTML page read from `base`, its final address. The parsing runs on the
-/// blocking pool, so a large page does not hold up the async runtime. If the blocking task fails
-/// (it panicked), the result is empty and the caller reports that the page has no readable text.
-pub(super) async fn html_page_text(html: String, base: Url) -> String {
-    tokio::task::spawn_blocking(move || {
-        page_markdown(&html, &base).unwrap_or_else(|| html_to_text(&html))
-    })
-    .await
-    .unwrap_or_default()
+/// What an HTML page reads as: its Markdown (with its document links shortened to markers), the
+/// addresses behind those markers, and the data it declares for search engines.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct HtmlPage {
+    pub(super) text: String,
+    pub(super) files: Vec<FileLink>,
+    pub(super) data: PageData,
 }
 
-/// The Markdown of the page with its title first. `None` when the page has no readable text, so the
-/// caller can fall back to the plain-text reader. The page's address is not repeated here: the tool
-/// output names it in its own header.
-fn page_markdown(html: &str, base: &Url) -> Option<String> {
+/// The Markdown of an HTML page read from `base`, its final address, with the data the page
+/// declares. The parsing runs on the blocking pool, so a large page does not hold up the async
+/// runtime. If the blocking task fails (it panicked), the result is empty and the caller reports
+/// that the page has no readable text.
+pub(super) async fn read_html_page(html: String, base: Url) -> HtmlPage {
+    tokio::task::spawn_blocking(move || read_html(&html, &base))
+        .await
+        .unwrap_or_default()
+}
+
+/// Reads one HTML document. Its declared data comes from the document as it is; its text comes from
+/// the document with its forms prepared. The plain-text reader is the fallback.
+fn read_html(html: &str, base: &Url) -> HtmlPage {
+    let document = Document::from(html);
+    let data = PageData::from_document(&document);
+    let scope = if data.is_product() {
+        ContentScope::WholePage
+    } else {
+        ContentScope::Article
+    };
+    prepare_forms(&document);
+    let markdown =
+        page_markdown(&document.html(), base, scope).unwrap_or_else(|| html_to_text(html));
+    // The document links are shortened here, once, so every read, `start` offset, `find` and watch
+    // comparison of the page works on the same text.
+    let (text, files) = links::compact(&markdown);
+    HtmlPage { text, files, data }
+}
+
+/// Each form becomes a plain `div` and its controls go, so the text a form holds (a price, a stock
+/// count, a caption) reads with the rest of the page.
+fn prepare_forms(document: &Document) {
+    document.select(FORM_CONTROLS).remove();
+    for form in document.select("form").iter() {
+        let inner = form.inner_html();
+        form.replace_with_html(format!("<div>{inner}</div>"));
+    }
+}
+
+/// The Markdown of the page with its title first, from the part of it `scope` names. `None` when the
+/// page has no readable text, so the caller can fall back to the plain-text reader. The page's address
+/// is not repeated here: the tool output names it in its own header.
+fn page_markdown(html: &str, base: &Url, scope: ContentScope) -> Option<String> {
     let mut readability = Readability::new(html, Some(base.as_str()), None).ok()?;
     let raw_title = collapse_whitespace(&readability.get_article_title());
     let title = without_site_name(&raw_title);
     let page = whole_page(html);
-    let main = readability
-        .parse()
-        .ok()
-        .filter(|article| enough_text(&article.text_content))
+    let article = match scope {
+        ContentScope::Article => readability.parse().ok(),
+        ContentScope::WholePage => None,
+    };
+    let main = article
+        .filter(|article| usable_article(&article.text_content, &page))
         .map(|article| with_lost_tables(Document::from(article.content), &page))
         .and_then(|main| body_markdown(main, base));
     let body = match main {
         Some(body) => body,
-        None => body_markdown(page, base)?,
+        None => {
+            drop_menus(&page);
+            body_markdown(page, base)?
+        }
     };
     let markdown = if title.is_empty() {
         body
@@ -106,6 +192,23 @@ fn without_site_name(title: &str) -> &str {
 /// Whether a page's text is long enough to be its readable content (`MIN_MAIN_CHARS`).
 pub(super) fn enough_text(text: &str) -> bool {
     text.trim().chars().count() >= MIN_MAIN_CHARS
+}
+
+/// Whether the Readability article is the page's content: long enough, and it keeps its share of the
+/// page's text.
+fn usable_article(article_text: &str, page: &Document) -> bool {
+    enough_text(article_text) && !article_keeps_too_little(article_text, page)
+}
+
+/// Whether the article keeps less than `ARTICLE_MIN_SHARE_PERCENT` of the whole page's visible text.
+fn article_keeps_too_little(article_text: &str, page: &Document) -> bool {
+    let page_chars = non_space_chars(&page.select("body").text());
+    non_space_chars(article_text) * 100 < page_chars * ARTICLE_MIN_SHARE_PERCENT
+}
+
+/// The characters of a text that are not whitespace.
+fn non_space_chars(text: &str) -> usize {
+    text.chars().filter(|ch| !ch.is_whitespace()).count()
 }
 
 /// The whole page as a document, without its scripts, styles and page furniture.
@@ -186,6 +289,63 @@ fn body_markdown(document: Document, base: &Url) -> Option<String> {
     (!markdown.trim().is_empty()).then_some(markdown)
 }
 
+/// Removes the menus of a whole-page conversion: the blocks that declare themselves a navigation or
+/// a menu, and the blocks whose text is nearly all links with short labels (skip links, department
+/// lists). Content blocks never go (`is_menu`). The outermost menu goes with its inner blocks.
+fn drop_menus(document: &Document) {
+    for block in document.select(MENU_BLOCKS).iter() {
+        if is_menu(&block) {
+            block.remove();
+        }
+    }
+}
+
+/// Whether a block is a menu: it holds no heading, table, quote or long paragraph, and either names
+/// itself a menu or holds enough links with short labels, with little text beside them.
+fn is_menu(block: &Selection) -> bool {
+    if block.select(MENU_CONTENT).exists() || has_long_paragraph(block) {
+        return false;
+    }
+    if declares_menu(block) {
+        return true;
+    }
+    let text_chars = non_space_chars(&block.text());
+    let labels: Vec<usize> = block
+        .select("a")
+        .iter()
+        .map(|link| non_space_chars(&link.text()))
+        .filter(|chars| *chars > 0)
+        .collect();
+    let link_chars: usize = labels.iter().sum();
+    let outside_links = text_chars.saturating_sub(link_chars);
+    labels.len() >= MENU_MIN_LINKS
+        && link_chars <= labels.len() * MENU_LABEL_AVG_MAX_CHARS
+        && outside_links * 100 <= text_chars * MENU_OUTSIDE_LINKS_MAX_PERCENT
+}
+
+/// Whether a block holds a paragraph longer than `MENU_PARAGRAPH_MAX_CHARS`.
+fn has_long_paragraph(block: &Selection) -> bool {
+    block
+        .select("p")
+        .iter()
+        .any(|paragraph| non_space_chars(&paragraph.text()) > MENU_PARAGRAPH_MAX_CHARS)
+}
+
+/// Whether a block names itself a menu: its role is navigation or menu, or a word of its class or
+/// id is one of `MENU_HINTS`.
+fn declares_menu(block: &Selection) -> bool {
+    let role_menu = block
+        .attr("role")
+        .is_some_and(|role| matches!(role.trim(), "navigation" | "menu" | "menubar"));
+    let named = ["class", "id"].into_iter().any(|name| {
+        block.attr(name).is_some_and(|value| {
+            let value = value.to_ascii_lowercase();
+            MENU_HINTS.iter().any(|hint| value.contains(hint))
+        })
+    });
+    role_menu || named
+}
+
 /// Removes the edit-section links, the citation markers and a bracketed `[edit]` link left without
 /// its section. Superscripts that stay (an exponent such as `km²`) are written as plain text by
 /// `write_exponents`.
@@ -216,13 +376,19 @@ fn is_citation_marker(marker: &Selection) -> bool {
     bracketed || fragment_link
 }
 
-/// Writes each superscript that is kept (no link inside it) as plain text, with its digits and signs
-/// as Unicode superscripts: `km<sup>2</sup>` reads `km²`, `10<sup>3</sup>` reads `10³`. Other
-/// characters stay as they are.
+/// Writes each superscript that is kept (no link inside it) as plain text. A superscript with a
+/// decimal separator reads as it is (a price's cents, `36<sup>,01</sup>`, reads `36,01`). Any other
+/// has its digits and signs written as Unicode superscripts: `km<sup>2</sup>` reads `km²`,
+/// `10<sup>3</sup>` reads `10³`. Other characters stay as they are.
 fn write_exponents(document: &Document) {
     for superscript in document.select("sup").iter() {
         if !superscript.select("a[href]").exists() {
-            let text = superscript_text(&superscript.text());
+            let raw = superscript.text();
+            let text = if raw.contains([',', '.']) {
+                raw.to_string()
+            } else {
+                superscript_text(&raw)
+            };
             superscript.replace_with_html(escape_html(&text));
         }
     }
@@ -268,7 +434,7 @@ fn unescape_addresses(markdown: &str) -> String {
 
 /// The byte where an address ends: its closing `)` (a balanced `(...)` inside it does not count),
 /// or the end of the text. An address in `<...>` ends at its `>`.
-fn address_end(text: &str) -> usize {
+pub(super) fn address_end(text: &str) -> usize {
     if text.starts_with('<') {
         return text.find('>').map_or(text.len(), |close| close + 1);
     }
@@ -465,7 +631,20 @@ mod tests {
     }
 
     fn markdown(html: &str) -> String {
-        page_markdown(html, &base()).unwrap_or_default()
+        read_html(html, &base()).text
+    }
+
+    /// A product page as a shop writes it: the description is the article and the order form with
+    /// the price sits beside it. `declaration` is the head markup that says the page is a product.
+    fn product_page(declaration: &str) -> String {
+        let description =
+            "Carbon frame road bike with hydraulic disc brakes and tubeless wheels. ".repeat(3);
+        format!(
+            r#"<html><head><title>GroundStudio Carbon V3</title>{declaration}</head><body>
+            <article><h1>GroundStudio Carbon V3</h1><p>{description}</p></article>
+            <form class="main-product-form"><p class="product-new-price">36<sup><small class="mf-decimal">&#44;</small>01</sup> <span>Lei</span></p></form>
+            </body></html>"#
+        )
     }
 
     /// An article with a navigation bar, a cookie banner and a footer around its text.
@@ -514,6 +693,30 @@ mod tests {
             <div class="comparison-data"><table>{rows}</table></div>
             </body></html>"#
         )
+    }
+
+    #[test]
+    fn a_document_link_reads_as_its_marker_and_its_address_is_kept_with_the_page() {
+        let html = format!(
+            r#"<html><body><main><p>Anunturi pentru licitatii. {}<a href="/dm/atasament/{}/$FILE/Licitatie%20Decebal.pdf?Open">Licitatie Decebal</a></p></main></body></html>"#,
+            "text ".repeat(60),
+            "a".repeat(32)
+        );
+        let page = read_html(&html, &base());
+        assert!(
+            page.text.contains("[Licitatie Decebal](file:"),
+            "{}",
+            page.text
+        );
+        assert!(!page.text.contains("atasament"), "{}", page.text);
+        assert_eq!(page.files.len(), 1);
+        assert_eq!(
+            page.files[0].url,
+            format!(
+                "https://example.com/dm/atasament/{}/$FILE/Licitatie%20Decebal.pdf?Open",
+                "a".repeat(32)
+            )
+        );
     }
 
     #[test]
@@ -899,15 +1102,194 @@ mod tests {
         assert_eq!(tidy("\n\n  x  \n"), "x");
     }
 
+    /// A whole-page conversion (a product page) with its skip links and its department list outside
+    /// any `nav`, and a paragraph of product text.
+    fn shop_page(menus: &str) -> String {
+        format!(
+            r#"<html><head><title>Carbon bike</title><meta property="og:type" content="product"></head><body>
+            {menus}
+            <h1>Carbon bike</h1>
+            <p>Carbon frame road bike with hydraulic disc brakes and tubeless wheels for long rides.</p>
+            </body></html>"#
+        )
+    }
+
+    #[test]
+    fn a_whole_page_loses_its_skip_links_and_its_department_menu() {
+        let departments: String = (1..=8)
+            .map(|n| format!(r#"<li><a href="/c/{n}">Category {n}</a></li>"#))
+            .collect();
+        let skips = r##"<ul class="skip"><li><a href="#main">Mergi la conținut</a></li><li><a href="#menu">Mergi la meniu</a></li><li><a href="#search">Caută</a></li><li><a href="#cart">Coș</a></li><li><a href="#login">Contul meu</a></li><li><a href="#help">Ajutor</a></li></ul>"##;
+        let menus = format!(r#"{skips}<div class="departments"><ul>{departments}</ul></div>"#);
+        let markdown = markdown(&shop_page(&menus));
+        for label in ["Mergi la conținut", "Contul meu", "Category 3"] {
+            assert!(!markdown.contains(label), "{label} in {markdown}");
+        }
+        assert!(markdown.contains("# Carbon bike"), "{markdown}");
+        assert!(markdown.contains("Carbon frame road bike"), "{markdown}");
+    }
+
+    #[test]
+    fn a_block_that_declares_a_navigation_role_goes_in_a_whole_page() {
+        let menu = r#"<div role="navigation"><a href="/x">Related long title about other things</a> <a href="/y">More</a></div>"#;
+        let markdown = markdown(&shop_page(menu));
+        assert!(!markdown.contains("Related long title"), "{markdown}");
+        assert!(markdown.contains("Carbon frame road bike"), "{markdown}");
+    }
+
+    #[test]
+    fn a_list_of_dated_announcements_is_content_and_survives_a_whole_page() {
+        let titled: String = (1..=8)
+            .map(|n| {
+                format!(
+                    r#"<li><a href="/anunt/{n}">Licitație nr. {n} pentru lucrări de întreținere</a> <span class="date">{}.05.2026</span></li>"#,
+                    10 + n
+                )
+            })
+            .collect();
+        let short: String = (1..=8)
+            .map(|n| {
+                format!(
+                    r#"<li><a href="/a/{n}">Anunț {n}</a> <span class="date">{}.06.2026</span></li>"#,
+                    10 + n
+                )
+            })
+            .collect();
+        let menus = format!(
+            r#"<div class="announcements"><ul>{titled}</ul></div><div class="short"><ul>{short}</ul></div>"#
+        );
+        let markdown = markdown(&shop_page(&menus));
+        for n in 1..=8 {
+            assert!(
+                markdown.contains(&format!("Licitație nr. {n} pentru")),
+                "{markdown}"
+            );
+            assert!(markdown.contains(&format!("Anunț {n}")), "{markdown}");
+            assert!(
+                markdown.contains(&format!("{}.05.2026", 10 + n)),
+                "{markdown}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_table_of_links_survives_a_whole_page() {
+        let rows: String = (1..=8)
+            .map(|n| format!(r#"<tr><td><a href="/p/{n}">Item {n}</a></td><td>In stock</td></tr>"#))
+            .collect();
+        let menus = format!(r#"<div class="stock"><table>{rows}</table></div>"#);
+        let markdown = markdown(&shop_page(&menus));
+        assert!(markdown.contains("Item 4"), "{markdown}");
+    }
+
+    #[test]
+    fn a_menu_named_by_its_class_goes_even_without_links_but_its_long_text_stays() {
+        let departments: String = (1..=8)
+            .map(|n| format!(r#"<div class="item">Department {n}</div>"#))
+            .collect();
+        let menu = format!(r#"<div class="megamenu-details">{departments}</div>"#);
+        let text = markdown(&shop_page(&menu));
+        assert!(!text.contains("Department 5"), "{text}");
+
+        let prose =
+            "A long paragraph of product text that explains the frame and its geometry in detail. ";
+        let kept = format!(
+            r#"<div class="site-menu-wrapper"><p>{}</p></div>"#,
+            prose.repeat(2)
+        );
+        let text = markdown(&shop_page(&kept));
+        assert!(text.contains("explains the frame"), "{text}");
+    }
+
     #[test]
     fn a_script_only_page_has_no_markdown() {
-        assert!(page_markdown("<script>var x = 1;</script>", &base()).is_none());
+        assert!(page_markdown(
+            "<script>var x = 1;</script>",
+            &base(),
+            ContentScope::Article
+        )
+        .is_none());
     }
 
     #[tokio::test]
     async fn a_script_only_page_gives_an_empty_text_for_the_no_text_message() {
-        let text = html_page_text("<script>var x = 1;</script>".into(), base()).await;
-        assert!(text.is_empty(), "{text}");
+        let page = read_html_page("<script>var x = 1;</script>".into(), base()).await;
+        assert!(page.text.is_empty(), "{}", page.text);
+    }
+
+    #[test]
+    fn form_text_is_kept_and_its_controls_are_dropped() {
+        let html = r#"<main><form class="buy"><input name="qty" value="1"><select name="colour"><option>Red</option><option>Blue</option></select><textarea>a note</textarea><p>Stock: 3 units</p><button>Add to cart</button></form></main>"#;
+        let markdown = markdown(html);
+        assert!(markdown.contains("Stock: 3 units"), "{markdown}");
+        assert!(markdown.contains("Add to cart"), "{markdown}");
+        for control in ["Red", "Blue", "a note"] {
+            assert!(!markdown.contains(control), "{control} in {markdown}");
+        }
+    }
+
+    #[test]
+    fn a_price_split_by_a_decimal_superscript_reads_as_one_number() {
+        let html = r#"<main><p class="product-new-price">36<sup><small class="mf-decimal">&#44;</small>01</sup> <span>Lei</span></p></main>"#;
+        assert_eq!(markdown(html), "36,01 Lei");
+    }
+
+    #[test]
+    fn a_superscript_with_a_decimal_point_stays_plain_and_exponents_do_not() {
+        assert_eq!(
+            markdown(
+                "<main><p>Pret 36<sup>.01</sup>, 1<sup>.5</sup> and 2<sup>3</sup>.</p></main>"
+            ),
+            "Pret 36.01, 1.5 and 2³."
+        );
+    }
+
+    #[test]
+    fn a_product_page_is_converted_whole_so_its_form_price_is_kept() {
+        let og = r#"<meta property="og:type" content="product">"#;
+        let json = r#"<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Product", "name": "GroundStudio Carbon V3"}</script>"#;
+        for declaration in [og, json] {
+            let markdown = markdown(&product_page(declaration));
+            assert!(markdown.contains("36,01 Lei"), "{declaration}: {markdown}");
+            assert!(markdown.contains("Carbon frame road bike"), "{markdown}");
+        }
+    }
+
+    #[test]
+    fn a_page_that_does_not_declare_a_product_keeps_its_article() {
+        let markdown = markdown(&product_page(""));
+        assert!(markdown.contains("Carbon frame road bike"), "{markdown}");
+        assert!(!markdown.contains("36,01"), "{markdown}");
+    }
+
+    #[test]
+    fn an_article_that_keeps_less_than_a_quarter_of_the_page_gives_way_to_the_whole_page() {
+        let article = "Short article about the release with a few words of context. ".repeat(4);
+        let sidebar = "Related story headline with more words to read here. ".repeat(20);
+        let html = format!(
+            r#"<html><head><title>Release</title></head><body><article><h1>Release</h1><p>{article}</p></article><div class="sidebar"><p>{sidebar}</p></div></body></html>"#
+        );
+        let markdown = markdown(&html);
+        assert!(markdown.contains("Related story headline"), "{markdown}");
+    }
+
+    #[test]
+    fn the_article_share_is_a_quarter_of_the_page_text_and_a_quarter_is_enough() {
+        let page = Document::from(format!("<body><p>{}</p></body>", "a".repeat(400)));
+        assert!(!article_keeps_too_little(&"a".repeat(100), &page));
+        assert!(article_keeps_too_little(&"a".repeat(99), &page));
+    }
+
+    #[tokio::test]
+    async fn the_declared_data_and_the_text_come_from_the_same_html() {
+        let html = r#"<html><head><meta property="og:type" content="product"><meta property="product:price:amount" content="19.90"></head><body><main><p>Lamp text</p></main></body></html>"#;
+        let page = read_html_page(html.into(), base()).await;
+        assert!(page.text.contains("Lamp text"), "{}", page.text);
+        assert!(page.data.is_product());
+        assert_eq!(
+            page.data.block(8000).as_deref(),
+            Some("Page data (declared by the site):\nprice: 19.90\ntype: product")
+        );
     }
 
     #[tokio::test]
@@ -920,7 +1302,7 @@ mod tests {
         }
         html.push_str("</main></body></html>");
         let started = std::time::Instant::now();
-        let text = html_page_text(html, base()).await;
+        let text = read_html_page(html, base()).await.text;
         let elapsed = started.elapsed();
         assert!(text.contains("consectetur"));
         assert!(elapsed.as_secs() < 60, "took {elapsed:?}");

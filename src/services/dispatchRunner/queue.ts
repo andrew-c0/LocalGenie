@@ -1,9 +1,12 @@
+import { messagesOf } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useModelStore } from "../../stores/modelStore";
 import type { DispatchTask, Message } from "../../types";
-import { freshStallState } from "../../utils/dispatchGuards";
+import { freshStallState, freshSummaryCount } from "../../utils/dispatchGuards";
 import type { TurnEnd } from "../../utils/dispatchTask";
 import { errorMessage } from "../../utils/errorMessage";
+import { readingMeasureOf } from "../../utils/readingProgress";
+import { watchRunOf } from "../../utils/scheduledRun";
 import { showChatError } from "../chatRun";
 import { finishStreaming } from "./chatGate";
 import { loadRecordedModel } from "./modelSwitch";
@@ -61,7 +64,9 @@ async function beginTurn(task: DispatchTask, plan: StartPlan): Promise<void> {
     errorShown: false,
     guard: freshStallState(),
     samplingLogged: false,
-    summaries: 0,
+    summaryCount: freshSummaryCount(),
+    reading: readingMeasureOf(messagesOf(task.sessionId)),
+    watch: watchRunOf(task, messagesOf(task.sessionId)),
   };
   setCurrentTurn(turn);
   // Running from the start, so the chat input stays off while the recorded model loads.

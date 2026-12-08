@@ -1205,6 +1205,15 @@ export interface ToolResultAttachment {
   mime: string;
 }
 
+/**
+ * The scheduled run a `web_fetch` call belongs to. `scope` is the schedule id; `run` is the same for every call of one
+ * scheduled run and different on the next one, so the backend can say what changed since the previous run.
+ */
+export interface WatchRun {
+  scope: string;
+  run: string;
+}
+
 /** Outcome of one `tool_execute` call. A failure is a normal result the model can read (`ok: false`). */
 export interface ToolResult {
   ok: boolean;

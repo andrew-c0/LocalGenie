@@ -68,7 +68,14 @@ vi.mock("../utils/toast", () => ({
 }));
 
 /** The conversations the Dispatch store holds, for the busy check. */
-const dispatchState = { tasks: [] as DispatchTask[], loaded: true };
+const updateTask = vi.fn((_id: string, _patch: { notes?: string }) =>
+  Promise.resolve({ ...task(), id: _id, notes: _patch.notes ?? "" }),
+);
+const dispatchState = {
+  tasks: [] as DispatchTask[],
+  loaded: true,
+  update: (id: string, patch: { notes?: string }) => updateTask(id, patch),
+};
 vi.mock("../stores/dispatchStore", () => ({
   useDispatchStore: { getState: () => dispatchState },
 }));
@@ -679,5 +686,160 @@ describe("a run that keeps one conversation", () => {
       lastTaskId: "task-old",
       outcome: "Could not start: save refused",
     });
+  });
+});
+
+describe("the previous run's result", () => {
+  const finishedAt = new Date(2026, 5, 9, 8, 30, 0).getTime();
+  const done = task({
+    id: "task-old",
+    sessionId: "session-old",
+    status: "done",
+    scheduleId: "sched",
+    report: "Prices fell.",
+    finishedAt,
+  });
+  /** The prompt a run sends when the previous run finished at `finishedAt` with the report above. */
+  const withPrevious = (goal: string) =>
+    `${goal}\n\nResult of the previous run (${new Date(finishedAt).toLocaleString()}), for comparison only. Check again; do not assume it still holds:\nPrices fell.`;
+
+  it("gives a kept conversation's run the previous result after the goal, when the earlier runs are not used", async () => {
+    dispatchState.tasks = [done];
+    loadSchedules([
+      schedule({ id: "prev-1", sameConversation: true, useHistory: false, lastTaskId: "task-old" }),
+    ]);
+
+    await runDueSchedules(NOW);
+
+    expect(sendMessage).toHaveBeenCalledWith("task-old", withPrevious("Summarise my notes"), []);
+  });
+
+  it("gives a new conversation each run the previous run's result too", async () => {
+    dispatchState.tasks = [done];
+    loadSchedules([
+      schedule({
+        id: "prev-2",
+        sameConversation: false,
+        useHistory: false,
+        lastTaskId: "task-old",
+      }),
+    ]);
+
+    await runDueSchedules(NOW);
+
+    expect(createDispatchConversation).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith("task-new", withPrevious("Summarise my notes"), []);
+  });
+
+  it("reads the previous report before the kept conversation is readied, which clears it", async () => {
+    dispatchState.tasks = [done];
+    prepareReusedConversation.mockImplementation(async () => {
+      dispatchState.tasks = dispatchState.tasks.map((item) => ({ ...item, report: null }));
+    });
+    loadSchedules([
+      schedule({ id: "prev-3", sameConversation: true, useHistory: false, lastTaskId: "task-old" }),
+    ]);
+
+    await runDueSchedules(NOW);
+
+    expect(prepareReusedConversation).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith("task-old", withPrevious("Summarise my notes"), []);
+  });
+
+  it("sends the plain goal when the run uses the earlier runs as context", async () => {
+    dispatchState.tasks = [done];
+    loadSchedules([
+      schedule({ id: "prev-4", sameConversation: true, useHistory: true, lastTaskId: "task-old" }),
+    ]);
+
+    await runDueSchedules(NOW);
+
+    expect(sendMessage).toHaveBeenCalledWith("task-old", "Summarise my notes", []);
+  });
+
+  it("sends the plain goal when the previous run did not finish as done", async () => {
+    dispatchState.tasks = [{ ...done, status: "failed" }];
+    loadSchedules([
+      schedule({ id: "prev-5", sameConversation: true, useHistory: false, lastTaskId: "task-old" }),
+    ]);
+
+    await runDueSchedules(NOW);
+
+    expect(sendMessage).toHaveBeenCalledWith("task-old", "Summarise my notes", []);
+  });
+
+  it("sends the plain goal when the previous run has no report", async () => {
+    dispatchState.tasks = [{ ...done, report: null }];
+    loadSchedules([
+      schedule({ id: "prev-6", sameConversation: true, useHistory: false, lastTaskId: "task-old" }),
+    ]);
+
+    await runDueSchedules(NOW);
+
+    expect(sendMessage).toHaveBeenCalledWith("task-old", "Summarise my notes", []);
+  });
+});
+
+describe("the notes a schedule carries between runs", () => {
+  const earlier = task({
+    id: "task-old",
+    sessionId: "session-old",
+    status: "failed",
+    scheduleId: "sched",
+    notes: "Newest record date: 2026-06-09.",
+  });
+
+  it("gives a new conversation the notes of the last run's conversation, whatever its status, before the first request", async () => {
+    dispatchState.tasks = [earlier];
+    loadSchedules([schedule({ id: "notes-1", sameConversation: false, lastTaskId: "task-old" })]);
+
+    await runDueSchedules(NOW);
+
+    expect(updateTask).toHaveBeenCalledWith("task-new", {
+      notes: "Newest record date: 2026-06-09.",
+    });
+    expect(updateTask.mock.invocationCallOrder[0]).toBeLessThan(
+      sendMessage.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("starts a new conversation with no notes when the last run's conversation has none or was deleted", async () => {
+    dispatchState.tasks = [{ ...earlier, notes: "" }];
+    loadSchedules([schedule({ id: "notes-2", sameConversation: false, lastTaskId: "task-old" })]);
+    await runDueSchedules(NOW);
+    dispatchState.tasks = [];
+    loadSchedules([schedule({ id: "notes-3", sameConversation: false, lastTaskId: "task-gone" })]);
+    await runDueSchedules(NOW);
+
+    expect(updateTask).not.toHaveBeenCalled();
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails the run, and sends no goal, when the notes cannot be saved to the new conversation", async () => {
+    dispatchState.tasks = [earlier];
+    updateTask.mockRejectedValueOnce(new Error("database locked"));
+    loadSchedules([schedule({ id: "notes-4", sameConversation: false, lastTaskId: "task-old" })]);
+
+    await runDueSchedules(NOW);
+
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(lastRecordedRun().outcome).toBe("Could not start: database locked");
+  });
+
+  it("does not clear the notes of a kept conversation when the run does not use the earlier runs", async () => {
+    dispatchState.tasks = [earlier];
+    loadSchedules([
+      schedule({
+        id: "notes-5",
+        sameConversation: true,
+        useHistory: false,
+        lastTaskId: "task-old",
+      }),
+    ]);
+
+    await runDueSchedules(NOW);
+
+    expect(updateTask).not.toHaveBeenCalled();
+    expect(prepareReusedConversation).toHaveBeenCalledWith(earlier, [], false, true);
   });
 });

@@ -151,6 +151,26 @@ describe("web tool lines", () => {
     expect(toolLabel("web_search")).toBe("Searched the web");
     expect(toolLabel("web_fetch")).toBe("Fetched page");
   });
+
+  it("adds the find term after the url of a page fetch", () => {
+    expect(toolTargetSummary('{"url":"https://example.test/a","find":"  pricing "}')).toBe(
+      "https://example.test/a · find: pricing",
+    );
+  });
+
+  it("ignores a blank find term on a page fetch", () => {
+    expect(toolTargetSummary('{"url":"https://example.test/a","find":"  "}')).toBe(
+      "https://example.test/a",
+    );
+  });
+
+  it("keeps the find term whole and shortens the url to make room for it", () => {
+    const url = `https://example.test/${"a".repeat(200)}`;
+    const term = "b".repeat(60);
+    const summary = toolTargetSummary(JSON.stringify({ url, find: term }));
+    expect(summary?.endsWith(` · find: ${"b".repeat(39)}…`)).toBe(true);
+    expect(summary?.length).toBeLessThanOrEqual(TARGET_MAX_LENGTH);
+  });
 });
 
 describe("approvalNote", () => {

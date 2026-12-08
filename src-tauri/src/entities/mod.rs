@@ -21,6 +21,7 @@ pub mod message;
 pub mod model_capability_value;
 pub mod model_setting_value;
 pub mod user_preference;
+pub mod web_watch;
 
 pub use benchmark_file::Entity as BenchmarkFile;
 pub use benchmark_prompt::Entity as BenchmarkPrompt;
@@ -45,3 +46,4 @@ pub use message::Entity as Message;
 pub use model_capability_value::Entity as ModelCapabilityValue;
 pub use model_setting_value::Entity as ModelSettingValue;
 pub use user_preference::Entity as UserPreference;
+pub use web_watch::Entity as WebWatch;

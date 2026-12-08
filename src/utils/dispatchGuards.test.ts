@@ -2,18 +2,24 @@ import { describe, expect, it } from "vitest";
 import {
   CYCLE_LIMIT,
   CYCLE_NUDGE_TEXT,
+  countSummary,
   ERROR_SNIPPET_CHARS,
   FAILURE_LIMIT,
   freshStallState,
+  freshSummaryCount,
   judgeCall,
   judgeResult,
   mustAnswerNow,
   NUDGE_LIMIT,
   REPEAT_LIMIT,
   REPEAT_NUDGE_TEXT,
+  readingProgressed,
+  STALLED_SUMMARY_LIMIT,
   type StallState,
   SUMMARY_LIMIT,
+  type SummaryCount,
 } from "./dispatchGuards";
+import type { ReadingMeasure } from "./readingProgress";
 
 const READ = { name: "read_text_file", arguments: '{"path":"a.txt"}' };
 const LIST = { name: "list_directory", arguments: '{"path":"C:/notes"}' };
@@ -215,15 +221,73 @@ describe("judgeResult", () => {
   });
 });
 
-describe("mustAnswerNow", () => {
-  it("is set to two summaries per turn", () => {
-    expect(SUMMARY_LIMIT).toBe(2);
+describe("summary limits", () => {
+  it("are two summaries in a row with no new reading, and eight summaries in all", () => {
+    expect(STALLED_SUMMARY_LIMIT).toBe(2);
+    expect(SUMMARY_LIMIT).toBe(8);
   });
 
-  it("is false below the limit and true from it on", () => {
-    expect(mustAnswerNow(0)).toBe(false);
-    expect(mustAnswerNow(SUMMARY_LIMIT - 1)).toBe(false);
-    expect(mustAnswerNow(SUMMARY_LIMIT)).toBe(true);
-    expect(mustAnswerNow(SUMMARY_LIMIT + 1)).toBe(true);
+  /** Counts summaries one after another, each with the given progress, and returns the count after each. */
+  function countsOf(progress: boolean[]): SummaryCount[] {
+    let count = freshSummaryCount();
+    return progress.map((progressed) => {
+      count = countSummary(count, progressed);
+      return count;
+    });
+  }
+
+  it("keeps a turn with no reading as it was: no tools from the second summary", () => {
+    const counts = countsOf([false, false]);
+    expect(mustAnswerNow(counts[0])).toBe(false);
+    expect(mustAnswerNow(counts[1])).toBe(true);
+  });
+
+  it("keeps the tools through many summaries while the reading moves on", () => {
+    const counts = countsOf([true, true, true, true, true, true, true]);
+    expect(counts.every((count) => !mustAnswerNow(count))).toBe(true);
+  });
+
+  it("does not count a stalled summary that follows new reading, so one stall alone keeps the tools", () => {
+    const counts = countsOf([true, false, true, false]);
+    expect(counts.map(mustAnswerNow)).toEqual([false, false, false, false]);
+  });
+
+  it("answers after two stalled summaries in a row, even after reading earlier", () => {
+    const counts = countsOf([true, false, false]);
+    expect(counts.map(mustAnswerNow)).toEqual([false, false, true]);
+  });
+
+  it("answers at the eighth summary in all, whatever the reading did", () => {
+    const counts = countsOf(Array.from({ length: SUMMARY_LIMIT }, () => true));
+    expect(counts.map(mustAnswerNow)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it("is false for a fresh turn", () => {
+    expect(mustAnswerNow(freshSummaryCount())).toBe(false);
+  });
+});
+
+describe("readingProgressed", () => {
+  const measure = (chars: number, searches: number): ReadingMeasure => ({ chars, searches });
+
+  it("is true when more distinct characters were read", () => {
+    expect(readingProgressed(measure(100, 0), measure(101, 0))).toBe(true);
+  });
+
+  it("is true when a new find term was searched on a target", () => {
+    expect(readingProgressed(measure(100, 1), measure(100, 2))).toBe(true);
+  });
+
+  it("is false when nothing new was read or searched", () => {
+    expect(readingProgressed(measure(100, 1), measure(100, 1))).toBe(false);
   });
 });

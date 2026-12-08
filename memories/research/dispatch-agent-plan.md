@@ -29,7 +29,7 @@ Not for us: subagents (GenieX serializes every request on one model), full brows
 1. Skills, attached first.
 2. Scheduler (built 2026-12-07; the silent "heartbeat" is still a plan).
 3. Memory across conversations (step 1 built 2026-12-07; steps 2 and 3 are plans).
-4. Command tool, approval-gated.
+4. Narrow tools (files, notify), not a shell.
 5. Later: Telegram channel, grammar-constrained tool calls (depends on GenieX), model switch between tasks.
 
 ## 1. Skills (built 2026-12-07: attached skills, stored in the database; SKILL.md import and export, model-loaded skills and auto-discovery are still plans)
@@ -51,8 +51,19 @@ Built (step 3, 2026-12-08): a search over past Dispatch conversations through th
 Plans: step 2, memory suggestions without being asked. Keep the memory small so it does not eat a small model's window.
 Defaults the user chose for these steps: review and approval required before any suggestion is kept; memory holds facts about the user, not task results; one shared memory, with a per-schedule switch (built in step 1).
 
-## 4. Command tool
-Approval on every call, a working-folder limit, a timeout and an output cap. The safety design is the work, so it comes after 1 to 3.
+## 4. Narrow tools instead of a shell (decided 2026-12-08, plan only)
+No free shell or `run_command` tool: with approval as the only barrier, a planted instruction or a wrong command from a small model could do anything the user can. Build tools with a fixed job and checked inputs instead.
+
+First:
+- Files, inside the allowed folders: find by name or text, append, create folder, move or rename. Delete, if ever added, goes to the Recycle Bin and always asks.
+- Notify: a Windows notification, so a scheduled run can report only when something changed.
+
+Later:
+- Open a web page or a file in its default app, always approved, never programs or scripts.
+- Copy to the clipboard (reading it is left out).
+- "My actions": the user writes a command in Settings with a name and description; the model can only run it by name, with no arguments in the first version.
+
+Like the other tools, each has Off / Ask / On per Chat and Dispatch, Off by default for anything that changes files. Which ones matter is decided after the user has used Dispatch for a while.
 
 ## Decisions (user, 2026-12-07)
 - Skills are stored in the database (a Dispatch skills table: name, description, body, enabled), not in a folder, so a future backup and restore covers them. The model never touches the database: the app reads the rows and puts the text in the system block (or the `use_skill` result), so storage does not change how the model uses a skill. Import and export of `SKILL.md` files keeps the agentskills.io format usable. Memory rows go in the database too.

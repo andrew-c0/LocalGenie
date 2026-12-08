@@ -1,5 +1,6 @@
 import type { ToolStatus } from "../types";
 import { cutChars } from "./dispatchTask";
+import type { ReadingMeasure } from "./readingProgress";
 
 /** Identical calls in a row that run. The call after them is not run: the model is asked to stop repeating it. */
 export const REPEAT_LIMIT = 3;
@@ -14,14 +15,45 @@ export const NUDGE_LIMIT = 3;
 export const FAILURE_LIMIT = 6;
 
 /**
- * Summaries stored in one turn. Once the turn has this many, research stops: its requests offer no tools and the
- * model writes the result from what it has. A small context summarises again and again while paging the same pages.
+ * Summaries in a row, in one turn, that made no new reading progress. Once the turn has this many, research stops: its
+ * requests offer no tools and the model writes the result from what it has. A summary that followed new reading
+ * does not count, so a turn that keeps reading keeps its tools.
  */
-export const SUMMARY_LIMIT = 2;
+export const STALLED_SUMMARY_LIMIT = 2;
 
-/** True when a turn that has stored this many summaries must answer now, with no tools. */
-export function mustAnswerNow(summaries: number): boolean {
-  return summaries >= SUMMARY_LIMIT;
+/** Summaries stored in one turn, in all. Once the turn has this many it must answer, whatever the reading did. */
+export const SUMMARY_LIMIT = 8;
+
+/** The summaries a turn has stored, and how many in a row made no new reading progress. */
+export interface SummaryCount {
+  summaries: number;
+  stalled: number;
+}
+
+/** The count at the start of a turn. */
+export function freshSummaryCount(): SummaryCount {
+  return { summaries: 0, stalled: 0 };
+}
+
+/**
+ * True when the reading grew since the last summary (or the turn's start): more distinct characters read, or a new
+ * (target, find term) pair searched.
+ */
+export function readingProgressed(before: ReadingMeasure, after: ReadingMeasure): boolean {
+  return after.chars > before.chars || after.searches > before.searches;
+}
+
+/** The count after a summary is stored: the stalled streak grows when the reading did not move on, and restarts when it did. */
+export function countSummary(count: SummaryCount, progressed: boolean): SummaryCount {
+  return {
+    summaries: count.summaries + 1,
+    stalled: progressed ? 0 : count.stalled + 1,
+  };
+}
+
+/** True when a turn with this count must answer now, with no tools: a stalled streak, or the total limit. */
+export function mustAnswerNow(count: SummaryCount): boolean {
+  return count.stalled >= STALLED_SUMMARY_LIMIT || count.summaries >= SUMMARY_LIMIT;
 }
 
 /** The longest error text the stop message quotes. */

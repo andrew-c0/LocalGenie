@@ -12,7 +12,9 @@
 mod webview;
 
 use super::client::{check_destination, is_public_ip};
-use super::markdown::{enough_text, html_page_text};
+use super::links::FileLink;
+use super::markdown::{enough_text, read_html_page, HtmlPage};
+use super::page_data::PageData;
 use crate::commands::tools::limits::{
     FETCH_MAX_BYTES, RENDER_RESOLVE_TIMEOUT_SECS, RENDER_TIMEOUT_SECS,
 };
@@ -41,44 +43,65 @@ pub(super) struct RenderedHtml {
     pub(super) cut: bool,
 }
 
-/// The readable text of an HTML page, with the header notes that say how it was read.
-#[derive(Debug, PartialEq, Eq)]
+/// The readable text of an HTML page, the addresses of its shortened document links, the data it
+/// declares, and the header notes that say how it was read.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct PageText {
     pub(super) text: String,
+    pub(super) files: Vec<FileLink>,
+    pub(super) data: PageData,
     pub(super) notes: Vec<String>,
     pub(super) cut: bool,
 }
 
 impl PageText {
-    /// The text of a page with no notes and nothing cut.
+    /// The text of a page with no notes, no declared data, no document links and nothing cut.
     pub(super) fn plain(text: String) -> Self {
         Self {
             text,
+            files: Vec::new(),
+            data: PageData::default(),
             notes: Vec::new(),
             cut: false,
         }
     }
 }
 
-/// The Markdown of an HTML page read from `url`, its final address. The static text is used unless
-/// rendering is on (`renderer` is `Some`), the text is thin and the HTML has a script tag; then the
-/// rendered HTML is used. A failed render keeps the static text and says why in a note.
+impl From<HtmlPage> for PageText {
+    fn from(page: HtmlPage) -> Self {
+        Self {
+            text: page.text,
+            files: page.files,
+            data: page.data,
+            notes: Vec::new(),
+            cut: false,
+        }
+    }
+}
+
+/// The Markdown of an HTML page read from `url`, its final address, with the data it declares. The
+/// static text is used unless rendering is on (`renderer` is `Some`), the text is thin and the HTML
+/// has a script tag; then the rendered HTML is used. A failed render keeps the static text and says
+/// why in a note.
 pub(super) async fn html_page(raw: String, url: &Url, renderer: Option<&AppHandle>) -> PageText {
     let has_script = has_script_tag(&raw);
-    let static_text = html_page_text(raw, url.clone()).await;
+    let static_page = read_html_page(raw, url.clone()).await;
     let app = match renderer {
-        Some(app) if should_render(&static_text, has_script) => app,
-        _ => return PageText::plain(static_text),
+        Some(app) if should_render(&static_page.text, has_script) => app,
+        _ => return static_page.into(),
     };
     match render_page(app, url).await {
-        Ok(rendered) => PageText {
-            text: html_page_text(rendered.html, url.clone()).await,
-            notes: vec![RENDERED_NOTE.into()],
-            cut: rendered.cut,
-        },
+        Ok(rendered) => {
+            let page = read_html_page(rendered.html, url.clone()).await;
+            PageText {
+                notes: vec![RENDERED_NOTE.into()],
+                cut: rendered.cut,
+                ..page.into()
+            }
+        }
         Err(reason) => PageText {
             notes: vec![unrendered_note(&reason)],
-            ..PageText::plain(static_text)
+            ..static_page.into()
         },
     }
 }

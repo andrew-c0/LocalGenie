@@ -34,6 +34,7 @@ import {
 } from "../../utils/dispatchPrompt";
 import { DISPATCH_SKILLS_BLOCK_ID, dispatchSkillsBlock } from "../../utils/dispatchSkills";
 import type { TurnEnd } from "../../utils/dispatchTask";
+import { READING_HEADING } from "../../utils/readingProgress";
 import type { ToolState } from "../../utils/toolAccess";
 import type { ModelRun, SendFailure } from "../chatRun";
 import type { ChatMessage } from "../geniex";
@@ -1452,7 +1453,8 @@ describe("which state decides a Dispatch call", () => {
 
     expect(offered[0]?.map((tool) => tool.function.name)).toContain(mcpName);
     expect(useToolApprovalStore.getState().pending).toHaveLength(0);
-    // No window is known in this test, so no result budget is sent. A Dispatch call always ignores robots.txt.
+    // No window is known in this test, so no result budget is sent. A Dispatch call always ignores robots.txt. This
+    // conversation is hand-started, so no scheduled run is sent either.
     expect(executeTool).toHaveBeenCalledWith(
       mcpName,
       expect.anything(),
@@ -1461,6 +1463,7 @@ describe("which state decides a Dispatch call", () => {
       undefined,
       true,
       true,
+      undefined,
     );
   });
 });
@@ -1892,9 +1895,10 @@ describe("the notes message", () => {
     const storedSecond = second.slice(0, -1);
     expect(storedSecond.slice(0, storedFirst.length)).toEqual(storedFirst);
     expect(first[first.length - 1]).toEqual({ role: "user", content: `${NOTES_HEADING}\nplan A` });
+    // The second request also carries the reading record (the file was read), in the same user message as the notes.
     expect(second[second.length - 1]).toEqual({
       role: "user",
-      content: `${NOTES_HEADING}\nplan B`,
+      content: `${NOTES_HEADING}\nplan B\n\n${READING_HEADING}\n- a.txt: read to the end.`,
     });
     expect(messagesOf("s1").some((m) => m.content.includes(NOTES_HEADING))).toBe(false);
     info.mockRestore();
@@ -2089,8 +2093,19 @@ describe("the wrap-up rule", () => {
       .map((m) => m.content);
   }
 
-  it("after two summaries in a turn, the next request carries no tools and the turn ends on a plain reply", async () => {
+  /** Every call fails, so the reading does not move on: no read is made and no progress is counted. */
+  function failingReads(): void {
+    executeTool.mockResolvedValue({
+      ok: false,
+      content: "Could not read.",
+      truncated: false,
+      durationMs: 1,
+    });
+  }
+
+  it("with no new reading, the second summary in a row takes the tools away", async () => {
     setUp();
+    failingReads();
     summariseConversation.mockImplementation(() => Promise.resolve({ status: "done" }));
     compactionDue.mockReturnValue(true);
     script = [
@@ -2107,8 +2122,9 @@ describe("the wrap-up rule", () => {
     expect(savedTask()).toMatchObject({ status: "done", report: "Here is what I have." });
   });
 
-  it("writes the normal continuation after the first summary and the answer-now one after the second", async () => {
+  it("writes the normal continuation after the first summary and the answer-now one after the second, with no new reading", async () => {
     setUp();
+    failingReads();
     summariseConversation.mockImplementation(() => Promise.resolve({ status: "done" }));
     compactionDue.mockReturnValue(true);
     script = [reply([call("read_text_file", { path: "a.txt" })]), reply([], "done")];
@@ -2119,6 +2135,42 @@ describe("the wrap-up rule", () => {
     expect(first).toContain("Do the remaining work now");
     expect(second).toContain("Do not use tools now");
     expect(second).toContain('"read it"');
+  });
+
+  it("keeps the tools past two summaries while the reading moves on", async () => {
+    setUp();
+    summariseConversation.mockImplementation(() => Promise.resolve({ status: "done" }));
+    compactionDue.mockReturnValue(true);
+    script = [
+      reply([call("read_text_file", { path: "a.txt" })]),
+      reply([call("read_text_file", { path: "b.txt" })]),
+      reply([call("read_text_file", { path: "c.txt" })]),
+      reply([], "All three read."),
+    ];
+    await sendMessage("t1", "read them");
+    await settle();
+
+    expect(summariseConversation).toHaveBeenCalledTimes(4);
+    expect(offered[3]?.length).toBeGreaterThan(0);
+    expect(savedTask()).toMatchObject({ status: "done", report: "All three read." });
+  });
+
+  it("answers after the eighth summary in a turn, even while the reading moves on", async () => {
+    setUp();
+    summariseConversation.mockImplementation(() => Promise.resolve({ status: "done" }));
+    compactionDue.mockReturnValue(true);
+    script = [
+      ...Array.from({ length: 7 }, (_, i) =>
+        reply([call("read_text_file", { path: `f${i}.txt` })]),
+      ),
+      reply([], "Done."),
+    ];
+    await sendMessage("t1", "read them");
+    await settle();
+
+    expect(summariseConversation).toHaveBeenCalledTimes(8);
+    expect(offered[6]?.length).toBeGreaterThan(0);
+    expect(offered[7]).toEqual([]);
   });
 
   it("a turn with one summary keeps its tools", async () => {
@@ -2146,6 +2198,32 @@ describe("the wrap-up rule", () => {
 
     expect(offered[1]?.length).toBeGreaterThan(0);
     expect(continuationsOf("s1")).toEqual([]);
+  });
+});
+
+describe("the reading record", () => {
+  const NOTE =
+    "\n[truncated: showing characters 1-1000 of 5000; call again with start=1000 to read on]";
+
+  it("is sent with each request after the history, and is not stored in the conversation", async () => {
+    setUp();
+    executeTool.mockResolvedValue({
+      ok: true,
+      content: `Page text${NOTE}`,
+      truncated: true,
+      durationMs: 1,
+    });
+    script = [reply([call("read_text_file", { path: "a.txt" })]), reply([], "done")];
+    await sendMessage("t1", "read the file");
+    await settle();
+
+    expect(histories[0]).toEqual([{ role: "user", content: "read the file" }]);
+    expect(histories[1][histories[1].length - 1]).toEqual({
+      role: "user",
+      content: `${READING_HEADING}
+- a.txt: read 1-1000 of 5000; unread from start=1000.`,
+    });
+    expect(messagesOf("s1").some((m) => m.content.includes(READING_HEADING))).toBe(false);
   });
 });
 
