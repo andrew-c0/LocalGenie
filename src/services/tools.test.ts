@@ -89,4 +89,31 @@ describe("executeTool", () => {
       renderPages: true,
     });
   });
+
+  it("sends no robots flag when none is given, so the backend default (respect robots.txt) applies", async () => {
+    await executeTool("web_fetch", "{}", [], null, undefined, undefined, undefined);
+    const payload = invokeMock.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("ignoreRobots");
+  });
+
+  it("sends ignoreRobots as given, on or off", async () => {
+    await executeTool("web_fetch", "{}", [], null, undefined, undefined, true);
+    expect(invokeMock).toHaveBeenLastCalledWith("tool_execute", {
+      name: "web_fetch",
+      arguments: "{}",
+      allowedFolders: [],
+      enabledSearchSources: null,
+      ignoreRobots: true,
+    });
+
+    await executeTool("web_fetch", "{}", [], null, undefined, true, false);
+    expect(invokeMock).toHaveBeenLastCalledWith("tool_execute", {
+      name: "web_fetch",
+      arguments: "{}",
+      allowedFolders: [],
+      enabledSearchSources: null,
+      renderPages: true,
+      ignoreRobots: false,
+    });
+  });
 });

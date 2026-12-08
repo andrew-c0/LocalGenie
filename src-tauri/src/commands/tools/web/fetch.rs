@@ -1,10 +1,11 @@
 //! `web_fetch`: read one page or text file. Every hop is checked before it is requested (scheme,
-//! credentials, public address, robots.txt); the body is capped; the text is read in windows by
-//! `start`, so a long page reads in parts.
+//! credentials, public address, and robots.txt unless the call ignores it); the body is capped; the
+//! text is read in windows by `start`, so a long page reads in parts.
 use super::charset::decode_text;
 use super::client::{self, check_destination};
 use super::render::{self, PageText};
 use super::robots::RobotsCache;
+use super::FetchOptions;
 use crate::commands::tools::limits::{FETCH_MAX_BYTES, MAX_REDIRECTS};
 use crate::commands::tools::output::{shorten_chars, text_window, NOTE_RESERVE};
 use crate::commands::tools::ToolOutput;
@@ -29,25 +30,28 @@ enum BodyKind {
 }
 
 /// Read the page at `input` and return the window of its text that starts at `start` characters.
-/// The window is at most `max_chars` characters long, the result budget of the call. `renderer` is
-/// the app whose hidden webview renders a page that needs JavaScript; `None` turns rendering off.
+/// The window is at most `max_chars` characters long, the result budget of the call. `options` sets
+/// whether robots.txt is checked on each hop (`robots` answers from `cache`) and which app, if any,
+/// renders a page that needs JavaScript.
 pub(super) async fn fetch_page(
     input: &str,
     start: usize,
     max_chars: usize,
     client: &Client,
-    robots: &RobotsCache,
-    renderer: Option<&AppHandle>,
+    cache: &RobotsCache,
+    options: FetchOptions<'_>,
 ) -> Result<ToolOutput, String> {
     let mut url = parse_public_url(input)?;
     let mut hops = 0;
     loop {
-        if !robots.allows(client, &url).await? {
+        if !options.robots.permits(cache, client, &url).await? {
             return Err(ROBOTS_REFUSED.into());
         }
         let response = client::send_get(client, url.clone()).await?;
         match client::redirect_target(&url, &response)? {
-            None => return read_page(&url, response, start, max_chars, renderer).await,
+            None => {
+                return read_page(&url, response, start, max_chars, options.renderer).await;
+            }
             Some(next) => {
                 hops += 1;
                 if hops > MAX_REDIRECTS {
@@ -190,6 +194,7 @@ mod tests {
     use crate::commands::tools::web::client::web_client;
     use crate::commands::tools::web::markdown::html_page_text;
     use crate::commands::tools::web::render::{unrendered_note, RENDERED_NOTE};
+    use crate::commands::tools::web::robots::RobotsPolicy;
 
     fn check_input(input: &str) -> Result<Url, String> {
         parse_public_url(input)
@@ -554,15 +559,23 @@ mod tests {
             .and_then(|value| value.parse().ok())
             .unwrap_or(4000);
         for url in urls {
-            let head =
-                match fetch_page(&url, start, CONTENT_MAX_CHARS, &client, &robots, None).await {
-                    Ok(output) => {
-                        let total = output.content.chars().count();
-                        let shown = output.content.chars().take(show).collect::<String>();
-                        format!("[{total} characters in this window]\n{shown}")
-                    }
-                    Err(refusal) => refusal,
-                };
+            let head = match fetch_page(
+                &url,
+                start,
+                CONTENT_MAX_CHARS,
+                &client,
+                &robots,
+                FetchOptions::default(),
+            )
+            .await
+            {
+                Ok(output) => {
+                    let total = output.content.chars().count();
+                    let shown = output.content.chars().take(show).collect::<String>();
+                    format!("[{total} characters in this window]\n{shown}")
+                }
+                Err(refusal) => refusal,
+            };
             eprintln!("===== {url}\n{head}\n");
         }
     }
@@ -577,7 +590,7 @@ mod tests {
             CONTENT_MAX_CHARS,
             &client,
             &robots,
-            None,
+            FetchOptions::default(),
         )
         .await
         .expect_err("private");
@@ -588,10 +601,67 @@ mod tests {
             CONTENT_MAX_CHARS,
             &client,
             &robots,
-            None,
+            FetchOptions::default(),
         )
         .await
         .expect_err("file");
         assert!(scheme.starts_with("Only http and https"));
+    }
+
+    /// A robots.txt that disallows `/private` for every crawler, held as a fresh answer for
+    /// `example.com`, so no request is needed to read it.
+    fn disallowing_cache() -> RobotsCache {
+        let cache = RobotsCache::new();
+        cache
+            .seed("https://example.com", "User-agent: *\nDisallow: /private\n")
+            .expect("seed");
+        cache
+    }
+
+    #[tokio::test]
+    async fn a_page_its_robots_txt_disallows_is_refused_by_default() {
+        let client = web_client().expect("client");
+        let cache = disallowing_cache();
+        let refusal = fetch_page(
+            "https://example.com/private/page",
+            0,
+            CONTENT_MAX_CHARS,
+            &client,
+            &cache,
+            FetchOptions::default(),
+        )
+        .await
+        .expect_err("robots");
+        assert_eq!(refusal, ROBOTS_REFUSED);
+    }
+
+    #[tokio::test]
+    async fn a_disallowed_page_is_allowed_when_the_call_ignores_robots_txt() {
+        // The fetch itself would go to the network, so the decision is tested at the policy seam:
+        // the same answer that refuses under `Honour` allows under `Ignore`, which never reads it.
+        let client = web_client().expect("client");
+        let cache = disallowing_cache();
+        let page = Url::parse("https://example.com/private/page").expect("url");
+        assert_eq!(
+            RobotsPolicy::Honour.permits(&cache, &client, &page).await,
+            Ok(false)
+        );
+        assert_eq!(
+            RobotsPolicy::Ignore.permits(&cache, &client, &page).await,
+            Ok(true)
+        );
+    }
+
+    #[test]
+    fn a_missing_ignore_flag_honours_robots_txt() {
+        assert_eq!(RobotsPolicy::from_ignore_flag(None), RobotsPolicy::Honour);
+        assert_eq!(
+            RobotsPolicy::from_ignore_flag(Some(false)),
+            RobotsPolicy::Honour
+        );
+        assert_eq!(
+            RobotsPolicy::from_ignore_flag(Some(true)),
+            RobotsPolicy::Ignore
+        );
     }
 }

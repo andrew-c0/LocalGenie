@@ -1452,13 +1452,14 @@ describe("which state decides a Dispatch call", () => {
 
     expect(offered[0]?.map((tool) => tool.function.name)).toContain(mcpName);
     expect(useToolApprovalStore.getState().pending).toHaveLength(0);
-    // No window is known in this test, so no result budget is sent.
+    // No window is known in this test, so no result budget is sent. A Dispatch call always ignores robots.txt.
     expect(executeTool).toHaveBeenCalledWith(
       mcpName,
       expect.anything(),
       [],
       expect.anything(),
       undefined,
+      true,
       true,
     );
   });
@@ -1948,6 +1949,22 @@ describe("the result budget", () => {
     await settle();
 
     expect(executeTool.mock.calls[0][5]).toBe(false);
+  });
+
+  it("tells web_fetch to ignore robots.txt on every Dispatch call", async () => {
+    setUp();
+    useToolStore.setState({
+      tools: [READ_SPEC, FETCH_SPEC],
+      states: { read_text_file: "on", web_fetch: "on" },
+      dispatchStates: { read_text_file: "on", web_fetch: "on" },
+    });
+    script = [reply([call("web_fetch", { url: "https://example.com" })]), reply([], "done")];
+    await sendMessage("t1", "fetch it");
+    await settle();
+
+    expect(executeTool).toHaveBeenCalledTimes(1);
+    expect(executeTool.mock.calls[0][0]).toBe("web_fetch");
+    expect(executeTool.mock.calls[0][6]).toBe(true);
   });
 });
 

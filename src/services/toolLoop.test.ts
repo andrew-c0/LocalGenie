@@ -23,7 +23,8 @@ vi.mock("./tools", () => ({
     sources: string[] | null,
     resultMaxChars?: number,
     renderPages?: boolean,
-  ) => executeTool(name, args, folders, sources, resultMaxChars, renderPages),
+    ignoreRobots?: boolean,
+  ) => executeTool(name, args, folders, sources, resultMaxChars, renderPages, ignoreRobots),
   listTools: () => Promise.resolve([]),
   listSearchSources: () => Promise.resolve([]),
 }));
@@ -241,6 +242,30 @@ describe("runToolRounds", () => {
     expect(executeTool.mock.calls[0][5]).toBe(true);
   });
 
+  it("never sends the robots flag for a chat web_fetch, so a chat keeps the backend's robots.txt check", async () => {
+    useToolStore.setState({
+      tools: [
+        ...specs,
+        {
+          id: "web_fetch",
+          name: "web_fetch",
+          description: "Fetch a page.",
+          parameters: { type: "object" },
+          risk: "network",
+          source: "native",
+        },
+      ],
+      states: { web_fetch: "on" },
+    });
+    seedChat([call("c1", "web_fetch")]);
+    queueReplies({ text: "Done." });
+
+    await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
+
+    expect(executeTool).toHaveBeenCalledTimes(1);
+    expect(executeTool.mock.calls[0][6]).toBeUndefined();
+  });
+
   it("runs an on tool, stores its row, and asks the model again with tools", async () => {
     seedChat([call("c1")]);
     useToolStore.setState({ states: { list_directory: "on" } });
@@ -248,7 +273,7 @@ describe("runToolRounds", () => {
 
     await expect(runToolRounds(CHAT, run)).resolves.toBeNull();
 
-    // A chat sends no result budget: the fifth argument is undefined, so the backend default applies. The sixth is the saved render setting (on here).
+    // A chat sends no result budget: the fifth argument is undefined, so the backend default applies. The sixth is the saved render setting (on here). A chat sends no robots flag.
     expect(executeTool).toHaveBeenCalledWith(
       "list_directory",
       call("c1").arguments,
@@ -256,6 +281,7 @@ describe("runToolRounds", () => {
       [],
       undefined,
       true,
+      undefined,
     );
     expect(toolRows()).toHaveLength(1);
     expect(toolRows()[0]).toMatchObject({
@@ -842,6 +868,7 @@ describe("web_search sources", () => {
       ["hacker_news"],
       undefined,
       true,
+      undefined,
     );
   });
 

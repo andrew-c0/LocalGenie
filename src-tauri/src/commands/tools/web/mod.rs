@@ -10,18 +10,28 @@ mod render;
 mod robots;
 pub(super) mod search;
 
+pub(super) use robots::RobotsPolicy;
+
 use super::limits::{QUERY_MAX_CHARS, SEARCH_LIMIT_DEFAULT, SEARCH_LIMIT_MAX, SEARCH_LIMIT_MIN};
 use super::{parse_arguments, start_argument, ToolOutput};
 use serde_json::Value;
 use tauri::AppHandle;
 
+/// How one `web_fetch` call runs beyond its arguments: `renderer` is the app whose hidden webview
+/// may render a page that needs JavaScript (`None` reads the static HTML only), and `robots` says
+/// whether the site's robots.txt is honoured. The default renders nothing and honours robots.txt.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct FetchOptions<'a> {
+    pub(super) renderer: Option<&'a AppHandle>,
+    pub(super) robots: RobotsPolicy,
+}
+
 /// `web_fetch`: the page at the `url` argument, from the `start` character, in windows of
-/// `max_chars` characters. `renderer` is the app whose hidden webview may render a page that needs
-/// JavaScript; `None` reads the static HTML only.
+/// `max_chars` characters, read under `options`.
 pub(super) async fn fetch_tool(
     arguments: &str,
     max_chars: usize,
-    renderer: Option<&AppHandle>,
+    options: FetchOptions<'_>,
 ) -> Result<ToolOutput, String> {
     let args = parse_arguments(arguments)?;
     let url = string_argument(&args, "url")?;
@@ -33,7 +43,7 @@ pub(super) async fn fetch_tool(
         max_chars,
         &client,
         &robots::ROBOTS_CACHE,
-        renderer,
+        options,
     )
     .await
 }
@@ -203,14 +213,14 @@ mod tests {
 
     #[tokio::test]
     async fn fetch_tool_checks_its_arguments_before_any_request() {
-        let missing = fetch_tool("{}", CONTENT_MAX_CHARS, None)
+        let missing = fetch_tool("{}", CONTENT_MAX_CHARS, FetchOptions::default())
             .await
             .expect_err("missing url");
         assert!(missing.contains("'url' is required"));
         let negative = fetch_tool(
             r#"{"url":"https://example.com","start":-4}"#,
             CONTENT_MAX_CHARS,
-            None,
+            FetchOptions::default(),
         )
         .await
         .expect_err("negative start");
@@ -218,7 +228,7 @@ mod tests {
         let refused = fetch_tool(
             r#"{"url":"http://169.254.169.254/"}"#,
             CONTENT_MAX_CHARS,
-            None,
+            FetchOptions::default(),
         )
         .await
         .expect_err("metadata address");

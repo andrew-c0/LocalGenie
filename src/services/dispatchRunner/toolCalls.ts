@@ -168,20 +168,20 @@ function dispatchStates(): Record<string, ToolState> {
 /**
  * A registry tool call, decided by the same rule as a chat call, with the Dispatch states. The tool is switched on
  * for this conversation; a Request approval tool asks, and the conversation waits as needs_you while the question
- * is open.
+ * is open. A Dispatch run always sends `ignoreRobots`: an unattended conversation reads pages without the robots.txt check.
  */
 function registryOutcome(
   turn: Turn,
   call: ChatToolCall,
   resultMaxChars: number | undefined,
 ): Promise<ToolOutcome> {
-  const rules = runRules(
-    turn.sessionId,
-    dispatchStateNow,
-    (item) => askWhileNeedsYou(turn, item),
-    () => turn.stopRequested,
+  const rules = runRules(turn.sessionId, {
+    stateOf: dispatchStateNow,
+    ask: (item) => askWhileNeedsYou(turn, item),
+    isStopped: () => turn.stopRequested,
     resultMaxChars,
-  );
+    ignoreRobots: true,
+  });
   return outcomeForCall(rules, call, turn.modelId);
 }
 

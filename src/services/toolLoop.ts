@@ -205,37 +205,35 @@ export interface RunRules {
   isStopped: () => boolean;
   /** The longest a tool result may be, in characters, in this run. Undefined leaves the backend default. */
   resultMaxChars?: number;
+  /**
+   * True when `web_fetch` in this run reads a page without checking its robots.txt. Set for a Dispatch run only; a
+   * chat run leaves it undefined, so the call goes out as before.
+   */
+  ignoreRobots?: boolean;
 }
+
+/** The rules of a run that the caller gives; `runRules` adds the session and the switched-on check. */
+export type RunRuleParts = Omit<RunRules, "sessionId" | "switchedOn">;
 
 /**
  * The rules of a run in a session. The caller gives the state of each tool, how the user is asked, the stop check, and
- * the result budget of the run (none for a chat).
+ * the run's options (the result budget and robots.txt handling; none for a chat).
  */
-export function runRules(
-  sessionId: string,
-  stateOf: (name: string) => ToolState,
-  ask: (call: ChatToolCall) => Promise<ApprovalDecision>,
-  isStopped: () => boolean,
-  resultMaxChars?: number,
-): RunRules {
+export function runRules(sessionId: string, parts: RunRuleParts): RunRules {
   return {
+    ...parts,
     sessionId,
-    stateOf,
     switchedOn: (name) => useToolStore.getState().isToolEnabledInChat(sessionId, name),
-    ask,
-    isStopped,
-    resultMaxChars,
   };
 }
 
 /** The rules of a chat run: the chat states, the chat's approval dialog, and the chat's Stop. */
 export function chatRunRules(sessionId: string): RunRules {
-  return runRules(
-    sessionId,
-    (name) => chatStateOf(name, useToolStore.getState().states),
-    (call) => requestToolApproval(sessionId, call),
-    () => isStopped(sessionId),
-  );
+  return runRules(sessionId, {
+    stateOf: (name) => chatStateOf(name, useToolStore.getState().states),
+    ask: (call) => requestToolApproval(sessionId, call),
+    isStopped: () => isStopped(sessionId),
+  });
 }
 
 /**
@@ -329,6 +327,7 @@ export function requestToolApproval(
  * result. A successful image result is kept only when the model may receive images. The result is capped at
  * `resultMaxChars` when the run sets a budget (a Dispatch conversation); a chat passes none. The saved
  * "Read pages that need JavaScript" setting goes with every call, for both chats and Dispatch; only `web_fetch` reads it.
+ * `ignoreRobots` goes with every call too: set by a Dispatch run, undefined (not sent) for a chat.
  */
 async function runCall(
   call: ChatToolCall,
@@ -347,6 +346,7 @@ async function runCall(
         activeSourceIds(tools.enabledSearchSources, tools.searchSources),
         rules.resultMaxChars,
         tools.renderPages,
+        rules.ignoreRobots,
       ));
     const { attachment } = result;
     if (!result.ok || attachment === undefined) return resultOutcome(result, approval);

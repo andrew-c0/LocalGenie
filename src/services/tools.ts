@@ -17,7 +17,8 @@ export async function listSearchSources(): Promise<SearchSourceInfo[]> {
  * user turned on (null when not given). `resultMaxChars` (optional) caps the result's length; it is sent only when
  * given, so the backend default applies otherwise. `renderPages` (optional) says whether `web_fetch` may render a
  * JavaScript page in a hidden window; it is sent only when given, so the backend default (on) applies otherwise.
- * A failed call comes back as `ok: false`, not as a rejection.
+ * `ignoreRobots` (optional) tells `web_fetch` to read a page without checking its robots.txt; it is sent only when
+ * given (missing means false in the backend). A failed call comes back as `ok: false`, not as a rejection.
  */
 export async function executeTool(
   name: string,
@@ -26,6 +27,7 @@ export async function executeTool(
   enabledSearchSources: string[] | null = null,
   resultMaxChars?: number,
   renderPages?: boolean,
+  ignoreRobots?: boolean,
 ): Promise<ToolResult> {
   const raw: RawToolResult = await invoke("tool_execute", {
     name,
@@ -34,6 +36,7 @@ export async function executeTool(
     enabledSearchSources,
     ...(resultMaxChars === undefined ? {} : { resultMaxChars }),
     ...(renderPages === undefined ? {} : { renderPages }),
+    ...(ignoreRobots === undefined ? {} : { ignoreRobots }),
   });
   return toToolResult(raw);
 }

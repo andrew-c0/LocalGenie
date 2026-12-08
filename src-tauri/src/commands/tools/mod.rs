@@ -27,14 +27,15 @@ use spec::{
 };
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, State};
+use tauri::State;
 use web::search::SearchSourceInfo;
 
 const TIMED_OUT: &str = "The tool timed out";
 const PATH_REQUIRED: &str = "The argument 'path' is required and must be a string";
 /// The answer to a call of `search_history` that reaches the native runner. The app answers that tool itself,
 /// from the Dispatch history, so nothing is searched here.
-const SEARCH_HISTORY_IN_APP: &str = "search_history runs in the app, not in the native tool runner, so nothing was searched.";
+const SEARCH_HISTORY_IN_APP: &str =
+    "search_history runs in the app, not in the native tool runner, so nothing was searched.";
 
 /// What a tool produced when it succeeded. A failure is an `Err` message the model can read.
 #[derive(Debug, PartialEq, Eq)]
@@ -89,8 +90,9 @@ pub async fn web_search_sources() -> Result<Vec<SearchSourceInfo>, String> {
 /// turned on for `web_search` (null or empty when none). `result_max_chars` is the most characters
 /// of text one result carries, clamped to 1000 to 40000 (null is 8000); it applies to file, web and
 /// MCP results. `app` runs the hidden webview that renders a JavaScript page for `web_fetch`.
-/// `render_pages` turns that rendering on or off for the call (null is on). Each call runs under its
-/// own time limit.
+/// `render_pages` turns that rendering on or off for the call (null is on). `ignore_robots` lets
+/// `web_fetch` read a page its site's robots.txt disallows (null is false: robots.txt is honoured).
+/// Each call runs under its own time limit.
 // The frontend sends one key per argument (`mcp` and `app` are injected by Tauri); an options struct would change that contract.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
@@ -103,8 +105,12 @@ pub async fn tool_execute(
     enabled_search_sources: Option<Vec<String>>,
     result_max_chars: Option<usize>,
     render_pages: Option<bool>,
+    ignore_robots: Option<bool>,
 ) -> Result<ToolResult, String> {
-    let renderer = render_pages.unwrap_or(true).then_some(&app);
+    let fetch = web::FetchOptions {
+        renderer: render_pages.unwrap_or(true).then_some(&app),
+        robots: web::RobotsPolicy::from_ignore_flag(ignore_robots),
+    };
     execute_tool(
         &mcp,
         name,
@@ -112,13 +118,13 @@ pub async fn tool_execute(
         allowed_folders,
         enabled_search_sources,
         result_max_chars,
-        renderer,
+        fetch,
     )
     .await
 }
 
-/// Run one call under its time limit. `renderer` is the app whose hidden webview may render pages
-/// for `web_fetch`; `None` turns rendering off.
+/// Run one call under its time limit. `fetch` sets how `web_fetch` runs: its renderer and whether
+/// robots.txt is honoured.
 async fn execute_tool(
     manager: &McpManager,
     name: String,
@@ -126,7 +132,7 @@ async fn execute_tool(
     allowed_folders: Vec<String>,
     enabled_search_sources: Option<Vec<String>>,
     result_max_chars: Option<usize>,
-    renderer: Option<&AppHandle>,
+    fetch: web::FetchOptions<'_>,
 ) -> Result<ToolResult, String> {
     let started = Instant::now();
     let limit = Duration::from_secs(timeout_secs(&name));
@@ -140,7 +146,7 @@ async fn execute_tool(
         &allowed_folders,
         &enabled,
         budget,
-        renderer,
+        fetch,
     );
     let outcome = match tokio::time::timeout(limit, call).await {
         Err(_elapsed) => Err(timed_out),
@@ -170,7 +176,8 @@ fn tool_result(outcome: Result<ToolOutput, String>, elapsed: Duration) -> ToolRe
     }
 }
 
-/// Route one call to its tool. `max_chars` is the result budget of the call.
+/// Route one call to its tool. `max_chars` is the result budget of the call; `fetch` applies to
+/// `web_fetch` only.
 async fn run_call(
     manager: &McpManager,
     name: &str,
@@ -178,7 +185,7 @@ async fn run_call(
     allowed_folders: &[String],
     enabled_sources: &[String],
     max_chars: usize,
-    renderer: Option<&AppHandle>,
+    fetch: web::FetchOptions<'_>,
 ) -> Result<ToolOutput, String> {
     match name {
         LIST_DIRECTORY | READ_TEXT_FILE | READ_IMAGE | WRITE_TEXT_FILE => {
@@ -186,7 +193,7 @@ async fn run_call(
         }
         SYSTEM_INFO => system_info::run().await,
         SEARCH_HISTORY => Err(SEARCH_HISTORY_IN_APP.to_owned()),
-        WEB_FETCH => web::fetch_tool(arguments, max_chars, renderer).await,
+        WEB_FETCH => web::fetch_tool(arguments, max_chars, fetch).await,
         WEB_SEARCH => web::search_tool(arguments, enabled_sources, max_chars).await,
         other if mcp::is_mcp_name(other) => {
             mcp::call_tool_output(manager, other, arguments, max_chars).await
@@ -326,6 +333,7 @@ mod tests {
     use crate::commands::tools::mcp::McpManager;
     use crate::commands::tools::paths::display_path;
     use crate::commands::tools::test_support::TempTree;
+    use crate::commands::tools::web::FetchOptions;
     use std::time::Duration;
 
     /// A PNG header with padding, enough for `read_image` to accept the file.
@@ -340,7 +348,7 @@ mod tests {
             allowed,
             None,
             None,
-            None,
+            FetchOptions::default(),
         )
         .await
         .expect("execute_tool returns Ok for tool-level problems")
@@ -355,7 +363,7 @@ mod tests {
             vec![],
             Some(sources),
             None,
-            None,
+            FetchOptions::default(),
         )
         .await
         .expect("execute_tool returns Ok for tool-level problems")
@@ -390,7 +398,7 @@ mod tests {
                 allowed.clone(),
                 None,
                 budget,
-                None,
+                FetchOptions::default(),
             )
             .await
             .expect("execute_tool returns Ok");

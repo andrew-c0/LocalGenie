@@ -1,6 +1,7 @@
 //! robots.txt: a small parser for the rules that apply to LocalGenie, and an in-memory cache per
 //! origin. A missing, unreadable or unparseable robots.txt allows the page. Only a read that gave
-//! an answer is cached; a failed read is asked again next time.
+//! an answer is cached; a failed read is asked again next time. A `web_fetch` call may ignore
+//! robots.txt altogether (`RobotsPolicy::Ignore`), in which case it is not requested at all.
 use super::charset::decode_plain_text;
 use super::client::{self, check_destination};
 use crate::commands::tools::limits::{
@@ -180,6 +181,41 @@ enum Fetched {
     Unknown,
 }
 
+/// Whether a `web_fetch` call consults robots.txt before each page it requests. `Honour` is the
+/// default; `Ignore` is the caller's choice and skips only this check, the other checks of a fetch
+/// (scheme, credentials, public address, redirects, sizes, timeouts) still run.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(in crate::commands::tools) enum RobotsPolicy {
+    #[default]
+    Honour,
+    Ignore,
+}
+
+impl RobotsPolicy {
+    /// The policy of a call's `ignore_robots` argument: null or missing honours robots.txt.
+    pub(in crate::commands::tools) fn from_ignore_flag(ignore: Option<bool>) -> Self {
+        if ignore.unwrap_or(false) {
+            Self::Ignore
+        } else {
+            Self::Honour
+        }
+    }
+
+    /// Whether the page may be fetched under this policy. `Ignore` answers `true` without reading
+    /// the cache or the network.
+    pub(super) async fn permits(
+        self,
+        cache: &RobotsCache,
+        client: &Client,
+        page: &Url,
+    ) -> Result<bool, String> {
+        match self {
+            Self::Honour => cache.allows(client, page).await,
+            Self::Ignore => Ok(true),
+        }
+    }
+}
+
 /// The robots.txt answers, per origin, for the lifetime of the app.
 pub(super) struct RobotsCache {
     entries: Mutex<BTreeMap<String, Cached>>,
@@ -304,6 +340,14 @@ async fn read_final(response: reqwest::Response) -> Fetched {
         Fetched::Missing
     } else {
         Fetched::Unknown
+    }
+}
+
+#[cfg(test)]
+impl RobotsCache {
+    /// Keep the robots.txt `text` for `origin` as a fresh answer, as if it had just been read.
+    pub(super) fn seed(&self, origin: &str, text: &str) -> Result<(), String> {
+        self.store(origin.to_string(), Robots::parse(text), Instant::now())
     }
 }
 
