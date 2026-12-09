@@ -28,6 +28,7 @@ import {
 } from "../../utils/dispatchMemory";
 import {
   CONTINUATION_LEAD,
+  CUT_RETRY_NOTE,
   DISPATCH_BLOCK_ID,
   dispatchPromptBlock,
   NOTES_HEADING,
@@ -1545,7 +1546,7 @@ describe("a reply cut off at the length limit", () => {
 
   it("fails the turn with the cut-off message, keeps the partial reply and sets no report", async () => {
     setUp();
-    script = [cutReply("<tool_call>\n<function")];
+    script = [cutReply("<tool_call>\n<function"), cutReply("<tool_call>\n<function")];
     await sendMessage("t1", "Read the notes");
     await settle();
 
@@ -1561,12 +1562,92 @@ describe("a reply cut off at the length limit", () => {
 
   it("does not run the calls of a cut-off reply", async () => {
     setUp();
-    script = [cutReply("", [call("read_text_file", { path: "a.txt" })])];
+    script = [cutReply("", [call("read_text_file", { path: "a.txt" })]), cutReply("")];
     await sendMessage("t1", "Read the notes");
     await settle();
 
     expect(executeTool).not.toHaveBeenCalled();
     expect(savedTask()).toMatchObject({ status: "failed", error: CUT_OFF_FAILURE });
+  });
+
+  it("sends the step again once after a cut-off reply, and the note is in that retry request only", async () => {
+    setUp();
+    script = [cutReply("partial thinking"), reply([], "Answer.")];
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(savedTask()).toMatchObject({ status: "done", report: "Answer." });
+    expect(streamReply).toHaveBeenCalledTimes(2);
+    expect(histories[0].some((m) => m.content === CUT_RETRY_NOTE)).toBe(false);
+    expect(histories[1][histories[1].length - 1]).toEqual({
+      role: "user",
+      content: CUT_RETRY_NOTE,
+    });
+  });
+
+  it("keeps the cut-off reply in the transcript but leaves it out of every later request", async () => {
+    setUp();
+    script = [
+      cutReply("partial thinking"),
+      reply([call("read_text_file", { path: "a.txt" })]),
+      reply([], "done"),
+    ];
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(messagesOf("s1").some((m) => m.content === "partial thinking")).toBe(true);
+    expect(histories[1].some((m) => m.content === "partial thinking")).toBe(false);
+    expect(histories[2].some((m) => m.content === "partial thinking")).toBe(false);
+    expect(histories[2].some((m) => m.content === CUT_RETRY_NOTE)).toBe(false);
+    expect(savedTask()).toMatchObject({ status: "done", report: "done" });
+  });
+
+  it("fails the turn with the cut-off message when the retry is cut off too", async () => {
+    setUp();
+    script = [cutReply("first"), cutReply("second")];
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(streamReply).toHaveBeenCalledTimes(2);
+    expect(savedTask()).toMatchObject({ status: "failed", error: CUT_OFF_FAILURE });
+    expect(CUT_OFF_FAILURE).toContain("twice");
+  });
+
+  it("runs none of the calls of a cut-off reply, and retries the step", async () => {
+    setUp();
+    script = [
+      cutReply("", [call("read_text_file", { path: "a.txt" })]),
+      reply([], "Answer without the file."),
+    ];
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(toolRowsOf("s1")).toHaveLength(0);
+    expect(histories[1][histories[1].length - 1]).toEqual({
+      role: "user",
+      content: CUT_RETRY_NOTE,
+    });
+    expect(savedTask()).toMatchObject({
+      status: "done",
+      report: "Answer without the file.",
+      steps: 1,
+    });
+  });
+
+  it("ends the turn as stopped when Stop is pressed during the retry", async () => {
+    setUp();
+    script = [
+      cutReply("partial"),
+      () => {
+        void stopTask("t1");
+      },
+    ];
+    await sendMessage("t1", "Read the notes");
+    await settle();
+
+    expect(streamReply).toHaveBeenCalledTimes(2);
+    expect(savedTask()).toMatchObject({ status: "stopped" });
   });
 
   it("still ends a turn whose reply stopped normally as done, with its report", async () => {

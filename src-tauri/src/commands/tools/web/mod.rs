@@ -3,11 +3,13 @@
 //! client of `client` and the robots.txt cache of `robots`.
 mod charset;
 mod client;
+mod feeds;
 mod fetch;
 mod find;
 mod html_text;
 mod links;
 mod markdown;
+mod outline;
 mod page_cache;
 mod page_data;
 mod render;
@@ -136,9 +138,14 @@ pub(super) async fn search_tool(
     search::merged_output(&outcomes, max_chars)
 }
 
-/// The text of a web call that ran out of time: an unreachable site, in the shared offline form.
+/// The text of a `web_search` call that ran out of time: an unreachable site, in the shared offline form.
 pub(super) fn timeout_text() -> String {
-    client::WebError::Unreachable("the request took too long".into()).message()
+    client::WebError::Unreachable(client::TOOK_TOO_LONG.into()).message()
+}
+
+/// The text of a `web_fetch` call that ran out of time: the same slow-site text a page request gives.
+pub(super) fn fetch_timeout_text() -> String {
+    fetch::SLOW_SITE_TEXT.to_owned()
 }
 
 /// The `url` or `query` argument: required, a string.

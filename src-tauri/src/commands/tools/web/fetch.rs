@@ -2,10 +2,14 @@
 //! credentials, public address, and robots.txt unless the call ignores it); the body is capped; the
 //! text is read in windows by `start`, so a long page reads in parts. The first window of a page
 //! starts with the data the page declares (its price, its date), which later windows do not repeat.
+//! The first window also names the page's feeds and, when the page is long, lists its sections. A
+//! page request that times out is tried once more, with a longer wait, if that still fits the read.
 use super::charset::decode_text;
-use super::client::{self, check_destination};
+use super::client::{self, check_destination, WebError, OFFLINE_PREFIX};
+use super::feeds;
 use super::find::{self, Search};
 use super::links;
+use super::outline;
 use super::page_cache::{self, FetchedPage, PageKey};
 use super::render::{self, PageText};
 use super::robots::RobotsCache;
@@ -13,18 +17,27 @@ use super::watch::{self, Comparison};
 use super::watch_store;
 use super::{FetchOptions, WatchRun};
 use crate::commands::database::now_millis;
-use crate::commands::tools::limits::{FETCH_MAX_BYTES, MAX_REDIRECTS};
+use crate::commands::tools::limits::{
+    FETCH_MAX_BYTES, HEADER_EXTRA_SHARE_DIVISOR, MAX_REDIRECTS, OUTLINE_MAX_CHARS,
+    OUTLINE_SHARE_DIVISOR, PAGE_RETRY_TIMEOUT_SECS, WEB_FETCH_READ_SECS,
+};
 use crate::commands::tools::output::{shorten_chars, text_window, NOTE_RESERVE};
 use crate::commands::tools::ToolOutput;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, Response, StatusCode};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tauri::AppHandle;
 use url::Url;
 
 const ROBOTS_REFUSED: &str = "The site's robots.txt does not allow this page.";
 const TOO_MANY_REDIRECTS: &str = "The page redirected more than 5 times, so it is not read.";
 const NO_TEXT: &str = "(the page has no readable text)";
+/// The text of a page that timed out, after its one retry was not possible. The frontend reads the
+/// `Could not reach the web:` start as a site that did not answer.
+pub(super) const SLOW_SITE_TEXT: &str =
+    "Could not reach the web: the site took too long to answer. Try again later.";
+/// The text of a page that timed out again on its retry.
+const SLOW_SITE_RETRIED_TEXT: &str = "Could not reach the web: the site took too long to answer, even after a retry. Try again later.";
 /// Most characters of the `Source:` address kept in the header, so a long link cannot crowd out the text.
 const SOURCE_MAX_CHARS: usize = 1000;
 /// The `Source:` address may take at most a quarter of the window, so a small window keeps its text.
@@ -35,6 +48,44 @@ const SOURCE_SHARE_DIVISOR: usize = 4;
 enum BodyKind {
     Html,
     Text,
+    Feed,
+}
+
+/// The retry state of one read: when the read started, and whether its one retry has been used.
+struct PageRetry {
+    started: Instant,
+    used: bool,
+}
+
+impl PageRetry {
+    fn start() -> Self {
+        Self {
+            started: Instant::now(),
+            used: false,
+        }
+    }
+
+    /// Whether the one retry may still run: it is unused, and it fits in the read budget.
+    fn may_retry(&self) -> bool {
+        !self.used && retry_fits(self.started.elapsed())
+    }
+}
+
+/// Whether a retry that starts `elapsed` after the read began, and waits its full timeout, still ends
+/// inside `WEB_FETCH_READ_SECS`.
+fn retry_fits(elapsed: Duration) -> bool {
+    elapsed + Duration::from_secs(PAGE_RETRY_TIMEOUT_SECS)
+        <= Duration::from_secs(WEB_FETCH_READ_SECS)
+}
+
+/// The blocks of a page header that depend on the read: the watch block, the feed lines and the outline
+/// (the first window only), and whether the links line is shown.
+#[derive(Debug, Default)]
+struct HeaderBlocks {
+    watch: Option<String>,
+    feeds: String,
+    outline: Option<String>,
+    links_line: bool,
 }
 
 /// Where a `web_fetch` read starts and what it looks for. `start` is the character the window
@@ -129,14 +180,15 @@ async fn read_url(
     cache: &RobotsCache,
     options: FetchOptions<'_>,
 ) -> Result<FetchedPage, String> {
+    let mut retry = PageRetry::start();
     let mut hops = 0;
     loop {
         if !options.robots.permits(cache, client, &url).await? {
             return Err(ROBOTS_REFUSED.into());
         }
-        let response = client::send_get(client, url.clone()).await?;
+        let response = send_page(client, &url, &mut retry).await?;
         match client::redirect_target(&url, &response)? {
-            None => return read_page(&url, response, options.renderer).await,
+            None => return read_page(client, &url, response, &mut retry, options.renderer).await,
             Some(next) => {
                 hops += 1;
                 if hops > MAX_REDIRECTS {
@@ -146,6 +198,78 @@ async fn read_url(
                 url = next;
             }
         }
+    }
+}
+
+/// One GET of a page hop. A request that timed out gets one retry with a longer wait, when the retry
+/// still fits in the read budget. Any other failure is returned at once.
+async fn send_page(client: &Client, url: &Url, retry: &mut PageRetry) -> Result<Response, String> {
+    let error = match client::send_get(client, url.clone()).await {
+        Ok(response) => return Ok(response),
+        Err(error) => error,
+    };
+    if !client::is_timeout(&error) || !retry.may_retry() {
+        return Err(page_error(&error, retry.used));
+    }
+    retried_get(client, url, retry).await
+}
+
+/// The one retry of a read: a GET of `url` that waits `PAGE_RETRY_TIMEOUT_SECS`. It marks the retry used.
+async fn retried_get(
+    client: &Client,
+    url: &Url,
+    retry: &mut PageRetry,
+) -> Result<Response, String> {
+    retry.used = true;
+    let wait = Duration::from_secs(PAGE_RETRY_TIMEOUT_SECS);
+    client::send_get_within(client, url.clone(), wait)
+        .await
+        .map_err(|error| page_error(&error, true))
+}
+
+/// The capped body of a final response. A body that times out gets the same one retry as a request:
+/// the page is requested again with the longer wait and read in full. Any other failure is returned.
+async fn read_body_retrying(
+    client: &Client,
+    url: &Url,
+    response: Response,
+    retry: &mut PageRetry,
+) -> Result<client::Body, String> {
+    let error = match client::read_body(response, FETCH_MAX_BYTES).await {
+        Ok(body) => return Ok(body),
+        Err(error) => error,
+    };
+    if !client::is_timeout(&error) || !retry.may_retry() {
+        return Err(page_error(&error, retry.used));
+    }
+    let response = retried_get(client, url, retry).await?;
+    if !response.status().is_success() {
+        return Err(status_refusal(response.status()));
+    }
+    client::read_body(response, FETCH_MAX_BYTES)
+        .await
+        .map_err(|error| page_error(&error, true))
+}
+
+/// The text a failed page request reads as: a site that took too long (`retried` says whether the retry
+/// ran), an address that could not be reached, with its cause, or the refusal itself.
+fn page_error(error: &WebError, retried: bool) -> String {
+    if client::is_timeout(error) {
+        return if retried {
+            SLOW_SITE_RETRIED_TEXT.into()
+        } else {
+            SLOW_SITE_TEXT.into()
+        };
+    }
+    match error {
+        WebError::Unreachable(reason) => {
+            let cause = match reason.trim_end_matches('.') {
+                "" => "the site did not answer",
+                cause => cause,
+            };
+            format!("{OFFLINE_PREFIX} {cause}. Check the internet connection and the address.")
+        }
+        WebError::Failed(message) => message.clone(),
     }
 }
 
@@ -161,21 +285,24 @@ fn parse_public_url(input: &str) -> Result<Url, String> {
 /// Turn a final response into the page: a status check, a content type check, the capped body and
 /// its readable text (rendered when the static text is too thin).
 async fn read_page(
+    client: &Client,
     url: &Url,
     response: Response,
+    retry: &mut PageRetry,
     renderer: Option<&AppHandle>,
 ) -> Result<FetchedPage, String> {
     let status = response.status();
     if !status.is_success() {
-        return Err(format!("The page returned HTTP {status}."));
+        return Err(status_refusal(status));
     }
     let content_type = content_type(&response);
     let kind = kind_for(content_type.as_deref())?;
-    let body = client::read_body(response, FETCH_MAX_BYTES).await?;
+    let body = read_body_retrying(client, url, response, retry).await?;
     let raw = decode_text(&body.bytes, content_type.as_deref());
     let page = match kind {
         BodyKind::Html => render::html_page(raw, url, renderer).await,
         BodyKind::Text => PageText::plain(plain_text(&raw)),
+        BodyKind::Feed => PageText::plain(plain_text(&feeds::feed_text(&raw))),
     };
     Ok(FetchedPage {
         source: url.as_str().to_string(),
@@ -195,7 +322,22 @@ fn content_type(response: &Response) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The body kind of a content type, or the refusal that names the type. Only text is read.
+/// What the model reads for a page whose response is not a success: what happened, and what to do.
+fn status_refusal(status: StatusCode) -> String {
+    let code = status.as_u16();
+    match code {
+        404 | 410 => format!(
+            "The page is not there (HTTP {code}): the address does not exist. Do not guess other addresses."
+        ),
+        401 | 403 | 429 => format!(
+            "The site refuses automated reading (HTTP {code}). Do not use proxy or cache services to get round it; tell the user."
+        ),
+        500..=599 => format!("The site had a server error (HTTP {code}). Try again later."),
+        _ => format!("The page returned HTTP {status}."),
+    }
+}
+
+/// The body kind of a content type, or the refusal that names the type. Only text and feeds are read.
 fn kind_for(content_type: Option<&str>) -> Result<BodyKind, String> {
     let mime = content_type
         .unwrap_or_default()
@@ -210,8 +352,9 @@ fn kind_for(content_type: Option<&str>) -> Result<BodyKind, String> {
         "text/plain" | "text/markdown" | "application/json" | "application/xml" | "text/xml" => {
             Ok(BodyKind::Text)
         }
+        feed if feeds::is_feed_type(feed) => Ok(BodyKind::Feed),
         other => Err(format!(
-            "This page is of type {other}. web_fetch reads text pages only: HTML, plain text, Markdown, JSON and XML."
+            "This page is of type {other}. web_fetch reads text pages only: HTML, plain text, Markdown, JSON, XML and RSS or Atom feeds."
         )),
     }
 }
@@ -237,28 +380,43 @@ fn page_output(
     max_chars: usize,
     change: Option<&Comparison>,
 ) -> Result<ToolOutput, String> {
-    let watch_block = change
-        .filter(|_| read.start == 0 && read.find.is_none())
-        .map(|change| change.block(max_chars));
-    let header_with = |links_line: Option<&str>| {
-        page_header(
-            source,
-            status,
-            page,
-            read.start,
-            max_chars,
-            watch_block.as_deref(),
-            links_line,
-        )
+    let first_window = read.start == 0 && read.find.is_none();
+    let mut blocks = HeaderBlocks {
+        watch: change
+            .filter(|_| first_window)
+            .map(|change| change.block(max_chars)),
+        ..HeaderBlocks::default()
     };
-    let plain_header = header_with(None);
+    let header_for =
+        |blocks: &HeaderBlocks| page_header(source, status, page, read.start, max_chars, blocks);
+    let reserve = NOTE_RESERVE + read.find.map_or(0, |find| 2 * find.chars().count());
     let links_room = if read.find.is_none() && !page.files.is_empty() {
         links::LINKS_NOTE.chars().count() + 1
     } else {
         0
     };
-    let reserve = NOTE_RESERVE + read.find.map_or(0, |find| 2 * find.chars().count());
-    let budget = max_chars.saturating_sub(plain_header.chars().count() + reserve + links_room);
+    let budget_after =
+        |header: &str| max_chars.saturating_sub(header.chars().count() + reserve + links_room);
+
+    // The added lines (feeds, then the outline) stay within half the window, counted with the header
+    // blocks that are already there, so the page text keeps the rest.
+    let half_window = max_chars / 2;
+    if first_window {
+        let bare = header_for(&blocks);
+        let room = half_window.saturating_sub(bare.chars().count());
+        let feed_room = room.min(max_chars / HEADER_EXTRA_SHARE_DIVISOR);
+        blocks.feeds = feeds::header_lines(&page.feeds, feed_room);
+    }
+    let with_feeds = header_for(&blocks);
+    if first_window && page.text.chars().count() > budget_after(&with_feeds) {
+        let room = half_window.saturating_sub(with_feeds.chars().count());
+        let outline_cap = OUTLINE_MAX_CHARS
+            .min(max_chars / OUTLINE_SHARE_DIVISOR)
+            .min(room);
+        blocks.outline = outline::outline_block(&outline::headings(&page.text), outline_cap);
+    }
+    let plain_header = header_for(&blocks);
+    let budget = budget_after(&plain_header);
     let Some((body, note)) = read_text(page, read, budget)? else {
         return Ok(ToolOutput {
             content: format!("{plain_header}{NO_TEXT}"),
@@ -266,9 +424,10 @@ fn page_output(
             attachment: None,
         });
     };
-    let shows_links = read.find.is_none() && !links::files_shown_in(&body, &page.files).is_empty();
-    let header = if shows_links {
-        header_with(Some(links::LINKS_NOTE))
+    blocks.links_line =
+        read.find.is_none() && !links::files_shown_in(&body, &page.files).is_empty();
+    let header = if blocks.links_line {
+        header_for(&blocks)
     } else {
         plain_header
     };
@@ -280,26 +439,25 @@ fn page_output(
     })
 }
 
-/// The header of the tool output: the source, the status, the links line (`links_line`, given when the
-/// window shows a document link), the notes and, for the first window, the page data block and then the
-/// watch block (`watch_block`, already limited to a whole first window). The page data block takes at
-/// most a quarter of `max_chars`, as the text does not.
+/// The header of the tool output: the source, the status, the links line (when the window shows a
+/// document link), the notes, the feed lines, a blank line and, for the first window, the page data block,
+/// the watch block and the outline (the blocks in `blocks`, already limited to their share). The page
+/// data block takes at most a quarter of `max_chars`, as the text does not.
 fn page_header(
     source: &str,
     status: StatusCode,
     page: &PageText,
     start: usize,
     max_chars: usize,
-    watch_block: Option<&str>,
-    links_line: Option<&str>,
+    blocks: &HeaderBlocks,
 ) -> String {
     let source_limit = SOURCE_MAX_CHARS.min(max_chars / SOURCE_SHARE_DIVISOR);
     let mut header = format!(
         "Source: {}\nStatus: {status}\n",
         shorten_chars(source, source_limit)
     );
-    if let Some(line) = links_line {
-        header.push_str(line);
+    if blocks.links_line {
+        header.push_str(links::LINKS_NOTE);
         header.push('\n');
     }
     for note in &page.notes {
@@ -309,13 +467,18 @@ fn page_header(
     if page.cut {
         header.push_str("Note: only the first 2 MiB of the page was read.\n");
     }
+    header.push_str(&blocks.feeds);
     header.push('\n');
     if start == 0 {
         if let Some(block) = page.data.block(max_chars) {
             header.push_str(&block);
             header.push_str("\n\n");
         }
-        if let Some(block) = watch_block {
+        if let Some(block) = &blocks.watch {
+            header.push_str(block);
+            header.push_str("\n\n");
+        }
+        if let Some(block) = &blocks.outline {
             header.push_str(block);
             header.push_str("\n\n");
         }
@@ -1328,6 +1491,300 @@ mod tests {
         )
         .expect("the read still succeeds");
         assert!(output.content.ends_with("Lamp text."));
+    }
+
+    #[test]
+    fn a_retry_runs_only_when_its_full_wait_still_ends_inside_the_read_budget() {
+        assert!(retry_fits(Duration::from_secs(0)));
+        assert!(retry_fits(Duration::from_secs(
+            WEB_FETCH_READ_SECS - PAGE_RETRY_TIMEOUT_SECS
+        )));
+        assert!(!retry_fits(Duration::from_secs(
+            WEB_FETCH_READ_SECS - PAGE_RETRY_TIMEOUT_SECS + 1
+        )));
+        let fresh = PageRetry::start();
+        assert!(fresh.may_retry());
+        let used = PageRetry {
+            started: Instant::now(),
+            used: true,
+        };
+        assert!(!used.may_retry());
+    }
+
+    #[test]
+    fn a_timed_out_page_request_names_the_retry_in_its_text() {
+        let timed_out = WebError::Unreachable(client::TOOK_TOO_LONG.into());
+        assert_eq!(page_error(&timed_out, false), SLOW_SITE_TEXT);
+        assert_eq!(page_error(&timed_out, true), SLOW_SITE_RETRIED_TEXT);
+        assert!(SLOW_SITE_TEXT.starts_with(OFFLINE_PREFIX));
+        assert!(SLOW_SITE_RETRIED_TEXT.starts_with(OFFLINE_PREFIX));
+        assert!(SLOW_SITE_RETRIED_TEXT.contains("even after a retry"));
+        assert!(SLOW_SITE_TEXT.ends_with("Try again later."));
+    }
+
+    #[test]
+    fn an_address_that_does_not_resolve_keeps_its_cause_under_the_offline_prefix() {
+        let dns = WebError::Unreachable(
+            "failed to lookup address information: No such host is known.".into(),
+        );
+        let text = page_error(&dns, false);
+        assert_eq!(
+            text,
+            "Could not reach the web: failed to lookup address information: No such host is known. Check the internet connection and the address."
+        );
+        assert!(
+            text.to_ascii_lowercase().contains("could not reach"),
+            "{text}"
+        );
+        let no_cause = WebError::Unreachable(String::new());
+        assert_eq!(
+            page_error(&no_cause, false),
+            "Could not reach the web: the site did not answer. Check the internet connection and the address."
+        );
+        let refused = WebError::Failed(client::NON_PUBLIC_ADDRESS.into());
+        assert_eq!(page_error(&refused, false), client::NON_PUBLIC_ADDRESS);
+    }
+
+    #[test]
+    fn a_missing_page_says_the_address_does_not_exist_and_not_to_guess() {
+        for status in [StatusCode::NOT_FOUND, StatusCode::GONE] {
+            let text = status_refusal(status);
+            assert!(text.contains("the address does not exist"), "{text}");
+            assert!(text.ends_with("Do not guess other addresses."), "{text}");
+        }
+        assert_eq!(
+            status_refusal(StatusCode::NOT_FOUND),
+            "The page is not there (HTTP 404): the address does not exist. Do not guess other addresses."
+        );
+    }
+
+    #[test]
+    fn a_refusing_site_says_not_to_use_proxies_and_to_tell_the_user() {
+        for status in [
+            StatusCode::UNAUTHORIZED,
+            StatusCode::FORBIDDEN,
+            StatusCode::TOO_MANY_REQUESTS,
+        ] {
+            let text = status_refusal(status);
+            assert!(text.contains("refuses automated reading"), "{text}");
+            assert!(
+                text.contains("Do not use proxy or cache services"),
+                "{text}"
+            );
+            assert!(text.ends_with("tell the user."), "{text}");
+        }
+    }
+
+    #[test]
+    fn an_overloaded_site_is_a_server_error_not_a_refusal() {
+        assert_eq!(
+            status_refusal(StatusCode::SERVICE_UNAVAILABLE),
+            "The site had a server error (HTTP 503). Try again later."
+        );
+    }
+
+    #[test]
+    fn other_server_errors_say_to_try_later_and_other_statuses_keep_their_text() {
+        assert_eq!(
+            status_refusal(StatusCode::INTERNAL_SERVER_ERROR),
+            "The site had a server error (HTTP 500). Try again later."
+        );
+        assert_eq!(
+            status_refusal(StatusCode::BAD_GATEWAY),
+            "The site had a server error (HTTP 502). Try again later."
+        );
+        assert!(status_refusal(StatusCode::IM_A_TEAPOT).starts_with("The page returned HTTP 418"));
+    }
+
+    #[test]
+    fn feed_types_are_read_as_feeds() {
+        assert_eq!(
+            kind_for(Some("application/rss+xml; charset=utf-8")),
+            Ok(BodyKind::Feed)
+        );
+        assert_eq!(kind_for(Some("application/atom+xml")), Ok(BodyKind::Feed));
+        assert_eq!(kind_for(Some("text/xml")), Ok(BodyKind::Text));
+    }
+
+    /// A long page of `count` sections, each a level-2 heading under one level-1 heading, with its text.
+    fn sectioned_page(count: usize) -> String {
+        let mut text = String::from("# Guide\n\nIntro words.\n");
+        for n in 1..=count {
+            text.push_str(&format!("## Part {n}\n{}\n", "Section words. ".repeat(40)));
+        }
+        text
+    }
+
+    /// The outline block of a header: its lines after the title line, up to the blank line.
+    fn outline_of(content: &str) -> Option<&str> {
+        content
+            .split_once("Sections (start offsets):\n")
+            .and_then(|(_, rest)| rest.split_once("\n\n"))
+            .map(|(block, _)| block)
+    }
+
+    #[test]
+    fn a_long_first_window_lists_its_sections_with_offsets_that_read_from_them() {
+        let text = sectioned_page(20);
+        let output = sized_window(&text, 0, CONTENT_MAX_CHARS).expect("first");
+        let block = outline_of(&output.content).expect("outline block");
+        assert!(block.chars().count() <= CONTENT_MAX_CHARS / 6, "{block}");
+        let part_line = block
+            .lines()
+            .find(|line| line.ends_with(": Part 7"))
+            .expect("part 7 listed");
+        let (offset, _) = part_line.split_once(": ").expect("offset line");
+        let offset: usize = offset.parse().expect("offset");
+        let from_heading = sized_window(&text, offset, CONTENT_MAX_CHARS).expect("from heading");
+        assert!(body_after_header(&from_heading.content).starts_with("## Part 7\n"));
+        assert!(output.truncated);
+        assert!(output.content.contains("[truncated: showing characters 1-"));
+        assert!(
+            output.content.ends_with("to read on]"),
+            "{}",
+            output.content
+        );
+    }
+
+    #[test]
+    fn a_page_that_fits_one_window_or_has_few_headings_has_no_outline() {
+        let short = sectioned_page(2);
+        let fits = sized_window(&short, 0, CONTENT_MAX_CHARS).expect("fits");
+        assert!(
+            !fits.content.contains("Sections (start offsets)"),
+            "{}",
+            fits.content
+        );
+
+        let few = format!("# One\n{}\n## Two\n{}", "w".repeat(9000), "v".repeat(9000));
+        let output = sized_window(&few, 0, CONTENT_MAX_CHARS).expect("two headings");
+        assert!(
+            !output.content.contains("Sections (start offsets)"),
+            "{}",
+            output.content
+        );
+    }
+
+    #[test]
+    fn a_find_read_or_a_later_window_has_no_outline() {
+        let text = sectioned_page(20);
+        let later = sized_window(&text, 500, CONTENT_MAX_CHARS).expect("later");
+        assert!(!later.content.contains("Sections (start offsets)"));
+        let hits = found(&text, "Section words", 0).expect("find");
+        assert!(!hits.content.contains("Sections (start offsets)"));
+    }
+
+    #[test]
+    fn the_feed_line_heads_the_first_window_only() {
+        let page = PageText {
+            feeds: vec!["https://example.com/news/feed.xml".into()],
+            ..PageText::plain("Lamp text. ".repeat(900))
+        };
+        let first = page_output_at(
+            "https://example.com/news",
+            StatusCode::OK,
+            &page,
+            0,
+            CONTENT_MAX_CHARS,
+        )
+        .expect("first");
+        assert!(first.content.contains(
+            "Status: 200 OK\nFeed: https://example.com/news/feed.xml (lists the newest items)\n\nLamp text."
+        ), "{}", first.content);
+        let later = page_output_at(
+            "https://example.com/news",
+            StatusCode::OK,
+            &page,
+            1000,
+            CONTENT_MAX_CHARS,
+        )
+        .expect("later");
+        assert!(!later.content.contains("Feed:"), "{}", later.content);
+        let found = found_page(&page, "lamp", 0);
+        assert!(!found.contains("Feed:"), "{found}");
+    }
+
+    /// The content of a `find` read of `page`, at the default size.
+    fn found_page(page: &PageText, find: &str, start: usize) -> String {
+        page_output(
+            "https://example.com/news",
+            StatusCode::OK,
+            page,
+            PageRead {
+                start,
+                find: Some(find),
+            },
+            CONTENT_MAX_CHARS,
+            None,
+        )
+        .expect("find")
+        .content
+    }
+
+    #[test]
+    fn the_watch_comparison_does_not_see_the_feed_or_outline_lines() {
+        let plain = PageText::plain(sectioned_page(20));
+        let with_feed = PageText {
+            feeds: vec!["https://example.com/feed.xml".into()],
+            ..PageText::plain(sectioned_page(20))
+        };
+        assert_eq!(watch::page_lines(&plain), watch::page_lines(&with_feed));
+        let output = page_output_at(
+            "https://example.com/p",
+            StatusCode::OK,
+            &with_feed,
+            0,
+            CONTENT_MAX_CHARS,
+        )
+        .expect("window");
+        assert!(output.content.contains("Feed:"));
+        assert!(output.content.contains("Sections (start offsets)"));
+        assert!(!watch::page_lines(&with_feed)
+            .iter()
+            .any(|line| line.starts_with("Feed:") || line.starts_with("Sections")));
+    }
+
+    #[test]
+    fn the_added_header_lines_stay_within_half_a_small_window_and_the_text_keeps_room() {
+        let page = PageText {
+            feeds: vec![
+                format!("https://example.com/{}", "a".repeat(40)),
+                format!("https://example.com/{}", "b".repeat(40)),
+            ],
+            ..PageText::plain(sectioned_page(20))
+        };
+        let window = 1200;
+        let output = page_output_at("https://example.com/p", StatusCode::OK, &page, 0, window)
+            .expect("small");
+        assert!(
+            output.content.chars().count() <= window,
+            "{}",
+            output.content
+        );
+        let feed_lines: usize = output
+            .content
+            .lines()
+            .filter(|line| line.starts_with("Feed: "))
+            .map(|line| line.chars().count() + 1)
+            .sum();
+        // Each feed line: "Feed: " + the 60-character address + " (lists the newest items)" + a newline.
+        assert_eq!(feed_lines, 2 * 92, "{}", output.content);
+        // The outline with its title line and the blank line after it.
+        let outline_chars = outline_of(&output.content).map_or(0, |block| {
+            block.chars().count() + "Sections (start offsets):\n".chars().count() + 2
+        });
+        assert!(outline_chars > 0, "{}", output.content);
+        assert!(
+            feed_lines + outline_chars <= window / 2,
+            "{}",
+            output.content
+        );
+        assert!(
+            output.content.contains("\n\n# Guide\n\nIntro words."),
+            "{}",
+            output.content
+        );
+        assert!(output.content.contains("[truncated: showing characters 1-"));
     }
 
     /// Reads two real pages through `fetch_page`. Needs the internet:

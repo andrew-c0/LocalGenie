@@ -44,23 +44,25 @@ pub(super) struct RenderedHtml {
 }
 
 /// The readable text of an HTML page, the addresses of its shortened document links, the data it
-/// declares, and the header notes that say how it was read.
+/// declares, its declared feeds, and the header notes that say how it was read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct PageText {
     pub(super) text: String,
     pub(super) files: Vec<FileLink>,
     pub(super) data: PageData,
+    pub(super) feeds: Vec<String>,
     pub(super) notes: Vec<String>,
     pub(super) cut: bool,
 }
 
 impl PageText {
-    /// The text of a page with no notes, no declared data, no document links and nothing cut.
+    /// The text of a page with no notes, no declared data, no feeds, no document links and nothing cut.
     pub(super) fn plain(text: String) -> Self {
         Self {
             text,
             files: Vec::new(),
             data: PageData::default(),
+            feeds: Vec::new(),
             notes: Vec::new(),
             cut: false,
         }
@@ -73,6 +75,7 @@ impl From<HtmlPage> for PageText {
             text: page.text,
             files: page.files,
             data: page.data,
+            feeds: page.feeds,
             notes: Vec::new(),
             cut: false,
         }

@@ -313,6 +313,10 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - The user cannot clear a schedule's carried notes: no app control clears them (they are replaced only by the run's own `dispatch_notes` calls).
 - The reading record and the `find` page cache look back only 1 hour and 5 minutes (`READING_WINDOW_MS`, `PAGE_CACHE_TTL_SECS`); a long run loses the older reads from the record. The page cache is in memory and empty after a restart.
 
+## Web page retry, outline, feeds and Dispatch cut-off retry (2026-12-09; code and unit tests pass, cargo test and vitest; not run in the app)
+- Not tried: the retry against a real slow site; the outline and feeds on live pages; the cut-off retry with a real model.
+- Limits: no bot-challenge detection for page reads (a challenge page reads as its text); a summary can still include a cut reply; the 45 s read budget is checked when the retry starts and is not a hard timer.
+
 ## Resolved (code-verified; runtime-unverified)
 - `web_fetch` 404 from crates.io (`87e84a2`, 2026-12-07; `client.rs` `send_get`; the user fetched crates.io/crates/serde in the app): crates.io answered 404 to a request with no `Accept` header, so `send_get` now sends a browser-style one.
 - Closing the hidden render window stopped the GenieX server (`87e84a2`, 2026-12-07; `lib.rs` `on_window_event`; code-read, not run separately): `cleanup_children` now runs only on the `main` window's `Destroyed` event.

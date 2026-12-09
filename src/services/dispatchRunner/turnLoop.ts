@@ -9,7 +9,12 @@ import { contextMessagesOf } from "../../utils/contextMessages";
 import { countSummary, mustAnswerNow, readingProgressed } from "../../utils/dispatchGuards";
 import { stepLogLine } from "../../utils/dispatchLog";
 import { dispatchMemoryBlock, memoryInUse, memoryOnFor } from "../../utils/dispatchMemory";
-import { continuationText, dispatchPromptBlock, requestTailText } from "../../utils/dispatchPrompt";
+import {
+  CUT_RETRY_NOTE,
+  continuationText,
+  dispatchPromptBlock,
+  requestTailText,
+} from "../../utils/dispatchPrompt";
 import { dispatchWindowReason } from "../../utils/dispatchSampling";
 import { dispatchSkillsBlock, skillsBudgetReason } from "../../utils/dispatchSkills";
 import { modelChangeFault } from "../../utils/dispatchStart";
@@ -135,7 +140,7 @@ function memoryEnabledNow(): boolean {
  */
 async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
   const settings = effectiveCompaction(await getCompactionSettings(), overridesOf(turn.sessionId));
-  const messages = contextMessagesOf(messagesOf(turn.sessionId));
+  const messages = requestMessagesOf(turn.sessionId);
   const prompt = lastSpokenMessage(messages);
   if (!prompt) return;
   const due = compactionDue({
@@ -147,7 +152,7 @@ async function compactIfDue(turn: Turn, model: ModelRun): Promise<void> {
     overheadTokens: requestOverheadTokens({
       systemBlocks: requestSystemBlocks(turn, model),
       tools: await toolsFor(turn),
-      extraText: requestTailOf(turn),
+      extraText: requestTailOf(turn, false),
     }),
   });
   if (due) await summarise(turn, model);
@@ -197,19 +202,23 @@ export const EMPTY_REPLY_RETRIES = 2;
 export const EMPTY_REPLY_FAILURE = `The model returned an empty reply ${EMPTY_REPLY_RETRIES + 1} times in a row. Send a message to continue, or try another model.`;
 
 /**
- * The turn's failure when a reply stopped at the length limit. The reply is cut short, so it is not an answer and its
- * calls are not run; the partial reply stays in the conversation.
+ * The turn's failure when a reply stopped at the length limit twice in a row, the step's first try and its one retry.
+ * A cut reply is not an answer and its calls are not run; the partial replies stay in the conversation.
  */
 export const CUT_OFF_FAILURE =
-  "The reply was cut off at the length limit (the context window is full or Max tokens is too small), so the turn stopped. Raise the Dispatch context window or Max tokens, or switch some tools off.";
+  "The reply was cut off at the length limit twice in a row (the model thought too long, the context window is full, or Max tokens is too small), so the turn stopped. Raise the Dispatch context window or Max tokens, or switch some tools off.";
 
 /** The finish reason the server gives a reply that ran out of tokens. */
 const LENGTH_FINISH = "length";
 
-/** Where a request stands within its step: the step's number and the empty replies asked for again so far. */
+/**
+ * Where a request stands within its step: the step's number, the empty replies asked for again so far, and whether
+ * the step's reply was already cut off at the length limit and asked for again.
+ */
 interface RequestAttempt {
   step: number;
   emptyRetries: number;
+  cutRetried: boolean;
 }
 
 /**
@@ -224,13 +233,19 @@ async function sendStep(
   const updated = await useDispatchStore
     .getState()
     .update(turn.taskId, { steps: taskNamed(turn.taskId).steps + 1 });
-  return requestStep(turn, model, overflowRetried, { step: updated.steps, emptyRetries: 0 });
+  return requestStep(turn, model, overflowRetried, {
+    step: updated.steps,
+    emptyRetries: 0,
+    cutRetried: false,
+  });
 }
 
 /**
  * Sends one request with the conversation's history, its notes and its tools, then handles the reply. A request
  * that returns no reply (no text and no call) is sent again with the same history, up to EMPTY_REPLY_RETRIES
- * times. A retry is the same step: no message is added and the step number does not change.
+ * times. A reply cut off at the length limit is sent again once, with a note to think briefly; its partial text
+ * is left out of the request (see requestMessagesOf). A retry is the same step: no message is added and the step
+ * number does not change.
  */
 async function requestStep(
   turn: Turn,
@@ -240,7 +255,7 @@ async function requestStep(
 ): Promise<TurnEnd | null> {
   const options = await historyOptionsFor(turn.sessionId, model.modelId, "dispatch");
   const { history, unavailable } = await historyFor(
-    contextMessagesOf(messagesOf(turn.sessionId)),
+    requestMessagesOf(turn.sessionId),
     undefined,
     options,
   );
@@ -248,7 +263,7 @@ async function requestStep(
   // The system prompt is the same for every request; the tail (the notes and the reading record) goes last, for this
   // request only.
   const request: ModelRun = { ...model, systemBlocks: requestSystemBlocks(turn, model) };
-  const sent = historyWithTail(history, requestTailOf(turn));
+  const sent = historyWithTail(history, requestTailOf(turn, attempt.cutRetried));
   const tools = await toolsFor(turn);
   const messageCountBefore = messagesOf(turn.sessionId).length;
   const failure = await streamReply(turn.sessionId, sent, request, tools, () => turn.stopRequested);
@@ -256,6 +271,12 @@ async function requestStep(
   const reply = lastReply(messagesOf(turn.sessionId).slice(messageCountBefore));
   console.info(stepLogLine(attempt.step, reply));
   if (failure) return onStreamFailure(turn, model, failure, overflowRetried);
+  if (reply && isCutOffReply(reply) && !turn.stopRequested && !attempt.cutRetried) {
+    console.warn(
+      `[dispatch] Step ${attempt.step} was cut off at the length limit; sending it again once, asking for a brief think.`,
+    );
+    return retryRequest(turn, overflowRetried, { ...attempt, cutRetried: true });
+  }
   if (!reply && !turn.stopRequested && attempt.emptyRetries < EMPTY_REPLY_RETRIES) {
     const retry = attempt.emptyRetries + 1;
     console.warn(
@@ -279,12 +300,27 @@ async function toolsFor(turn: Turn): Promise<ToolDefinition[]> {
 }
 
 /**
- * The notes and the reading record one request ends with, or null when there are neither. The reading record is
- * built from every stored message of the run, with the answer-now form once the turn must answer.
+ * The notes, the reading record and, for the one retry of a cut-off reply, the note to think briefly, that one request
+ * ends with. Null when there is none. The reading record is built from every stored message of the run, with the
+ * answer-now form once the turn must answer.
  */
-function requestTailOf(turn: Turn): string | null {
+function requestTailOf(turn: Turn, cutRetried: boolean): string | null {
   const record = readingRecordText(messagesOf(turn.sessionId), mustAnswerNow(turn.summaryCount));
-  return requestTailText(taskNamed(turn.taskId).notes, record);
+  return requestTailText(taskNamed(turn.taskId).notes, record, cutRetried ? CUT_RETRY_NOTE : null);
+}
+
+/** True for a reply the server cut off at the length limit. Its text is partial and its calls are not run. */
+function isCutOffReply(reply: Message): boolean {
+  return isReplyMessage(reply) && reply.finishReason === LENGTH_FINISH;
+}
+
+/**
+ * The stored messages a request is built from: the run's messages, without the replies cut off at the length limit.
+ * Those stay in the transcript, but they are partial and a retry replaces them, so they are never sent again. Leaving
+ * them out also keeps two assistant messages from following each other in the request.
+ */
+function requestMessagesOf(sessionId: string): Message[] {
+  return contextMessagesOf(messagesOf(sessionId)).filter((message) => !isCutOffReply(message));
 }
 
 /**

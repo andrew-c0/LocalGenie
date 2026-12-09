@@ -47,6 +47,10 @@ pub const MCP_CALL_TIMEOUT_SECS: u64 = 60;
 /// Timeout of one web request (a page hop, a robots.txt hop or a search request).
 pub const WEB_REQUEST_TIMEOUT_SECS: u64 = 15;
 
+/// Timeout of the one retry of a page request that timed out. It runs only when it still ends inside
+/// `WEB_FETCH_READ_SECS`, counted from the start of the read.
+pub const PAGE_RETRY_TIMEOUT_SECS: u64 = 25;
+
 /// Timeout of the whole robots.txt read for one origin.
 pub const ROBOTS_TIMEOUT_SECS: u64 = 5;
 
@@ -136,3 +140,28 @@ pub const WATCH_LINE_MAX_CHARS: usize = 200;
 
 /// Longest schedule id or run id a scheduled watch accepts. A longer id means no watch.
 pub const WATCH_ID_MAX_CHARS: usize = 200;
+
+/// Longest section outline `web_fetch` puts at the top of a long page.
+pub const OUTLINE_MAX_CHARS: usize = 600;
+
+/// The outline may take at most one part in this many of the result budget.
+pub const OUTLINE_SHARE_DIVISOR: usize = 6;
+
+/// Fewest Markdown headings a page needs before its first window gets an outline.
+pub const OUTLINE_MIN_HEADINGS: usize = 3;
+
+/// Most characters of one heading in the outline. A longer one is cut with `...`.
+pub const OUTLINE_HEADING_MAX_CHARS: usize = 60;
+
+/// Most feed addresses a page declares that `web_fetch` lists. The rest are not listed.
+pub const FEED_MAX_DECLARED: usize = 2;
+
+/// Most items of a feed `web_fetch` lists, newest first as the feed gives them. The rest are counted.
+pub const FEED_MAX_ITEMS: usize = 200;
+
+/// Most characters of one field (title, date or link) of a feed item.
+pub const FEED_FIELD_MAX_CHARS: usize = 300;
+
+/// The header lines that name a page's feeds (and its outline) take at most one part in this many of
+/// the result budget. Together with the outline, the added lines stay within half of the window.
+pub const HEADER_EXTRA_SHARE_DIVISOR: usize = 6;

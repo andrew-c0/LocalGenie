@@ -3,6 +3,7 @@ import type { Message } from "../types";
 import {
   CONTINUATION_LEAD,
   CONTINUATION_REQUEST_MAX_CHARS,
+  CUT_RETRY_NOTE,
   continuationText,
   DISPATCH_PROMPT_TEXT,
   dispatchPromptBlock,
@@ -339,6 +340,28 @@ describe("continuationText answer-now variant", () => {
   it("is recognised as a generated line, like the normal one", () => {
     expect(isGeneratedContinuation(continuationText([user("Write."), summaryRow()], true))).toBe(
       true,
+    );
+  });
+});
+
+describe("requestTailText with the cut-off retry note", () => {
+  it("puts the retry note last, after the notes and the record, in the same user message", () => {
+    const text = requestTailText(
+      "plan",
+      `${READING_HEADING}\n- x: read to the end.`,
+      CUT_RETRY_NOTE,
+    );
+    expect(text?.endsWith(`\n\n${CUT_RETRY_NOTE}`)).toBe(true);
+    expect(text?.startsWith(NOTES_HEADING)).toBe(true);
+  });
+
+  it("is the retry note alone when there are no notes and no record", () => {
+    expect(requestTailText("", null, CUT_RETRY_NOTE)).toBe(CUT_RETRY_NOTE);
+  });
+
+  it("states the note the model gets on its retry", () => {
+    expect(CUT_RETRY_NOTE).toBe(
+      "Your last reply was cut off by the length limit while you were thinking. Think briefly this time, then answer or call a tool.",
     );
   });
 });

@@ -293,7 +293,8 @@ fn timeout_secs(name: &str) -> u64 {
 /// unreachable site, so the frontend shows it as offline rather than as a tool bug.
 fn timed_out_message(name: &str) -> String {
     match name {
-        WEB_FETCH | WEB_SEARCH => web::timeout_text(),
+        WEB_FETCH => web::fetch_timeout_text(),
+        WEB_SEARCH => web::timeout_text(),
         _ => TIMED_OUT.into(),
     }
 }

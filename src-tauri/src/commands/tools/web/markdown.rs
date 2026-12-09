@@ -8,6 +8,7 @@
 //! list items go, and the text is tidied. Long links to documents the tool cannot read are shortened
 //! to markers (`links`). When nothing readable comes out, the plain-text reader of `html_text` is used
 //! instead. The data the page declares for search engines is read from the same HTML (`page_data`).
+use super::feeds::declared_feeds;
 use super::html_text::{collapse_whitespace, html_to_text};
 use super::links::{self, FileLink};
 use super::page_data::PageData;
@@ -99,6 +100,7 @@ pub(super) struct HtmlPage {
     pub(super) text: String,
     pub(super) files: Vec<FileLink>,
     pub(super) data: PageData,
+    pub(super) feeds: Vec<String>,
 }
 
 /// The Markdown of an HTML page read from `base`, its final address, with the data the page
@@ -116,6 +118,7 @@ pub(super) async fn read_html_page(html: String, base: Url) -> HtmlPage {
 fn read_html(html: &str, base: &Url) -> HtmlPage {
     let document = Document::from(html);
     let data = PageData::from_document(&document);
+    let feeds = declared_feeds(&document, base);
     let scope = if data.is_product() {
         ContentScope::WholePage
     } else {
@@ -127,7 +130,12 @@ fn read_html(html: &str, base: &Url) -> HtmlPage {
     // The document links are shortened here, once, so every read, `start` offset, `find` and watch
     // comparison of the page works on the same text.
     let (text, files) = links::compact(&markdown);
-    HtmlPage { text, files, data }
+    HtmlPage {
+        text,
+        files,
+        data,
+        feeds,
+    }
 }
 
 /// Each form becomes a plain `div` and its controls go, so the text a form holds (a price, a stock

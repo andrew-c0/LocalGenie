@@ -241,7 +241,7 @@ pub(super) fn registry() -> Vec<ToolSpec> {
         ToolSpec::native(
             WEB_FETCH,
             ToolRisk::Network,
-            "Download a web page or text file and return its readable text. A web page comes back as Markdown, with its headings, lists, code, tables and links kept. Use `start` to continue a long page, or `find` to look for something specific in it. Links to documents (PDF, Word, Excel, archives) show as `file:ID`; a `find` result lists their full addresses.",
+            "Download a web page or text file and return its readable text. A web page comes back as Markdown, with its headings, lists, code, tables and links kept. Use `start` to continue a long page, or `find` to look for something specific in it. Links to documents (PDF, Word, Excel, archives) show as `file:ID`; a `find` result lists their full addresses. A long page starts with a list of its sections and their start offsets; an RSS or Atom feed comes back as a list of its newest items.",
             web_fetch_parameters(),
         ),
         ToolSpec::native(

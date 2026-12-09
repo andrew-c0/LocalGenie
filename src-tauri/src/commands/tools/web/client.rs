@@ -7,7 +7,7 @@ use crate::commands::tools::limits::WEB_REQUEST_TIMEOUT_SECS;
 use flate2::read::GzDecoder;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::header::{ACCEPT, ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_TYPE, LOCATION};
-use reqwest::{Client, Response, StatusCode};
+use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use std::io::{self, Read};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, OnceLock};
@@ -26,6 +26,9 @@ pub(super) const NON_PUBLIC_ADDRESS: &str = "This address is not a public web ad
 
 /// Start of the tool text for a site that could not be reached. The frontend matches it.
 pub(super) const OFFLINE_PREFIX: &str = "Could not reach the web:";
+
+/// The reason of a request that got no answer in time. `is_timeout` recognises it.
+pub(super) const TOOK_TOO_LONG: &str = "the request took too long";
 
 const REDIRECT_STATUSES: [StatusCode; 5] = [
     StatusCode::MOVED_PERMANENTLY,
@@ -200,15 +203,33 @@ fn check_literal(ip: IpAddr) -> Result<(), String> {
 /// that does not name HTML.
 const PAGE_ACCEPT: &str = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
 
-/// One GET without following redirects. The caller checks the URL before it calls this.
+/// One GET without following redirects, under the client's request timeout. The caller checks the URL
+/// before it calls this.
 pub(super) async fn send_get(client: &Client, url: Url) -> Result<Response, WebError> {
-    client
-        .get(url)
+    send_page_request(client.get(url)).await
+}
+
+/// One GET like `send_get`, with its own timeout in place of the client's (a longer wait for a retry).
+pub(super) async fn send_get_within(
+    client: &Client,
+    url: Url,
+    timeout: Duration,
+) -> Result<Response, WebError> {
+    send_page_request(client.get(url).timeout(timeout)).await
+}
+
+async fn send_page_request(request: RequestBuilder) -> Result<Response, WebError> {
+    request
         .header(ACCEPT, PAGE_ACCEPT)
         .header(ACCEPT_ENCODING, "gzip")
         .send()
         .await
         .map_err(|error| classify(&error))
+}
+
+/// Whether a web error is a request that got no answer in time (the `TOOK_TOO_LONG` reason).
+pub(super) fn is_timeout(error: &WebError) -> bool {
+    matches!(error, WebError::Unreachable(reason) if reason == TOOK_TOO_LONG)
 }
 
 /// One POST of form fields, without following redirects. Only the fields go in the body. The caller
@@ -271,7 +292,7 @@ pub(super) fn classify(error: &reqwest::Error) -> WebError {
         return WebError::Failed(NON_PUBLIC_ADDRESS.into());
     }
     if error.is_timeout() {
-        return WebError::Unreachable("the request took too long".into());
+        return WebError::Unreachable(TOOK_TOO_LONG.into());
     }
     if error.is_connect() {
         let reason = messages.last().cloned().unwrap_or_default();

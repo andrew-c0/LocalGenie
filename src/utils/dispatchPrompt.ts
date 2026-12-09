@@ -56,11 +56,25 @@ export function notesMessageText(notes: string): string | null {
 }
 
 /**
- * The text of the request-only message a Dispatch request ends with: the notes, then the reading record, in one user
- * message so the roles keep alternating. Null when there is neither. It is not stored or shown.
+ * The note the one retry of a reply cut off at the length limit gets, as the last part of its request tail. It is
+ * request-only: not stored and not shown.
  */
-export function requestTailText(notes: string, record: string | null): string | null {
-  const parts = [notesMessageText(notes), record].filter((part): part is string => part !== null);
+export const CUT_RETRY_NOTE =
+  "Your last reply was cut off by the length limit while you were thinking. Think briefly this time, then answer or call a tool.";
+
+/**
+ * The text of the request-only message a Dispatch request ends with: the notes, then the reading record, then the
+ * retry note when there is one, in one user message so the roles keep alternating. Null when there is none of them.
+ * It is not stored or shown.
+ */
+export function requestTailText(
+  notes: string,
+  record: string | null,
+  retryNote: string | null = null,
+): string | null {
+  const parts = [notesMessageText(notes), record, retryNote].filter(
+    (part): part is string => part !== null,
+  );
   return parts.length === 0 ? null : parts.join("\n\n");
 }
 
