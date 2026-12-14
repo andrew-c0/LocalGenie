@@ -12,6 +12,7 @@ use tauri::{AppHandle, Manager};
 use super::benchmark_files::STORE_DIR as BENCHMARK_STORE_DIR;
 use super::capabilities::models_root as geniex_models_root;
 use super::cli::resolve_geniex_executable;
+use super::logs::history::LOGS_DIR as SERVER_LOGS_DIR;
 use super::playground::paths as playground_paths;
 use super::runtimes::RUNTIMES_DIR;
 
@@ -113,6 +114,11 @@ pub fn plan(loc: &Locations) -> Vec<PlannedItem> {
         PlannedItem::new(
             "benchmark-files",
             data.join(BENCHMARK_STORE_DIR),
+            Uninstall::Optional,
+        ),
+        PlannedItem::new(
+            "server-logs",
+            data.join(SERVER_LOGS_DIR),
             Uninstall::Optional,
         ),
         PlannedItem::new(
@@ -419,6 +425,7 @@ mod tests {
                 "playground-models",
                 "runtimes",
                 "benchmark-files",
+                "server-logs",
                 "geniex-models",
                 "geniex-cli",
             ]
@@ -438,6 +445,7 @@ mod tests {
                 ("playground-models", Uninstall::Optional),
                 ("runtimes", Uninstall::Always),
                 ("benchmark-files", Uninstall::Optional),
+                ("server-logs", Uninstall::Optional),
                 ("geniex-models", Uninstall::Optional),
                 ("geniex-cli", Uninstall::Always),
             ]

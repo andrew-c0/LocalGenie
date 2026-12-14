@@ -4,11 +4,11 @@ import { useOcrStore } from "../../../../stores/ocrStore";
 import { pickOcrModel } from "../../../../utils/appToolModels";
 import { OCR_SETUP_LEAD, ocrModelChoices } from "../../../../utils/mediaToolSettings";
 import { OptionDropdown } from "../../../ui/OptionDropdown/OptionDropdown";
-import { SettingRow } from "../../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
 import { SetupLine } from "./SetupLine";
 
 /**
- * The OCR model the Read text from image tool reads with, under its card. It lists the downloaded OCR models and shows
+ * The OCR model the Read text from image tool reads with, under its tool row. It lists the downloaded OCR models and shows
  * the one the tool would use now. Nothing is shown until the Playground catalog is read.
  */
 export function OcrBlock() {
@@ -24,8 +24,8 @@ export function OcrBlock() {
   if (!model) return <SetupLine lead={OCR_SETUP_LEAD} />;
 
   return (
-    <SettingRow
-      label="OCR model"
+    <SettingsRowCard
+      title="OCR model"
       help="The downloaded OCR model the tool reads with. Picking one here does not change the Playground's choice."
     >
       <OptionDropdown
@@ -34,6 +34,6 @@ export function OcrBlock() {
         value={model.id}
         onChange={saveModelId}
       />
-    </SettingRow>
+    </SettingsRowCard>
   );
 }

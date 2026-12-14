@@ -486,3 +486,34 @@ describe("route table", () => {
     ]);
   });
 });
+
+describe("Inference & Sampling subpages", () => {
+  it("lists All models, Per model and Dispatch as the landing's rows", () => {
+    expect(childrenOf("settings-inference").map((route) => route.path)).toEqual([
+      "/settings/inference/all",
+      "/settings/inference/per-model",
+      "/settings/inference/dispatch",
+    ]);
+  });
+
+  it("puts each subpage under the Inference landing in the breadcrumbs", () => {
+    expect(breadcrumbsFor("/settings/inference/per-model")).toEqual([
+      { label: "Settings", to: "/settings" },
+      { label: "Inference & Sampling", to: "/settings/inference" },
+      { label: "Per model", to: "/settings/inference/per-model" },
+    ]);
+  });
+
+  it("gives the landing its own crumb", () => {
+    expect(breadcrumbsFor("/settings/inference")).toEqual([
+      { label: "Settings", to: "/settings" },
+      { label: "Inference & Sampling", to: "/settings/inference" },
+    ]);
+  });
+
+  it("keeps the subpages in the Settings section", () => {
+    for (const path of ["/settings/inference/all", "/settings/inference/dispatch"]) {
+      expect(sectionOf(path).id).toBe("settings");
+    }
+  });
+});

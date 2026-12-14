@@ -19,3 +19,12 @@
     margin: 0 auto;
   }
 }
+
+/* A header control sits on the title's line, not centred on the title and subtitle together. */
+.settings-section__inner .page-header__row {
+  align-items: flex-start;
+}
+
+.settings-section__inner .page-header__actions {
+  min-height: var(--lineHeightHero700);
+}

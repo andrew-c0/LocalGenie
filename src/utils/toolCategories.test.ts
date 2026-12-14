@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ToolSpec } from "../types";
-import { groupToolsByCategory, toolCategoryOf } from "./toolCategories";
+import { groupToolsByCategory, toolCategoryOf, toolCategorySummary } from "./toolCategories";
 
 function native(name: string): ToolSpec {
   return { id: name, name, description: "", parameters: {}, risk: "read", source: "native" };
@@ -51,5 +51,19 @@ describe("groupToolsByCategory", () => {
 
   it("returns no groups for no tools", () => {
     expect(groupToolsByCategory([])).toEqual([]);
+  });
+});
+
+describe("toolCategorySummary", () => {
+  it("names the tool count and how many are on in chats", () => {
+    expect(toolCategorySummary(4, 2, "chat")).toBe("4 tools · 2 on in chats");
+  });
+
+  it("says on in Dispatch for the Dispatch scope", () => {
+    expect(toolCategorySummary(2, 1, "dispatch")).toBe("2 tools · 1 on in Dispatch");
+  });
+
+  it("uses the singular for one tool and says none are on", () => {
+    expect(toolCategorySummary(1, 0, "chat")).toBe("1 tool · 0 on in chats");
   });
 });

@@ -20,7 +20,8 @@ import type { CapabilityBadge, CapabilityBadgeId } from "../../../utils/modelCap
 import { Flex } from "../Flex/Flex";
 import "./ModelCapabilityIcons.css";
 
-const ICONS: Record<CapabilityBadgeId, ReactElement> = {
+/** The icon of each capability. Shared with the Settings profile card so both show the same glyphs. */
+export const CAPABILITY_ICONS: Record<CapabilityBadgeId, ReactElement> = {
   tools: <WrenchRegular />,
   thinking: <BrainCircuitRegular />,
   vision: <EyeRegular />,
@@ -57,7 +58,7 @@ export function ModelCapabilityIcons({ badges }: ModelCapabilityIconsProps) {
           title={badge.label}
           aria-label={badge.label}
         >
-          {ICONS[badge.id]}
+          {CAPABILITY_ICONS[badge.id]}
         </span>
       ))}
     </Flex>

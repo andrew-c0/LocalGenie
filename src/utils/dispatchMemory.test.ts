@@ -18,6 +18,7 @@ import {
   memoryOnFor,
   memorySaveProblem,
   memorySnapshot,
+  memorySwitchNote,
   memoryTokens,
   parseRememberCall,
   REMEMBER_TOOL,
@@ -187,5 +188,14 @@ describe("the limits", () => {
     expect(suggestionsWaitingText(0)).toBeNull();
     expect(suggestionsWaitingText(1)).toBe("1 memory suggestion to review");
     expect(suggestionsWaitingText(3)).toBe("3 memory suggestions to review");
+  });
+});
+
+describe("memorySwitchNote", () => {
+  it("says what an Off switch does, and what edits reach when it is on", () => {
+    expect(memorySwitchNote(false)).toBe(
+      "Off: no conversation uses the memory, old ones included.",
+    );
+    expect(memorySwitchNote(true)).toBe("Edits reach only conversations started after them.");
   });
 });

@@ -1,0 +1,21 @@
+/* A tile is a small card in the row of tiles at the top of About. It keeps the height of its neighbours. */
+.about-tile {
+  min-width: 0;
+  height: 100%;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}
+
+.about-tile__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--colorNeutralForeground2);
+  font-size: 16px;
+}
+
+/* A long value, such as a chip name, wraps rather than widening the tile. */
+.about-tile__value {
+  overflow-wrap: anywhere;
+}

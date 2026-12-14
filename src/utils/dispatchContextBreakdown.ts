@@ -145,5 +145,5 @@ export function fixedBudgetLine(tokens: number, windowTokens: number | null): st
  * window the field holds. An estimate.
  */
 export function settingsBudgetLine(tokens: number): string {
-  return `Dispatch rules, the tools set On for Dispatch and the memory take about ${formatWhole(tokens)} tokens of this window.`;
+  return `Dispatch rules, On tools and memory take about ${formatWhole(tokens)} tokens of this window.`;
 }

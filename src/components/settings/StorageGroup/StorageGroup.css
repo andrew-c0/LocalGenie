@@ -1,5 +1,59 @@
-/* Each size keeps a fixed column so the buttons line up across rows and groups. */
+/* Each size keeps a fixed column so the shares and buttons line up across rows and groups. */
 .storage-group__size {
   min-width: 6em;
   text-align: end;
+}
+
+.storage-group__share {
+  min-width: 3.5em;
+  text-align: end;
+}
+
+/*
+ * The ring on the left and the legend on the right. They wrap to one column when the page is narrow: the legend
+ * then takes the full width under the ring.
+ */
+.storage-group__body {
+  width: 100%;
+}
+
+.storage-group__chart {
+  flex: 0 0 260px;
+  max-width: 100%;
+}
+
+.storage-group__legend {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+/* The colour square of a legend row, in the icon slot of the row card. */
+.storage-group__swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--borderRadiusSmall);
+}
+
+/* The legend is a list of locations: its browser list styling is removed, so only the rows show. */
+.storage-group__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A legend row's wrapper. Its highlight shows through the row card, whose own background would otherwise cover it. */
+.storage-group__row--active .settings-row-card {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+/*
+ * The square icon button that opens a folder. The row card gives its buttons a 120px minimum width, so this
+ * rule is one level deeper to win over it and keep the button 32px square.
+ */
+.storage-group__legend .storage-group__open.fui-Button {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
 }

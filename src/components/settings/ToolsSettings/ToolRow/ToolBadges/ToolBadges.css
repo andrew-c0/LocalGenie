@@ -1,0 +1,44 @@
+/*
+ * The tool tags as icons, after the tool's name. Each colour is a theme token, and each tag has its own glyph, so the
+ * meaning never rests on colour alone. The icon is a focus stop, so it gets a visible ring.
+ */
+.tool-badges__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 18px;
+  border-radius: var(--borderRadiusSmall);
+  cursor: default;
+}
+
+.tool-badges__icon:focus-visible {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.tool-badges__icon--read {
+  color: var(--colorPaletteGreenForeground1);
+}
+
+.tool-badges__icon--write {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}
+
+.tool-badges__icon--network {
+  color: var(--colorBrandForeground1);
+}
+
+.tool-badges__icon--external {
+  color: var(--colorPaletteYellowForeground2);
+}
+
+.tool-badges__icon--mcp {
+  color: var(--colorPalettePurpleForeground2);
+}
+
+.tool-badges__icon--heavy {
+  color: var(--colorPaletteBerryForeground2);
+}

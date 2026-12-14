@@ -98,6 +98,23 @@ export function dispatchSamplingProblem(profile: Record<string, unknown>): strin
   return null;
 }
 
+/** The fields of a profile a row edits. */
+export type DispatchSamplingKey = keyof DispatchSampling;
+
+const REQUIRED_KEY_SET: ReadonlySet<DispatchSamplingKey> = new Set(REQUIRED_KEYS);
+
+/**
+ * Why one field of a profile cannot be saved, or null when it can. A required field cannot be empty. An optional field
+ * may be empty (null), which unsets it; a number must sit in its bounds.
+ */
+export function dispatchFieldProblem(
+  key: DispatchSamplingKey,
+  value: number | null,
+): string | null {
+  if (value === null) return REQUIRED_KEY_SET.has(key) ? rangeMessage(key) : null;
+  return isInRange(key, value) ? null : rangeMessage(key);
+}
+
 function numberAt(
   source: Record<string, unknown>,
   key: keyof DispatchSampling,

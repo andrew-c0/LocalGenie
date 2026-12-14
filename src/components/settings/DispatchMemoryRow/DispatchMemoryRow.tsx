@@ -1,7 +1,7 @@
 import { Button } from "@fluentui/react-components";
 import type { DispatchMemory } from "../../../types";
 import { Flex } from "../../ui/Flex/Flex";
-import { Body } from "../../ui/Typography/Typography";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 
 interface DispatchMemoryRowProps {
   /** An active entry. */
@@ -10,19 +10,18 @@ interface DispatchMemoryRowProps {
   onDelete: () => void;
 }
 
-/** One active memory entry in Settings: its text, Edit and Delete. */
+/** One active memory entry in Settings, as a child row: its text, Edit and Delete. */
 export function DispatchMemoryRow({ entry, onEdit, onDelete }: DispatchMemoryRowProps) {
   return (
-    <Flex align="center" gap="m">
-      <Flex direction="column" grow>
-        <Body>{entry.content}</Body>
+    <SettingsRowCard title={entry.content}>
+      <Flex align="center" gap="s">
+        <Button size="small" appearance="secondary" onClick={onEdit}>
+          Edit
+        </Button>
+        <Button size="small" appearance="secondary" onClick={onDelete}>
+          Delete
+        </Button>
       </Flex>
-      <Button size="small" appearance="secondary" onClick={onEdit}>
-        Edit
-      </Button>
-      <Button size="small" appearance="secondary" onClick={onDelete}>
-        Delete
-      </Button>
-    </Flex>
+    </SettingsRowCard>
   );
 }

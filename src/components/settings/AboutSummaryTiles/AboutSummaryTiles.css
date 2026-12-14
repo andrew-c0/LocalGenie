@@ -1,0 +1,6 @@
+/* The tiles share a row that wraps to more rows on a narrow window. */
+.about-summary-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--spacingHorizontalS);
+}

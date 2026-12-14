@@ -11,6 +11,8 @@ export interface RuntimeCatalog {
   updateCheckOf: (runtimeId: string) => UpdateCheck;
   /** Checks one runtime's latest release again. */
   recheckUpdate: (runtimeId: string) => void;
+  /** Reads the runtime list again, after a failed read. */
+  reload: () => void;
   loadError: string | null;
 }
 
@@ -38,6 +40,7 @@ export function useRuntimeCatalog(): RuntimeCatalog {
     updatesById,
     updateCheckOf: (runtimeId) => updateChecks[runtimeId] ?? IDLE_UPDATE_CHECK,
     recheckUpdate: (runtimeId) => void useRuntimeStore.getState().checkUpdate(runtimeId),
+    reload: () => void useRuntimeStore.getState().refresh(),
     loadError: runtimeList ? null : readError,
   };
 }

@@ -1,38 +1,37 @@
 import { useEffect, useState } from "react";
 import { getRuntimeVersions } from "../../../services/geniex";
 import { useModelStore } from "../../../stores/modelStore";
-import type { RuntimeVersions } from "../../../types";
 import { GENIEX_RUNTIME_ID } from "../../../utils/runtimeSpecifics";
-
-/** One label and value on a runtime's card line, for example "QAIRT 2.x". */
-export interface RuntimeDetail {
-  label: string;
-  value: string;
-}
+import {
+  type RuntimeDetail,
+  type VersionRead,
+  versionDetails,
+} from "../../../utils/runtimeVersionDetails";
 
 /**
- * The extra lines on each runtime's card, by runtime id. The GenieX CLI carries the llama.cpp and QAIRT
+ * The extra lines on each runtime's row, by runtime id. The GenieX CLI carries the llama.cpp and QAIRT
  * versions, so they are read while it is installed. Other runtimes have no extra lines.
  */
 export function useRuntimeDetails(): Partial<Record<string, RuntimeDetail[]>> {
   const cliInstalled = useModelStore((s) => s.cliInstalled) === true;
-  const [versions, setVersions] = useState<RuntimeVersions | null>(null);
+  const [read, setRead] = useState<VersionRead>({ status: "loading" });
 
   useEffect(() => {
-    if (!cliInstalled) {
-      setVersions(null);
-      return;
-    }
+    if (!cliInstalled) return;
+    let current = true;
+    setRead({ status: "loading" });
     getRuntimeVersions()
-      .then(setVersions)
-      .catch(() => setVersions(null));
+      .then((versions) => {
+        if (current) setRead({ status: "done", versions });
+      })
+      .catch(() => {
+        if (current) setRead({ status: "failed" });
+      });
+    return () => {
+      current = false;
+    };
   }, [cliInstalled]);
 
   if (!cliInstalled) return {};
-  return {
-    [GENIEX_RUNTIME_ID]: [
-      { label: "llama.cpp", value: versions?.llamaCpp ?? "…" },
-      { label: "QAIRT", value: versions?.qairt ?? "…" },
-    ],
-  };
+  return { [GENIEX_RUNTIME_ID]: versionDetails(read) };
 }

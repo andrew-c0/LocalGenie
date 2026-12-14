@@ -13,11 +13,11 @@ import {
   voiceChoices,
 } from "../../../../utils/mediaToolSettings";
 import { OptionDropdown } from "../../../ui/OptionDropdown/OptionDropdown";
-import { SettingRow } from "../../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
 import { SetupLine } from "./SetupLine";
 
 /**
- * The model and voice the Speak text tool uses, under its card. The voices are the chosen model's own; a voice the
+ * The model and voice the Speak text tool uses, under its tool row. The voices are the chosen model's own; a voice the
  * model does not have falls back to its first one. Nothing is shown until the Playground catalog is read.
  */
 export function SpeechBlock() {
@@ -40,8 +40,8 @@ export function SpeechBlock() {
 
   return (
     <>
-      <SettingRow
-        label="Speech model"
+      <SettingsRowCard
+        title="Speech model"
         help="The installed text to speech model the tool reads with. Picking one here does not change the Playground's choice."
       >
         <OptionDropdown
@@ -50,16 +50,16 @@ export function SpeechBlock() {
           value={model.id}
           onChange={saveModelId}
         />
-      </SettingRow>
+      </SettingsRowCard>
       {voiceId !== null && (
-        <SettingRow label="Voice">
+        <SettingsRowCard title="Voice">
           <OptionDropdown
             ariaLabel="Voice"
             options={voiceChoices(model.voices)}
             value={String(voiceId)}
             onChange={(value) => saveVoice(Number(value))}
           />
-        </SettingRow>
+        </SettingsRowCard>
       )}
     </>
   );

@@ -18,7 +18,12 @@ const loadDispatchToolStates = vi.fn();
 const saveDispatchToolState = vi.fn();
 const loadRenderPages = vi.fn();
 const saveRenderPages = vi.fn();
+const loadGroupMemory = vi.fn();
+const saveGroupMemory = vi.fn();
 vi.mock("../services/toolSettings", () => ({
+  loadGroupMemory: (scope: string, groupKey: string) => loadGroupMemory(scope, groupKey),
+  saveGroupMemory: (scope: string, groupKey: string, memory: unknown) =>
+    saveGroupMemory(scope, groupKey, memory),
   loadAllowedFolders: () => loadAllowedFolders(),
   loadRenderPages: () => loadRenderPages(),
   saveRenderPages: (on: boolean) => saveRenderPages(on),
@@ -656,6 +661,95 @@ describe("toolStore", () => {
       expect(useToolStore.getState().tools).toEqual(specs);
       expect(console.warn).toHaveBeenCalled();
       expect(toastError).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("setGroupOn", () => {
+    const webTools: ToolSpec[] = [
+      { ...specs[0], name: "web_fetch", id: "web_fetch", risk: "network" },
+      { ...specs[0], name: "web_search", id: "web_search", risk: "network" },
+    ];
+
+    beforeEach(() => {
+      loadGroupMemory.mockResolvedValue({});
+      saveGroupMemory.mockResolvedValue(undefined);
+    });
+
+    it("turns the group off in chats: remembers each state, then sets the non-off ones to off", async () => {
+      useToolStore.setState({
+        ...initialState,
+        loaded: true,
+        states: { web_fetch: "on", web_search: "off" },
+      });
+
+      await useToolStore.getState().setGroupOn("chat", "category:web", webTools, false);
+
+      expect(saveGroupMemory).toHaveBeenCalledWith("chat", "category:web", {
+        web_fetch: "on",
+        web_search: "off",
+      });
+      expect(saveToolState).toHaveBeenCalledWith("web_fetch", "off");
+      expect(saveToolState).not.toHaveBeenCalledWith("web_search", expect.anything());
+      expect(useToolStore.getState().states).toEqual({ web_fetch: "off", web_search: "off" });
+    });
+
+    it("turns the group on in chats: restores the remembered states and forgets them", async () => {
+      loadedState();
+      useToolStore.setState({
+        states: { web_fetch: "off", web_search: "off" },
+        searchSources: sources,
+        enabledSearchSources: ["wikipedia"],
+      });
+      loadGroupMemory.mockResolvedValue({ web_fetch: "on", web_search: "ask" });
+
+      await useToolStore.getState().setGroupOn("chat", "category:web", webTools, true);
+
+      expect(loadGroupMemory).toHaveBeenCalledWith("chat", "category:web");
+      expect(saveToolState).toHaveBeenCalledWith("web_fetch", "on");
+      expect(saveToolState).toHaveBeenCalledWith("web_search", "ask");
+      expect(saveGroupMemory).toHaveBeenLastCalledWith("chat", "category:web", {});
+      expect(useToolStore.getState().states).toEqual({ web_fetch: "on", web_search: "ask" });
+    });
+
+    it("turns a group on in Dispatch to the Dispatch default, never straight to On for a file-changing tool", async () => {
+      loadedState();
+      const dispatchTools: ToolSpec[] = [
+        { ...specs[0], name: "write_text_file", id: "write_text_file", risk: "write" },
+      ];
+
+      await useToolStore.getState().setGroupOn("dispatch", "category:files", dispatchTools, true);
+
+      expect(saveDispatchToolState).toHaveBeenCalledWith("write_text_file", "ask");
+      expect(useToolStore.getState().dispatchStates).toEqual({ write_text_file: "ask" });
+    });
+
+    it("writes nothing and remembers nothing when the group is already off", async () => {
+      useToolStore.setState({ ...initialState, loaded: true, states: {} });
+
+      await useToolStore.getState().setGroupOn("chat", "category:web", webTools, false);
+
+      expect(saveGroupMemory).not.toHaveBeenCalled();
+      expect(saveToolState).not.toHaveBeenCalled();
+    });
+
+    it("refuses before the settings have loaded, so the states are not written from empty ones", async () => {
+      useToolStore.setState({ ...initialState, loaded: false });
+
+      await useToolStore.getState().setGroupOn("chat", "category:web", webTools, false);
+
+      expect(saveGroupMemory).not.toHaveBeenCalled();
+      expect(toastError).toHaveBeenCalled();
+    });
+
+    it("keeps the states and shows a toast when the memory cannot be saved", async () => {
+      useToolStore.setState({ ...initialState, loaded: true, states: { web_fetch: "on" } });
+      saveGroupMemory.mockRejectedValue(new Error("disk full"));
+
+      await useToolStore.getState().setGroupOn("chat", "category:web", webTools, false);
+
+      expect(saveToolState).not.toHaveBeenCalled();
+      expect(useToolStore.getState().states).toEqual({ web_fetch: "on" });
+      expect(toastError).toHaveBeenCalled();
     });
   });
 });

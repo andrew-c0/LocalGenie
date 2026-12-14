@@ -7,6 +7,7 @@ import {
   fileSection,
   formatSize,
   knownBlocks,
+  removalNeedsConfirm,
   withSystemBlocks,
 } from "./systemPrompt";
 
@@ -129,6 +130,23 @@ describe("legacy system prompt", () => {
     expect(migrated).not.toHaveProperty("systemPrompt");
     expect(migrated.temperature).toBe(0.2);
     expect(migrated.systemBlocks).toHaveLength(1);
+  });
+});
+
+describe("removalNeedsConfirm", () => {
+  it("asks for a text block that holds text", () => {
+    expect(removalNeedsConfirm({ id: "1", kind: "text", text: "Be brief." })).toBe(true);
+  });
+
+  it("does not ask for an empty or whitespace-only text block", () => {
+    expect(removalNeedsConfirm({ id: "1", kind: "text", text: "" })).toBe(false);
+    expect(removalNeedsConfirm({ id: "2", kind: "text", text: "  \n " })).toBe(false);
+  });
+
+  it("always asks for an attached file", () => {
+    expect(removalNeedsConfirm({ id: "3", kind: "file", path: "C:/a.md", name: "a.md" })).toBe(
+      true,
+    );
   });
 });
 

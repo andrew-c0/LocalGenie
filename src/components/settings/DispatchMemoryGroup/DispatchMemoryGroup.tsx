@@ -8,6 +8,7 @@ import {
   MEMORY_SUGGESTIONS_MAX,
   memoryCounterText,
   memorySaveProblem,
+  memorySwitchNote,
   suggestionsOf,
 } from "../../../utils/dispatchMemory";
 import { errorMessage } from "../../../utils/errorMessage";
@@ -15,7 +16,8 @@ import { toast } from "../../../utils/toast";
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { Flex } from "../../ui/Flex/Flex";
 import { LocalLoadStatus } from "../../ui/LocalLoadStatus/LocalLoadStatus";
-import { SettingSection } from "../../ui/SettingSection/SettingSection";
+import { SettingsExpander } from "../../ui/SettingsExpander/SettingsExpander";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 import { BodyStrong, Meta } from "../../ui/Typography/Typography";
 import { DispatchMemoryDialog } from "../DispatchMemoryDialog/DispatchMemoryDialog";
 import { DispatchMemoryRow } from "../DispatchMemoryRow/DispatchMemoryRow";
@@ -39,7 +41,8 @@ export default function DispatchMemoryGroup() {
   const removeMemory = useDispatchMemoryStore((s) => s.remove);
   const setEnabled = useDispatchMemoryStore((s) => s.setEnabled);
   const [editing, setEditing] = useState<MemoryEditTarget | null>(null);
-  const [deleting, setDeleting] = useState<DispatchMemory | null>(null);
+  /** The suggestion being rejected or the entry being deleted, waiting for confirmation. Null when no dialog is open. */
+  const [pendingRemoval, setPendingRemoval] = useState<DispatchMemory | null>(null);
 
   const active = activeEntriesOf(memories);
   const suggestions = suggestionsOf(memories);
@@ -67,7 +70,7 @@ export default function DispatchMemoryGroup() {
   };
 
   const remove = async (entry: DispatchMemory) => {
-    setDeleting(null);
+    setPendingRemoval(null);
     try {
       await removeMemory(entry.id);
     } catch (err) {
@@ -80,79 +83,73 @@ export default function DispatchMemoryGroup() {
   };
 
   return (
-    <SettingSection
-      value="dispatch-memory"
+    <SettingsExpander
       title="Dispatch memory"
       description="Facts about you and how you like things done, kept for Dispatch conversations."
     >
-      <Flex direction="column" gap="s">
+      <SettingsRowCard title="Use memory in Dispatch" description={memorySwitchNote(enabled)}>
         <Switch
-          label="Use memory in Dispatch"
+          aria-label="Use memory in Dispatch"
           checked={enabled}
           onChange={(_, data) => void toggleEnabled(data.checked)}
         />
-        <Meta>
-          Off: no conversation uses the memory, old ones included. A conversation keeps the entries
-          it had when it started, so later edits reach only conversations started after them. A
-          conversation can suggest a fact; it is used only once you accept it.
-        </Meta>
+      </SettingsRowCard>
 
-        <LocalLoadStatus
-          loaded={loaded}
-          loadError={loadError}
-          onRetry={() => void load()}
-          loadingText="Loading the Dispatch memory…"
-          failedText="Could not load the Dispatch memory."
-        />
+      <LocalLoadStatus
+        loaded={loaded}
+        loadError={loadError}
+        onRetry={() => void load()}
+        loadingText="Loading the Dispatch memory…"
+        failedText="Could not load the Dispatch memory."
+      />
 
-        {loaded && suggestions.length > 0 && (
-          <Flex direction="column" gap="s">
-            <BodyStrong>Suggestions</BodyStrong>
-            <Meta>
-              {suggestions.length} of {MEMORY_SUGGESTIONS_MAX} waiting. Only accepted entries are
-              used.
-            </Meta>
-            {suggestions.map((suggestion) => (
-              <DispatchSuggestionRow
-                key={suggestion.id}
-                suggestion={suggestion}
-                onAccept={() => void accept(suggestion)}
-                onEdit={() => setEditing(suggestion)}
-                onReject={() => void remove(suggestion)}
-              />
-            ))}
-          </Flex>
-        )}
+      {loaded && suggestions.length > 0 && (
+        <>
+          <BodyStrong>Suggestions</BodyStrong>
+          <Meta>
+            {suggestions.length} of {MEMORY_SUGGESTIONS_MAX} waiting. Only accepted entries are
+            used.
+          </Meta>
+          {suggestions.map((suggestion) => (
+            <DispatchSuggestionRow
+              key={suggestion.id}
+              suggestion={suggestion}
+              onAccept={() => void accept(suggestion)}
+              onEdit={() => setEditing(suggestion)}
+              onReject={() => setPendingRemoval(suggestion)}
+            />
+          ))}
+        </>
+      )}
 
-        {loaded && (
-          <Flex direction="column" gap="s">
-            <BodyStrong>Memory</BodyStrong>
-            {active.length === 0 && (
-              <Meta>No memory yet. Add a fact about yourself or how you like things done.</Meta>
+      {loaded && (
+        <>
+          <BodyStrong>Memory</BodyStrong>
+          {active.length === 0 && (
+            <Meta>No memory yet. Add a fact about yourself or how you like things done.</Meta>
+          )}
+          {active.map((entry) => (
+            <DispatchMemoryRow
+              key={entry.id}
+              entry={entry}
+              onEdit={() => setEditing(entry)}
+              onDelete={() => setPendingRemoval(entry)}
+            />
+          ))}
+          <Meta>{memoryCounterText(memories)}</Meta>
+          <Flex direction="column" gap="xxs" align="start">
+            <Button appearance="secondary" disabled={!canAdd} onClick={() => setEditing("new")}>
+              Add memory
+            </Button>
+            {!canAdd && (
+              <Meta>
+                Dispatch keeps at most {MEMORY_ACTIVE_MAX} entries. Delete one before adding
+                another.
+              </Meta>
             )}
-            {active.map((entry) => (
-              <DispatchMemoryRow
-                key={entry.id}
-                entry={entry}
-                onEdit={() => setEditing(entry)}
-                onDelete={() => setDeleting(entry)}
-              />
-            ))}
-            <Meta>{memoryCounterText(memories)}</Meta>
-            <Flex direction="column" gap="xxs" align="start">
-              <Button appearance="secondary" disabled={!canAdd} onClick={() => setEditing("new")}>
-                Add memory
-              </Button>
-              {!canAdd && (
-                <Meta>
-                  Dispatch keeps at most {MEMORY_ACTIVE_MAX} entries. Delete one before adding
-                  another.
-                </Meta>
-              )}
-            </Flex>
           </Flex>
-        )}
-      </Flex>
+        </>
+      )}
 
       {editing !== null && (
         <DispatchMemoryDialog
@@ -162,15 +159,19 @@ export default function DispatchMemoryGroup() {
         />
       )}
 
-      {deleting && (
+      {pendingRemoval && (
         <ConfirmDialog
-          title="Delete memory"
-          message={`Delete "${deleting.content}"? Conversations that already have it keep their copy.`}
-          confirmLabel="Delete"
-          onConfirm={() => void remove(deleting)}
-          onCancel={() => setDeleting(null)}
+          title={pendingRemoval.status === "suggested" ? "Reject suggestion" : "Delete memory"}
+          message={
+            pendingRemoval.status === "suggested"
+              ? `Reject "${pendingRemoval.content}"? It is discarded and cannot be undone.`
+              : `Delete "${pendingRemoval.content}"? Conversations that already have it keep their copy.`
+          }
+          confirmLabel={pendingRemoval.status === "suggested" ? "Reject" : "Delete"}
+          onConfirm={() => void remove(pendingRemoval)}
+          onCancel={() => setPendingRemoval(null)}
         />
       )}
-    </SettingSection>
+    </SettingsExpander>
   );
 }

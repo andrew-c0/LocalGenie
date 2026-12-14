@@ -9,6 +9,10 @@ use tokio::time::timeout;
 use super::constants::{CLI_CONFIG_SET_TIMEOUT_SECS, CLI_PROBE_TIMEOUT_SECS};
 use super::process::hide_console_tokio;
 
+mod runtime_files;
+
+use runtime_files::{read_runtime_fallbacks, RuntimeFallbacks};
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ConfigEntry {
     pub key: String,
@@ -221,33 +225,86 @@ pub struct RuntimeVersions {
     pub qairt: Option<String>,
 }
 
+/// One runtime label as `geniex version` printed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Reported {
+    /// The label is not in the output.
+    Absent,
+    /// The label is there with an empty value. GenieX CLI v0.13.0 prints both labels this way.
+    Blank,
+    Value(String),
+}
+
+impl Reported {
+    /// The version to show. A blank label takes the install-file fallback; an absent one stays None.
+    fn resolve(self, fallback: Option<String>) -> Option<String> {
+        match self {
+            Reported::Absent => None,
+            Reported::Blank => fallback,
+            Reported::Value(value) => Some(value),
+        }
+    }
+}
+
+/// The two runtime labels that `geniex version` can report.
+#[derive(Debug, PartialEq, Eq)]
+struct ReportedRuntimes {
+    qairt: Reported,
+    llama_cpp: Reported,
+}
+
+impl ReportedRuntimes {
+    fn has_blank(&self) -> bool {
+        matches!(self.qairt, Reported::Blank) || matches!(self.llama_cpp, Reported::Blank)
+    }
+}
+
 /// Parse `geniex version` output such as `LlamaCPP Runtime Hash:  e467e5b`.
-fn parse_runtime_versions(stdout: &str) -> RuntimeVersions {
-    let mut versions = RuntimeVersions::default();
+fn parse_reported_runtimes(stdout: &str) -> ReportedRuntimes {
+    let mut reported = ReportedRuntimes {
+        qairt: Reported::Absent,
+        llama_cpp: Reported::Absent,
+    };
     for line in stdout.lines() {
         let Some((label, value)) = line.split_once(':') else {
             continue;
         };
         let value = value.trim();
-        if value.is_empty() {
-            continue;
-        }
+        let entry = if value.is_empty() {
+            Reported::Blank
+        } else {
+            Reported::Value(value.to_string())
+        };
         match label.trim() {
-            "LlamaCPP Runtime Hash" => versions.llama_cpp = Some(value.to_string()),
-            "QAIRT Runtime Version" => versions.qairt = Some(value.to_string()),
+            "LlamaCPP Runtime Hash" => reported.llama_cpp = entry,
+            "QAIRT Runtime Version" => reported.qairt = entry,
             _ => {}
         }
     }
-    versions
+    reported
 }
 
-/// Read the llama.cpp and QAIRT runtime versions from `geniex version`.
+/// Reads the runtime files beside `exe`. Only an absolute path is used, so the bare fallback name
+/// never reads files from the working directory.
+async fn read_fallbacks_beside(exe: PathBuf) -> RuntimeFallbacks {
+    let install_dir = match exe.parent() {
+        Some(dir) if exe.is_absolute() => dir.to_path_buf(),
+        _ => return RuntimeFallbacks::default(),
+    };
+    tokio::task::spawn_blocking(move || read_runtime_fallbacks(&install_dir))
+        .await
+        .unwrap_or_default()
+}
+
+/// Read the llama.cpp and QAIRT runtime versions from `geniex version`. A label the CLI leaves
+/// empty is read from the installed runtime files instead.
 #[tauri::command]
 pub async fn get_runtime_versions() -> Result<RuntimeVersions, String> {
     if !platform_supported() {
         return Err(platform_unsupported_err());
     }
-    let mut command = Command::new(resolve_geniex_executable());
+    let exe = resolve_geniex_executable();
+    let mut command = Command::new(&exe);
     command.args(["version"]);
     hide_console_tokio(&mut command);
     let output = timeout(
@@ -260,27 +317,52 @@ pub async fn get_runtime_versions() -> Result<RuntimeVersions, String> {
     if !output.status.success() {
         return Err("geniex version failed".to_string());
     }
-    Ok(parse_runtime_versions(&String::from_utf8_lossy(
-        &output.stdout,
-    )))
+    let reported = parse_reported_runtimes(&String::from_utf8_lossy(&output.stdout));
+    let fallback = if reported.has_blank() {
+        read_fallbacks_beside(exe).await
+    } else {
+        RuntimeFallbacks::default()
+    };
+    Ok(RuntimeVersions {
+        llama_cpp: reported.llama_cpp.resolve(fallback.llama_cpp),
+        qairt: reported.qairt.resolve(fallback.qairt),
+    })
 }
 
 #[cfg(test)]
 mod runtime_version_tests {
-    use super::parse_runtime_versions;
+    use super::{parse_reported_runtimes, Reported};
 
     #[test]
     fn parses_llama_cpp_hash_and_qairt_version() {
         let out = "GenieX CLI Version:     v0.9.3\nQAIRT Runtime Version:  2.50\nLlamaCPP Runtime Hash:  e467e5b\n";
-        let v = parse_runtime_versions(out);
-        assert_eq!(v.llama_cpp.as_deref(), Some("e467e5b"));
-        assert_eq!(v.qairt.as_deref(), Some("2.50"));
+        let reported = parse_reported_runtimes(out);
+        assert_eq!(reported.llama_cpp, Reported::Value("e467e5b".into()));
+        assert_eq!(reported.qairt, Reported::Value("2.50".into()));
+        assert!(!reported.has_blank());
     }
 
     #[test]
-    fn missing_lines_leave_versions_unset() {
-        let v = parse_runtime_versions("GenieX CLI Version:     v0.9.3\n");
-        assert!(v.llama_cpp.is_none());
-        assert!(v.qairt.is_none());
+    fn empty_labels_are_blank_and_missing_labels_absent() {
+        let out = "GenieX CLI Version:     v0.13.0\nQAIRT Runtime Version:  \nLlamaCPP Runtime Hash: \n";
+        let reported = parse_reported_runtimes(out);
+        assert_eq!(reported.qairt, Reported::Blank);
+        assert_eq!(reported.llama_cpp, Reported::Blank);
+        assert!(reported.has_blank());
+
+        let missing = parse_reported_runtimes("GenieX CLI Version:     v0.9.3\n");
+        assert_eq!(missing.qairt, Reported::Absent);
+        assert_eq!(missing.llama_cpp, Reported::Absent);
+    }
+
+    #[test]
+    fn only_a_blank_label_takes_the_fallback() {
+        let fallback = Some("2.51.0".to_string());
+        assert_eq!(Reported::Blank.resolve(fallback.clone()), fallback);
+        assert_eq!(Reported::Absent.resolve(fallback.clone()), None);
+        assert_eq!(
+            Reported::Value("2.50".into()).resolve(fallback),
+            Some("2.50".to_string())
+        );
     }
 }

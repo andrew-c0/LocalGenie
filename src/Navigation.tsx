@@ -26,6 +26,7 @@ import PlaygroundLandingPage from "./pages/PlaygroundLandingPage/PlaygroundLandi
 import PlaygroundModelDetail from "./pages/PlaygroundModelDetail/PlaygroundModelDetail";
 import PlaygroundModelsPage from "./pages/PlaygroundModelsPage/PlaygroundModelsPage";
 import PlaygroundSectionPage from "./pages/PlaygroundSectionPage/PlaygroundSectionPage";
+import SettingsInferenceLandingPage from "./pages/SettingsInferenceLandingPage/SettingsInferenceLandingPage";
 import SettingsLandingPage from "./pages/SettingsLandingPage/SettingsLandingPage";
 import SettingsSectionPage from "./pages/SettingsSectionPage/SettingsSectionPage";
 import SetupModelPage from "./pages/SetupModelPage/SetupModelPage";
@@ -49,7 +50,8 @@ import { audioTaskUrl } from "./utils/audioTask";
  *   schedules, `/dispatch/:taskId` one conversation
  * - `/playground` landing, `/playground/text-to-image|image-to-image|image-upscaling|ocr|audio` one tool each; the old
  *   `speech-to-text|text-to-speech|audio-to-audio` paths redirect to `audio` with `?task=`
- * - `/settings` landing, `/settings/app|runtimes|inference|tools|logs|about` one page each
+ * - `/settings` landing, `/settings/app|runtimes|tools|logs|about` one page each, `/settings/inference` its landing and
+ *   `/settings/inference/all|per-model|dispatch` one page each
  * - `/benchmarks` landing, `/benchmarks/prompts|suites|run|runs|compare` (benchmark sub-pages share one frame),
  *   `/benchmarks/prompts/new|:promptId`, `/benchmarks/suites/new|:suiteId`, `/benchmarks/run/:suiteId`,
  *   `/benchmarks/runs/:runId` (one item each)
@@ -145,9 +147,18 @@ export default function Navigation() {
             path="/settings/runtimes"
             element={<SettingsSectionPage routeId="settings-runtimes" />}
           />
+          <Route path="/settings/inference" element={<SettingsInferenceLandingPage />} />
           <Route
-            path="/settings/inference"
-            element={<SettingsSectionPage routeId="settings-inference" />}
+            path="/settings/inference/all"
+            element={<SettingsSectionPage routeId="settings-inference-all" />}
+          />
+          <Route
+            path="/settings/inference/per-model"
+            element={<SettingsSectionPage routeId="settings-inference-per-model" />}
+          />
+          <Route
+            path="/settings/inference/dispatch"
+            element={<SettingsSectionPage routeId="settings-inference-dispatch" />}
           />
           <Route
             path="/settings/tools"

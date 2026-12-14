@@ -12,11 +12,9 @@ export interface SettingReasons {
   draftModel?: string;
 }
 
-/** Shared state of the settings action buttons. */
+/** Shared state of the scan buttons. */
 export interface ActionState {
-  /** The save that is running, if any. Its button shows a spinner. */
-  pending: SettingsAction | null;
-  /** True while a save or scan waits; only Cancel stays enabled during a scan. */
+  /** True while a scan runs: only Cancel stays enabled then. */
   blocked: boolean;
   runAction: Record<SettingsAction, () => void>;
 }

@@ -73,6 +73,10 @@ pub fn run() {
             // Resolve DB path in the app data directory. A database under its legacy name is renamed first.
             let db_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&db_dir)?;
+            // Server output history: one file per day in <app data>/logs, written in the background.
+            app.manage(std::sync::Arc::new(logs::LogStore::start(
+                db_dir.join(logs::history::LOGS_DIR),
+            )));
             // Finished GenieX setup programs from earlier runs are removed in the background, so the
             // window is not delayed. Nothing installs at startup, so no install is in flight.
             let setup_dir = db_dir.clone();
@@ -171,6 +175,8 @@ pub fn run() {
             cli::config_list,
             logs::get_server_logs,
             logs::clear_server_logs,
+            logs::list_server_log_days,
+            logs::get_server_log_day,
             // System
             system::get_system_memory,
             commands::ram_store::backfill_model_ram,

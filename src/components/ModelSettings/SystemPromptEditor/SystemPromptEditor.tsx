@@ -1,10 +1,12 @@
-import { Button, Caption1, Textarea, Tooltip } from "@fluentui/react-components";
+import { Button, Caption1, Tooltip } from "@fluentui/react-components";
 import { DeleteRegular, DocumentRegular, TextAddRegular } from "@fluentui/react-icons";
 import { useEffect, useRef, useState } from "react";
 import * as systemService from "../../../services/system";
 import type { SystemPromptBlock } from "../../../types";
-import { estimateTokens, formatSize } from "../../../utils/systemPrompt";
+import { estimateTokens, formatSize, removalNeedsConfirm } from "../../../utils/systemPrompt";
 import { toast } from "../../../utils/toast";
+import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
+import { DraftTextField } from "../../ui/DraftTextField/DraftTextField";
 import "./SystemPromptEditor.css";
 
 type FileBlock = Extract<SystemPromptBlock, { kind: "file" }>;
@@ -34,6 +36,8 @@ export default function SystemPromptEditor({
   contextWindow,
 }: SystemPromptEditorProps) {
   const [fileInfo, setFileInfo] = useState<Record<string, FileInfo>>({});
+  /** The block waiting for the user to confirm its removal. Null when no dialog is open. */
+  const [pendingRemoval, setPendingRemoval] = useState<SystemPromptBlock | null>(null);
 
   // Files are read when the editor opens. Attaching a file reads it at that point instead.
   const openingBlocks = useRef(blocks).current;
@@ -66,6 +70,20 @@ export default function SystemPromptEditor({
 
   const removeBlock = (id: string) => {
     onChange(blocks.filter((b) => b.id !== id));
+  };
+
+  // The text field saves on blur, and the blur happens before this click, so `block.text` already holds what was typed.
+  const requestRemove = (block: SystemPromptBlock) => {
+    if (removalNeedsConfirm(block)) {
+      setPendingRemoval(block);
+    } else {
+      removeBlock(block.id);
+    }
+  };
+
+  const confirmRemove = () => {
+    if (pendingRemoval) removeBlock(pendingRemoval.id);
+    setPendingRemoval(null);
   };
 
   const addText = () => {
@@ -120,14 +138,17 @@ export default function SystemPromptEditor({
                   size="small"
                   icon={<DeleteRegular />}
                   aria-label="Remove text"
-                  onClick={() => removeBlock(block.id)}
+                  onClick={() => requestRemove(block)}
                 />
               </div>
-              <Textarea
+              {/* Saved when the field loses focus, so the prompt is not rewritten on every key press. */}
+              <DraftTextField
+                multiline
+                ariaLabel="System prompt text"
                 className="model-settings__textarea"
                 value={block.text}
                 placeholder="Instructions, persona or output rules…"
-                onChange={(_, data) => updateBlock(block.id, { text: data.value })}
+                onCommit={(text) => updateBlock(block.id, { text })}
               />
             </div>
           );
@@ -150,7 +171,7 @@ export default function SystemPromptEditor({
               size="small"
               icon={<DeleteRegular />}
               aria-label={`Remove ${block.name}`}
-              onClick={() => removeBlock(block.id)}
+              onClick={() => requestRemove(block)}
             />
           </div>
         );
@@ -170,6 +191,20 @@ export default function SystemPromptEditor({
           totalTokens > contextWindow &&
           " The prompt is larger than the context window."}
       </Caption1>
+
+      {pendingRemoval && (
+        <ConfirmDialog
+          title={pendingRemoval.kind === "text" ? "Remove text" : "Remove file"}
+          message={
+            pendingRemoval.kind === "text"
+              ? "Remove the system prompt text? The text is deleted and cannot be undone."
+              : `Remove "${pendingRemoval.name}" from the system prompt? The file itself is not deleted, and you can attach it again.`
+          }
+          confirmLabel="Remove"
+          onConfirm={confirmRemove}
+          onCancel={() => setPendingRemoval(null)}
+        />
+      )}
     </div>
   );
 }

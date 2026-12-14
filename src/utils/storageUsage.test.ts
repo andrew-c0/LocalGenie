@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StorageItem } from "../types";
-import { buildStorageView, storageText } from "./storageUsage";
+import { buildStorageView, storageText, uninstallNames, uninstallNote } from "./storageUsage";
 
 function item(overrides: Partial<StorageItem> & { id: string }): StorageItem {
   return {
@@ -50,10 +50,6 @@ describe("buildStorageView", () => {
       item({ id: "database", uninstall: "always" }),
     ]);
     expect(view.groups.map((group) => group.policy)).toEqual(["always", "optional"]);
-    expect(view.groups.map((group) => group.title)).toEqual([
-      "Removed when you uninstall",
-      "Removed only if you tick Delete the application data",
-    ]);
   });
 
   it("hides a row with the never policy, so no never-removed group appears", () => {
@@ -94,5 +90,50 @@ describe("buildStorageView", () => {
 
   it("returns no groups for an empty list", () => {
     expect(buildStorageView([])).toEqual({ groups: [], totalBytes: 0, total: "0 B" });
+  });
+});
+
+describe("uninstallNames", () => {
+  it("lists the always-removed locations as removed and the optional ones as kept", () => {
+    const view = buildStorageView([
+      item({ id: "geniex-cli", uninstall: "always" }),
+      item({ id: "database", uninstall: "optional" }),
+      item({ id: "runtimes", uninstall: "always" }),
+    ]);
+    expect(uninstallNames(view)).toEqual({
+      removed: ["GenieX CLI", "Playground runtimes"],
+      kept: ["Application database"],
+    });
+  });
+
+  it("leaves out hidden locations, so the note matches the list", () => {
+    const view = buildStorageView([
+      item({ id: "geniex-cli", exists: false }),
+      item({ id: "geniex-models", uninstall: "never" }),
+      item({ id: "server-logs", uninstall: "optional" }),
+    ]);
+    expect(uninstallNames(view)).toEqual({ removed: [], kept: ["Server logs"] });
+  });
+});
+
+describe("uninstallNote", () => {
+  it("says what is removed, then what is kept unless the data box is ticked", () => {
+    expect(
+      uninstallNote({ removed: ["GenieX CLI"], kept: ["Application database", "Server logs"] }),
+    ).toBe(
+      'Uninstalling removes GenieX CLI. Kept unless you tick "Delete the application data" in the uninstaller: Application database, Server logs.',
+    );
+  });
+
+  it("leaves out the kept sentence when nothing is kept", () => {
+    expect(uninstallNote({ removed: ["GenieX CLI"], kept: [] })).toBe(
+      "Uninstalling removes GenieX CLI.",
+    );
+  });
+
+  it("says when nothing is removed", () => {
+    expect(uninstallNote({ removed: [], kept: ["Server logs"] })).toBe(
+      'Uninstalling removes none of the locations listed here. Kept unless you tick "Delete the application data" in the uninstaller: Server logs.',
+    );
   });
 });

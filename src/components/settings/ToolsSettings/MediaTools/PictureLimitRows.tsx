@@ -17,7 +17,7 @@ import {
 } from "../../../../utils/mediaToolSettings";
 import { CompactSlider } from "../../../ui/CompactSlider/CompactSlider";
 import { OptionDropdown } from "../../../ui/OptionDropdown/OptionDropdown";
-import { SettingRow } from "../../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
 
 /** The saved steps and largest picture of each picture tool. Module-level, so each saved read stays stable. */
 const LIMIT_PREFERENCES: Record<
@@ -69,8 +69,8 @@ export function PictureLimitRows({ tool, model }: PictureLimitRowsProps) {
 
   return (
     <>
-      <SettingRow
-        label="Steps"
+      <SettingsRowCard
+        title="Steps"
         help="How many sampling steps a picture takes. More steps take longer and can refine the picture. A grey slider is at the model's own count, and follows it when you change the model."
       >
         <CompactSlider
@@ -83,9 +83,9 @@ export function PictureLimitRows({ tool, model }: PictureLimitRowsProps) {
           muted={savedSteps === null}
           onChange={(value) => saveSteps(savedStepsFromSlider(value, defaultSteps))}
         />
-      </SettingRow>
-      <SettingRow
-        label="Largest picture"
+      </SettingsRowCard>
+      <SettingsRowCard
+        title="Largest picture"
         help="Bigger pictures take much longer on the CPU. The model's requested shape is kept."
       >
         <OptionDropdown
@@ -94,7 +94,7 @@ export function PictureLimitRows({ tool, model }: PictureLimitRowsProps) {
           value={nullableChoice(savedMaxPixels)}
           onChange={(value) => saveMaxPixels(nullableFromChoice(value))}
         />
-      </SettingRow>
+      </SettingsRowCard>
     </>
   );
 }

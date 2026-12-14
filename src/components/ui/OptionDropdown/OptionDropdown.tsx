@@ -3,6 +3,7 @@ import { Dropdown, Field, Option } from "@fluentui/react-components";
 import type { ReactNode } from "react";
 import { Flex } from "../Flex/Flex";
 import { Body, Meta } from "../Typography/Typography";
+import "./OptionDropdown.css";
 
 interface DropdownOption<T extends string = string> {
   value: T;
@@ -55,6 +56,7 @@ export function OptionDropdown<T extends string = string>({
 
   const dropdown = (
     <Dropdown
+      className="option-dropdown"
       aria-label={ariaLabel ?? label}
       placeholder={placeholder}
       value={selected ? (selected.selectedLabel ?? selected.label) : ""}
@@ -75,8 +77,10 @@ export function OptionDropdown<T extends string = string>({
         >
           {option.content ?? (
             <Flex direction="column" gap="xxs">
-              <Body>{option.label}</Body>
-              {option.description && <Meta>{option.description}</Meta>}
+              <Body className="option-dropdown__text">{option.label}</Body>
+              {option.description && (
+                <Meta className="option-dropdown__text">{option.description}</Meta>
+              )}
             </Flex>
           )}
         </Option>

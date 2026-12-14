@@ -1,0 +1,8 @@
+/*
+ * The group under a tool's row holds its options (search sources, a model picker). It takes no indent of its own: the
+ * options' rows start at the expander's text column, the same column as the tool rows' titles.
+ */
+.tool-row__nested {
+  display: flex;
+  flex-direction: column;
+}

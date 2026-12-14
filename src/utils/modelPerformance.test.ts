@@ -1,0 +1,189 @@
+import { describe, expect, it } from "vitest";
+import type { BenchmarkRunSummary, ChatSession, Message } from "../types";
+import {
+  benchmarkFigure,
+  chatFigure,
+  firstTokenText,
+  type PerformanceFigure,
+  speedText,
+} from "./modelPerformance";
+
+const DAY = Date.UTC(2026, 11, 4);
+
+function run(overrides: Partial<BenchmarkRunSummary> = {}): BenchmarkRunSummary {
+  return {
+    id: "run-1",
+    suiteId: null,
+    suiteName: "Suite",
+    modelName: "org/model",
+    modelKey: "org/model",
+    compute: "npu",
+    mode: "independent",
+    warmupRuns: 0,
+    repetitions: 1,
+    status: "completed",
+    error: null,
+    startedAt: DAY,
+    finishedAt: DAY + 1000,
+    metrics: {
+      stepsCompleted: 1,
+      stepsFailed: 0,
+      stepsSkipped: 0,
+      meanTtftMs: 420,
+      meanTokensPerSec: 12.34,
+      meanTotalMs: 2000,
+      keywordPassed: 0,
+      keywordChecked: 0,
+      peakModelMemoryBytes: null,
+      meanCpu: null,
+      meanGpu: null,
+      meanNpu: null,
+    },
+    ...overrides,
+  };
+}
+
+function reply(overrides: Partial<Message> = {}): Message {
+  return {
+    id: "m1",
+    role: "assistant",
+    content: "hi",
+    timestamp: DAY,
+    modelId: "org/model",
+    stats: { timeToFirstToken: 300, totalTime: 2000, tokenCount: 20, promptChars: 5 },
+    compute: "gpu",
+    ...overrides,
+  };
+}
+
+function session(messages: Message[], kind: ChatSession["kind"] = "chat"): ChatSession {
+  return {
+    id: `s-${messages.length}`,
+    title: "Chat",
+    messages,
+    contextChars: 0,
+    createdAt: DAY,
+    updatedAt: DAY,
+    pinned: false,
+    kind,
+  };
+}
+
+describe("benchmarkFigure", () => {
+  it("reads the completed run of this model", () => {
+    const figure = benchmarkFigure([run()], "org/model", "npu");
+    expect(figure).toEqual({
+      source: "benchmark",
+      tokensPerSec: 12.34,
+      firstTokenSeconds: 0.42,
+      compute: "npu",
+      measuredAt: DAY,
+    });
+  });
+
+  it("never uses another model's run", () => {
+    expect(benchmarkFigure([run({ modelKey: "org/other" })], "org/model", "npu")).toBeNull();
+  });
+
+  it("ignores runs that did not complete", () => {
+    expect(benchmarkFigure([run({ status: "cancelled" })], "org/model", "npu")).toBeNull();
+  });
+
+  it("prefers a run on the compute target chosen in the header", () => {
+    const runs = [
+      run({ id: "newest-gpu", compute: "gpu", startedAt: DAY + 2000 }),
+      run({ id: "older-npu", compute: "npu", startedAt: DAY }),
+    ];
+    expect(benchmarkFigure(runs, "org/model", "npu")?.compute).toBe("npu");
+  });
+
+  it("falls back to the newest run when none is on the header's target", () => {
+    const runs = [
+      run({ compute: "gpu", startedAt: DAY }),
+      run({ compute: "cpu", startedAt: DAY + 5000 }),
+    ];
+    expect(benchmarkFigure(runs, "org/model", "npu")?.compute).toBe("cpu");
+  });
+
+  it("matches a model with a precision suffix to its settings key", () => {
+    expect(
+      benchmarkFigure([run({ modelKey: "org/model:W4A16" })], "org/model", undefined),
+    ).not.toBeNull();
+  });
+});
+
+describe("chatFigure", () => {
+  it("reads the newest reply of this model", () => {
+    const sessions = [
+      session([
+        reply({ id: "old", timestamp: DAY }),
+        reply({ id: "new", timestamp: DAY + 9000, compute: "npu" }),
+      ]),
+    ];
+    const figure = chatFigure(sessions, "org/model");
+    expect(figure?.source).toBe("chat");
+    expect(figure?.tokensPerSec).toBe(10);
+    expect(figure?.firstTokenSeconds).toBe(0.3);
+    expect(figure?.compute).toBe("npu");
+    expect(figure?.measuredAt).toBe(DAY + 9000);
+  });
+
+  it("matches the short name a chat reply may hold", () => {
+    expect(chatFigure([session([reply({ modelId: "model" })])], "org/model")).not.toBeNull();
+  });
+
+  it("ignores another model and Dispatch conversations", () => {
+    expect(chatFigure([session([reply({ modelId: "org/other" })])], "org/model")).toBeNull();
+    expect(chatFigure([session([reply()], "dispatch")], "org/model")).toBeNull();
+  });
+
+  it("ignores replies with no time or no tokens", () => {
+    const empty = reply({
+      stats: { timeToFirstToken: 0, totalTime: 0, tokenCount: 0, promptChars: 0 },
+    });
+    expect(chatFigure([session([empty])], "org/model")).toBeNull();
+  });
+});
+
+describe("speed and first token text", () => {
+  const benchmark: PerformanceFigure = {
+    source: "benchmark",
+    tokensPerSec: 12.34,
+    firstTokenSeconds: 0.42,
+    compute: "npu",
+    measuredAt: DAY,
+  };
+
+  it("shows the benchmark figure with its compute unit and date", () => {
+    const text = speedText(benchmark, { state: "ready" });
+    expect(text.value).toBe("12.3 tok/s");
+    expect(text.sub.startsWith("NPU · Benchmark, ")).toBe(true);
+    expect(text.needsBenchmark).toBe(false);
+    expect(firstTokenText(benchmark, { state: "ready" }).value).toBe("0.42 s");
+  });
+
+  it("says not benchmarked, and offers the Benchmarks page, when there is no figure", () => {
+    const text = speedText(null, { state: "ready" });
+    expect(text.value).toBe("Not benchmarked");
+    expect(text.needsBenchmark).toBe(true);
+    expect(firstTokenText(null, { state: "ready" }).value).toBe("Not benchmarked");
+  });
+
+  it("says it is reading while the runs load, and shows the failure when they do not", () => {
+    expect(speedText(null, { state: "reading" }).value).toBe("…");
+    const failed = speedText(null, { state: "failed", message: "Database locked" });
+    expect(failed.value).toBe("Unknown");
+    expect(failed.sub).toBe("Database locked");
+  });
+
+  it("marks a chat figure as not from a benchmark", () => {
+    const chat: PerformanceFigure = { ...benchmark, source: "chat" };
+    expect(speedText(chat, { state: "ready" }).needsBenchmark).toBe(true);
+    expect(speedText(chat, { state: "ready" }).sub).toContain("From chat");
+  });
+
+  it("says unknown when the figure has no first token time", () => {
+    const noFirst: PerformanceFigure = { ...benchmark, firstTokenSeconds: null };
+    expect(firstTokenText(noFirst, { state: "ready" }).value).toBe("Unknown");
+  });
+});

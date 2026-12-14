@@ -1,0 +1,27 @@
+/*
+ * The runtime's icon on a brand tile, so the white GenieX logo and the white glyphs read in both themes. The
+ * expander's icon slot is 20px, so the tile is the same size.
+ */
+.runtime-card__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: var(--borderRadiusSmall);
+  background-color: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  font-size: 14px;
+}
+
+.runtime-card__tile img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+/* The bar that stands in for the latest version while the release is checked: a short bar at the row's end. */
+.runtime-card__latest-skeleton {
+  width: 96px;
+}

@@ -8,7 +8,9 @@ import {
   UPSCALE_IMAGE_TOOL,
 } from "./appTools";
 import { ASK_USER } from "./askUser";
+import { countLabel } from "./format";
 import { SEARCH_HISTORY_TOOL } from "./searchHistory";
+import { TOOL_SCOPE_ON_PHRASE, type ToolScope } from "./toolScope";
 
 /**
  * Pure rules for grouping the built-in tools in Settings > Tools: which category each tool sits in, and
@@ -90,4 +92,9 @@ export function groupToolsByCategory(tools: ToolSpec[]): ToolCategoryGroup[] {
     const categoryTools = byCategory.get(category.id);
     return categoryTools ? [{ id: category.id, title: category.title, tools: categoryTools }] : [];
   });
+}
+
+/** The line a category's expander shows: its tool count and how many of its tools are on in the scope. */
+export function toolCategorySummary(toolCount: number, onCount: number, scope: ToolScope): string {
+  return `${countLabel(toolCount, "tool", "tools")} · ${onCount} ${TOOL_SCOPE_ON_PHRASE[scope]}`;
 }

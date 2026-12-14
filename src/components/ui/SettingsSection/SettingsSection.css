@@ -1,0 +1,4 @@
+/* The subtitle keeps the body size and weight; it is only a heading for the screen reader and the eye. */
+.settings-section__title {
+  color: var(--colorNeutralForeground1);
+}

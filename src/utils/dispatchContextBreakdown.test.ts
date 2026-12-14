@@ -154,9 +154,9 @@ describe("fixedBudgetLine", () => {
 });
 
 describe("settingsBudgetLine", () => {
-  it("names the rules and the tools On for Dispatch, with the estimate", () => {
+  it("names the rules, the On tools and the memory, with the estimate", () => {
     expect(settingsBudgetLine(1500)).toBe(
-      "Dispatch rules, the tools set On for Dispatch and the memory take about 1,500 tokens of this window.",
+      "Dispatch rules, On tools and memory take about 1,500 tokens of this window.",
     );
   });
 });

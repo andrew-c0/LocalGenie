@@ -163,11 +163,22 @@ export async function cancelChatCompletion(): Promise<void> {
 
 // ─── Server Logs ─────────────────────────────────────────────────
 
-/** Recent `geniex serve` output, oldest first. */
+/** Recent `geniex serve` output (the live buffer), oldest first. */
 export async function getServerLogs(): Promise<ServerLogLine[]> {
   return invoke("get_server_logs");
 }
 
+/** Days (local `YYYY-MM-DD`) that have stored server output, newest first. At most the last 7. */
+export async function listServerLogDays(): Promise<string[]> {
+  return invoke("list_server_log_days");
+}
+
+/** The stored output of one day, oldest first. `seq` is only the index within that day. */
+export async function getServerLogDay(day: string): Promise<ServerLogLine[]> {
+  return invoke("get_server_log_day", { day });
+}
+
+/** Clears the live view and all stored history (every day). */
 export async function clearServerLogs(): Promise<void> {
   return invoke("clear_server_logs");
 }

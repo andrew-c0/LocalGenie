@@ -52,16 +52,7 @@ export function orderedEngineIds(runtimeIds: readonly string[]): string[] {
   return [...runtimeIds].sort((a, b) => engineOrderOf(a) - engineOrderOf(b));
 }
 
-/** Engines split into the one the next setup step needs and the optional ones, each in the setup's order. */
-export function groupEngines<T extends { id: string }>(
-  engines: readonly T[],
-): {
-  required: T[];
-  optional: T[];
-} {
-  const ordered = [...engines].sort((a, b) => engineOrderOf(a.id) - engineOrderOf(b.id));
-  return {
-    required: ordered.filter((engine) => runtimeRoleOf(engine.id)?.required === true),
-    optional: ordered.filter((engine) => runtimeRoleOf(engine.id)?.required !== true),
-  };
+/** Engines in the setup's order, as a new list: the chat engine, the image and speech engines, then the others. */
+export function sortEngines<T extends { id: string }>(engines: readonly T[]): T[] {
+  return [...engines].sort((a, b) => engineOrderOf(a.id) - engineOrderOf(b.id));
 }

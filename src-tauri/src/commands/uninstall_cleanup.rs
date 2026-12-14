@@ -460,6 +460,7 @@ mod tests {
                 "playground-models",
                 "runtimes",
                 "benchmark-files",
+                "server-logs",
                 "geniex-models",
                 "playground-images-legacy",
             ]

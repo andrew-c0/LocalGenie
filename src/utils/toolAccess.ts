@@ -28,13 +28,6 @@ export const TOOL_STATE_SHORT_LABEL: Record<ToolState, string> = {
   on: "On",
 };
 
-/** One line under the choice: what the selected state means for models. */
-export const TOOL_STATE_HELP: Record<ToolState, string> = {
-  off: "Not offered to models. A model cannot use this tool.",
-  ask: "Offered to models. You approve each use before it runs.",
-  on: "Offered to models. It runs without asking.",
-};
-
 /** The preference key of one tool's saved state. */
 export function toolStateKey(name: string): string {
   return `tool_state_${name}`;
@@ -145,17 +138,6 @@ export function addAllowedFolder(list: string[], path: string): string[] {
 export function removeAllowedFolder(list: string[], path: string): string[] {
   const key = folderKey(path);
   return list.filter((item) => folderKey(item) !== key);
-}
-
-/** Why a typed folder cannot be added yet. Null when it can, or when nothing is typed. */
-export type FolderProblem = "relative" | "duplicate";
-
-export function folderDraftProblem(list: string[], draft: string): FolderProblem | null {
-  const folder = normalizeFolderPath(draft);
-  if (folder === "") return null;
-  if (!isAbsoluteFolderPath(folder)) return "relative";
-  if (list.some((item) => folderKey(item) === folderKey(folder))) return "duplicate";
-  return null;
 }
 
 function parseJson(raw: string): unknown {

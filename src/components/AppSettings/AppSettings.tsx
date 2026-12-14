@@ -1,28 +1,29 @@
-import AppUpdateRows from "../settings/AppUpdateRows/AppUpdateRows";
 import BackgroundRows from "../settings/BackgroundRows/BackgroundRows";
-import RuntimeUpdateNoticeRow from "../settings/RuntimeUpdateNoticeRow/RuntimeUpdateNoticeRow";
 import ServerGroup from "../settings/ServerGroup/ServerGroup";
 import SetupGuideRow from "../settings/SetupGuideRow/SetupGuideRow";
-import StorageGroup from "../settings/StorageGroup/StorageGroup";
 import ThemeRow from "../settings/ThemeRow/ThemeRow";
-import { SettingGroup } from "../ui/SettingGroup/SettingGroup";
-import "./AppSettings.css";
+import UpdatesExpander from "../settings/UpdatesExpander/UpdatesExpander";
+import { Flex } from "../ui/Flex/Flex";
+import { SettingsSection } from "../ui/SettingsSection/SettingsSection";
 
-/** Application & Runtime: the groups for General, Updates, the GenieX server and Data, one under the other. */
+/**
+ * Application & Runtime: General, the GenieX server and Updates, each a subtitle over its rows. The Data
+ * storage group moves to About in a later step, so it is not shown here.
+ */
 export default function AppSettings() {
   return (
-    <div className="app-settings__column">
-      <SettingGroup title="General">
+    <Flex direction="column" gap="xl">
+      <SettingsSection title="General">
         <ThemeRow />
-        <SetupGuideRow />
         <BackgroundRows />
-      </SettingGroup>
-      <SettingGroup title="Updates">
-        <AppUpdateRows />
-        <RuntimeUpdateNoticeRow />
-      </SettingGroup>
-      <ServerGroup />
-      <StorageGroup />
-    </div>
+        <SetupGuideRow />
+      </SettingsSection>
+      <SettingsSection title="Server">
+        <ServerGroup />
+      </SettingsSection>
+      <SettingsSection title="Updates">
+        <UpdatesExpander />
+      </SettingsSection>
+    </Flex>
   );
 }

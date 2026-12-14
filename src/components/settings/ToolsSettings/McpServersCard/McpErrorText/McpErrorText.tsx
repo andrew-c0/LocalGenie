@@ -25,7 +25,6 @@ export function McpErrorText({ text }: McpErrorTextProps) {
       </Meta>
       {truncated && (
         <Button
-          size="small"
           appearance="subtle"
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}

@@ -1,0 +1,36 @@
+/* The ring is a square that fills its column; the total sits over its middle, and the pointer passes through to the ring. */
+.storage-donut {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.storage-donut__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.storage-donut__track {
+  stroke: var(--colorNeutralBackground5);
+}
+
+/* The slices the pointer is not on fade back, so the hovered one reads as the one that is picked. */
+.storage-donut__slice {
+  transition: opacity var(--durationFast) var(--curveEasyEase);
+}
+
+.storage-donut__slice--dimmed {
+  opacity: 0.35;
+}
+
+/*
+ * Absolute placement is for our own wrapper, not a Fluent component. The text box is inset to the middle 68%, which
+ * sits inside the ring's hole (about 72% of the width), so the total and its label never run over the ring.
+ */
+.storage-donut__centre {
+  position: absolute;
+  inset: 16%;
+  pointer-events: none;
+  text-align: center;
+}

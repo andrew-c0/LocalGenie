@@ -1,7 +1,8 @@
 import { Switch } from "@fluentui/react-components";
+import { AlertRegular } from "@fluentui/react-icons";
 import { useRuntimeNoticeStore } from "../../../stores/runtimeNoticeStore";
 import { NOTIFY_RUNTIME_UPDATES_DEFAULT } from "../../../utils/runtimeUpdateNoticePrefs";
-import { SettingRow } from "../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 
 /** Turns desktop notifications for runtime updates on or off. Each new version is notified once. */
 export default function RuntimeUpdateNoticeRow() {
@@ -9,9 +10,10 @@ export default function RuntimeUpdateNoticeRow() {
   const setNotifyEnabled = useRuntimeNoticeStore((s) => s.setNotifyEnabled);
 
   return (
-    <SettingRow
-      label="Notify me about runtime updates"
+    <SettingsRowCard
+      title="Notify me about runtime updates"
       help="Checked when the app starts and every 6 hours. Each new version is announced once."
+      icon={<AlertRegular />}
     >
       <Switch
         aria-label="Notify me about runtime updates"
@@ -19,6 +21,6 @@ export default function RuntimeUpdateNoticeRow() {
         disabled={notifyEnabled === null}
         onChange={(_, data) => setNotifyEnabled(data.checked)}
       />
-    </SettingRow>
+    </SettingsRowCard>
   );
 }

@@ -33,16 +33,18 @@ const STORAGE_TEXT: Record<string, StorageText> = {
     label: "GenieX CLI",
     description: "The GenieX CLI install",
   },
+  "server-logs": {
+    label: "Server logs",
+    description: "GenieX server output kept for the last 7 days",
+  },
 };
 
 /**
- * The groups of the card, in display order. Each takes the rows whose uninstall policy matches.
- * A location with the "never" policy has no group: the card never shows it.
+ * The uninstall policies the card groups its rows by, in display order. "always" rows are removed when the app
+ * is uninstalled; "optional" rows only when the uninstaller's "Delete the application data" box is ticked. A
+ * location with the "never" policy has no group: the card never shows it.
  */
-export const STORAGE_GROUPS: ReadonlyArray<{ policy: StorageUninstallPolicy; title: string }> = [
-  { policy: "always", title: "Removed when you uninstall" },
-  { policy: "optional", title: "Removed only if you tick Delete the application data" },
-];
+export const STORAGE_POLICIES: ReadonlyArray<StorageUninstallPolicy> = ["always", "optional"];
 
 /** One row of the card, ready to render. */
 export interface StorageRowView {
@@ -54,10 +56,9 @@ export interface StorageRowView {
   size: string;
 }
 
-/** A titled group of rows. Empty groups are left out. */
+/** The rows that share one uninstall policy. Empty groups are left out. */
 export interface StorageGroupView {
   policy: StorageUninstallPolicy;
-  title: string;
   rows: StorageRowView[];
 }
 
@@ -66,6 +67,14 @@ export interface StorageView {
   groups: StorageGroupView[];
   totalBytes: number;
   total: string;
+}
+
+/** The labels of the shown locations, split by what uninstalling does to them. */
+export interface UninstallNames {
+  /** Removed by uninstalling. */
+  removed: string[];
+  /** Kept by uninstalling, unless the uninstaller's "Delete the application data" box is ticked. */
+  kept: string[];
 }
 
 /** The friendly text for a backend id, or the raw id when the id is not known. */
@@ -93,11 +102,35 @@ function toRow(item: StorageItem): StorageRowView {
  */
 export function buildStorageView(items: StorageItem[]): StorageView {
   const shown = items.filter((item) => item.exists && item.uninstall !== "never");
-  const groups = STORAGE_GROUPS.map((group) => ({
-    policy: group.policy,
-    title: group.title,
-    rows: shown.filter((item) => item.uninstall === group.policy).map(toRow),
+  const groups = STORAGE_POLICIES.map((policy) => ({
+    policy,
+    rows: shown.filter((item) => item.uninstall === policy).map(toRow),
   })).filter((group) => group.rows.length > 0);
   const totalBytes = shown.reduce((sum, item) => sum + item.bytes, 0);
   return { groups, totalBytes, total: formatBytes(totalBytes) };
+}
+
+/**
+ * The names of the shown locations, split by uninstall policy. Built from the same groups as the list, so the
+ * note under the list and the list itself cannot disagree.
+ */
+export function uninstallNames(view: StorageView): UninstallNames {
+  const namesFor = (policy: StorageUninstallPolicy): string[] =>
+    view.groups
+      .filter((group) => group.policy === policy)
+      .flatMap((group) => group.rows.map((row) => row.label));
+  return { removed: namesFor("always"), kept: namesFor("optional") };
+}
+
+/**
+ * The note on uninstalling: what it removes, then what it keeps unless the uninstaller's data box is ticked.
+ * Names are listed in the order the card shows them.
+ */
+export function uninstallNote(names: UninstallNames): string {
+  const removed =
+    names.removed.length > 0
+      ? `Uninstalling removes ${names.removed.join(", ")}.`
+      : "Uninstalling removes none of the locations listed here.";
+  if (names.kept.length === 0) return removed;
+  return `${removed} Kept unless you tick "Delete the application data" in the uninstaller: ${names.kept.join(", ")}.`;
 }

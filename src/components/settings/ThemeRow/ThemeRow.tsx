@@ -1,7 +1,8 @@
+import { DarkThemeRegular } from "@fluentui/react-icons";
 import { useThemeStore } from "../../../stores/themeStore";
 import type { ThemeMode } from "../../../utils/themePrefs";
 import { SegmentedControl, type SegmentedOption } from "../../ui/SegmentedControl/SegmentedControl";
-import { SettingRow } from "../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 
 const THEME_OPTIONS: SegmentedOption<ThemeMode>[] = [
   { value: "system", label: "System" },
@@ -15,13 +16,17 @@ export default function ThemeRow() {
   const setMode = useThemeStore((s) => s.setMode);
 
   return (
-    <SettingRow label="Theme" caption="System follows the Windows light or dark setting.">
+    <SettingsRowCard
+      title="Theme"
+      description="System follows the Windows light or dark setting."
+      icon={<DarkThemeRegular />}
+    >
       <SegmentedControl
         options={THEME_OPTIONS}
         value={mode}
         onChange={setMode}
         aria-label="Theme"
       />
-    </SettingRow>
+    </SettingsRowCard>
   );
 }

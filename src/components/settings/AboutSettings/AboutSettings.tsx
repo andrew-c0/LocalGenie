@@ -1,37 +1,31 @@
-import { Button, Card } from "@fluentui/react-components";
+import { Button } from "@fluentui/react-components";
+import { ArrowDownloadRegular } from "@fluentui/react-icons";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAppInfo } from "../../../hooks/useAppInfo";
+import { useAppDetails } from "../../../hooks/useAppDetails";
 import { routeById } from "../../../navigation/routeUtils";
 import { useAppUpdateStore } from "../../../stores/appUpdateStore";
 import { useRuntimeStore } from "../../../stores/runtimeStore";
-import {
-  ABOUT_NOTE,
-  appSummaryLines,
-  LICENCE_TEXT,
-  runtimeSources,
-  SOURCE_URL,
-} from "../../../utils/aboutInfo";
-import { ExternalLink } from "../../ui/ExternalLink/ExternalLink";
 import { Flex } from "../../ui/Flex/Flex";
-import { RetryBlock } from "../../ui/RetryBlock/RetryBlock";
-import { SkeletonLines } from "../../ui/Skeletons/SkeletonLines";
-import { Body, CardTitle, Meta } from "../../ui/Typography/Typography";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
+import { SettingsSection } from "../../ui/SettingsSection/SettingsSection";
+import { AboutSummaryTiles } from "../AboutSummaryTiles/AboutSummaryTiles";
+import StorageGroup from "../StorageGroup/StorageGroup";
+import { useStorageView } from "../StorageGroup/useStorageView";
+import AppInformationExpander from "./AppInformationExpander";
+import RuntimesLicenceExpander from "./RuntimesLicenceExpander";
 
 const APP_SETTINGS_PATH = routeById("settings-app")?.path ?? "/settings/app";
 
 /**
- * Settings > About: two compact cards. The app card has the note, the versions and the platform, and one line when
- * an update is out (it is installed under Application & Runtime). The runtimes card lists each runtime with its
- * installed version and source, then the licence.
+ * Settings > About: a row of summary tiles, then the app and runtime details (each with a Copy button), then the
+ * Data section. The "Version X is available" row links to Application & Runtime, where the update is installed.
  */
 export default function AboutSettings() {
-  const info = useAppInfo();
-  const runtimes = useRuntimeStore((s) => s.runtimes);
-  const readError = useRuntimeStore((s) => s.readError);
+  const details = useAppDetails();
+  const storage = useStorageView();
   const update = useAppUpdateStore((s) => s.update);
   const navigate = useNavigate();
-  const summaryLines = appSummaryLines(info, import.meta.env.MODE);
 
   // The runtime list is loaded at startup; read it here only when the store is still empty.
   useEffect(() => {
@@ -39,49 +33,27 @@ export default function AboutSettings() {
   }, []);
 
   return (
-    <Flex direction="column" gap="m">
-      <Card size="small">
-        <Flex direction="column" gap="xs">
-          <CardTitle>LocalGenie</CardTitle>
-          <Body>{ABOUT_NOTE}</Body>
-          {summaryLines.map((line) => (
-            <Meta key={line}>{line}</Meta>
-          ))}
-          {update && (
-            <Flex align="center" gap="s" wrap>
-              <Meta>Version {update.version} is available.</Meta>
-              <Button appearance="subtle" onClick={() => navigate(APP_SETTINGS_PATH)}>
-                Open Application &amp; Runtime
-              </Button>
-            </Flex>
-          )}
-        </Flex>
-      </Card>
+    <Flex direction="column" gap="xl">
+      <AboutSummaryTiles details={details} storage={storage} />
 
-      <Card size="small">
-        <Flex direction="column" gap="xs">
-          <CardTitle>Runtimes and licence</CardTitle>
-          {runtimes === null && readError && (
-            <RetryBlock
-              compact
-              error={readError}
-              subject="the runtime list"
-              onRetry={() => void useRuntimeStore.getState().refresh()}
-            />
-          )}
-          {runtimes === null && !readError && <SkeletonLines lines={3} />}
-          {runtimeSources(runtimes).map((runtime) => (
-            <Flex key={runtime.id} align="center" gap="s" wrap>
-              <Body>{runtime.name}</Body>
-              <Meta>{runtime.version}</Meta>
-              <ExternalLink url={runtime.url}>Source code</ExternalLink>
-            </Flex>
-          ))}
-          <Meta>
-            {LICENCE_TEXT} <ExternalLink url={SOURCE_URL}>LocalGenie source code</ExternalLink>
-          </Meta>
-        </Flex>
-      </Card>
+      {update && (
+        <SettingsRowCard
+          title={`Version ${update.version} is available`}
+          description="Install it under Application & Runtime."
+          icon={<ArrowDownloadRegular />}
+        >
+          <Button appearance="primary" onClick={() => navigate(APP_SETTINGS_PATH)}>
+            Open Application &amp; Runtime
+          </Button>
+        </SettingsRowCard>
+      )}
+
+      <SettingsSection title="App and runtimes">
+        <AppInformationExpander details={details} />
+        <RuntimesLicenceExpander />
+      </SettingsSection>
+
+      <StorageGroup storage={storage} />
     </Flex>
   );
 }

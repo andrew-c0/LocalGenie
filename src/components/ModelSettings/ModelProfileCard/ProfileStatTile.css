@@ -1,0 +1,10 @@
+/* A stat tile: its own bordered box in the card, sharing the row with the other tiles and wrapping when narrow. */
+.profile-stat-tile {
+  flex: 1 1 11rem;
+  min-width: 0;
+  padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground2);
+  overflow-wrap: anywhere;
+}

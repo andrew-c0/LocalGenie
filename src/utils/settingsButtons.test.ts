@@ -2,15 +2,14 @@ import { describe, expect, it } from "vitest";
 import { settingsButtons } from "./settingsButtons";
 
 describe("settingsButtons", () => {
-  it("offers Save and Scan when the selected model is the loaded one", () => {
+  it("offers Scan capabilities when the selected model is the loaded one", () => {
     const buttons = settingsButtons({
       loadedModel: "Qwen3.5-0.8B-GGUF",
       selectedModel: "Qwen3.5-0.8B-GGUF",
       scanning: false,
     });
     expect(buttons).toEqual([
-      { action: "save", label: "Save", appearance: "primary" },
-      { action: "scan", label: "Scan", appearance: "secondary" },
+      { action: "scan", label: "Scan capabilities", appearance: "secondary" },
     ]);
   });
 
@@ -20,27 +19,38 @@ describe("settingsButtons", () => {
       selectedModel: "Qwen3.5-0.8B-GGUF",
       scanning: false,
     });
-    expect(buttons.map((b) => b.action)).toEqual(["save", "scan"]);
+    expect(buttons.map((b) => b.action)).toEqual(["scan"]);
   });
 
-  it("offers Save and Reload & Scan, and no Save & Load, when a different model is loaded", () => {
+  it("offers Reload & Scan when a different model is loaded", () => {
     const buttons = settingsButtons({
       loadedModel: "gemma-4-E4B-it-GGUF",
       selectedModel: "Qwen3.5-0.8B-GGUF",
       scanning: false,
     });
-    expect(buttons.map((b) => b.action)).toEqual(["save", "reloadAndScan"]);
-    expect(buttons.map((b) => b.label)).toEqual(["Save", "Reload & Scan"]);
+    expect(buttons.map((b) => b.action)).toEqual(["reloadAndScan"]);
+    expect(buttons.map((b) => b.label)).toEqual(["Reload & Scan"]);
   });
 
-  it("offers Save, Save & Load and Reload & Scan when nothing is loaded", () => {
+  it("offers Reload & Scan when nothing is loaded", () => {
     const buttons = settingsButtons({
       loadedModel: null,
       selectedModel: "Qwen3.5-0.8B-GGUF",
       scanning: false,
     });
-    expect(buttons.map((b) => b.action)).toEqual(["save", "saveAndLoad", "reloadAndScan"]);
-    expect(buttons.map((b) => b.label)).toEqual(["Save", "Save & Load", "Reload & Scan"]);
+    expect(buttons.map((b) => b.action)).toEqual(["reloadAndScan"]);
+  });
+
+  it("never offers a save action", () => {
+    const states = [
+      { loadedModel: "Qwen3.5-0.8B-GGUF", selectedModel: "Qwen3.5-0.8B-GGUF" },
+      { loadedModel: "gemma-4-E4B-it-GGUF", selectedModel: "Qwen3.5-0.8B-GGUF" },
+      { loadedModel: null, selectedModel: "Qwen3.5-0.8B-GGUF" },
+    ];
+    for (const state of states) {
+      const actions = settingsButtons({ ...state, scanning: false }).map((b) => b.action);
+      expect(actions.some((action) => action.startsWith("save"))).toBe(false);
+    }
   });
 
   it("replaces the buttons with Cancel scan while a scan runs, whatever is loaded", () => {

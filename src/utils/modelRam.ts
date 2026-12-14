@@ -55,13 +55,16 @@ export function storedRamLabel(stored: StoredRam): string {
  * plus the KV bytes for that window. `kvBytes` is null while it is read, and the stored context share
  * stands in then. Null when the model has no stored figure.
  */
+export function estimatedRamBytes(stored: StoredRam, kvBytes: number | null): number {
+  return stored.baseBytes + (kvBytes ?? stored.contextBytes);
+}
+
 export function estimatedRamLabel(
   stored: StoredRam | undefined,
   kvBytes: number | null,
 ): string | null {
   if (!stored) return null;
-  const contextBytes = kvBytes ?? stored.contextBytes;
-  const size = formatBytes(stored.baseBytes + contextBytes);
+  const size = formatBytes(estimatedRamBytes(stored, kvBytes));
   return `Estimated RAM: ${stored.approximate ? "about " : "~"}${size}`;
 }
 

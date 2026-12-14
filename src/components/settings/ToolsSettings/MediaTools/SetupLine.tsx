@@ -10,7 +10,7 @@ interface SetupLineProps {
   lead: string;
 }
 
-/** The line a media tool's card shows when no suitable model is installed. The link opens the Playground models. */
+/** The line a media tool's row shows when no suitable model is installed. The link opens the Playground models. */
 export function SetupLine({ lead }: SetupLineProps) {
   const navigate = useNavigate();
   return (

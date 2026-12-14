@@ -11,7 +11,9 @@ import { SkillRow } from "./SkillRow";
 import type { SkillPicks } from "./useSkillPicks";
 import "./SkillsChipBody.css";
 
-const INFERENCE_PATH = routeById("settings-inference")?.path ?? "/settings/inference";
+// Dispatch skills are edited on the Dispatch page of Inference & Sampling.
+const DISPATCH_SETTINGS_PATH =
+  routeById("settings-inference-dispatch")?.path ?? "/settings/inference/dispatch";
 
 interface SkillsChipBodyProps {
   picks: SkillPicks;
@@ -46,7 +48,7 @@ export function SkillsChipBody({ picks, switchedOff }: SkillsChipBodyProps) {
         message="No Dispatch skills are on."
         actionLabel="Manage skills in Settings"
         actionAppearance="subtle"
-        onAction={() => navigate(INFERENCE_PATH)}
+        onAction={() => navigate(DISPATCH_SETTINGS_PATH)}
       />
     );
   }

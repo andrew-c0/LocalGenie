@@ -7,7 +7,7 @@ import { errorMessage } from "../../../utils/errorMessage";
 import { toast } from "../../../utils/toast";
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { Flex } from "../../ui/Flex/Flex";
-import { SettingSection } from "../../ui/SettingSection/SettingSection";
+import { SettingsExpander } from "../../ui/SettingsExpander/SettingsExpander";
 import { Meta } from "../../ui/Typography/Typography";
 import { DispatchSkillDialog } from "../DispatchSkillDialog/DispatchSkillDialog";
 import { DispatchSkillRow } from "../DispatchSkillRow/DispatchSkillRow";
@@ -18,7 +18,7 @@ type SkillEditTarget = DispatchSkill | "new";
 /**
  * The Dispatch skills card: the list with an on switch, Edit and Delete per skill, and Add skill. A change is
  * saved as soon as it is made. The skills are attached to a conversation when it starts (see the new-conversation
- * picker), so the help line says so.
+ * picker), so the description says so.
  */
 export default function DispatchSkillsGroup() {
   const skills = useDispatchSkillStore((s) => s.skills);
@@ -54,53 +54,46 @@ export default function DispatchSkillsGroup() {
   };
 
   return (
-    <SettingSection
-      value="dispatch-skills"
+    <SettingsExpander
       title="Dispatch skills"
-      description="Text the model follows when you attach it to a conversation."
+      description="Text the model follows. Attach skills when you start a conversation. Keep them short, in numbered steps."
     >
-      <Flex direction="column" gap="s">
-        <Meta>
-          Attach skills when you start a conversation. Keep them short, in numbered steps.
-        </Meta>
-
-        {loadError !== null && !loaded && (
-          <Flex align="center" gap="s" wrap>
-            <Meta title={errorMessage(loadError)}>Could not load the Dispatch skills.</Meta>
-            <Button size="small" appearance="secondary" onClick={() => void load()}>
-              Try again
-            </Button>
-          </Flex>
-        )}
-
-        {loaded && skills.length === 0 && (
-          <Meta>No skills yet. Add one to attach it to a conversation.</Meta>
-        )}
-
-        {skills.map((skill) => (
-          <DispatchSkillRow
-            key={skill.id}
-            skill={skill}
-            onToggle={(enabled) => void toggleSkill(skill, enabled)}
-            onEdit={() => setEditing(skill)}
-            onDelete={() => setDeleting(skill)}
-          />
-        ))}
-
-        <Flex direction="column" gap="xxs" align="start">
-          <Button
-            appearance="secondary"
-            disabled={!loaded || !canAddSkill(skills.length)}
-            onClick={() => setEditing("new")}
-          >
-            Add skill
+      {loadError !== null && !loaded && (
+        <Flex align="center" gap="s" wrap>
+          <Meta title={errorMessage(loadError)}>Could not load the Dispatch skills.</Meta>
+          <Button size="small" appearance="secondary" onClick={() => void load()}>
+            Try again
           </Button>
-          {!canAddSkill(skills.length) && (
-            <Meta>
-              Dispatch keeps at most {SKILLS_MAX_TOTAL} skills. Delete one before adding another.
-            </Meta>
-          )}
         </Flex>
+      )}
+
+      {loaded && skills.length === 0 && (
+        <Meta>No skills yet. Add one to attach it to a conversation.</Meta>
+      )}
+
+      {skills.map((skill) => (
+        <DispatchSkillRow
+          key={skill.id}
+          skill={skill}
+          onToggle={(enabled) => void toggleSkill(skill, enabled)}
+          onEdit={() => setEditing(skill)}
+          onDelete={() => setDeleting(skill)}
+        />
+      ))}
+
+      <Flex direction="column" gap="xxs" align="start">
+        <Button
+          appearance="secondary"
+          disabled={!loaded || !canAddSkill(skills.length)}
+          onClick={() => setEditing("new")}
+        >
+          Add skill
+        </Button>
+        {!canAddSkill(skills.length) && (
+          <Meta>
+            Dispatch keeps at most {SKILLS_MAX_TOTAL} skills. Delete one before adding another.
+          </Meta>
+        )}
       </Flex>
 
       {editing !== null && (
@@ -119,6 +112,6 @@ export default function DispatchSkillsGroup() {
           onCancel={() => setDeleting(null)}
         />
       )}
-    </SettingSection>
+    </SettingsExpander>
   );
 }

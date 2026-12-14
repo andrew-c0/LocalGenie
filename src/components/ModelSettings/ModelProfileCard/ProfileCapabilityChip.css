@@ -1,0 +1,59 @@
+/*
+ * A capability chip, drawn like a Fluent button: medium radius, 32px high, button padding and type. Its colour is
+ * the capability's icon colour in the model selector (--chip-accent). Each state that is not confirmed is muted:
+ * neutral colour and a dashed border. The state reads from the text and the glyph, never from the colour alone.
+ */
+.profile-capability-chip {
+  --chip-accent: var(--colorNeutralForeground2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacingHorizontalXS);
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 var(--spacingHorizontalM);
+  border: var(--strokeWidthThin) solid var(--chip-accent);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  color: var(--chip-accent);
+  font-family: var(--fontFamilyBase);
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightSemibold);
+  line-height: var(--lineHeightBase300);
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* The capability colours, the same as the icons in the model selector. */
+.profile-capability-chip--tools {
+  --chip-accent: var(--colorBrandForeground1);
+}
+
+.profile-capability-chip--thinking {
+  --chip-accent: var(--colorPalettePurpleForeground2);
+}
+
+.profile-capability-chip--vision {
+  --chip-accent: var(--colorPaletteGreenForeground1);
+}
+
+.profile-capability-chip--audio {
+  --chip-accent: var(--colorPaletteDarkOrangeForeground1);
+}
+
+/* Declared after the colours, so a muted chip wins over its capability colour. */
+.profile-capability-chip--muted {
+  --chip-accent: var(--colorNeutralForeground3);
+  border-style: dashed;
+  border-color: var(--colorNeutralStroke1);
+}
+
+.profile-capability-chip__glyph {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fontSizeBase400);
+}
+
+.profile-capability-chip:focus-visible {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: var(--strokeWidthThick);
+}

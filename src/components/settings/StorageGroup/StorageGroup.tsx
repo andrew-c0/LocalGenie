@@ -1,62 +1,66 @@
 import { Button } from "@fluentui/react-components";
-import { ArrowClockwiseRegular } from "@fluentui/react-icons";
-import { useAsyncData } from "../../../hooks/useAsyncData";
-import { getStorageUsage, openStorageFolder } from "../../../services/storage";
+import { ArrowClockwiseRegular, DatabaseRegular } from "@fluentui/react-icons";
+import { useState } from "react";
+import type { AsyncData } from "../../../hooks/useAsyncData";
+import { openStorageFolder } from "../../../services/storage";
 import { errorMessage } from "../../../utils/errorMessage";
-import { buildStorageView, type StorageRowView } from "../../../utils/storageUsage";
+import {
+  donutDescription,
+  type StorageLegendRow,
+  storageLegendRows,
+} from "../../../utils/storageChart";
+import { type StorageView, uninstallNames, uninstallNote } from "../../../utils/storageUsage";
 import { toast } from "../../../utils/toast";
 import { Flex } from "../../ui/Flex/Flex";
 import { RetryBlock } from "../../ui/RetryBlock/RetryBlock";
-import { SettingGroup } from "../../ui/SettingGroup/SettingGroup";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
+import { SettingsSection } from "../../ui/SettingsSection/SettingsSection";
+import { SkeletonBlock } from "../../ui/Skeletons/SkeletonBlock";
 import { SkeletonRows } from "../../ui/Skeletons/SkeletonRows";
-import { BodyStrong, Meta } from "../../ui/Typography/Typography";
-import { StorageRows } from "./StorageRows";
+import { StorageDonut } from "./StorageDonut/StorageDonut";
+import { StorageLegend } from "./StorageLegend";
+import "./StorageGroup.css";
 
-const STORAGE_KEY = "storage";
+interface StorageGroupProps {
+  /** The storage view, read by the About page. A failed read shows a retry here. */
+  storage: AsyncData<StorageView>;
+}
 
 /**
- * Settings > Application & Runtime > Data: what LocalGenie keeps on this device, grouped by what the
- * uninstaller removes. Each row opens its folder. The data is read from the backend, so a failure
- * shows a retry rather than an empty list.
+ * Settings > About > Data: what LocalGenie keeps on this device. A ring shows each location's share of the total,
+ * and the legend lists each location with its size and a button that opens its folder. Hovering a slice or a row
+ * highlights the other. The skeleton and the retry keep the section usable while the read runs or fails.
  */
-export default function StorageGroup() {
-  const storage = useAsyncData(STORAGE_KEY, () => getStorageUsage());
-  const view =
-    storage.status === "ready" && storage.data ? buildStorageView(storage.data.items) : null;
+export default function StorageGroup({ storage }: StorageGroupProps) {
+  const view = storage.data;
+  const rows = view ? storageLegendRows(view) : [];
+  const note = view ? uninstallNote(uninstallNames(view)) : "";
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  const handleOpen = (row: StorageRowView) => {
+  const handleOpen = (row: StorageLegendRow) => {
     openStorageFolder(row.id).catch((err: unknown) => {
       toast.error(`Could not open ${row.label}`, errorMessage(err));
     });
   };
 
-  const footer = (
-    <Flex align="center" gap="m" wrap>
-      {view && (
-        <Flex align="center" gap="xs">
-          <Meta>Total</Meta>
-          <BodyStrong>{view.total}</BodyStrong>
-        </Flex>
-      )}
-      <Button
-        size="small"
-        appearance="secondary"
-        icon={<ArrowClockwiseRegular />}
-        onClick={storage.retry}
-        disabled={storage.status === "loading"}
-      >
-        Refresh
-      </Button>
-    </Flex>
-  );
-
   return (
-    <SettingGroup
-      title="Data"
-      description="What LocalGenie keeps on this device, and what the uninstaller removes."
-      footer={footer}
-    >
-      {storage.status === "loading" && <SkeletonRows count={4} />}
+    <SettingsSection title="Data">
+      <SettingsRowCard
+        title="Storage on this device"
+        description={view ? `${view.total} in ${locationCount(rows)}` : undefined}
+        icon={<DatabaseRegular />}
+      >
+        <Button
+          size="small"
+          appearance="secondary"
+          icon={<ArrowClockwiseRegular />}
+          onClick={storage.retry}
+          disabled={storage.status === "loading"}
+        >
+          Refresh
+        </Button>
+      </SettingsRowCard>
+
       {storage.status === "error" && (
         <RetryBlock
           compact
@@ -66,7 +70,46 @@ export default function StorageGroup() {
           onRetry={storage.retry}
         />
       )}
-      {view && <StorageRows groups={view.groups} onOpen={handleOpen} />}
-    </SettingGroup>
+      {storage.status === "loading" && (
+        <Flex wrap gap="l" align="center" className="storage-group__body">
+          <div className="storage-group__chart">
+            <SkeletonBlock height={RING_SIZE} />
+          </div>
+          <div className="storage-group__legend">
+            <SkeletonRows count={4} />
+          </div>
+        </Flex>
+      )}
+      {view && (
+        <Flex wrap gap="l" align="center" className="storage-group__body">
+          <div className="storage-group__chart">
+            <StorageDonut
+              rows={rows}
+              total={view.total}
+              description={donutDescription(rows, view.total)}
+              hoveredId={hoveredId}
+              onHover={setHoveredId}
+            />
+          </div>
+          <div className="storage-group__legend">
+            <StorageLegend
+              rows={rows}
+              note={note}
+              hoveredId={hoveredId}
+              onHover={setHoveredId}
+              onOpen={handleOpen}
+            />
+          </div>
+        </Flex>
+      )}
+    </SettingsSection>
   );
+}
+
+/** The ring's size in pixels. The skeleton takes the same size, so the page does not jump when the data arrives. */
+const RING_SIZE = 260;
+
+/** "1 location" or "N locations", for the line under the row title. */
+function locationCount(rows: StorageLegendRow[]): string {
+  return rows.length === 1 ? "1 location" : `${rows.length} locations`;
 }

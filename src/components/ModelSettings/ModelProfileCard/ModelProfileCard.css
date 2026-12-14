@@ -1,0 +1,7 @@
+/* The profile card. Drawn like the settings row cards around it: same border, radius and background. */
+.model-profile-card {
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}

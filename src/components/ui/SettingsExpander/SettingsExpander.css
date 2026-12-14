@@ -1,0 +1,157 @@
+/*
+ * The expander is one card, drawn like a row card. Its header is a row, and the panel holds the child rows and the
+ * other content below it. The panel pads its content to the header's text column (the inset) on the start side and to
+ * the header's end padding on the other, so a note, a bar or a button lines up with the child rows' text. Child rows
+ * are flat, separated by hairlines, and pull back to the panel's edges so the hairlines run the full width.
+ */
+.settings-expander {
+  --settings-expander-padding-x: var(--spacingHorizontalL);
+  --settings-expander-icon-width: 20px;
+  --settings-expander-indent: calc(
+    var(--settings-expander-padding-x) +
+    var(--settings-expander-icon-width) +
+    var(--spacingHorizontalM)
+  );
+  /* Where the panel's content starts, from the expander's edge: the header's text column. */
+  --settings-expander-inset: var(--settings-expander-indent);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+  overflow: hidden;
+}
+
+.settings-expander__header {
+  position: relative;
+  padding: var(--spacingVerticalM) var(--settings-expander-padding-x);
+}
+
+/*
+ * The toggle covers the header and sits under the other header content, which takes no pointer events of its
+ * own, so a click anywhere on the header toggles it. The control is lifted above the toggle, so it is clicked
+ * on its own. A plain button in the DOM keeps keyboard and screen reader support.
+ */
+.settings-expander__toggle {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.settings-expander__toggle:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -2px;
+  border-radius: var(--borderRadiusMedium);
+}
+
+.settings-expander__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--settings-expander-icon-width);
+  color: var(--colorNeutralForeground2);
+  font-size: 20px;
+}
+
+.settings-expander__copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The description wraps: a long one takes more lines rather than being cut. */
+.settings-expander__description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-expander__value {
+  flex: 0 0 auto;
+  color: var(--colorNeutralForeground2);
+}
+
+.settings-expander__control {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+}
+
+/*
+ * Buttons in the header control match the buttons of the Settings rows (see SettingsRowCard.css). The minimum width
+ * applies to every button here, so an icon-only button would be stretched: put a label on a button in this slot.
+ */
+.settings-expander__control .fui-Button {
+  min-width: 120px;
+  height: 32px;
+}
+
+.settings-expander__chevron {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--colorNeutralForeground2);
+}
+
+.settings-expander__panel[hidden] {
+  display: none;
+}
+
+/* The panel's inline padding: the content starts at the inset and ends at the header's end padding. */
+.settings-expander__panel {
+  padding-inline: var(--settings-expander-inset) var(--settings-expander-padding-x);
+}
+
+/*
+ * Non-row content directly in the panel (a note, a bar, a button row) takes its own vertical padding. A wrapper that
+ * holds rows takes none, so the rows inside it are not spaced twice.
+ */
+.settings-expander__panel
+> :not(.settings-row-card, .settings-expander):not(:has(.settings-row-card, .settings-expander)) {
+  padding-block: var(--spacingVerticalS);
+}
+
+/* Child rows, and nested expanders: flat, hairline-separated, and pulled back to the panel's edges. */
+.settings-expander__panel .settings-row-card,
+.settings-expander__panel > .settings-expander {
+  margin-inline: calc(-1 * var(--settings-expander-inset))
+    calc(-1 * var(--settings-expander-padding-x));
+}
+
+.settings-expander__panel .settings-row-card {
+  padding-top: var(--spacingVerticalS);
+  padding-bottom: var(--spacingVerticalS);
+  padding-inline-start: var(--settings-expander-inset);
+  padding-inline-end: var(--settings-expander-padding-x);
+  border: none;
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: 0;
+  background: transparent;
+}
+
+/*
+ * A row with a leading icon starts its icon under the header's icon, so its text lands on the header's text column
+ * (the icon width and gap are the same as the header's). A row without an icon keeps the inset, which is that column.
+ * In a nested expander the inset is one step further, so the icon's offset carries that step too: the rows keep
+ * their place under the nested header, as its own rows do. At the top level the step is zero.
+ */
+.settings-expander__panel .settings-row-card:has(.settings-row-card__icon) {
+  padding-inline-start: calc(
+    var(--settings-expander-padding-x) +
+    var(--settings-expander-inset) -
+    var(--settings-expander-indent)
+  );
+}
+
+/* An expander inside another (a server under MCP servers): flat like the child rows, and its own content is
+   indented one step further, so the tree reads at a glance. */
+.settings-expander__panel > .settings-expander {
+  border: none;
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: 0;
+  background: transparent;
+}
+
+.settings-expander__panel .settings-expander__panel {
+  --settings-expander-inset: calc(var(--settings-expander-indent) + var(--spacingHorizontalXXL));
+}

@@ -1,0 +1,36 @@
+/* The log box: a bordered, scrolling list of monospace lines. The newest line is at the bottom. */
+.server-log-lines {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground3);
+  font-family: var(--fontFamilyMonospace);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+
+/* Time and text sit side by side; long text wraps under the time, not beneath it. */
+.server-log-lines__row {
+  display: flex;
+  gap: var(--spacingHorizontalM);
+  align-items: baseline;
+}
+
+.server-log-lines__time {
+  flex: 0 0 auto;
+  color: var(--colorNeutralForeground3);
+  font-variant-numeric: tabular-nums;
+}
+
+.server-log-lines__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.server-log-lines__row--stderr .server-log-lines__text {
+  color: var(--colorPaletteRedForeground1);
+}

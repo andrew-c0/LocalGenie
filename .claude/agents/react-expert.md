@@ -12,7 +12,7 @@ You are a React and TypeScript expert for the LocalGenie frontend (Tauri 2 deskt
   - `App.tsx` (scaffolding only), `main.tsx`, `Navigation.tsx` (all routes), `components/AppBootstrap.tsx` (one-time startup loads only).
   - `components/shell/` (layouts, sidebar, header, banners, download drawer), `components/settings/`, `components/chat/`, `components/ui/<Name>/<Name>.tsx` for shared UI.
   - `components/models/`: `HubModelBrowser/` (Hugging Face tab, with `HubFacetPanel/`), `AihubBrowser/` (AI Hub tab), `GGUFVariantList.tsx`, `ModelFacetRow.tsx`.
-  - `components/ModelSettings/`: `ModelSettings.tsx` orchestrates; `sections/` holds one component per settings group (`LoadSection`, `SamplerSection`, `GenerationSection`, `AdvancedSection`, `ScanSection`, ...) and shares `types.ts`. `SettingsActionButton.tsx` is the shared button.
+  - `components/ModelSettings/`: `PerModelPage.tsx` is the per-model page; `sections/` holds one component per settings group (`LoadSection`, `SamplerSection`, `GenerationSection`, `AdvancedSection`, `ScanSection`, ...) and shares `types.ts`. `SettingsActionButton.tsx` is the shared button. Settings pages have no tabs and no save bars: each page is a route under `/settings`, and settings auto-save (`utils/autoSave.ts`).
   - `pages/` (`pages/models/` for model detail: `HubModelDetail/`, `AihubModelDetail/`, `benchmark/`; benchmark components are in `components/benchmark/`).
   - `services/` is the only place that calls `invoke()` or Tauri's event API (`services/events.ts` has `listenEvent`). `services/aihub.ts` wraps the AI Hub commands.
   - `stores/` (zustand, domain-scoped), `hooks/index.ts`, `types/index.ts`, `utils/` (`utils/aihub.ts` holds AI Hub names, folders and facets).

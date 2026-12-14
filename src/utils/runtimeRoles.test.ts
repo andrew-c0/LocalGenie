@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { engineOrderOf, groupEngines, orderedEngineIds, runtimeRoleOf } from "./runtimeRoles";
+import { engineOrderOf, orderedEngineIds, runtimeRoleOf, sortEngines } from "./runtimeRoles";
 
 describe("runtimeRoleOf", () => {
   it("names the chat engine by its runtime id and marks it required", () => {
@@ -44,20 +44,28 @@ describe("orderedEngineIds", () => {
   });
 });
 
-describe("groupEngines", () => {
-  it("puts the chat engine alone under required, and the others under optional, in the setup's order", () => {
+describe("sortEngines", () => {
+  it("lists the chat engine first, then the image and speech engines, keeping the objects", () => {
     const engines = [
       { id: "sherpa-onnx", displayName: "Speech" },
       { id: "sd-cpp", displayName: "Image" },
       { id: "geniex", displayName: "GenieX CLI" },
     ];
-    const { required, optional } = groupEngines(engines);
-    expect(required.map((e) => e.id)).toEqual(["geniex"]);
-    expect(optional.map((e) => e.id)).toEqual(["sd-cpp", "sherpa-onnx"]);
+    const sorted = sortEngines(engines);
+    expect(sorted.map((e) => e.id)).toEqual(["geniex", "sd-cpp", "sherpa-onnx"]);
+    expect(sorted[0]).toBe(engines[2]);
   });
 
-  it("puts an unknown runtime under optional, after the known ones", () => {
-    const { optional } = groupEngines([{ id: "other" }, { id: "sd-cpp" }]);
-    expect(optional.map((e) => e.id)).toEqual(["sd-cpp", "other"]);
+  it("puts an unknown runtime after the known ones", () => {
+    expect(sortEngines([{ id: "other" }, { id: "sd-cpp" }]).map((e) => e.id)).toEqual([
+      "sd-cpp",
+      "other",
+    ]);
+  });
+
+  it("does not reorder the list it is given", () => {
+    const engines = [{ id: "sd-cpp" }, { id: "geniex" }];
+    sortEngines(engines);
+    expect(engines.map((e) => e.id)).toEqual(["sd-cpp", "geniex"]);
   });
 });

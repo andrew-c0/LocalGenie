@@ -883,7 +883,10 @@ export interface ActiveStream {
 
 /** One line of `geniex serve` output, as sent by the backend. */
 export interface ServerLogLine {
+  /** Order within the live buffer. In a stored day it is only the index within that day. */
   seq: number;
+  /** When the line was captured, in epoch milliseconds. */
+  timestamp: number;
   stream: "stdout" | "stderr";
   message: string;
 }

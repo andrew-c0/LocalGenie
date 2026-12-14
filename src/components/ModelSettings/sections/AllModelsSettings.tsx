@@ -1,18 +1,31 @@
-import { Accordion } from "@fluentui/react-components";
 import CompactionGroup from "../../settings/CompactionGroup/CompactionGroup";
+import { useCompactionDraft } from "../../settings/CompactionGroup/useCompactionDraft";
 import RamHeadroomGroup from "../../settings/RamHeadroomGroup/RamHeadroomGroup";
-import type { AllModelsDrafts } from "./useAllModelsDrafts";
+import { useRamHeadroomDraft } from "../../settings/RamHeadroomGroup/useRamHeadroomDraft";
+import { Flex } from "../../ui/Flex/Flex";
+import { SettingsReset } from "../../ui/SettingsReset/SettingsReset";
 
-interface Props {
-  drafts: AllModelsDrafts;
-}
+/**
+ * The Settings page for all models: memory headroom and conversation compaction. Each change is saved as it is made;
+ * the reset in the More expander puts both back to their defaults and saves them.
+ */
+export default function AllModelsSettings() {
+  const memory = useRamHeadroomDraft();
+  const compaction = useCompactionDraft();
 
-/** The settings that apply whatever model is loaded: one card per section. The save bar is below the page. */
-export default function AllModelsSettings({ drafts }: Props) {
   return (
-    <Accordion multiple collapsible defaultOpenItems={["memory"]}>
-      <RamHeadroomGroup draft={drafts.memory} />
-      <CompactionGroup draft={drafts.compaction} />
-    </Accordion>
+    <Flex direction="column" gap="xs">
+      <RamHeadroomGroup draft={memory} />
+      <CompactionGroup draft={compaction} />
+      <SettingsReset
+        description="Restores the memory and compaction defaults, and saves them."
+        confirmTitle="Reset settings for all models"
+        confirmMessage="Memory and Conversation compaction go back to their defaults and are saved. Nothing else changes."
+        onReset={() => {
+          memory.resetToDefaults();
+          compaction.resetToDefaults();
+        }}
+      />
+    </Flex>
   );
 }

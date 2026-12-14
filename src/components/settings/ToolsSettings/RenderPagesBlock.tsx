@@ -1,6 +1,6 @@
 import { Switch } from "@fluentui/react-components";
 import { useToolStore } from "../../../stores/toolStore";
-import { SettingRow } from "../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 
 const LABEL = "Read pages that need JavaScript";
 const HELP =
@@ -12,12 +12,12 @@ export function RenderPagesBlock() {
   const setRenderPages = useToolStore((s) => s.setRenderPages);
 
   return (
-    <SettingRow label={LABEL} help={HELP}>
+    <SettingsRowCard title={LABEL} help={HELP}>
       <Switch
         aria-label={LABEL}
         checked={renderPages}
         onChange={(_, data) => void setRenderPages(data.checked)}
       />
-    </SettingRow>
+    </SettingsRowCard>
   );
 }

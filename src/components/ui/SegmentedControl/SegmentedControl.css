@@ -13,16 +13,18 @@
   align-items: center;
   justify-content: center;
   gap: var(--spacingHorizontalXS);
-  min-height: 24px;
+  /* The height, padding and type of a Fluent medium button, so the group sits level with the buttons beside it. */
+  height: 32px;
+  min-height: 32px;
   margin: 0;
-  padding: 0 var(--spacingHorizontalS);
+  padding: 0 var(--spacingHorizontalM);
   border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
   background: var(--colorNeutralBackground1);
   color: var(--colorNeutralForeground1);
   font-family: var(--fontFamilyBase);
-  font-size: var(--fontSizeBase200);
+  font-size: var(--fontSizeBase300);
   font-weight: var(--fontWeightRegular);
-  line-height: var(--lineHeightBase200);
+  line-height: var(--lineHeightBase300);
   white-space: nowrap;
   cursor: pointer;
 }

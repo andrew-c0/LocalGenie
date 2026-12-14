@@ -2,11 +2,13 @@ import { create } from "zustand";
 import {
   loadAllowedFolders,
   loadDispatchToolStates,
+  loadGroupMemory,
   loadRenderPages,
   loadSearchSourceIds,
   loadToolStates,
   saveAllowedFolders,
   saveDispatchToolState,
+  saveGroupMemory,
   saveRenderPages,
   saveSearchSourceIds,
   saveToolState,
@@ -17,7 +19,15 @@ import { withAppTools } from "../utils/appTools";
 import { errorMessage } from "../utils/errorMessage";
 import { toast } from "../utils/toast";
 import { addAllowedFolder, removeAllowedFolder, type ToolState } from "../utils/toolAccess";
+import { toolCardLock } from "../utils/toolCardLock";
+import {
+  groupOffChanges,
+  groupOnChanges,
+  groupStatesOf,
+  type ToolStates,
+} from "../utils/toolGroupSwitch";
 import { toolLabel } from "../utils/toolLines";
+import type { ToolScope } from "../utils/toolScope";
 import { toggleSource } from "../utils/webSearchSources";
 
 interface ToolStoreState {
@@ -65,6 +75,16 @@ interface ToolStoreState {
   setState: (name: string, state: ToolState) => Promise<void>;
   /** Saves one tool's Dispatch state, then shows it. From then on the tool's Dispatch state is its own. */
   setDispatchState: (name: string, state: ToolState) => Promise<void>;
+  /**
+   * Turns every tool of one accordion's group on or off in one scope (see `utils/toolGroupSwitch`). Off remembers
+   * each state first; On restores them. Writes queue, so a quick off and on run in order. Never rejects.
+   */
+  setGroupOn: (
+    scope: ToolScope,
+    groupKey: string,
+    tools: readonly ToolSpec[],
+    on: boolean,
+  ) => Promise<void>;
   /** Adds a folder and saves the list. Resolves to true when the folder was added. */
   addFolder: (path: string) => Promise<boolean>;
   /** Removes a folder and saves the list. */
@@ -191,6 +211,12 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
     set((current) => ({ dispatchStates: { ...current.dispatchStates, [name]: state } }));
   },
 
+  setGroupOn: (scope, groupKey, tools, on) => {
+    const write = groupWrites.then(() => writeGroupOn(scope, groupKey, tools, on, get, set));
+    groupWrites = write;
+    return write;
+  },
+
   setRenderPages: async (on) => {
     try {
       await saveRenderPages(on);
@@ -272,7 +298,67 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
 /** The last search source write. Each new write waits for it, so every write starts from the list the last one saved. */
 let sourceWrites: Promise<void> = Promise.resolve();
 
+/** The last group switch write. Each new one waits for it, so an off and an on run in the order they were clicked. */
+let groupWrites: Promise<void> = Promise.resolve();
+
 type StoreSetter = (partial: Partial<ToolStoreState>) => void;
+
+/**
+ * Turns a group on or off in one scope. Off saves each tool's state, then sets them all off. On restores the saved
+ * states (or the defaults) and then forgets them, once they are written. Refuses until the settings have loaded, so
+ * a save never works from empty states. Never rejects.
+ */
+async function writeGroupOn(
+  scope: ToolScope,
+  groupKey: string,
+  tools: readonly ToolSpec[],
+  on: boolean,
+  get: () => ToolStoreState,
+  set: StoreSetter,
+): Promise<void> {
+  const { loaded, enabledSearchSources, searchSources } = get();
+  if (!loaded) {
+    toast.error("Could not change the tools", "The tool settings have not loaded yet.");
+    return;
+  }
+  const isLocked = (tool: ToolSpec) =>
+    toolCardLock(tool, enabledSearchSources, searchSources).locked;
+  try {
+    if (on) {
+      const remembered = await loadGroupMemory(scope, groupKey);
+      const { states, dispatchStates } = get();
+      const changes = groupOnChanges(tools, scope, remembered, isLocked, states, dispatchStates);
+      await writeScopeStates(scope, changes, get, set);
+      await saveGroupMemory(scope, groupKey, {});
+      return;
+    }
+    const { states, dispatchStates } = get();
+    const changes = groupOffChanges(tools, scope, states, dispatchStates);
+    if (Object.keys(changes).length === 0) return;
+    await saveGroupMemory(scope, groupKey, groupStatesOf(tools, scope, states, dispatchStates));
+    await writeScopeStates(scope, changes, get, set);
+  } catch (err) {
+    toast.error("Could not change the tools", errorMessage(err));
+  }
+}
+
+/** Saves each tool's state in one scope, one after another, and shows each one as it is saved. */
+async function writeScopeStates(
+  scope: ToolScope,
+  changes: ToolStates,
+  get: () => ToolStoreState,
+  set: StoreSetter,
+): Promise<void> {
+  for (const [name, state] of Object.entries(changes)) {
+    if (scope === "chat") {
+      await saveToolState(name, state);
+      set({ states: { ...get().states, [name]: state } });
+    } else {
+      await saveDispatchToolState(name, state);
+      set({ dispatchStates: { ...get().dispatchStates, [name]: state } });
+    }
+  }
+}
 
 /** Saves the folder list and shows it. A failed save keeps the old list. Resolves to whether it saved. */
 async function saveFolders(next: string[], set: StoreSetter): Promise<boolean> {

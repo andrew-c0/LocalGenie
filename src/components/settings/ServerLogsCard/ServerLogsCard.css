@@ -1,33 +1,10 @@
-.server-logs-card__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacingVerticalS);
-}
-
-.server-logs-card__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacingHorizontalS);
-}
-
-.server-logs-card__log {
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: var(--spacingVerticalS);
-  background-color: var(--colorNeutralBackground3);
+/*
+ * The panel under the log header. It holds the state that replaces the log while it loads, fails or is empty;
+ * the log itself has its own box (ServerLogLines).
+ */
+.server-logs__panel {
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
   border-radius: var(--borderRadiusMedium);
-  display: flex;
-  flex-direction: column;
-}
-
-.server-logs-card__line {
-  font-family: var(--fontFamilyMonospace);
-  font-size: var(--fontSizeBase200);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.server-logs-card__stderr {
-  color: var(--colorPaletteRedForeground1);
+  background: var(--colorNeutralBackground1);
+  padding: var(--spacingVerticalL) var(--spacingHorizontalL);
 }

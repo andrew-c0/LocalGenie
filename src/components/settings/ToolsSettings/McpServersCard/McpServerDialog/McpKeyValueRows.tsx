@@ -54,7 +54,6 @@ export function McpKeyValueRows({
             />
           </div>
           <Button
-            size="small"
             appearance="secondary"
             icon={<DeleteRegular />}
             aria-label={`Remove this ${keyLabel.toLowerCase()}`}
@@ -64,7 +63,7 @@ export function McpKeyValueRows({
       ))}
       {error && <ErrorBanner message={error} />}
       <div>
-        <Button size="small" appearance="secondary" icon={<AddRegular />} onClick={onAdd}>
+        <Button appearance="secondary" icon={<AddRegular />} onClick={onAdd}>
           {addLabel}
         </Button>
       </div>

@@ -6,6 +6,7 @@ import {
   DISPATCH_MIN_CONTEXT,
   DISPATCH_SAMPLING_DEFAULTS,
   type DispatchSampling,
+  dispatchFieldProblem,
   dispatchSamplingProblem,
   dispatchWindowOf,
   dispatchWindowReason,
@@ -341,5 +342,26 @@ describe("dispatchWindowReason", () => {
     expect(dispatchWindowReason(4096, "Llama 3")).toBe(
       "Dispatch needs a context window of at least 8192 tokens, and Llama 3 supports only 4096.",
     );
+  });
+});
+
+describe("dispatchFieldProblem", () => {
+  it("accepts a value inside the bounds of its field", () => {
+    expect(dispatchFieldProblem("topK", 40)).toBeNull();
+    expect(dispatchFieldProblem("contextWindow", DISPATCH_MIN_CONTEXT)).toBeNull();
+  });
+
+  it("names a value outside the bounds of its own field", () => {
+    expect(dispatchFieldProblem("contextWindow", 1024)).toContain("Context window");
+    expect(dispatchFieldProblem("topK", 500)).toContain("Top K");
+  });
+
+  it("accepts an empty optional field, which unsets it", () => {
+    expect(dispatchFieldProblem("maxTokens", null)).toBeNull();
+    expect(dispatchFieldProblem("contextWindow", null)).toBeNull();
+  });
+
+  it("rejects an empty required field", () => {
+    expect(dispatchFieldProblem("temperature", null)).toContain("Temperature");
   });
 });

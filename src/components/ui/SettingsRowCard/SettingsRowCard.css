@@ -1,0 +1,85 @@
+/*
+ * The shared Settings control rules. They apply to every control placed in a row card's control slot, so the
+ * controls on each Settings page match. Selectors are two classes deep so they beat Fluent's single-class styles.
+ */
+.settings-row-card {
+  --settings-control-width: 220px;
+  --settings-button-min-width: 120px;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}
+
+/* The text takes the free space; long text wraps here and the control keeps its width. */
+.settings-row-card__text {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.settings-row-card__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  color: var(--colorNeutralForeground2);
+  font-size: 20px;
+}
+
+.settings-row-card__copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-row-card__message--error {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.settings-row-card__message--warning {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}
+
+.settings-row-card__control {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+/* Inputs, spin buttons and dropdowns share one width and minimum width, so their edges line up down a page. */
+.settings-row-card__control .fui-Input,
+.settings-row-card__control .fui-SpinButton,
+.settings-row-card__control .fui-Dropdown {
+  width: var(--settings-control-width);
+  min-width: var(--settings-control-width);
+  max-width: 100%;
+}
+
+/* A dropdown's chosen text stays on one line and is cut with an ellipsis when it is too long. */
+.settings-row-card__control .fui-Dropdown,
+.settings-row-card__control .fui-Dropdown > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Every button in a Settings row is the medium height and has the same minimum width. */
+.settings-row-card__control .fui-Button {
+  min-width: var(--settings-button-min-width);
+  height: 32px;
+}
+
+/* A block row stacks its text above the control, so the text takes only its own height, not the free space. */
+.settings-row-card--block .settings-row-card__text {
+  flex: 0 0 auto;
+}
+
+/* A block row gives its control the full width, and a text input fills it. */
+.settings-row-card--block .settings-row-card__control {
+  width: 100%;
+}
+
+.settings-row-card--block .settings-row-card__control .fui-Input {
+  width: 100%;
+  min-width: 0;
+}

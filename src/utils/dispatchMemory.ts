@@ -149,6 +149,13 @@ export function memoryCharsOf(contents: readonly string[]): number {
   return contents.reduce((sum, content) => sum + charCount(content), 0);
 }
 
+/** The note under the "Use memory in Dispatch" switch: what the switch does in its current state, in one line. */
+export function memorySwitchNote(enabled: boolean): string {
+  return enabled
+    ? "Edits reach only conversations started after them."
+    : "Off: no conversation uses the memory, old ones included.";
+}
+
 /** The counter under the active entries: "N of 50, M of 2000 characters". */
 export function memoryCounterText(entries: readonly DispatchMemory[]): string {
   const active = activeMemoryOf(entries);

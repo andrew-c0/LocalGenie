@@ -8,6 +8,13 @@ import {
   type ToolState,
   toolStateKey,
 } from "../utils/toolAccess";
+import {
+  parseGroupMemory,
+  serializeGroupMemory,
+  type ToolStates,
+  toolGroupMemoryKey,
+} from "../utils/toolGroupSwitch";
+import type { ToolScope } from "../utils/toolScope";
 import { parseRenderPages, WEB_FETCH_RENDER_KEY } from "../utils/webFetchRender";
 import {
   parseSourceIds,
@@ -88,4 +95,26 @@ export async function loadRenderPages(): Promise<boolean> {
 /** Saves the "Read pages that need JavaScript" setting as a boolean. */
 export async function saveRenderPages(on: boolean): Promise<void> {
   await db.setPreference(WEB_FETCH_RENDER_KEY, on, "boolean");
+}
+
+/**
+ * The states a tool group had before its switch turned it off, in one scope. Empty when nothing is remembered. A
+ * failed read rejects, so a broken read is not taken for "nothing remembered".
+ */
+export async function loadGroupMemory(scope: ToolScope, groupKey: string): Promise<ToolStates> {
+  const raw = await db.getPreference<string>(toolGroupMemoryKey(scope, groupKey));
+  return parseGroupMemory(raw);
+}
+
+/** Saves the states a tool group remembers in one scope. An empty map forgets them. */
+export async function saveGroupMemory(
+  scope: ToolScope,
+  groupKey: string,
+  memory: ToolStates,
+): Promise<void> {
+  await db.setPreference(
+    toolGroupMemoryKey(scope, groupKey),
+    serializeGroupMemory(memory),
+    "string",
+  );
 }

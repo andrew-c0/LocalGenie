@@ -1,87 +1,186 @@
-import { Button, Caption1, Card, Spinner, Text } from "@fluentui/react-components";
+import { Button, Spinner } from "@fluentui/react-components";
+import { DatePicker } from "@fluentui/react-datepicker-compat";
 import {
+  CalendarLtrRegular,
   DeleteRegular,
   DocumentBulletListRegular,
   StopRegular,
-  WarningRegular,
 } from "@fluentui/react-icons";
-import { useEffect, useRef, useState } from "react";
-import { useTauriEvent } from "../../../hooks";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { useAsyncData } from "../../../hooks/useAsyncData";
+import { useLocalToday } from "../../../hooks/useLocalToday";
 import { useRunningWork } from "../../../hooks/useRunningWork";
 import * as geniex from "../../../services/geniex";
 import { useModelStore } from "../../../stores/modelStore";
 import type { ServerLogLine } from "../../../types";
+import { errorMessage } from "../../../utils/errorMessage";
+import { countLabel } from "../../../utils/format";
+import {
+  dayStart,
+  formatLogDay,
+  LOG_HISTORY_DAYS,
+  localDayKey,
+  selectableDays,
+  shownDay,
+  unselectableDaysInRange,
+} from "../../../utils/serverLogHistory";
 import { emptyLogsMessage, isExternalServer } from "../../../utils/serverLogs";
 import { stopServerBlockedReason } from "../../../utils/serverStop";
+import { toast } from "../../../utils/toast";
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { Flex } from "../../ui/Flex/Flex";
 import { LockedTooltip } from "../../ui/LockedTooltip/LockedTooltip";
+import { RetryBlock } from "../../ui/RetryBlock/RetryBlock";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
+import { SettingsSection } from "../../ui/SettingsSection/SettingsSection";
+import { SkeletonLines } from "../../ui/Skeletons/SkeletonLines";
 import { StateBlock } from "../../ui/StateBlock/StateBlock";
+import ServerLogLines from "./ServerLogLines/ServerLogLines";
 import { useForceStopServer } from "./useForceStopServer";
+import { useLiveServerLogs } from "./useLiveServerLogs";
 import "./ServerLogsCard.css";
 
-/** Matches the backend buffer, so the view never holds more than the backend sends. */
-const MAX_VISIBLE_LINES = 2000;
+/** What the log view shows: the live buffer for today, or the stored lines of a past day. */
+interface LogView {
+  status: "loading" | "ready" | "error";
+  lines: readonly ServerLogLine[];
+  error: unknown;
+  retry: () => void;
+}
 
-/** Live view of `geniex serve` output: starts from the backend backlog, then appends new lines. */
+/**
+ * Server output, in the Settings style: a day picker (today is the live view; the last 7 stored days are read only), the
+ * line count with Stop server and Clear, and the log. Clear deletes the live view and every stored day.
+ */
 export default function ServerLogsCard() {
-  const [lines, setLines] = useState<ServerLogLine[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const logRef = useRef<HTMLDivElement>(null);
+  const today = useLocalToday();
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [confirmingStop, setConfirmingStop] = useState(false);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const live = useLiveServerLogs();
+  const days = useAsyncData(`server-log-days:${today}`, () => geniex.listServerLogDays());
+  const selectable = selectableDays(days.data ?? [], today);
+  const shown = shownDay(selectedDay, today, selectable);
+  const isLive = shown === today;
+  const stored = useAsyncData(isLive ? null : shown, (day) => geniex.getServerLogDay(day));
+
   const running = useModelStore((s) => s.serverStatus.running);
   const serverOptions = useModelStore((s) => s.serverOptions);
   const external = isExternalServer(running, serverOptions);
   const port = useModelStore((s) => s.serverPort);
-  const [confirmingStop, setConfirmingStop] = useState(false);
   const { stopping, forceStop } = useForceStopServer();
   const blockedReason = stopServerBlockedReason(useRunningWork());
   // The tooltip explains a lock only while the server could otherwise be stopped.
   const stopLockReason = running && !stopping ? blockedReason : null;
   const stopDisabled = !running || stopping || blockedReason !== null;
 
-  useEffect(() => {
-    geniex
-      .getServerLogs()
-      .then(setLines)
-      .catch((err) => setError(String(err)));
-  }, []);
+  const view: LogView = isLive
+    ? { status: live.status, lines: live.lines, error: live.error, retry: live.retry }
+    : {
+        status: stored.status,
+        lines: stored.data ?? [],
+        error: stored.error,
+        retry: stored.retry,
+      };
+  // Clear deletes the live view and every stored day, so it is enabled while either one has lines.
+  const hasStoredDays = (days.data ?? []).length > 0;
+  const canClear = live.lines.length > 0 || hasStoredDays;
+  const logCaption = isLive ? "newest at the bottom" : "read only";
+  const countText =
+    view.status === "ready"
+      ? `${countLabel(view.lines.length, "line", "lines")} · ${logCaption}`
+      : logCaption;
+  const oldestDay = selectable[selectable.length - 1] ?? today;
 
-  // The backlog and live events can overlap, so a line is appended only once.
-  useTauriEvent<ServerLogLine>("server-log", (line) => {
-    setLines((prev) => {
-      const last = prev[prev.length - 1];
-      if (last && line.seq <= last.seq) return prev;
-      return [...prev, line].slice(-MAX_VISIBLE_LINES);
-    });
-  });
-
-  // Keep the newest line in view.
-  useEffect(() => {
-    const el = logRef.current;
-    if (el && lines.length > 0) el.scrollTop = el.scrollHeight;
-  }, [lines.length]);
-
-  const handleClear = () => {
-    geniex
-      .clearServerLogs()
-      .then(() => setLines([]))
-      .catch((err) => setError(String(err)));
+  const pickDay = (date: Date | null | undefined) => {
+    if (!date) return;
+    const key = localDayKey(date);
+    setSelectedDay(key === today ? null : key);
   };
 
-  if (error) return <StateBlock icon={<WarningRegular />} message={error} />;
+  const clearAll = async () => {
+    try {
+      await live.clear();
+      setSelectedDay(null);
+      days.retry();
+    } catch (err) {
+      toast.error("Could not clear the server logs", errorMessage(err));
+    }
+  };
 
   const confirmStop = () => {
     setConfirmingStop(false);
     void forceStop();
   };
 
+  const confirmClear = () => {
+    setConfirmingClear(false);
+    void clearAll();
+  };
+
+  const logBody = (): ReactNode => {
+    if (view.status === "loading") {
+      return (
+        <div className="server-logs__panel">
+          <SkeletonLines lines={6} />
+        </div>
+      );
+    }
+    if (view.status === "error") {
+      return (
+        <div className="server-logs__panel">
+          <RetryBlock error={view.error} subject="The server log" onRetry={view.retry} />
+        </div>
+      );
+    }
+    if (view.lines.length === 0) {
+      return (
+        <div className="server-logs__panel">
+          <StateBlock
+            icon={<DocumentBulletListRegular />}
+            message={isLive ? emptyLogsMessage(external) : "No lines were stored for this day."}
+          />
+        </div>
+      );
+    }
+    return (
+      <ServerLogLines
+        lines={view.lines}
+        label={isLive ? "Server output, today" : `Stored server output, ${shown}`}
+      />
+    );
+  };
+
   return (
-    <Card>
-      <div className="server-logs-card__card">
-        <div className="server-logs-card__toolbar">
-          <Caption1>
-            {lines.length} line{lines.length === 1 ? "" : "s"} · newest at the bottom
-          </Caption1>
+    <>
+      <SettingsSection>
+        <SettingsRowCard
+          title="Day"
+          icon={<CalendarLtrRegular />}
+          description="Today shows the live output. Past days show the output stored that day, read only."
+        >
+          <DatePicker
+            aria-label="Day of the server output"
+            value={dayStart(shown) ?? null}
+            minDate={dayStart(oldestDay) ?? undefined}
+            maxDate={dayStart(today) ?? undefined}
+            calendar={{ restrictedDates: unselectableDaysInRange(selectable, today) }}
+            disabled={days.status === "loading"}
+            formatDate={(date) => (date ? formatLogDay(localDayKey(date), today) : "")}
+            onSelectDate={pickDay}
+          />
+        </SettingsRowCard>
+        {days.status === "error" && (
+          <RetryBlock
+            compact
+            error={days.error}
+            subject="The server log"
+            lead={`The days with output could not be listed (the last ${LOG_HISTORY_DAYS} days).`}
+            onRetry={days.retry}
+          />
+        )}
+        <SettingsRowCard title="Server output" description={countText}>
           <Flex gap="s" align="center">
             <LockedTooltip reason={stopLockReason}>
               <Button
@@ -96,33 +195,15 @@ export default function ServerLogsCard() {
             <Button
               appearance="secondary"
               icon={<DeleteRegular />}
-              onClick={handleClear}
-              disabled={lines.length === 0}
+              onClick={() => setConfirmingClear(true)}
+              disabled={!canClear}
             >
               Clear
             </Button>
           </Flex>
-        </div>
-
-        {lines.length === 0 ? (
-          <StateBlock icon={<DocumentBulletListRegular />} message={emptyLogsMessage(external)} />
-        ) : (
-          <div className="server-logs-card__log" ref={logRef} role="log" aria-live="off">
-            {lines.map((line) => (
-              <Text
-                key={line.seq}
-                className={
-                  line.stream === "stderr"
-                    ? "server-logs-card__line server-logs-card__stderr"
-                    : "server-logs-card__line"
-                }
-              >
-                {line.message}
-              </Text>
-            ))}
-          </div>
-        )}
-      </div>
+        </SettingsRowCard>
+        {logBody()}
+      </SettingsSection>
 
       {confirmingStop && (
         <ConfirmDialog
@@ -133,6 +214,15 @@ export default function ServerLogsCard() {
           onCancel={() => setConfirmingStop(false)}
         />
       )}
-    </Card>
+      {confirmingClear && (
+        <ConfirmDialog
+          title="Clear all server logs?"
+          message={`This deletes the live output and the stored server logs of all ${LOG_HISTORY_DAYS} days. It cannot be undone.`}
+          confirmLabel="Clear logs"
+          onConfirm={confirmClear}
+          onCancel={() => setConfirmingClear(false)}
+        />
+      )}
+    </>
   );
 }

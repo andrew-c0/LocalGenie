@@ -1,4 +1,4 @@
-import { Button, Spinner, Tooltip } from "@fluentui/react-components";
+import { Button } from "@fluentui/react-components";
 import { PaintBrushRegular, PersonVoiceRegular, PuzzlePieceRegular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import geniexLogo from "../../../../assets/geniex-logo.png";
@@ -8,11 +8,17 @@ import type { RuntimeInfo, RuntimeUpdateInfo } from "../../../../types";
 import { SERVICE_NAMES } from "../../../../utils/networkError";
 import { SD_CPP_RUNTIME_ID } from "../../../../utils/playground";
 import { runtimeRoleOf } from "../../../../utils/runtimeRoles";
+import { runtimeFactsLine, runtimeRowState } from "../../../../utils/runtimeRows";
 import { GENIEX_RUNTIME_ID } from "../../../../utils/runtimeSpecifics";
+import type { RuntimeDetail } from "../../../../utils/runtimeVersionDetails";
 import { SHERPA_RUNTIME_ID } from "../../../../utils/speech";
+import { Flex } from "../../../ui/Flex/Flex";
 import { RetryBlock } from "../../../ui/RetryBlock/RetryBlock";
-import RuntimePanel, { type RuntimeMenuItem } from "../RuntimePanel/RuntimePanel";
-import type { RuntimeDetail } from "../useRuntimeDetails";
+import { SettingsExpander } from "../../../ui/SettingsExpander/SettingsExpander";
+import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
+import { RuntimeFactRows } from "./RuntimeFactRows";
+import { RuntimeHeaderAction } from "./RuntimeHeaderAction";
+import "./RuntimeCard.css";
 
 /** The icon for a runtime, by registry id. A runtime not listed here gets a generic icon. */
 const RUNTIME_ICONS: Record<string, ReactNode> = {
@@ -27,7 +33,7 @@ interface RuntimeCardProps {
   update: RuntimeUpdateInfo | undefined;
   /** Where this runtime's update check stands: checking shows a placeholder, failed shows a retry line. */
   updateCheck: UpdateCheck;
-  /** Extra lines under the title, from `useRuntimeDetails`. */
+  /** Extra rows under the details, from `useRuntimeDetails`. */
   details: RuntimeDetail[];
   onInstall: () => void;
   onUninstall: () => void;
@@ -38,9 +44,10 @@ interface RuntimeCardProps {
 }
 
 /**
- * One runtime: installed and latest versions, and its install, update and uninstall actions. An install or
- * update is queued in the Downloads drawer; an uninstall runs from this card. The card is busy while either
- * runs: it disables its buttons and menu, and shows a spinner in place of the main action during an uninstall.
+ * One runtime as an expander row: its icon, name and a line of facts (version, role, source), with the Install or
+ * Update button at the end of the header. Opened, it shows what the runtime runs, its latest release and source,
+ * and the Uninstall (or Check again) button, which waits while the runtime is busy. A failed update check shows
+ * its retry line under the row, so it is visible without opening it.
  */
 export default function RuntimeCard({
   runtime,
@@ -53,64 +60,69 @@ export default function RuntimeCard({
   onRecheckUpdate,
 }: RuntimeCardProps) {
   const { installing, removing } = useRuntimeBusy(runtime.id);
-  const busy = installing || removing;
   const role = runtimeRoleOf(runtime.id);
-  const isInstalled = runtime.installedVersion !== null;
-  const availableUpdate = isInstalled && update?.updateAvailable ? update : undefined;
-  const menuItems: RuntimeMenuItem[] = isInstalled
-    ? [{ label: "Uninstall", onClick: onUninstall }]
-    : [
-        { label: "Check again", onClick: onCheckAgain },
-        { label: "Uninstall", onClick: onUninstall, disabled: true },
-      ];
-
-  let primaryAction: ReactNode = null;
-  if (removing) {
-    primaryAction = <Spinner size="tiny" aria-label={`Removing ${runtime.displayName}`} />;
-  } else if (!isInstalled) {
-    primaryAction = (
-      <Button appearance="primary" onClick={onInstall} disabled={busy}>
-        Install
-      </Button>
-    );
-  } else if (availableUpdate) {
-    primaryAction = (
-      <Tooltip content={`Update to ${availableUpdate.latestVersion}`} relationship="description">
-        <Button appearance="primary" onClick={onInstall} disabled={busy}>
-          Update
-        </Button>
-      </Tooltip>
-    );
-  }
-
-  // A failed check does not block install or uninstall: it only offers a retry line under the row.
-  const updateNotice =
-    updateCheck.status === "failed" ? (
-      <RetryBlock
-        compact
-        lead="Could not check for updates."
-        error={updateCheck.error}
-        subject={SERVICE_NAMES.github}
-        onRetry={onRecheckUpdate}
-      />
-    ) : undefined;
+  const state = runtimeRowState({
+    installed: runtime.installedVersion !== null,
+    update,
+    installing,
+    removing,
+  });
 
   return (
-    <RuntimePanel
-      title={role?.role ?? runtime.displayName}
-      runs={role?.runs}
-      productName={runtime.displayName}
-      icon={RUNTIME_ICONS[runtime.id] ?? <PuzzlePieceRegular />}
-      repo={runtime.repo}
-      installedVersion={runtime.installedVersion}
-      latestVersion={update?.latestVersion ?? null}
-      isCheckingLatest={updateCheck.status === "checking"}
-      details={details}
-      releaseUrl={update?.releaseUrl}
-      notice={updateNotice}
-      isBusy={busy}
-      primaryAction={primaryAction}
-      menuItems={menuItems}
-    />
+    <Flex direction="column" gap="xs">
+      <SettingsExpander
+        title={runtime.displayName}
+        description={runtimeFactsLine(runtime, role?.role)}
+        icon={
+          <span className="runtime-card__tile" aria-hidden="true">
+            {RUNTIME_ICONS[runtime.id] ?? <PuzzlePieceRegular />}
+          </span>
+        }
+        control={
+          <RuntimeHeaderAction
+            displayName={runtime.displayName}
+            state={state}
+            update={update}
+            removing={removing}
+            onInstall={onInstall}
+          />
+        }
+      >
+        <RuntimeFactRows
+          runs={role?.runs}
+          repo={runtime.repo}
+          update={update}
+          checking={updateCheck.status === "checking"}
+          details={details}
+        />
+        {state.showUninstall && (
+          <SettingsRowCard
+            title="Uninstall"
+            description="Remove the installed files. You can install it again later."
+          >
+            <Button appearance="secondary" disabled={state.actionsDisabled} onClick={onUninstall}>
+              Uninstall
+            </Button>
+          </SettingsRowCard>
+        )}
+        {state.showCheckAgain && (
+          <SettingsRowCard title="Check again" description="Read the runtime list again.">
+            <Button appearance="secondary" disabled={state.actionsDisabled} onClick={onCheckAgain}>
+              Check again
+            </Button>
+          </SettingsRowCard>
+        )}
+      </SettingsExpander>
+      {updateCheck.status === "failed" && (
+        // A failed check does not block install or uninstall: it only offers a retry line under the row.
+        <RetryBlock
+          compact
+          lead="Could not check for updates."
+          error={updateCheck.error}
+          subject={SERVICE_NAMES.github}
+          onRetry={onRecheckUpdate}
+        />
+      )}
+    </Flex>
   );
 }

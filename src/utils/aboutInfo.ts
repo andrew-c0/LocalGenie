@@ -1,4 +1,4 @@
-import type { AppInfo, RuntimeInfo } from "../types";
+import type { RuntimeInfo } from "../types";
 
 /** The note at the top of the About page. */
 export const ABOUT_NOTE =
@@ -10,19 +10,6 @@ export const SOURCE_URL = "https://github.com/andrew-c0/LocalGenie";
 
 /** The licence sentence of the About page. */
 export const LICENCE_TEXT = "MIT licence, copyright 2026 andrew-c0.";
-
-/**
- * The app's facts for the About card, as two short lines: the versions, then the platform with its architecture
- * and the build mode. Empty until the app info is read.
- */
-export function appSummaryLines(info: AppInfo | null, buildMode: string): string[] {
-  if (!info) return [];
-  const platform = info.platform.osVersion || info.platform.os;
-  return [
-    `Version ${info.versions.version} · Tauri ${info.versions.tauriVersion}`,
-    `${platform} (${info.platform.arch}) · ${buildMode} build`,
-  ];
-}
 
 /** A runtime on the About page: its name, installed version and the page of its source code. */
 export interface RuntimeSource {

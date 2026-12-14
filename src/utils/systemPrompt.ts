@@ -27,6 +27,14 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/**
+ * Whether removing a block needs a confirmation: a file always does (it is detached from the prompt), and a text
+ * block does when it holds text. An empty text block can be removed without asking.
+ */
+export function removalNeedsConfirm(block: SystemPromptBlock): boolean {
+  return block.kind === "file" || block.text.trim() !== "";
+}
+
 function isKnownBlock(block: unknown): block is SystemPromptBlock {
   return (
     typeof block === "object" &&

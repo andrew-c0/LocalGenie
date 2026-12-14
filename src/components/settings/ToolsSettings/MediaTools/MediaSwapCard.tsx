@@ -12,8 +12,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "../../../ui/SegmentedControl/SegmentedControl";
-import { SettingRow } from "../../../ui/SettingRow/SettingRow";
-import { SurfaceCard } from "../../../ui/SurfaceCard/SurfaceCard";
+import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
 
 const LABEL = "Unload the chat model while a tool runs";
 const CAPTION =
@@ -26,7 +25,7 @@ const POLICY_OPTIONS: SegmentedOption<SwapPolicy>[] = [
 
 /**
  * The setting for the whole Media group: whether a media tool frees the chat model before its job. It is one choice
- * for the group, so it sits under the Media cards rather than in one of them.
+ * for the group, so it is a row under the Media tools rather than under one of them.
  */
 export function MediaSwapCard() {
   const [savedPolicy, savePolicy] = useSavedPreference(
@@ -36,15 +35,13 @@ export function MediaSwapCard() {
   );
 
   return (
-    <SurfaceCard title="Media tools">
-      <SettingRow label={LABEL} caption={CAPTION}>
-        <SegmentedControl
-          aria-label={LABEL}
-          options={POLICY_OPTIONS}
-          value={savedPolicy ?? SWAP_POLICY_DEFAULT}
-          onChange={savePolicy}
-        />
-      </SettingRow>
-    </SurfaceCard>
+    <SettingsRowCard title={LABEL} help={CAPTION}>
+      <SegmentedControl
+        aria-label={LABEL}
+        options={POLICY_OPTIONS}
+        value={savedPolicy ?? SWAP_POLICY_DEFAULT}
+        onChange={savePolicy}
+      />
+    </SettingsRowCard>
   );
 }

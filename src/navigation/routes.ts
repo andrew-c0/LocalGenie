@@ -18,6 +18,7 @@ import {
   DesktopRegular,
   DocumentBulletListRegular,
   DocumentRegular,
+  GlobeRegular,
   GridRegular,
   HardDriveRegular,
   ImageEditRegular,
@@ -258,7 +259,7 @@ const SETTINGS_ROUTE: RouteMeta = {
       path: "/settings/app",
       title: "Application & Runtime",
       icon: createElement(DesktopRegular),
-      description: "Startup and tray, updates, the GenieX server and storage.",
+      description: "Startup and tray, updates and the GenieX server.",
     },
     {
       id: "settings-runtimes",
@@ -273,6 +274,29 @@ const SETTINGS_ROUTE: RouteMeta = {
       title: "Inference & Sampling",
       icon: createElement(BrainCircuitRegular),
       description: "Per-model settings, memory, compaction and Dispatch sampling.",
+      children: [
+        {
+          id: "settings-inference-all",
+          path: "/settings/inference/all",
+          title: "All models",
+          icon: createElement(GlobeRegular),
+          description: "Memory headroom and conversation compaction, whatever model is loaded.",
+        },
+        {
+          id: "settings-inference-per-model",
+          path: "/settings/inference/per-model",
+          title: "Per model",
+          icon: createElement(CubeRegular),
+          description: "Load, sampling and reply settings for each model.",
+        },
+        {
+          id: "settings-inference-dispatch",
+          path: "/settings/inference/dispatch",
+          title: "Dispatch",
+          icon: createElement(TasksAppRegular),
+          description: "Sampling, context window, skills and memory for Dispatch.",
+        },
+      ],
     },
     {
       id: "settings-tools",
@@ -286,14 +310,14 @@ const SETTINGS_ROUTE: RouteMeta = {
       path: "/settings/logs",
       title: "Logs",
       icon: createElement(DocumentBulletListRegular),
-      description: "Live output from the GenieX server process.",
+      description: "Live GenieX server output, and the last 7 days stored.",
     },
     {
       id: "settings-about",
       path: "/settings/about",
       title: "About",
       icon: createElement(InfoRegular),
-      description: "Version, runtimes, licence and source code.",
+      description: "Version, runtimes, storage, licence and source code.",
     },
   ],
 };

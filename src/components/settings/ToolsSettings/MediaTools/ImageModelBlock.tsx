@@ -16,11 +16,11 @@ import {
   type MediaChoice,
 } from "../../../../utils/mediaToolSettings";
 import { OptionDropdown } from "../../../ui/OptionDropdown/OptionDropdown";
-import { SettingRow } from "../../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
 import { PictureLimitRows } from "./PictureLimitRows";
 import { SetupLine } from "./SetupLine";
 
-/** The two image tools that pick an installed image model under their card. */
+/** The two image tools that pick an installed image model under their tool row. */
 export type ImageToolKind = "generate" | "edit";
 
 interface ImageToolCopy {
@@ -64,7 +64,7 @@ interface ImageModelBlockProps {
 }
 
 /**
- * The model an image tool works with, under its card, then the steps and largest picture it uses. It lists the
+ * The model an image tool works with, under its tool row, then the steps and largest picture it uses. It lists the
  * installed models that tool can run and shows the one it would use now. Nothing is shown until the Playground
  * catalog is read.
  */
@@ -79,14 +79,14 @@ export function ImageModelBlock({ tool }: ImageModelBlockProps) {
 
   return (
     <>
-      <SettingRow label={copy.label} help={copy.help}>
+      <SettingsRowCard title={copy.label} help={copy.help}>
         <OptionDropdown
           ariaLabel={copy.label}
           options={copy.choices(models)}
           value={model.id}
           onChange={saveModelId}
         />
-      </SettingRow>
+      </SettingsRowCard>
       <PictureLimitRows tool={tool} model={model} />
     </>
   );

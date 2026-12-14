@@ -7,11 +7,11 @@ import { useSpeechStore } from "../../../../stores/speechStore";
 import { pickTranscribeModel } from "../../../../utils/appToolModels";
 import { TRANSCRIBE_SETUP_LEAD, transcribeModelChoices } from "../../../../utils/mediaToolSettings";
 import { OptionDropdown } from "../../../ui/OptionDropdown/OptionDropdown";
-import { SettingRow } from "../../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
 import { SetupLine } from "./SetupLine";
 
 /**
- * The speech to text model the Transcribe audio tool uses, under its card. It lists the installed speech to text
+ * The speech to text model the Transcribe audio tool uses, under its tool row. It lists the installed speech to text
  * models and shows the one the tool would use now. Nothing is shown until the Playground catalog is read.
  */
 export function TranscribeBlock() {
@@ -27,8 +27,8 @@ export function TranscribeBlock() {
   if (!model) return <SetupLine lead={TRANSCRIBE_SETUP_LEAD} />;
 
   return (
-    <SettingRow
-      label="Speech to text model"
+    <SettingsRowCard
+      title="Speech to text model"
       help="The installed speech to text model the tool transcribes with. Picking one here does not change the Playground's choice."
     >
       <OptionDropdown
@@ -37,6 +37,6 @@ export function TranscribeBlock() {
         value={model.id}
         onChange={saveModelId}
       />
-    </SettingRow>
+    </SettingsRowCard>
   );
 }

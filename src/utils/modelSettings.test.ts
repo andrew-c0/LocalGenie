@@ -7,7 +7,12 @@ import {
   draftModelDisabledReason,
   engineOf,
   hasFixedContext,
+  LOAD_TIME_LOCK_REASON,
+  LOAD_TIME_SETTING_KEYS,
   loadSettingDisabledReason,
+  loadTimeLocks,
+  loadTimeSettingsOf,
+  modelNumberRule,
   modelSettingsKey,
   resolveLoadParams,
   SCAN_RECIPE,
@@ -214,5 +219,64 @@ describe("sameServerOptions", () => {
     expect(sameServerOptions(options, { ...options })).toBe(true);
     expect(sameServerOptions(options, { ...options, keepalive: 60 })).toBe(false);
     expect(sameServerOptions(null, options)).toBe(false);
+  });
+});
+
+describe("load-time settings", () => {
+  it("lists the settings that the model reads when it loads", () => {
+    expect([...LOAD_TIME_SETTING_KEYS]).toEqual([
+      "nctx",
+      "ngl",
+      "powerMode",
+      "specType",
+      "specDraftModel",
+      "specNMax",
+      "specNMin",
+      "specPMin",
+    ]);
+  });
+
+  it("locks no setting while the model is not loaded", () => {
+    expect(loadTimeLocks(false)).toEqual({});
+  });
+
+  it("locks every load-time setting, with the same reason, while the model is loaded", () => {
+    const locks = loadTimeLocks(true);
+    expect(Object.keys(locks).sort()).toEqual([...LOAD_TIME_SETTING_KEYS].sort());
+    expect(Object.values(locks).every((reason) => reason === LOAD_TIME_LOCK_REASON)).toBe(true);
+  });
+
+  it("keeps only the load-time settings that are set", () => {
+    expect(
+      loadTimeSettingsOf({
+        temperature: 0.4,
+        maxTokens: 512,
+        nctx: 8192,
+        specType: "ngram-simple",
+        ngl: undefined,
+      }),
+    ).toEqual({ nctx: 8192, specType: "ngram-simple" });
+  });
+});
+
+describe("modelNumberRule", () => {
+  it("caps the context window at the model's own length when it is known", () => {
+    expect(modelNumberRule("nctx", 32768).range).toMatchObject({ min: 512, max: 32768 });
+  });
+
+  it("caps the context window at 128K when the model's length is not known", () => {
+    expect(modelNumberRule("nctx", null).range.max).toBe(131072);
+  });
+
+  it("makes an empty field valid for the optional settings only", () => {
+    expect(modelNumberRule("maxTokens", null).optional).toBe(true);
+    expect(modelNumberRule("topK", null).optional).toBe(false);
+    expect(modelNumberRule("repetitionPenalty", null).optional).toBe(false);
+    expect(modelNumberRule("ngl", null).optional).toBe(false);
+  });
+
+  it("uses the sampling bounds for the sampling settings", () => {
+    expect(modelNumberRule("topK", null).range).toMatchObject({ min: 1, max: 100 });
+    expect(modelNumberRule("repetitionPenalty", null).range).toMatchObject({ min: 1, max: 2 });
   });
 });

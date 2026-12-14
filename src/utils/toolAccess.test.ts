@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   addAllowedFolder,
   defaultChatState,
-  folderDraftProblem,
   isAbsoluteFolderPath,
   normalizeFolderPath,
   offeredToolNames,
@@ -133,24 +132,6 @@ describe("removeAllowedFolder", () => {
 
   it("returns the list unchanged when the folder is not there", () => {
     expect(removeAllowedFolder(["C:\\Work"], "C:\\Other")).toEqual(["C:\\Work"]);
-  });
-});
-
-describe("folderDraftProblem", () => {
-  it("is null for an empty draft, so nothing is flagged before typing", () => {
-    expect(folderDraftProblem([], "   ")).toBeNull();
-  });
-
-  it("flags a relative path", () => {
-    expect(folderDraftProblem([], "Documents")).toBe("relative");
-  });
-
-  it("flags a folder already allowed", () => {
-    expect(folderDraftProblem(["C:\\Work"], "c:\\work\\")).toBe("duplicate");
-  });
-
-  it("is null for a new absolute folder", () => {
-    expect(folderDraftProblem(["C:\\Work"], "C:\\Notes")).toBeNull();
   });
 });
 

@@ -7,11 +7,11 @@ import { usePlaygroundStore } from "../../../../stores/playgroundStore";
 import { pickUpscaleModel } from "../../../../utils/appToolModels";
 import { UPSCALE_SETUP_LEAD, upscaleModelChoices } from "../../../../utils/mediaToolSettings";
 import { OptionDropdown } from "../../../ui/OptionDropdown/OptionDropdown";
-import { SettingRow } from "../../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
 import { SetupLine } from "./SetupLine";
 
 /**
- * The upscaling model the Upscale image tool enlarges with, under its card. It lists the downloaded upscaling models
+ * The upscaling model the Upscale image tool enlarges with, under its tool row. It lists the downloaded upscaling models
  * and shows the one the tool would use now. Nothing is shown until the Playground catalog is read.
  */
 export function UpscaleModelBlock() {
@@ -27,8 +27,8 @@ export function UpscaleModelBlock() {
   if (!model) return <SetupLine lead={UPSCALE_SETUP_LEAD} />;
 
   return (
-    <SettingRow
-      label="Upscale model"
+    <SettingsRowCard
+      title="Upscale model"
       help="The downloaded upscaling model the tool enlarges with. Picking one here does not change the Playground's choice."
     >
       <OptionDropdown
@@ -37,6 +37,6 @@ export function UpscaleModelBlock() {
         value={model.id}
         onChange={saveModelId}
       />
-    </SettingRow>
+    </SettingsRowCard>
   );
 }

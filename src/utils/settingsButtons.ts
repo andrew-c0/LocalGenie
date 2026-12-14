@@ -1,7 +1,7 @@
 import { sameModel } from "./modelSettings";
 
-/** Actions under the model settings form. */
-export type SettingsAction = "save" | "saveAndLoad" | "scan" | "reloadAndScan" | "cancelScan";
+/** The scan actions under the per-model picker. Settings save by themselves, so there is no save action. */
+export type SettingsAction = "scan" | "reloadAndScan" | "cancelScan";
 
 export interface SettingsButton {
   action: SettingsAction;
@@ -19,12 +19,11 @@ export interface SettingsButtonState {
 }
 
 /**
- * Buttons under the settings form.
+ * Scan buttons beside the model picker.
  *
  * - Scanning: Cancel scan only.
- * - Save: always. Save & Load is offered only when no model is loaded.
- * - Scan: when the selected model is the loaded one. Otherwise Reload & Scan, which reloads the
- *   selected model with its saved settings and then scans it.
+ * - Scan capabilities: when the selected model is the loaded one. It runs against the loaded model.
+ * - Reload & Scan: otherwise. It reloads the selected model with the scan's fixed setup, then scans it.
  */
 export function settingsButtons({
   loadedModel,
@@ -34,17 +33,8 @@ export function settingsButtons({
   if (scanning) {
     return [{ action: "cancelScan", label: "Cancel scan", appearance: "secondary" }];
   }
-  const save: SettingsButton = { action: "save", label: "Save", appearance: "primary" };
-  const scanButton: SettingsButton =
-    loadedModel !== null && sameModel(loadedModel, selectedModel)
-      ? { action: "scan", label: "Scan", appearance: "secondary" }
-      : { action: "reloadAndScan", label: "Reload & Scan", appearance: "secondary" };
-  if (loadedModel === null) {
-    return [
-      save,
-      { action: "saveAndLoad", label: "Save & Load", appearance: "secondary" },
-      scanButton,
-    ];
+  if (loadedModel !== null && sameModel(loadedModel, selectedModel)) {
+    return [{ action: "scan", label: "Scan capabilities", appearance: "secondary" }];
   }
-  return [save, scanButton];
+  return [{ action: "reloadAndScan", label: "Reload & Scan", appearance: "secondary" }];
 }

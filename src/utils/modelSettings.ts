@@ -6,6 +6,7 @@ import type {
   ServerSettings,
   StoredModelSettings,
 } from "../types";
+import type { NumberRange } from "./settingProblems";
 
 /** Engine a model runs on: GGUF models use llama.cpp, Qualcomm AI Hub bundles use QAIRT. */
 export type ModelEngine = "llama_cpp" | "qairt";
@@ -247,4 +248,106 @@ export function chatSettingsFor(
 export function sameServerOptions(a: ServerSettings | null, b: ServerSettings): boolean {
   if (!a) return false;
   return a.origins === b.origins && a.keepalive === b.keepalive;
+}
+
+/**
+ * The settings a model reads when it loads. A change to one takes effect the next time the model loads, so the
+ * per-model view locks them while that model is loaded. Every other model setting is sent with each request.
+ */
+export const LOAD_TIME_SETTING_KEYS = [
+  "nctx",
+  "ngl",
+  "powerMode",
+  "specType",
+  "specDraftModel",
+  "specNMax",
+  "specNMin",
+  "specPMin",
+] as const;
+
+export type LoadTimeSettingKey = (typeof LOAD_TIME_SETTING_KEYS)[number];
+
+/** The tooltip on a load-time setting while its model is loaded. */
+export const LOAD_TIME_LOCK_REASON =
+  "Unload the model to change this setting. It applies the next time the model loads.";
+
+/** The lock reason for each load-time setting, or none of them when the model is not loaded. */
+export function loadTimeLocks(loaded: boolean): Partial<Record<LoadTimeSettingKey, string>> {
+  if (!loaded) return {};
+  return Object.fromEntries(LOAD_TIME_SETTING_KEYS.map((key) => [key, LOAD_TIME_LOCK_REASON]));
+}
+
+/** The saved settings that apply at load time. Reset keeps them while the model is loaded. */
+export function loadTimeSettingsOf(settings: StoredModelSettings): Partial<StoredModelSettings> {
+  const kept: Partial<StoredModelSettings> = {};
+  for (const key of LOAD_TIME_SETTING_KEYS) {
+    if (settings[key] !== undefined) Object.assign(kept, { [key]: settings[key] });
+  }
+  return kept;
+}
+
+/** The model settings that take a typed number, and so are checked before they are saved. */
+export type ModelNumberKey =
+  | "nctx"
+  | "ngl"
+  | "maxTokens"
+  | "seed"
+  | "topK"
+  | "repetitionPenalty"
+  | "presencePenalty"
+  | "frequencyPenalty"
+  | "specNMax"
+  | "specNMin"
+  | "specPMin";
+
+/**
+ * The range a typed number must sit in, and whether an empty field is allowed (it unsets the setting). The context
+ * window is capped by the model's own length when that is known.
+ */
+export function modelNumberRule(
+  key: ModelNumberKey,
+  nativeContext: number | null,
+): { range: NumberRange; optional: boolean } {
+  switch (key) {
+    case "nctx":
+      return {
+        range: { label: "Context window", min: 512, max: nativeContext ?? 131072, whole: true },
+        optional: false,
+      };
+    case "ngl":
+      return { range: { label: "GPU layers", min: -1, max: 999, whole: true }, optional: false };
+    case "maxTokens":
+      return {
+        range: { label: "Max tokens", ...SAMPLING_RANGES.maxTokens, whole: true },
+        optional: true,
+      };
+    case "seed":
+      return {
+        range: { label: "Seed", min: 0, max: 4294967295, whole: true },
+        optional: true,
+      };
+    case "topK":
+      return { range: { label: "Top K", ...SAMPLING_RANGES.topK, whole: true }, optional: false };
+    case "repetitionPenalty":
+      return {
+        range: { label: "Repetition penalty", ...SAMPLING_RANGES.repetitionPenalty },
+        optional: false,
+      };
+    case "presencePenalty":
+      return { range: { label: "Presence penalty", min: -2, max: 2 }, optional: true };
+    case "frequencyPenalty":
+      return { range: { label: "Frequency penalty", min: -2, max: 2 }, optional: true };
+    case "specNMax":
+      return { range: { label: "Draft tokens", min: 1, max: 32, whole: true }, optional: true };
+    case "specNMin":
+      return {
+        range: { label: "Min draft tokens", min: 0, max: 32, whole: true },
+        optional: true,
+      };
+    case "specPMin":
+      return {
+        range: { label: "Min draft probability", min: 0, max: 1 },
+        optional: true,
+      };
+  }
 }

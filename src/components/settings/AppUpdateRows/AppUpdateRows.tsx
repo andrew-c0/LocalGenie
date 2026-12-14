@@ -1,6 +1,6 @@
 import { Button, Spinner } from "@fluentui/react-components";
+import { ArrowSyncRegular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { useAppInfo } from "../../../hooks/useAppInfo";
 import { useRunningWork } from "../../../hooks/useRunningWork";
 import { type AppUpdateStatus, useAppUpdateStore } from "../../../stores/appUpdateStore";
 import { lastCheckedLabel } from "../../../utils/appUpdate";
@@ -9,7 +9,7 @@ import { SERVICE_NAMES } from "../../../utils/networkError";
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { Flex } from "../../ui/Flex/Flex";
 import { RetryBlock } from "../../ui/RetryBlock/RetryBlock";
-import { SettingRow } from "../../ui/SettingRow/SettingRow";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 import { Body } from "../../ui/Typography/Typography";
 import { AppUpdateAvailable } from "./AppUpdateAvailable";
 
@@ -21,11 +21,10 @@ function checkingCaption(status: AppUpdateStatus, lastCheckedAt: number | null):
 }
 
 /**
- * The running version, when it was last checked, a manual check and the announced update with its
- * install button. Installing asks first when something would be cut off. Rows for an Updates group.
+ * The manual check, the announced update with its install button and the failures. Installing asks first when
+ * something would be cut off. Rows for the LocalGenie updates expander, which shows the version.
  */
 export default function AppUpdateRows() {
-  const info = useAppInfo();
   const status = useAppUpdateStore((s) => s.status);
   const update = useAppUpdateStore((s) => s.update);
   const progress = useAppUpdateStore((s) => s.progress);
@@ -51,11 +50,11 @@ export default function AppUpdateRows() {
 
   return (
     <>
-      <SettingRow label="Version">
-        <Body>{info?.versions.version ?? "..."}</Body>
-      </SettingRow>
-      {/* The caption always has a line, so the checking state does not move the rows below. */}
-      <SettingRow label="Check now" caption={checkCaption}>
+      <SettingsRowCard
+        title="Check for updates manually"
+        description={checkCaption}
+        icon={<ArrowSyncRegular />}
+      >
         <Button
           appearance="secondary"
           disabled={busy}
@@ -64,7 +63,7 @@ export default function AppUpdateRows() {
         >
           {checking ? "Checking…" : "Check for updates"}
         </Button>
-      </SettingRow>
+      </SettingsRowCard>
 
       {checkFailed && (
         <RetryBlock

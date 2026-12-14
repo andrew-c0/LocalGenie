@@ -1,0 +1,18 @@
+/*
+ * An option's text stays on one line: a long title or description is cut with an ellipsis rather than wrapping
+ * onto a second line in the list or the field.
+ */
+.option-dropdown__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The chosen text in the field stays on one line too. */
+.option-dropdown,
+.option-dropdown > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

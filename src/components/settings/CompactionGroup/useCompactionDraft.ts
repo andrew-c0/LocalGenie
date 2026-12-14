@@ -1,45 +1,80 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getCompactionSettings, saveCompactionSettings } from "../../../services/compaction";
 import type { CompactionSettings } from "../../../types";
-import type { DraftPart } from "../../../utils/allModelsDrafts";
+import { createAutoSaver } from "../../../utils/autoSave";
 import { COMPACTION_DEFAULTS } from "../../../utils/compactionSettings";
+import { errorMessage } from "../../../utils/errorMessage";
+import { createSerialQueue } from "../../../utils/serialQueue";
+import { toast } from "../../../utils/toast";
 
-export interface CompactionDraft extends DraftPart {
-  /** The settings in the draft, or null until the saved ones load. */
+/** The writes of the compaction settings run one at a time, in the order they were made. */
+const saveQueue = createSerialQueue();
+
+/** The pause after the last threshold move before it is written. */
+const SETTLE_DELAY_MS = 400;
+
+export interface CompactionDraft {
+  /** The settings shown, or null until the saved ones load. */
   draft: CompactionSettings | null;
-  updateDraft: (patch: Partial<CompactionSettings>) => void;
+  /** Switches compaction on or off and saves at once. */
+  setEnabled: (enabled: boolean) => void;
+  /** Sets the threshold and saves it after a short pause. */
+  setThresholdPercent: (percent: number) => void;
+  /** Puts both settings back to their defaults and saves at once. */
+  resetToDefaults: () => void;
 }
 
-/** Conversation compaction as a draft over the saved settings. The composing Save writes it. */
+/** Conversation compaction, saved as it changes. Nothing waits for a Save button. */
 export function useCompactionDraft(): CompactionDraft {
-  const [saved, setSaved] = useState<CompactionSettings | null>(null);
   const [draft, setDraft] = useState<CompactionSettings | null>(null);
+  // The latest settings, so two changes in a row build on each other.
+  const latest = useRef<CompactionSettings | null>(null);
+  const [saver] = useState(() =>
+    createAutoSaver<CompactionSettings>({
+      write: saveCompactionSettings,
+      delayMs: SETTLE_DELAY_MS,
+      queue: saveQueue,
+      onError: (err) => toast.error("Conversation compaction not saved", errorMessage(err)),
+    }),
+  );
 
   useEffect(() => {
     getCompactionSettings()
       .then((settings) => {
-        setSaved(settings);
+        latest.current = settings;
         setDraft(settings);
       })
       .catch((err: unknown) => console.error("Failed to load conversation compaction:", err));
   }, []);
 
-  const dirty =
-    saved !== null &&
-    draft !== null &&
-    (draft.enabled !== saved.enabled || draft.thresholdPercent !== saved.thresholdPercent);
+  // Leaving the page writes a change that still waits.
+  useEffect(() => () => saver.flush(), [saver]);
+
+  /** Sets part of the settings and returns the whole, or null before the saved ones load. */
+  const applyPatch = (patch: Partial<CompactionSettings>): CompactionSettings | null => {
+    const base = latest.current;
+    if (base === null) return null;
+    const next = { ...base, ...patch };
+    latest.current = next;
+    setDraft(next);
+    return next;
+  };
 
   return {
-    label: "Conversation compaction",
     draft,
-    dirty,
-    problem: null,
-    updateDraft: (patch) => setDraft((current) => (current ? { ...current, ...patch } : current)),
-    resetToDefaults: () => setDraft({ ...COMPACTION_DEFAULTS }),
-    save: async () => {
-      if (!draft) return;
-      await saveCompactionSettings(draft);
-      setSaved(draft);
+    setEnabled: (enabled) => {
+      const next = applyPatch({ enabled });
+      if (next) saver.commit(next);
+    },
+    setThresholdPercent: (thresholdPercent) => {
+      const next = applyPatch({ thresholdPercent });
+      if (next) saver.schedule(next);
+    },
+    resetToDefaults: () => {
+      const next = { ...COMPACTION_DEFAULTS };
+      latest.current = next;
+      setDraft(next);
+      saver.commit(next);
     },
   };
 }

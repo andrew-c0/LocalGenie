@@ -1,6 +1,4 @@
-import { Button, Spinner } from "@fluentui/react-components";
-import { SaveRegular } from "@fluentui/react-icons";
-import type { ReactElement } from "react";
+import { Button } from "@fluentui/react-components";
 import type { SettingsButton } from "../../utils/settingsButtons";
 import type { ActionState } from "./sections/types";
 
@@ -9,20 +7,13 @@ interface Props {
   actions: ActionState;
 }
 
-/** A save, scan or cancel button. It shows a spinner while its own save runs. */
+/** A scan or cancel button. Cancel stays enabled while a scan runs; the others wait for it. */
 export default function SettingsActionButton({ button, actions }: Props) {
-  const { pending, blocked, runAction } = actions;
-  const isSave = button.action === "save" || button.action === "saveAndLoad";
-  let icon: ReactElement | undefined;
-  if (button.action === pending) icon = <Spinner size="tiny" />;
-  else if (isSave) icon = <SaveRegular />;
-
   return (
     <Button
       appearance={button.appearance}
-      icon={icon}
-      disabled={button.action !== "cancelScan" && blocked}
-      onClick={runAction[button.action]}
+      disabled={button.action !== "cancelScan" && actions.blocked}
+      onClick={actions.runAction[button.action]}
     >
       {button.label}
     </Button>
