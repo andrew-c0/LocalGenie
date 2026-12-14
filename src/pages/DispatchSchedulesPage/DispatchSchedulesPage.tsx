@@ -11,10 +11,12 @@ import { PageHeader } from "../../components/ui/PageHeader/PageHeader";
 import { Meta } from "../../components/ui/Typography/Typography";
 import { runScheduleNow } from "../../services/dispatchScheduler";
 import { storedVersionOf, useDispatchScheduleStore } from "../../stores/dispatchScheduleStore";
+import { useDispatchStore } from "../../stores/dispatchStore";
 import type { DispatchSchedule } from "../../types";
 import { scheduleToggleInput } from "../../utils/dispatchScheduleForm";
 import { canAddSchedule, SCHEDULES_MAX_TOTAL } from "../../utils/dispatchScheduleLimits";
 import { errorMessage } from "../../utils/errorMessage";
+import { clearNotesMessage, lastTaskOf } from "../../utils/scheduleNotes";
 import { toast } from "../../utils/toast";
 import "./DispatchSchedulesPage.css";
 
@@ -37,6 +39,9 @@ export default function DispatchSchedulesPage() {
   const remove = useDispatchScheduleStore((s) => s.remove);
   const [editing, setEditing] = useState<ScheduleEditTarget | null>(null);
   const [deleting, setDeleting] = useState<DispatchSchedule | null>(null);
+  const [clearingNotes, setClearingNotes] = useState<DispatchSchedule | null>(null);
+  const tasks = useDispatchStore((s) => s.tasks);
+  const updateTask = useDispatchStore((s) => s.update);
   const canAdd = loaded && canAddSchedule(schedules.length);
 
   const toggle = async (schedule: DispatchSchedule, enabled: boolean) => {
@@ -51,6 +56,17 @@ export default function DispatchSchedulesPage() {
     runScheduleNow(schedule.id).catch((err: unknown) => {
       toast.error(`Could not run ${schedule.name}`, errorMessage(err));
     });
+  };
+
+  const confirmClearNotes = async (schedule: DispatchSchedule) => {
+    setClearingNotes(null);
+    const lastTask = lastTaskOf(useDispatchStore.getState().tasks, schedule);
+    if (!lastTask) return;
+    try {
+      await updateTask(lastTask.id, { notes: "" });
+    } catch (err) {
+      toast.error(`Could not clear the notes of ${schedule.name}`, errorMessage(err));
+    }
   };
 
   const confirmDelete = async (schedule: DispatchSchedule) => {
@@ -99,11 +115,13 @@ export default function DispatchSchedulesPage() {
         {loaded ? (
           <ScheduleList
             schedules={schedules}
+            tasks={tasks}
             listState={{ loaded, loadError }}
             initialOpenId={initialOpenId}
             onToggle={(schedule, enabled) => void toggle(schedule, enabled)}
             onRunNow={runNow}
             onEdit={(schedule) => setEditing(schedule)}
+            onClearNotes={(schedule) => setClearingNotes(schedule)}
             onDelete={(schedule) => setDeleting(schedule)}
           />
         ) : (
@@ -121,6 +139,16 @@ export default function DispatchSchedulesPage() {
         <ScheduleDrawer
           schedule={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
+        />
+      )}
+
+      {clearingNotes && (
+        <ConfirmDialog
+          title="Clear notes"
+          message={clearNotesMessage(clearingNotes.name)}
+          confirmLabel="Clear notes"
+          onConfirm={() => void confirmClearNotes(clearingNotes)}
+          onCancel={() => setClearingNotes(null)}
         />
       )}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BenchmarkRunSummary } from "../types";
+import type { BenchmarkRunSummary, RuntimeInfo } from "../types";
 import type { ConversationEntry } from "./conversationEntries";
 import {
   ACTIVITY_MAX,
@@ -9,6 +9,7 @@ import {
   dayHeadingOf,
   downloadActivityOf,
   recentActivityOf,
+  runtimeInstallActivityOf,
   scheduledRunActivityOf,
 } from "./overviewActivity";
 
@@ -189,5 +190,43 @@ describe("dayHeadingOf and activityGroupsOf", () => {
     const groups = activityGroupsOf(items, NOW);
     expect(groups.map((g) => g.label)).toEqual(["Today", "Yesterday"]);
     expect(groups[0]?.items.map((i) => i.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("runtimeInstallActivityOf", () => {
+  function runtime(
+    id: string,
+    installedVersion: string | null,
+    installedAt: number | null,
+  ): RuntimeInfo {
+    return { id, displayName: `Runtime ${id}`, repo: "org/repo", installedVersion, installedAt };
+  }
+
+  it("lists an installed runtime with its version and install time, opening the runtimes page", () => {
+    const [item] = runtimeInstallActivityOf([runtime("sd-cpp", "1.4.0", NOW - DAY)]);
+    expect(item).toEqual({
+      id: "runtime:sd-cpp",
+      kind: "runtime_install",
+      title: "Runtime sd-cpp",
+      detail: "Installed · 1.4.0",
+      at: NOW - DAY,
+      route: "/settings/runtimes",
+    });
+  });
+
+  it("leaves out a runtime that is not installed", () => {
+    expect(runtimeInstallActivityOf([runtime("sherpa", null, null)])).toEqual([]);
+  });
+
+  it("leaves out the GenieX CLI, which has no stored install time", () => {
+    expect(runtimeInstallActivityOf([runtime("geniex", "0.9.2", null)])).toEqual([]);
+  });
+
+  it("sorts runtime installs with the other activity by time", () => {
+    const items = recentActivityOf([
+      ...runtimeInstallActivityOf([runtime("a", "1.0", NOW - 2 * DAY)]),
+      ...downloadActivityOf([{ name: "m", precision: null, created_at: NOW - DAY }]),
+    ]);
+    expect(items.map((item) => item.kind)).toEqual(["download", "runtime_install"]);
   });
 });

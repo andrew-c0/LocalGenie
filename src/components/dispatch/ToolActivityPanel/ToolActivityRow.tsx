@@ -59,7 +59,6 @@ export function ToolActivityRow({ entry, onShown }: ToolActivityRowProps) {
         <Tooltip content="Open file" relationship="label">
           <Button
             appearance="subtle"
-            size="small"
             icon={<OpenRegular />}
             aria-label="Open file"
             onClick={() => void openWrittenFileOrToast(writtenPath)}

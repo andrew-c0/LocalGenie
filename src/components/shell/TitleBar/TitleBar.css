@@ -1,8 +1,30 @@
+/* The caption bar's height. Overlays below start under it (see the rules after the bar). */
+:root {
+  --title-bar-height: 32px;
+}
+
+/*
+ * Every overlay (drawers, dialogs and their backdrops) starts below the title bar, so its minimise, maximise, close
+ * and drag area stay usable. A backdrop click there closes the overlay, and the title bar is not under the backdrop.
+ * Fluent's classes: fui-OverlayDrawer (+ __backdrop), fui-DialogSurface (+ __backdrop). Fluent sets top/inset and
+ * max-height with one-class rules, so `body` raises the specificity of these overrides.
+ */
+body .fui-OverlayDrawer,
+body .fui-OverlayDrawer__backdrop,
+body .fui-DialogSurface__backdrop {
+  top: var(--title-bar-height);
+}
+
+body .fui-DialogSurface {
+  top: var(--title-bar-height);
+  max-height: calc(100vh - var(--title-bar-height));
+}
+
 .title-bar__bar {
   display: flex;
   align-items: stretch;
   flex-shrink: 0;
-  height: 32px;
+  height: var(--title-bar-height);
   background-color: var(--colorNeutralBackground2);
   color: var(--colorNeutralForeground2);
   user-select: none;

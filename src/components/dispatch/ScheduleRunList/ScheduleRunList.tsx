@@ -45,7 +45,6 @@ export function ScheduleRunList({ runs, now }: ScheduleRunListProps) {
         {remaining > 0 && (
           <Button
             appearance="subtle"
-            size="small"
             onClick={() => setShownCount((count) => count + RUN_PAGE_SIZE)}
           >
             {`Show ${Math.min(remaining, RUN_PAGE_SIZE)} more`}

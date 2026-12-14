@@ -23,7 +23,6 @@ export function AudioChip({ clip, canRemove, onRemove }: AudioChipProps) {
       {canRemove && (
         <Button
           appearance="subtle"
-          size="small"
           className="audio-chip__remove"
           icon={<DismissRegular />}
           onClick={onRemove}

@@ -2,6 +2,7 @@ import {
   ArrowDownloadRegular,
   CheckmarkCircleRegular,
   ChevronRightRegular,
+  CubeRegular,
   DataBarVerticalRegular,
   DismissCircleRegular,
 } from "@fluentui/react-icons";
@@ -17,6 +18,7 @@ const GLYPHS: Record<ActivityKind, ReactElement> = {
   scheduled_failed: <DismissCircleRegular />,
   download: <ArrowDownloadRegular />,
   benchmark: <DataBarVerticalRegular />,
+  runtime_install: <CubeRegular />,
 };
 
 interface ActivityRowProps {

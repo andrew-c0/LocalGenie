@@ -38,7 +38,6 @@ export function AttachmentChip({ file, onPreview, onRemove }: AttachmentChipProp
       <Button
         type="button"
         appearance="subtle"
-        size="small"
         className="attachment-chip__remove"
         icon={<DismissRegular />}
         onClick={() => onRemove(file.id)}

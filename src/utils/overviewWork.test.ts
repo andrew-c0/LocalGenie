@@ -19,7 +19,7 @@ function download(
 }
 
 function runtime(id: string, installedVersion: string | null): RuntimeInfo {
-  return { id, displayName: `Runtime ${id}`, repo: "r", installedVersion };
+  return { id, displayName: `Runtime ${id}`, repo: "r", installedVersion, installedAt: null };
 }
 
 function update(id: string, latestVersion: string, updateAvailable: boolean): RuntimeUpdateInfo {

@@ -23,7 +23,7 @@ export function SkillPickerNotice({
   return (
     <Flex align="center" gap="s" wrap>
       <Meta title={detail}>{message}</Meta>
-      <Button size="small" appearance={actionAppearance} onClick={onAction}>
+      <Button appearance={actionAppearance} onClick={onAction}>
         {actionLabel}
       </Button>
     </Flex>

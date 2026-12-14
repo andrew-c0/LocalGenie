@@ -51,7 +51,6 @@ export default function StorageGroup({ storage }: StorageGroupProps) {
         icon={<DatabaseRegular />}
       >
         <Button
-          size="small"
           appearance="secondary"
           icon={<ArrowClockwiseRegular />}
           onClick={storage.retry}

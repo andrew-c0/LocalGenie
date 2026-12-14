@@ -16,7 +16,7 @@ const INFO: AppInfo = {
 };
 
 function runtime(id: string, installedVersion: string | null): RuntimeInfo {
-  return { id, displayName: id, repo: `org/${id}`, installedVersion };
+  return { id, displayName: id, repo: `org/${id}`, installedVersion, installedAt: null };
 }
 
 describe("appInfoRows", () => {

@@ -1,21 +1,21 @@
 /* Fluent sizes an Input and a Textarea to their content. The form's fields fill the dialog width instead. */
-.mcp-dialog__form .fui-Input,
-.mcp-dialog__form .fui-Textarea {
+.mcp-drawer .fui-Input,
+.mcp-drawer .fui-Textarea {
   width: 100%;
 }
 
 /* A name or value field in a row takes its share of the row and may shrink. */
-.mcp-dialog__row-field {
+.mcp-drawer__row-field {
   min-width: 0;
 }
 
 /* The working folder's input takes the room left of its Browse button and may shrink. */
-.mcp-dialog__folder-input {
+.mcp-drawer__folder-input {
   min-width: 0;
 }
 
 /* The command line that will run: monospace, and a long line wraps. */
-.mcp-dialog__command {
+.mcp-drawer__command {
   display: block;
   padding: var(--spacingVerticalS) var(--spacingHorizontalM);
   border-radius: var(--borderRadiusMedium);

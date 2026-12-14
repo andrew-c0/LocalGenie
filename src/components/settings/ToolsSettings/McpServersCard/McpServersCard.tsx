@@ -11,7 +11,7 @@ import { RetryBlock } from "../../../ui/RetryBlock/RetryBlock";
 import { SettingsExpander } from "../../../ui/SettingsExpander/SettingsExpander";
 import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
 import { SkeletonRows } from "../../../ui/Skeletons/SkeletonRows";
-import { McpServerDialog } from "./McpServerDialog/McpServerDialog";
+import { McpServerDrawer } from "./McpServerDrawer/McpServerDrawer";
 import { McpServerRow } from "./McpServerRow/McpServerRow";
 
 /** The server form while it is open: `config` is the server being edited, or null for a new one. */
@@ -91,7 +91,7 @@ export function McpServersCard({ toolGroups, scope }: McpServersCardProps) {
           onRetry={() => void load()}
         />
       )}
-      {form && <McpServerDialog config={form.config} onClose={() => setForm(null)} />}
+      {form && <McpServerDrawer config={form.config} onClose={() => setForm(null)} />}
       {removing && (
         <ConfirmDialog
           title="Remove this MCP server?"

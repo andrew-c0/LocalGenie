@@ -1,0 +1,10 @@
+/*
+ * The "…" button is a 32px square wherever it sits. The class is doubled so it wins over the Settings rows and
+ * accordion headers, which give their buttons a minimum width.
+ */
+.fui-Button.item-row-menu__button.item-row-menu__button {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}

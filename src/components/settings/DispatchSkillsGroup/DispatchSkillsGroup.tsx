@@ -9,7 +9,7 @@ import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { Flex } from "../../ui/Flex/Flex";
 import { SettingsExpander } from "../../ui/SettingsExpander/SettingsExpander";
 import { Meta } from "../../ui/Typography/Typography";
-import { DispatchSkillDialog } from "../DispatchSkillDialog/DispatchSkillDialog";
+import { DispatchSkillDrawer } from "../DispatchSkillDrawer/DispatchSkillDrawer";
 import { DispatchSkillRow } from "../DispatchSkillRow/DispatchSkillRow";
 
 /** What the edit dialog is open for: a new skill, or the skill being edited. Null when it is closed. */
@@ -61,7 +61,7 @@ export default function DispatchSkillsGroup() {
       {loadError !== null && !loaded && (
         <Flex align="center" gap="s" wrap>
           <Meta title={errorMessage(loadError)}>Could not load the Dispatch skills.</Meta>
-          <Button size="small" appearance="secondary" onClick={() => void load()}>
+          <Button appearance="secondary" onClick={() => void load()}>
             Try again
           </Button>
         </Flex>
@@ -97,7 +97,7 @@ export default function DispatchSkillsGroup() {
       </Flex>
 
       {editing !== null && (
-        <DispatchSkillDialog
+        <DispatchSkillDrawer
           skill={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
         />

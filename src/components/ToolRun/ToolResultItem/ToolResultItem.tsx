@@ -72,12 +72,7 @@ export function ToolResultItem({ file }: ToolResultItemProps) {
       {content}
       {canReveal && (
         <Flex gap="xs" wrap>
-          <Button
-            size="small"
-            appearance="subtle"
-            icon={<FolderOpenRegular />}
-            onClick={showInFolder}
-          >
+          <Button appearance="subtle" icon={<FolderOpenRegular />} onClick={showInFolder}>
             Show in folder
           </Button>
         </Flex>

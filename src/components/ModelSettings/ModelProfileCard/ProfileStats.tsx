@@ -20,7 +20,7 @@ export function ProfileStats({ figures }: ProfileStatsProps) {
         sub={speed.sub}
         action={
           speed.needsBenchmark ? (
-            <Button size="small" appearance="secondary" onClick={() => navigate("/benchmarks")}>
+            <Button appearance="secondary" onClick={() => navigate("/benchmarks")}>
               Open Benchmarks
             </Button>
           ) : undefined

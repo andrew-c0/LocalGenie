@@ -49,7 +49,6 @@ export function DispatchHeaderActions({ task, actions }: DispatchHeaderActionsPr
         {elapsedMs !== null && <Meta>{`Elapsed ${formatElapsed(elapsedMs)}`}</Meta>}
         {offered.includes("continue") && (
           <Button
-            size="small"
             appearance="secondary"
             icon={<ArrowClockwiseRegular />}
             disabled={actionBusy}

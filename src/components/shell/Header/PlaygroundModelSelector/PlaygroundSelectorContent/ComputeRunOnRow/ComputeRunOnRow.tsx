@@ -54,7 +54,6 @@ export function ComputeRunOnRow({ row, error, refresh }: ComputeRunOnRowProps) {
           {hint && <Meta>{hint}</Meta>}
           {refresh && (
             <Button
-              size="small"
               appearance="secondary"
               icon={<ArrowClockwiseRegular />}
               aria-label="Refresh compute devices"

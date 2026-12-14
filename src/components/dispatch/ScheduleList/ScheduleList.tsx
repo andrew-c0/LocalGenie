@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useDispatchEntries } from "../../../hooks/useConversationEntries";
 import { useDispatchSkillStore } from "../../../stores/dispatchSkillStore";
-import type { DispatchSchedule } from "../../../types";
+import type { DispatchSchedule, DispatchTask } from "../../../types";
+import { clearNotesStateOf, lastTaskOf } from "../../../utils/scheduleNotes";
 import {
   deletedScheduleRunsOf,
   runsOfSchedule,
@@ -15,6 +16,8 @@ import { ScheduleItem } from "../ScheduleItem/ScheduleItem";
 interface ScheduleListProps {
   /** Oldest first. */
   schedules: DispatchSchedule[];
+  /** The Dispatch conversations, to find the one each schedule's last run started (its notes). */
+  tasks: DispatchTask[];
   /** Whether the schedule list has loaded, for telling deleted schedules apart. */
   listState: ScheduleListState;
   /** The schedule whose entry starts expanded, from the landing's card. */
@@ -22,6 +25,7 @@ interface ScheduleListProps {
   onToggle: (schedule: DispatchSchedule, enabled: boolean) => void;
   onRunNow: (schedule: DispatchSchedule) => void;
   onEdit: (schedule: DispatchSchedule) => void;
+  onClearNotes: (schedule: DispatchSchedule) => void;
   onDelete: (schedule: DispatchSchedule) => void;
 }
 
@@ -31,11 +35,13 @@ interface ScheduleListProps {
  */
 export function ScheduleList({
   schedules,
+  tasks,
   listState,
   initialOpenId,
   onToggle,
   onRunNow,
   onEdit,
+  onClearNotes,
   onDelete,
 }: ScheduleListProps) {
   const entries = useDispatchEntries();
@@ -67,6 +73,8 @@ export function ScheduleList({
             onToggle={(enabled) => onToggle(schedule, enabled)}
             onRunNow={() => onRunNow(schedule)}
             onEdit={() => onEdit(schedule)}
+            clearNotes={clearNotesStateOf(lastTaskOf(tasks, schedule))}
+            onClearNotes={() => onClearNotes(schedule)}
             onDelete={() => onDelete(schedule)}
           />
         ))

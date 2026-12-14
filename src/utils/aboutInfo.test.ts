@@ -14,12 +14,14 @@ describe("runtimeSources", () => {
           displayName: "GenieX CLI",
           repo: "qualcomm/GenieX",
           installedVersion: "0.9.3",
+          installedAt: null,
         },
         {
           id: "sd-cpp",
           displayName: "stable-diffusion.cpp",
           repo: "andrew-c0/stable-diffusion.cpp",
           installedVersion: null,
+          installedAt: null,
         },
       ]),
     ).toEqual([

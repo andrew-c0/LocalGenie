@@ -51,7 +51,6 @@ function ChatContextControl({ session }: { session: ChatSession }) {
           <>
             <Button
               type="button"
-              size="small"
               appearance="secondary"
               disabled={compactNow.blocker !== null}
               title={compactNow.blocker ?? "Compact now"}

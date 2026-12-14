@@ -76,7 +76,7 @@ export function PickList({
       {details}
       <Flex align="center" justify="between" gap="s" className="pick-list__foot">
         <Meta>{usage}</Meta>
-        <Button type="button" appearance="subtle" size="small" onClick={onOpenSettings}>
+        <Button type="button" appearance="subtle" onClick={onOpenSettings}>
           {settingsLabel}
         </Button>
       </Flex>

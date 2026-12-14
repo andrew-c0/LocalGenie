@@ -69,7 +69,7 @@ export function McpStdioFields({ form, errors }: McpStdioFieldsProps) {
         hint="Leave empty to use LocalGenie's folder. Relative paths in the arguments are resolved from here."
       >
         <Flex align="center" gap="s">
-          <div className="flex-grow mcp-dialog__folder-input">
+          <div className="flex-grow mcp-drawer__folder-input">
             <Input value={draft.cwd} onChange={(_, data) => setField("cwd", data.value)} />
           </div>
           <Button
@@ -96,7 +96,7 @@ export function McpStdioFields({ form, errors }: McpStdioFieldsProps) {
 
       <Flex direction="column" gap="xs">
         <Meta>Command line that will run</Meta>
-        <code className="mcp-dialog__command">
+        <code className="mcp-drawer__command">
           {commandLine || "Enter a command to see the command line."}
         </code>
       </Flex>

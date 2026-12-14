@@ -90,7 +90,6 @@ export function RecurrenceFields({ draft, onChange, error }: RecurrenceFieldsPro
             {WEEKDAYS.map(({ day, label }) => (
               <ToggleButton
                 key={day}
-                size="small"
                 checked={draft.days.includes(day)}
                 onClick={() => toggleDay(day)}
               >

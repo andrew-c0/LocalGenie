@@ -15,6 +15,7 @@ const runtime = (id: string, installedVersion: string | null): RuntimeInfo => ({
   id,
   displayName: id,
   repo: `org/${id}`,
+  installedAt: null,
   installedVersion,
 });
 

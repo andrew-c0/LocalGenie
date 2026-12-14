@@ -25,6 +25,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::download::DownloadRegistry;
 use super::AppState;
+use crate::entities::installed_runtime;
 use install::{
     install_release, remove_runtime_files, validate_version, InstallProgress, InstallStage,
     InstalledVersion,
@@ -49,6 +50,8 @@ pub struct RuntimeInfo {
     pub display_name: String,
     pub repo: String,
     pub installed_version: Option<String>,
+    /// Unix epoch milliseconds of the install, when the recorded row is for `installed_version`.
+    pub installed_at: Option<i64>,
 }
 
 /// Installed version against the latest release of a runtime.
@@ -99,16 +102,39 @@ pub(super) async fn current_program(
         .map(|dir| layout.exe_path(&dir)))
 }
 
-/// Every known runtime with its installed version, if any.
+/// When the recorded install of `spec` was made, but only when its row is for `installed`, the
+/// version on disk now. None when nothing is installed, or when the row names another version (for
+/// example a GenieX CLI updated outside the app).
+async fn installed_at(
+    db: &DatabaseConnection,
+    spec: &RuntimeSpec,
+    installed: Option<&str>,
+) -> Result<Option<i64>, String> {
+    let Some(installed) = installed else {
+        return Ok(None);
+    };
+    Ok(store::current_install(db, spec.id)
+        .await?
+        .and_then(|row| recorded_install_time(&row, installed)))
+}
+
+/// The install time of `row` when it records `installed`, else None.
+fn recorded_install_time(row: &installed_runtime::Model, installed: &str) -> Option<i64> {
+    (row.version == installed).then_some(row.installed_at)
+}
+
+/// Every known runtime with its installed version and install time, if any.
 #[tauri::command]
 pub async fn runtime_list(db: State<'_, DatabaseConnection>) -> Result<Vec<RuntimeInfo>, String> {
     let mut infos = Vec::with_capacity(RUNTIME_SPECS.len());
     for spec in RUNTIME_SPECS {
+        let installed = installed_version(&db, spec).await?;
         infos.push(RuntimeInfo {
             id: spec.id.to_string(),
             display_name: spec.display_name.to_string(),
             repo: spec.repo.to_string(),
-            installed_version: installed_version(&db, spec).await?,
+            installed_at: installed_at(&db, spec, installed.as_deref()).await?,
+            installed_version: installed,
         });
     }
     Ok(infos)
@@ -372,6 +398,25 @@ mod tests {
 
     fn geniex_spec() -> &'static RuntimeSpec {
         find_spec("geniex").expect("geniex is registered")
+    }
+
+    fn install_row(version: &str, installed_at: i64) -> installed_runtime::Model {
+        installed_runtime::Model {
+            runtime_id: "sd-cpp".to_string(),
+            version: version.to_string(),
+            install_path: format!("runtimes/sd-cpp/{version}"),
+            source_url: String::new(),
+            sha256: String::new(),
+            backend: None,
+            installed_at,
+        }
+    }
+
+    #[test]
+    fn recorded_install_time_is_reported_for_the_installed_version_only() {
+        let row = install_row("master-1", 1_700_000_000_000);
+        assert_eq!(recorded_install_time(&row, "master-1"), Some(1_700_000_000_000));
+        assert_eq!(recorded_install_time(&row, "master-2"), None);
     }
 
     #[test]

@@ -15,6 +15,8 @@ export type RowList = "env" | "headers";
 /** What the server form reads and changes. Returned by `useMcpDraft`. */
 export interface McpDraftForm {
   draft: McpDraft;
+  /** The draft the form started from, to tell whether the form changed. */
+  initial: McpDraft;
   setField: <K extends keyof McpDraft>(key: K, value: McpDraft[K]) => void;
   setTransport: (transport: McpTransport) => void;
   addRowTo: (list: RowList) => void;
@@ -32,7 +34,8 @@ function newRowId(): string {
 
 /** The server form's draft, read once from the server being edited (or empty for a new one). */
 export function useMcpDraft(config: McpServerConfig | null): McpDraftForm {
-  const [draft, setDraft] = useState<McpDraft>(() => draftFromConfig(config, newRowId));
+  const [initial] = useState<McpDraft>(() => draftFromConfig(config, newRowId));
+  const [draft, setDraft] = useState<McpDraft>(initial);
 
   const setField: McpDraftForm["setField"] = (key, value) =>
     setDraft((current) => ({ ...current, [key]: value }));
@@ -42,6 +45,7 @@ export function useMcpDraft(config: McpServerConfig | null): McpDraftForm {
 
   return {
     draft,
+    initial,
     setField,
     setTransport: (transport) => setField("transport", transport),
     addRowTo: (list) => updateRows(list, (rows) => addRow(rows, newRowId)),

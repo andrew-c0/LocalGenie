@@ -5,11 +5,13 @@ import { listBenchmarkRuns } from "../../services/benchmark";
 import { listDownloadedModels } from "../../services/database";
 import { useChatStore } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
+import { useRuntimeStore } from "../../stores/runtimeStore";
 import {
   type ActivityItem,
   benchmarkActivityOf,
   downloadActivityOf,
   recentActivityOf,
+  runtimeInstallActivityOf,
   scheduledRunActivityOf,
 } from "../../utils/overviewActivity";
 
@@ -23,15 +25,17 @@ export interface RecentActivityState {
 }
 
 /**
- * What finished recently, read from what the app keeps on this device: scheduled runs, downloaded models and completed
- * benchmark runs. Runtime installs have no stored time the app can read, so they are not listed. Nothing is fetched
- * from the internet, so a failed read is shown as a message, with no retry. A failed conversation read is shown by the
- * continue section, so here it only keeps the list from reading as ready.
+ * What finished recently, read from what the app keeps on this device: scheduled runs, downloaded models, completed
+ * benchmark runs and runtimes the app installed (with their install time; the GenieX CLI has no stored time, so it is
+ * not listed). Nothing is fetched from the internet, so a failed read is shown as a message, with no retry. A failed
+ * conversation read is shown by the continue section, so here it only keeps the list from reading as ready. The
+ * runtime list is read at startup; until it arrives it adds no rows rather than holding the section back.
  */
 export function useRecentActivity(): RecentActivityState {
   const sessionsLoaded = useChatStore((s) => s.sessionsLoaded);
   const dispatchLoaded = useDispatchStore((s) => s.loaded);
   const dispatchEntries = useDispatchEntries();
+  const runtimes = useRuntimeStore((s) => s.runtimes);
   const models = useAsyncData("installed-models", () => listDownloadedModels());
   const runs = useAsyncData("benchmark-runs", () => listBenchmarkRuns());
 
@@ -41,8 +45,9 @@ export function useRecentActivity(): RecentActivityState {
         ...scheduledRunActivityOf(dispatchEntries),
         ...downloadActivityOf(models.data ?? []),
         ...benchmarkActivityOf(runs.data ?? []),
+        ...runtimeInstallActivityOf(runtimes ?? []),
       ]),
-    [dispatchEntries, models.data, runs.data],
+    [dispatchEntries, models.data, runs.data, runtimes],
   );
 
   if (models.status === "error") return { status: "error", items: [], error: models.error };

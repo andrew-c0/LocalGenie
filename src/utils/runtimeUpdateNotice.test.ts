@@ -16,6 +16,7 @@ const runtime = (
   displayName,
   repo: `org/${id}`,
   installedVersion,
+  installedAt: null,
 });
 
 const update = (

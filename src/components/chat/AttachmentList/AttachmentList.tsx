@@ -61,7 +61,6 @@ export function AttachmentList({ attachments, onRemove }: AttachmentListProps) {
                 <Button
                   type="button"
                   appearance="subtle"
-                  size="small"
                   className="attachment-tile__remove"
                   icon={<DismissRegular />}
                   onClick={() => onRemove(file.id)}

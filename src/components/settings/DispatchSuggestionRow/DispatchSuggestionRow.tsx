@@ -24,13 +24,13 @@ export function DispatchSuggestionRow({
   return (
     <SettingsRowCard title={suggestion.content}>
       <Flex align="center" gap="s">
-        <Button size="small" appearance="primary" onClick={onAccept}>
+        <Button appearance="primary" onClick={onAccept}>
           Accept
         </Button>
-        <Button size="small" appearance="secondary" onClick={onEdit}>
+        <Button appearance="secondary" onClick={onEdit}>
           Edit
         </Button>
-        <Button size="small" appearance="secondary" onClick={onReject}>
+        <Button appearance="secondary" onClick={onReject}>
           Reject
         </Button>
       </Flex>

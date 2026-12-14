@@ -3,6 +3,7 @@ import {
   ClockRegular,
   DeleteRegular,
   EditRegular,
+  EraserRegular,
   MoreHorizontalRegular,
   PlayRegular,
 } from "@fluentui/react-icons";
@@ -10,6 +11,7 @@ import type { DispatchSchedule, DispatchSkill } from "../../../types";
 import type { ConversationEntry } from "../../../utils/conversationEntries";
 import { describeRecurrence, parseRecurrence } from "../../../utils/dispatchSchedule";
 import { scheduleDetailRowsOf } from "../../../utils/scheduleDetails";
+import type { ClearNotesState } from "../../../utils/scheduleNotes";
 import { scheduleStateOf } from "../../../utils/scheduleRuns";
 import { Flex } from "../../ui/Flex/Flex";
 import { ItemRowMenu } from "../../ui/ItemRowMenu/ItemRowMenu";
@@ -30,12 +32,15 @@ interface ScheduleItemProps {
   onToggle: (enabled: boolean) => void;
   onRunNow: () => void;
   onEdit: () => void;
+  /** Whether "Clear notes" can run, and why not. */
+  clearNotes: ClearNotesState;
+  onClearNotes: () => void;
   onDelete: () => void;
 }
 
 /**
  * One schedule as an accordion item. The header has its name, its status icon, its short repeat, the On/Off switch and a menu
- * (Run now, Edit, Delete). Expanded, it shows the details and the runs it started.
+ * (Run now, Edit, Clear notes, Delete). Expanded, it shows the details and the runs it started.
  */
 export function ScheduleItem({
   schedule,
@@ -47,6 +52,8 @@ export function ScheduleItem({
   onToggle,
   onRunNow,
   onEdit,
+  clearNotes,
+  onClearNotes,
   onDelete,
 }: ScheduleItemProps) {
   const state = scheduleStateOf(schedule, runs);
@@ -73,6 +80,13 @@ export function ScheduleItem({
             items={[
               { label: "Run now", icon: <PlayRegular />, onClick: onRunNow },
               { label: "Edit", icon: <EditRegular />, onClick: onEdit },
+              {
+                label: "Clear notes",
+                icon: <EraserRegular />,
+                onClick: onClearNotes,
+                disabled: !clearNotes.canClear,
+                disabledReason: clearNotes.reason,
+              },
               { label: "Delete", icon: <DeleteRegular />, onClick: onDelete },
             ]}
             trigger={

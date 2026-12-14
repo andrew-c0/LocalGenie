@@ -19,7 +19,7 @@ import { LocalLoadStatus } from "../../ui/LocalLoadStatus/LocalLoadStatus";
 import { SettingsExpander } from "../../ui/SettingsExpander/SettingsExpander";
 import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 import { BodyStrong, Meta } from "../../ui/Typography/Typography";
-import { DispatchMemoryDialog } from "../DispatchMemoryDialog/DispatchMemoryDialog";
+import { DispatchMemoryDrawer } from "../DispatchMemoryDrawer/DispatchMemoryDrawer";
 import { DispatchMemoryRow } from "../DispatchMemoryRow/DispatchMemoryRow";
 import { DispatchSuggestionRow } from "../DispatchSuggestionRow/DispatchSuggestionRow";
 
@@ -152,7 +152,7 @@ export default function DispatchMemoryGroup() {
       )}
 
       {editing !== null && (
-        <DispatchMemoryDialog
+        <DispatchMemoryDrawer
           entry={editing === "new" ? null : editing}
           entries={memories}
           onClose={() => setEditing(null)}

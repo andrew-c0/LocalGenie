@@ -37,7 +37,7 @@ export function McpKeyValueRows({
       <BodyStrong>{label}</BodyStrong>
       {rows.map((row) => (
         <Flex key={row.id} align="center" gap="s">
-          <div className="flex-grow mcp-dialog__row-field">
+          <div className="flex-grow mcp-drawer__row-field">
             <Input
               aria-label={keyLabel}
               placeholder={keyLabel}
@@ -45,7 +45,7 @@ export function McpKeyValueRows({
               onChange={(_, data) => onChange(row.id, { key: data.value })}
             />
           </div>
-          <div className="flex-grow mcp-dialog__row-field">
+          <div className="flex-grow mcp-drawer__row-field">
             <Input
               aria-label={valueLabel}
               placeholder={valueLabel}

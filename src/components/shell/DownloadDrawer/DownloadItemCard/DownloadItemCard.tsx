@@ -120,7 +120,6 @@ export function DownloadItemCard({
             {canRetry && (
               <Button
                 appearance="secondary"
-                size="small"
                 icon={busy ? <Spinner size="tiny" /> : <PlayRegular />}
                 title={`${retryVerb} download`}
                 aria-label={`${retryVerb} ${d.label}`}
@@ -130,7 +129,6 @@ export function DownloadItemCard({
             )}
             <Button
               appearance="secondary"
-              size="small"
               icon={<DeleteRegular />}
               title="Remove from list"
               aria-label={`Remove ${d.label} from list`}

@@ -119,10 +119,10 @@ export default function SystemPromptEditor({
   return (
     <div className="system-prompt-editor">
       <div className="system-prompt-editor__toolbar">
-        <Button size="small" icon={<TextAddRegular />} disabled={hasText} onClick={addText}>
+        <Button icon={<TextAddRegular />} disabled={hasText} onClick={addText}>
           Text
         </Button>
-        <Button size="small" icon={<DocumentRegular />} onClick={attachFile}>
+        <Button icon={<DocumentRegular />} onClick={attachFile}>
           Attach file
         </Button>
       </div>
@@ -135,7 +135,6 @@ export default function SystemPromptEditor({
                 <Caption1 className="system-prompt-editor__kind">Text</Caption1>
                 <Button
                   appearance="subtle"
-                  size="small"
                   icon={<DeleteRegular />}
                   aria-label="Remove text"
                   onClick={() => requestRemove(block)}
@@ -168,7 +167,6 @@ export default function SystemPromptEditor({
             {missing && <Caption1 className="system-prompt-editor__missing">Not found</Caption1>}
             <Button
               appearance="subtle"
-              size="small"
               icon={<DeleteRegular />}
               aria-label={`Remove ${block.name}`}
               onClick={() => requestRemove(block)}

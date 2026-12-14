@@ -125,7 +125,6 @@ export default function MessageBubble({
             <Button
               type="button"
               appearance="subtle"
-              size="small"
               icon={<ArrowReplyRegular />}
               onClick={() => setRetryFromMessageId(message.id)}
               title="Regenerate response"
@@ -136,7 +135,6 @@ export default function MessageBubble({
             <Button
               type="button"
               appearance="subtle"
-              size="small"
               icon={<DeleteRegular />}
               onClick={() => setConfirmingDelete(true)}
               title="Delete this message and every message after it"

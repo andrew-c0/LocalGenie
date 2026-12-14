@@ -55,7 +55,6 @@ export function InputChip({ input, dataUrl, canRemove, onRemove }: InputChipProp
       {canRemove && (
         <Button
           appearance="subtle"
-          size="small"
           className="input-chip__remove"
           icon={<DismissRegular />}
           onClick={onRemove}

@@ -91,6 +91,12 @@ Built on `ToolShell` and `ToolComposer`, chat-like, top to bottom:
 - Modals are for confirmation only.
 - Closing a drawer with unsaved edits asks first (`FormDrawer`).
 
+## List rows and overlays
+- A record's row (a skill, a memory, a schedule) has its Edit and Delete in a three-dots menu; an On/Off switch stays on the row.
+- The row's "…" button is a 32px square (`ItemRowMenu` sets it), also where a row or accordion header gives its buttons a minimum width.
+- Drawers and dialogs start below the title bar, so the window buttons always work (`--title-bar-height`).
+- Buttons come in one size: no `size="small"` on a text button, chips that toggle included.
+
 ## Destructive actions
 - Every delete, remove, clear, reject or reset asks for confirmation (`ConfirmDialog`). The text names what goes, what stays and whether it can be undone.
 - No red menu items: a menu's Delete looks like the other items; the confirmation carries the warning.

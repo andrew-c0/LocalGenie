@@ -36,7 +36,7 @@ export function RetryBlock({ error, subject, onRetry, compact = false, lead }: R
     return (
       <Flex role="alert" align="center" gap="s" wrap className="retry-block__compact">
         <Meta>{message}</Meta>
-        <Button size="small" appearance="secondary" onClick={onRetry}>
+        <Button appearance="secondary" onClick={onRetry}>
           Try again
         </Button>
       </Flex>

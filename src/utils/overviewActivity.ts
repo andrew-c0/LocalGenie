@@ -1,4 +1,4 @@
-import type { BenchmarkRunSummary } from "../types";
+import type { BenchmarkRunSummary, RuntimeInfo } from "../types";
 import { dayDistance } from "./conversationDates";
 import type { ConversationEntry } from "./conversationEntries";
 import { shortName } from "./format";
@@ -8,7 +8,12 @@ import { computeLabel } from "./modelPerformance";
 export const ACTIVITY_MAX = 8;
 
 /** What an activity row is about. Each kind has its own icon in the page. */
-export type ActivityKind = "scheduled_done" | "scheduled_failed" | "download" | "benchmark";
+export type ActivityKind =
+  | "scheduled_done"
+  | "scheduled_failed"
+  | "download"
+  | "benchmark"
+  | "runtime_install";
 
 /** One line of Recent activity: a thing that finished, and the route that opens it. */
 export interface ActivityItem {
@@ -79,6 +84,26 @@ export function benchmarkActivityOf(runs: readonly BenchmarkRunSummary[]): Activ
         detail: parts.join(" · "),
         at: run.finishedAt,
         route: `/benchmarks/runs/${encodeURIComponent(run.id)}`,
+      },
+    ];
+  });
+}
+
+/**
+ * A runtime the app installed, with the time it was installed: "Installed · <version>". A runtime that is not installed,
+ * or has no stored install time (the GenieX CLI), is left out rather than given a guessed time.
+ */
+export function runtimeInstallActivityOf(runtimes: readonly RuntimeInfo[]): ActivityItem[] {
+  return runtimes.flatMap((runtime) => {
+    if (runtime.installedVersion === null || typeof runtime.installedAt !== "number") return [];
+    return [
+      {
+        id: `runtime:${runtime.id}`,
+        kind: "runtime_install",
+        title: runtime.displayName,
+        detail: `Installed · ${runtime.installedVersion}`,
+        at: runtime.installedAt,
+        route: "/settings/runtimes",
       },
     ];
   });

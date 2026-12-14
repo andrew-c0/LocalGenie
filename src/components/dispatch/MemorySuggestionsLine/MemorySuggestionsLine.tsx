@@ -21,7 +21,7 @@ export function MemorySuggestionsLine() {
   return (
     <Flex align="center" gap="s" wrap>
       <Meta>{text}</Meta>
-      <Button size="small" appearance="subtle" onClick={() => navigate(DISPATCH_SETTINGS_PATH)}>
+      <Button appearance="subtle" onClick={() => navigate(DISPATCH_SETTINGS_PATH)}>
         Review in Settings
       </Button>
     </Flex>

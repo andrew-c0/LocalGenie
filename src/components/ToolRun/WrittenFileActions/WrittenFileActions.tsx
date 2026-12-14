@@ -22,14 +22,13 @@ export function WrittenFileActions({ path }: WrittenFileActionsProps) {
   return (
     <Flex gap="xs" wrap>
       <Button
-        size="small"
         appearance="subtle"
         icon={<OpenRegular />}
         onClick={() => void openWrittenFileOrToast(path)}
       >
         Open file
       </Button>
-      <Button size="small" appearance="subtle" icon={<FolderOpenRegular />} onClick={showInFolder}>
+      <Button appearance="subtle" icon={<FolderOpenRegular />} onClick={showInFolder}>
         Show in folder
       </Button>
     </Flex>

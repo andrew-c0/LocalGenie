@@ -8,6 +8,7 @@ import {
 } from "@fluentui/react-components";
 import { MoreHorizontalRegular } from "@fluentui/react-icons";
 import type { ReactElement } from "react";
+import "./ItemRowMenu.css";
 
 export interface ItemRowMenuItem {
   label: string;
@@ -35,6 +36,7 @@ export function ItemRowMenu({ name, items, trigger }: ItemRowMenuProps) {
         {trigger ?? (
           <Button
             appearance="subtle"
+            className="item-row-menu__button"
             icon={<MoreHorizontalRegular />}
             aria-label={`More actions for ${name}`}
           />

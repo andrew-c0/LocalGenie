@@ -119,7 +119,6 @@ export function HubFacetPanel() {
           {BASE_RELATIONS.map((relation) => (
             <ToggleButton
               key={relation}
-              size="small"
               checked={facets.baseRelation === relation}
               onClick={() => setFacet("baseRelation", relation)}
             >
@@ -155,7 +154,6 @@ export function HubFacetPanel() {
           {QUANT_BITS.map((bits) => (
             <ToggleButton
               key={bits}
-              size="small"
               checked={facets.quantBits.includes(bits)}
               onClick={() =>
                 setFacet(

@@ -51,7 +51,7 @@ export default function MissingFileBanner() {
         is removed.
       </MessageBarBody>
       <MessageBarActions>
-        <Button size="small" onClick={() => navigate("/settings/inference/per-model")}>
+        <Button onClick={() => navigate("/settings/inference/per-model")}>
           Open model settings
         </Button>
       </MessageBarActions>

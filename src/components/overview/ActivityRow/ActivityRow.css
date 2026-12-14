@@ -40,6 +40,7 @@
 }
 
 .activity-row__glyph--download,
+.activity-row__glyph--runtime_install,
 .activity-row__glyph--benchmark {
   color: var(--colorBrandForeground1);
 }

@@ -48,7 +48,6 @@ export function ImageSizeSection({
         {presets.map((preset) => (
           <Button
             key={preset.label}
-            size="small"
             appearance="secondary"
             onClick={() => onChange({ width: preset.width, height: preset.height })}
           >

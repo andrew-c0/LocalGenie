@@ -55,7 +55,6 @@ export function ContextBudgetLine({ skills, switchedOff, windowTokens }: Context
       {breakdown && (
         <Button
           type="button"
-          size="small"
           appearance="subtle"
           aria-expanded={detailsOpen}
           onClick={() => setDetailsOpen((open) => !open)}
