@@ -4,11 +4,10 @@
  */
 
 import type { ToolSpec } from "../types";
-import { groupToolsBySource } from "./mcpTools";
 import { isDispatchOnlyTool } from "./searchHistory";
 import type { ToolState } from "./toolAccess";
 
-/** The global state as the chip's popover shows it. A tool that is off is not listed, so only two appear. */
+/** The global state as the chip's popover shows it. */
 const CHAT_TOOL_STATE_TEXT: Record<ToolState, string> = {
   off: "Off",
   ask: "Asks first",
@@ -35,34 +34,15 @@ export function chatStateOf(name: string, states: Record<string, ToolState>): To
   return states[name] ?? "off";
 }
 
-/**
- * The tools whose chat state is not off, in registry order. These are the tools the chip lists. A Dispatch-only tool
- * is never listed.
- */
-export function chatToolRows(tools: ToolSpec[], states: Record<string, ToolState>): ToolSpec[] {
-  return tools.filter((tool) => chatStateOf(tool.name, states) !== "off");
-}
-
-/** One part of the chip's list: the built-in tools (no title) or the tools of one MCP server. */
-export interface ChatToolGroup {
-  key: string;
-  /** The server's name, or null for the built-in tools. */
-  title: string | null;
-  tools: ToolSpec[];
-}
+/** Why a chat cannot use a tool that is off in Settings, shown under its row. */
+export const CHAT_OFF_REASON = "Off for chat in Settings";
 
 /**
- * The chip's rows in groups: the built-in tools first, then one group per MCP server, sorted by name.
- * Each group keeps the registry order of its tools. The counts do not depend on the grouping.
+ * The tools the chip lists, in registry order: every tool a chat can have. One that is off is listed as unavailable,
+ * so the chip is there from the start. A Dispatch-only tool is never listed.
  */
-export function chatToolGroups(rows: ToolSpec[]): ChatToolGroup[] {
-  const { native, servers } = groupToolsBySource(rows);
-  const groups: ChatToolGroup[] = [];
-  if (native.length > 0) groups.push({ key: "native", title: null, tools: native });
-  for (const server of servers) {
-    groups.push({ key: server.serverId, title: server.serverName, tools: server.tools });
-  }
-  return groups;
+export function chatToolRows(tools: ToolSpec[]): ToolSpec[] {
+  return tools.filter((tool) => !isDispatchOnlyTool(tool.name));
 }
 
 /** The chip's accessible name, for example "Tools for this chat, 3 active". */

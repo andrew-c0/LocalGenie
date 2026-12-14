@@ -1,0 +1,91 @@
+/* A conversation card: the open part fills it, the menu sits at its top right, and a featured card has a button under it. */
+.conversation-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+}
+
+.conversation-card--featured {
+  background: linear-gradient(135deg, var(--colorBrandBackground2), var(--colorNeutralBackground1));
+}
+
+.conversation-card:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+/* The open part is a plain button: the card carries the look, and the title and snippet truncate on one line. */
+.conversation-card__open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+  min-width: 0;
+  margin: 0;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalM) var(--spacingVerticalS)
+    var(--spacingHorizontalL);
+  border: none;
+  border-radius: var(--borderRadiusXLarge);
+  background: none;
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Room for the menu button at the card's top right; a card without a menu keeps the plain padding. */
+.conversation-card--menu .conversation-card__open {
+  padding-inline-end: calc(var(--spacingHorizontalL) + 32px);
+}
+
+.conversation-card__open:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.conversation-card__title {
+  min-width: 0;
+}
+
+.conversation-card__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.conversation-card__pin {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--colorBrandForeground1);
+}
+
+.conversation-card__snippet {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--colorNeutralForeground2);
+}
+
+/* A featured card shows the reply on two lines. */
+.conversation-card--featured .conversation-card__snippet {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.conversation-card__menu {
+  position: absolute;
+  top: var(--spacingVerticalXS);
+  right: var(--spacingHorizontalXS);
+}
+
+.conversation-card__footer {
+  padding: 0 var(--spacingHorizontalL) var(--spacingVerticalM);
+}

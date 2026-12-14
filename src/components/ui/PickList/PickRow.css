@@ -1,0 +1,71 @@
+/* One row of a pick list: the checkbox takes the free width, the glyphs sit at the end. */
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  min-width: 0;
+  padding-block: var(--spacingVerticalXS);
+}
+
+/* Fluent's checkbox sizes its label to its text. These let the label shrink, so the detail line can be cut. */
+.pick-row .pick-row__check {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  align-items: flex-start;
+}
+
+.pick-row .pick-row__check > label {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pick-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pick-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+}
+
+.pick-row__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+
+.pick-row__marks {
+  display: inline-flex;
+  flex: none;
+  gap: var(--spacingHorizontalXS);
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase300);
+}
+
+/* A native button, so Tab reaches the tooltip; reset to a plain glyph. */
+.pick-row__mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: var(--borderRadiusSmall);
+  background: none;
+  color: inherit;
+  cursor: default;
+}
+
+.pick-row__mark:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 1px;
+}

@@ -384,6 +384,14 @@ export const ROUTES: RouteMeta[] = [
     icon: createElement(ChatRegular),
     description: "Talk to a loaded model, with text, images and audio.",
     children: [
+      // Before `chat-conversation`: the route matcher takes the first match, and `history` would read as a session id.
+      {
+        id: "chat-history",
+        path: "/chat/history",
+        title: "All conversations",
+        icon: createElement(ChatRegular),
+        description: "Every chat, searchable, grouped by date.",
+      },
       {
         id: "chat-conversation",
         path: "/chat/:sessionId",
@@ -400,7 +408,15 @@ export const ROUTES: RouteMeta[] = [
     icon: createElement(BotRegular),
     description: "Long-running conversations LocalGenie works on in the background.",
     children: [
-      // Before `dispatch-task`: the route matcher takes the first match, and `schedules` would read as a conversation id.
+      // Before `dispatch-task`: the route matcher takes the first match, and `history` and `schedules` would read as
+      // conversation ids.
+      {
+        id: "dispatch-history",
+        path: "/dispatch/history",
+        title: "All conversations",
+        icon: createElement(BotRegular),
+        description: "Every Dispatch conversation, searchable, grouped by date.",
+      },
       {
         id: "dispatch-schedules",
         path: "/dispatch/schedules",

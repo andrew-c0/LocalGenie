@@ -23,8 +23,9 @@ describe("parseAskCall", () => {
     expect(parsed).toEqual({ ok: true, ask: { question: "Ready?", options: ["Yes", "No"] } });
   });
 
-  it("accepts up to four options", () => {
-    const parsed = parseAskCall(args({ question: "Q", options: ["a", "b", "c", "d"] }));
+  it("accepts up to ten options", () => {
+    const options = Array.from({ length: 10 }, (_, i) => `o${i}`);
+    const parsed = parseAskCall(args({ question: "Q", options }));
     expect(parsed.ok).toBe(true);
   });
 
@@ -53,14 +54,16 @@ describe("parseAskCall", () => {
     }
   });
 
-  it("refuses fewer than two or more than four options, and names the count", () => {
+  it("refuses fewer than two or more than ten options, and names the count", () => {
     const one = parseAskCall(args({ question: "Q", options: ["a"] }));
-    const five = parseAskCall(args({ question: "Q", options: ["a", "b", "c", "d", "e"] }));
+    const eleven = parseAskCall(
+      args({ question: "Q", options: Array.from({ length: 11 }, (_, i) => `o${i}`) }),
+    );
     expect(one).toMatchObject({ ok: false });
-    expect(five).toMatchObject({ ok: false });
-    if (one.ok || five.ok) throw new Error("expected failures");
+    expect(eleven).toMatchObject({ ok: false });
+    if (one.ok || eleven.ok) throw new Error("expected failures");
     expect(one.error).toContain("got 1");
-    expect(five.error).toContain("got 5");
+    expect(eleven.error).toContain("got 11");
   });
 
   it("refuses options that are not a list of texts", () => {

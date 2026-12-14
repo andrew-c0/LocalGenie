@@ -1,5 +1,5 @@
 import { useSessionActions } from "../../../hooks/useSessionActions";
-import { RenameDialog } from "../../ui/RenameDialog/RenameDialog";
+import { RenameDrawer } from "../../ui/RenameDrawer/RenameDrawer";
 
 interface RenameConversationDialogProps {
   /** The chat session of the conversation: its title is the conversation's title. */
@@ -17,7 +17,7 @@ export function RenameConversationDialog({
 }: RenameConversationDialogProps) {
   const { rename } = useSessionActions();
   return (
-    <RenameDialog
+    <RenameDrawer
       title="Rename conversation"
       initialValue={title}
       onSave={(value) => {

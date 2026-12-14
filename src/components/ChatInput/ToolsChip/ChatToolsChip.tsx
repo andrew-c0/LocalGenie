@@ -1,26 +1,26 @@
 import { useToolStore } from "../../../stores/toolStore";
 import { chatToolRows, chatToolsLabel } from "../../../utils/chatTools";
-import { checkedCount, toolEntriesOf } from "../../../utils/toolsChip";
-import { ToolsChipPanel } from "./ToolsChipPanel/ToolsChipPanel";
+import { countInUse } from "../../../utils/pickList";
+import { toolPickItems } from "../../../utils/toolPickItems";
+import { toolEntriesOf } from "../../../utils/toolsChip";
+import { type ToolSwitches, ToolsChipPanel } from "./ToolsChipPanel/ToolsChipPanel";
 
 interface ChatToolsChipProps {
-  /** The chat's session: its per-chat switches are the session's entries in the tool store. */
-  sessionId: string;
+  /** The chat's tool switches: the open chat's, or the draft of a chat not started yet. */
+  switches: ToolSwitches;
 }
 
 /**
- * The composer's tools chip for a chat. It lists the tools that are not Off in the chat states, and switches
- * them for this chat only. Renders nothing when there are no such tools.
+ * The composer's tools chip for a chat. It lists every tool a chat can have (one that is Off in Settings is shown as
+ * unavailable) and switches the others for this chat only. Renders nothing only when there are no tools.
  */
-export function ChatToolsChip({ sessionId }: ChatToolsChipProps) {
+export function ChatToolsChip({ switches }: ChatToolsChipProps) {
   const tools = useToolStore((s) => s.tools);
   const states = useToolStore((s) => s.states);
-  const chatDisabled = useToolStore((s) => s.chatDisabled);
-  const setChatToolEnabled = useToolStore((s) => s.setChatToolEnabled);
   const enabledSearchSources = useToolStore((s) => s.enabledSearchSources);
   const searchSources = useToolStore((s) => s.searchSources);
 
-  const rows = chatToolRows(tools, states);
+  const rows = chatToolRows(tools);
   if (rows.length === 0) return null;
 
   const entries = toolEntriesOf(rows, {
@@ -28,17 +28,17 @@ export function ChatToolsChip({ sessionId }: ChatToolsChipProps) {
     states,
     enabledSearchSources,
     searchSources,
-    disabled: chatDisabled[sessionId] ?? [],
+    disabled: switches.disabled,
   });
+  const items = toolPickItems(entries);
 
   return (
     <ToolsChipPanel
-      entries={entries}
-      label={chatToolsLabel(checkedCount(entries))}
+      items={items}
+      label={chatToolsLabel(countInUse(items))}
       heading="Tools for this chat"
       warning={null}
-      switchLabel="Use in this chat"
-      onToggle={(name, enabled) => setChatToolEnabled(sessionId, name, enabled)}
+      onToggle={switches.onToggle}
     />
   );
 }

@@ -1,0 +1,37 @@
+/* A schedule card: a button across its grid cell, with a warning edge while a run waits for the user. */
+.schedule-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+  min-width: 0;
+  margin: 0;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.schedule-card:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.schedule-card:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+/* The warning colour and a thicker edge, so a card that waits for the user is seen before its text is read. */
+.schedule-card--needs-you {
+  border-color: var(--colorPaletteYellowBorder2);
+  border-width: 2px;
+}
+
+.schedule-card__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--colorNeutralForeground2);
+}

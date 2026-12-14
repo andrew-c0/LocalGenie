@@ -15,3 +15,39 @@ export interface ChatSubmitState {
 export function canSubmitChat(state: ChatSubmitState): boolean {
   return !state.busy && !state.dispatchRunning && state.cliLock === null && state.serverRunning;
 }
+
+/** The Send tooltip of the chat landing when the server is stopped. */
+export const SERVER_STOPPED_NOTE = "Start the server from the model selector to chat";
+
+/**
+ * The landing's message field placeholder: typing and sending starts a new conversation. A missing CLI is the one state
+ * the placeholder names; a stopped server is explained by the Send tooltip (`newChatNote`).
+ */
+export function newChatPlaceholder(cliLock: string | null): string {
+  if (cliLock !== null) return "Install the GenieX CLI to chat";
+  return "Type to start a new conversation… (Shift+Enter for new line)";
+}
+
+/**
+ * The Send tooltip of the chat landing: the missing CLI, then the stopped server, then what holds the model. Null when
+ * nothing is in the way.
+ */
+export function newChatNote(state: ChatSubmitState): string | null {
+  if (state.cliLock !== null) return state.cliLock;
+  if (!state.serverRunning) return SERVER_STOPPED_NOTE;
+  return chatBusyNote(state.dispatchRunning, state.busy);
+}
+
+/** The message field's placeholder in an open chat: what to type, or why nothing can be typed yet. */
+export function chatPlaceholder(cliLock: string | null, serverRunning: boolean): string {
+  if (cliLock !== null) return "Install the GenieX CLI to chat";
+  return serverRunning
+    ? "Type a message… (Shift+Enter for new line)"
+    : "Start the GenieX server to chat";
+}
+
+/** The line under a chat's field while the model is used elsewhere: a Dispatch turn, or another chat's reply. */
+export function chatBusyNote(dispatchRunning: boolean, otherChatBusy: boolean): string | null {
+  if (dispatchRunning) return "Dispatch is using the model";
+  return otherChatBusy ? "Another chat is using the model." : null;
+}

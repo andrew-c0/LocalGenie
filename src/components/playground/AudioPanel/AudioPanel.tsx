@@ -14,7 +14,8 @@ import { SHERPA_NAME } from "../../../utils/speech";
 import { buildToolNotices } from "../../../utils/toolNotices";
 import { ChipRow } from "../../ui/ChipRow/ChipRow";
 import { Flex } from "../../ui/Flex/Flex";
-import { AudioAttachRow } from "../AudioInput/AudioAttachRow";
+import { AudioAttachButton } from "../AudioInput/AudioAttachButton";
+import { AudioChip } from "../AudioInput/AudioChip/AudioChip";
 import { RecordButton } from "../AudioInput/RecordButton";
 import { useAudioFilePicker } from "../AudioInput/useAudioFilePicker";
 import { useMicrophoneRecording } from "../AudioInput/useMicrophoneRecording";
@@ -90,14 +91,13 @@ export default function AudioPanel() {
         composer={
           <ToolComposer
             files={
-              takesAudio ? (
-                <AudioAttachRow
-                  canChoose={canAddAudio}
-                  clip={recording.startedAt === null ? clip : null}
-                  canRemove={!busy}
-                  onChoose={picker.chooseFile}
-                  onRemove={panel.clearAudio}
-                />
+              takesAudio && recording.startedAt === null && clip ? (
+                <AudioChip clip={clip} canRemove={!busy} onRemove={panel.clearAudio} />
+              ) : undefined
+            }
+            attach={
+              takesAudio && canAddAudio ? (
+                <AudioAttachButton onChoose={picker.chooseFile} />
               ) : undefined
             }
             prompt={

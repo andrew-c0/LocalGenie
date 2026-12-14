@@ -1,15 +1,14 @@
-import { Button, Textarea } from "@fluentui/react-components";
+import { Button, Tooltip } from "@fluentui/react-components";
 import { SendRegular, StopRegular } from "@fluentui/react-icons";
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
 import { useFitTextarea } from "../../../hooks/useFitTextarea";
 import { Flex } from "../Flex/Flex";
-import { Meta } from "../Typography/Typography";
 import "./MessageComposer.css";
 
 /** The message box grows from one row up to this many rows, then scrolls. */
 const MAX_INPUT_ROWS = 5;
 
-/** The button at the end of the field: Send when idle, Stop while a reply runs. */
+/** The button at the end of the box's last row: Send when idle, Stop while a reply runs, in the same place. */
 export type ComposerAction =
   | { kind: "send"; disabled: boolean; onSend: () => void }
   | { kind: "stop"; label: string; onStop: () => void };
@@ -22,19 +21,23 @@ export interface MessageComposerProps {
   placeholder: string;
   /** Turns the field off. The buttons follow their own `action`. */
   disabled: boolean;
-  /** A control before the field, in the same row: the chat's attach button. */
-  leading?: ReactNode;
-  action: ComposerAction;
-  /** A line under the field: why the message cannot be sent, or that it waits in a queue. */
+  /** Directly above the box: the Dispatch activity bar. */
+  above?: ReactNode;
+  /** Why the message cannot be sent, or that it waits in a queue. Shown in the tooltip of Send or Stop. */
   note?: string | null;
-  /** The row under the field: the tools chip. The row takes no space when this renders nothing. */
-  tools?: ReactNode;
+  /** The attach button, first in the last row. Left out when the model takes no files. */
+  attach?: ReactNode;
+  /** The first row: the attached files, one line each. The row is left out when there are none. */
+  attachments?: ReactNode;
+  action: ComposerAction;
+  /** The last row, after the attach button: the tools, skills and context buttons. Send or Stop sits on the right. */
+  controls?: ReactNode;
 }
 
 /**
- * The message field shared by the chat and Dispatch: the field grows with its text, Enter sends and Shift+Enter
- * starts a line, and the square Send or Stop button sits beside it. A note and a tools row go under it. The
- * chat adds its attach button as `leading`; the owner decides what sending does.
+ * The message box shared by the chat and Dispatch: one bordered box. The attached files, when there are any, sit
+ * above the growing text field (borderless, so the box takes the focus ring). The last row holds the attach button
+ * and the controls on the left and the square Send or Stop button on the right, whose tooltip carries the note. Enter sends and Shift+Enter starts a line; the owner decides what sending does.
  */
 export function MessageComposer({
   value,
@@ -42,15 +45,17 @@ export function MessageComposer({
   onSubmit,
   placeholder,
   disabled,
-  leading,
-  action,
+  above,
   note,
-  tools,
+  attach,
+  attachments,
+  action,
+  controls,
 }: MessageComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   useFitTextarea(textareaRef, value, MAX_INPUT_ROWS);
 
-  const handleKeyDown = (event: KeyboardEvent) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       onSubmit();
@@ -59,54 +64,59 @@ export function MessageComposer({
 
   return (
     <div className="message-composer">
-      <div
-        className={
-          leading
-            ? "message-composer__wrapper message-composer__wrapper--leading"
-            : "message-composer__wrapper"
-        }
-      >
-        {leading}
-        <Textarea
+      {above}
+      <div className="message-composer__box">
+        {attachments !== undefined && (
+          <Flex align="center" gap="s" wrap className="message-composer__files">
+            {attachments}
+          </Flex>
+        )}
+        <textarea
           ref={textareaRef}
           className="message-composer__field"
-          resize="none"
           value={value}
-          onChange={(_, data) => onChange(data.value)}
+          onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           rows={1}
           disabled={disabled}
           aria-label="Message"
         />
-        {action.kind === "stop" ? (
-          <Button
-            type="button"
-            appearance="secondary"
-            className="message-composer__button"
-            onClick={action.onStop}
-            title={action.label}
-            aria-label={action.label}
-          >
-            <StopRegular />
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            appearance="primary"
-            className="message-composer__button"
-            onClick={action.onSend}
-            disabled={action.disabled}
-            aria-label="Send message"
-          >
-            <SendRegular />
-          </Button>
-        )}
+        <Flex align="center" justify="between" gap="s" className="message-composer__actions">
+          <Flex align="center" gap="s" wrap className="message-composer__controls">
+            {attach}
+            {controls}
+          </Flex>
+          {action.kind === "stop" ? (
+            <Tooltip
+              content={note ? `${action.label}. ${note}` : action.label}
+              relationship="label"
+            >
+              <Button
+                type="button"
+                appearance="secondary"
+                className="message-composer__square"
+                onClick={action.onStop}
+                aria-label={action.label}
+                icon={<StopRegular />}
+              />
+            </Tooltip>
+          ) : (
+            <Tooltip content={note ?? "Send message"} relationship="description">
+              <Button
+                type="button"
+                appearance="primary"
+                className="message-composer__square"
+                onClick={action.onSend}
+                // Focusable while off, so the keyboard also reaches the reason in the tooltip.
+                disabledFocusable={action.disabled}
+                aria-label="Send message"
+                icon={<SendRegular />}
+              />
+            </Tooltip>
+          )}
+        </Flex>
       </div>
-      {note && <Meta>{note}</Meta>}
-      <Flex className="message-composer__toolbar" align="center" gap="s">
-        {tools}
-      </Flex>
     </div>
   );
 }

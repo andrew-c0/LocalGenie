@@ -57,7 +57,7 @@ export interface ToolGroups {
 }
 
 /** The name shown for a server whose tool arrived without one. */
-const UNNAMED_SERVER = "MCP server";
+export const UNNAMED_SERVER = "MCP server";
 
 /**
  * Splits the tools into the built-in ones and one group per MCP server. Each server's tools keep the

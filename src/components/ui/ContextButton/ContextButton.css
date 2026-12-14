@@ -1,0 +1,5 @@
+/* The popover is a breakdown, so it keeps a readable width of its own. */
+.context-button__surface {
+  box-sizing: border-box;
+  width: min(340px, 90vw);
+}

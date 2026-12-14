@@ -1,0 +1,29 @@
+.conversation-landing__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  min-width: 0;
+}
+
+/* The row to the full history: a card-shaped button across the whole column. */
+.conversation-landing__all {
+  width: 100%;
+  margin: 0;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.conversation-landing__all:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.conversation-landing__all:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}

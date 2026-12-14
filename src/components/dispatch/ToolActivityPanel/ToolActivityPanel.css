@@ -1,12 +1,10 @@
-/* The list is capped in height and scrolls, so a long conversation keeps the panel compact. */
+/* The list sits in the activity panel, which scrolls as a whole. */
 .tool-activity__list {
   display: flex;
   flex-direction: column;
   gap: var(--spacingVerticalXXS);
   margin: 0;
   padding: 0;
-  max-height: 240px;
-  overflow-y: auto;
   list-style: none;
 }
 

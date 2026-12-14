@@ -1,4 +1,5 @@
 import BackgroundRows from "../settings/BackgroundRows/BackgroundRows";
+import ReplyStatsRow from "../settings/ReplyStatsRow/ReplyStatsRow";
 import ServerGroup from "../settings/ServerGroup/ServerGroup";
 import SetupGuideRow from "../settings/SetupGuideRow/SetupGuideRow";
 import ThemeRow from "../settings/ThemeRow/ThemeRow";
@@ -15,6 +16,7 @@ export default function AppSettings() {
     <Flex direction="column" gap="xl">
       <SettingsSection title="General">
         <ThemeRow />
+        <ReplyStatsRow />
         <BackgroundRows />
         <SetupGuideRow />
       </SettingsSection>

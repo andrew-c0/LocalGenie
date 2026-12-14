@@ -1,0 +1,11 @@
+.conversation-date-list__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+}
+
+/* The date heading is a small label over its rows, in the muted text colour. */
+.conversation-date-list__heading {
+  margin-top: var(--spacingVerticalS);
+  color: var(--colorNeutralForeground2);
+}

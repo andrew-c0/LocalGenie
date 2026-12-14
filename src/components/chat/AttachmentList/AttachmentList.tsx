@@ -5,13 +5,10 @@ import {
   ImageRegular,
   MusicNote2Regular,
 } from "@fluentui/react-icons";
-import { useState } from "react";
-import { readAttachment } from "../../../services/attachments";
-import { fileExists } from "../../../services/system";
-import type { AttachmentFile, AttachmentKind, AttachmentRef } from "../../../types";
+import { useAttachmentPreview } from "../../../hooks/useAttachmentPreview";
+import type { AttachmentKind, AttachmentRef } from "../../../types";
 import { attachmentKindLabel, shortFileName } from "../../../utils/attachments";
 import { formatBytes } from "../../../utils/format";
-import { toast } from "../../../utils/toast";
 import { AttachmentPreview } from "../AttachmentPreview/AttachmentPreview";
 import "./AttachmentList.css";
 
@@ -32,19 +29,7 @@ interface AttachmentListProps {
  * longer at its path, a toast says so and nothing opens.
  */
 export function AttachmentList({ attachments, onRemove }: AttachmentListProps) {
-  const [preview, setPreview] = useState<AttachmentFile | null>(null);
-
-  const openPreview = async (file: AttachmentRef) => {
-    if (!file.path || !(await fileExists(file.path).catch(() => false))) {
-      toast.error("File not available", `${file.name} is no longer at its path on this device.`);
-      return;
-    }
-    try {
-      setPreview(await readAttachment(file.path));
-    } catch (err) {
-      toast.error("File not available", `${file.name} could not be opened: ${String(err)}`);
-    }
-  };
+  const { preview, open: openPreview, close } = useAttachmentPreview();
 
   return (
     <>
@@ -88,7 +73,7 @@ export function AttachmentList({ attachments, onRemove }: AttachmentListProps) {
           );
         })}
       </ul>
-      <AttachmentPreview file={preview} onClose={() => setPreview(null)} />
+      <AttachmentPreview file={preview} onClose={close} />
     </>
   );
 }

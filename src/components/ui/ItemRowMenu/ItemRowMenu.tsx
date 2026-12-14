@@ -8,14 +8,11 @@ import {
 } from "@fluentui/react-components";
 import { MoreHorizontalRegular } from "@fluentui/react-icons";
 import type { ReactElement } from "react";
-import "./ItemRowMenu.css";
 
 export interface ItemRowMenuItem {
   label: string;
   icon?: ReactElement;
   onClick: () => void;
-  /** Shown in the danger colour. Used for Delete. */
-  danger?: boolean;
   /** Shown but not clickable, e.g. Delete while a job uses the model. */
   disabled?: boolean;
 }
@@ -49,9 +46,6 @@ export function ItemRowMenu({ name, items, trigger }: ItemRowMenuProps) {
               icon={item.icon}
               disabled={item.disabled}
               onClick={item.onClick}
-              className={
-                item.danger ? "item-row-menu__item item-row-menu__item--danger" : undefined
-              }
             >
               {item.label}
             </MenuItem>

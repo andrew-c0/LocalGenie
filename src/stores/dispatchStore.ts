@@ -6,7 +6,6 @@ import {
   updateDispatchTask,
 } from "../services/dispatch";
 import type { AttachedSkill, DispatchCreateInput, DispatchPatch, DispatchTask } from "../types";
-import type { DispatchLandingTab } from "../utils/dispatchTabs";
 import {
   dispatchTitle,
   dispatchTitlesOf,
@@ -39,10 +38,6 @@ interface DispatchState {
   loadError: unknown;
   /** The conversation whose turn uses the model now (status running or needs_you), or null. The chat input waits while it is set. */
   runningTaskId: string | null;
-  /** The tab the landing shows. Kept here, so it is still the one chosen after a visit to a conversation. */
-  landingTab: DispatchLandingTab;
-  /** Changes the tab the landing shows. */
-  setLandingTab: (tab: DispatchLandingTab) => void;
   /** Reads the conversation list. Safe to call again to retry. */
   load: () => Promise<void>;
   /**
@@ -85,10 +80,6 @@ export const useDispatchStore = create<DispatchState>((set, get) => ({
   loaded: false,
   loadError: null,
   runningTaskId: null,
-  landingTab: "conversations",
-
-  setLandingTab: (tab) => set({ landingTab: tab }),
-
   load: async () => {
     try {
       const tasks = await listDispatchTasks();

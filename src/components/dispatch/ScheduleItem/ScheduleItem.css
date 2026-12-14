@@ -1,0 +1,7 @@
+/* The menu button in the header is icon-only: the expander's control gives buttons a minimum width, which this one
+   keeps out of (a square button, as the other icon-only buttons are). */
+.settings-expander__control .schedule-item__more.fui-Button {
+  min-width: 32px;
+  width: 32px;
+  padding: 0;
+}

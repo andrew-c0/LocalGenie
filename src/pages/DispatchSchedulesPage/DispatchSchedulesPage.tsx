@@ -1,8 +1,8 @@
 import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
-import { AddRegular, ArrowLeftRegular } from "@fluentui/react-icons";
+import { AddRegular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ScheduleDialog } from "../../components/dispatch/ScheduleDialog/ScheduleDialog";
+import { useSearchParams } from "react-router-dom";
+import { ScheduleDrawer } from "../../components/dispatch/ScheduleDrawer/ScheduleDrawer";
 import { ScheduleList } from "../../components/dispatch/ScheduleList/ScheduleList";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog/ConfirmDialog";
 import { Flex } from "../../components/ui/Flex/Flex";
@@ -22,12 +22,13 @@ import "./DispatchSchedulesPage.css";
 type ScheduleEditTarget = DispatchSchedule | "new";
 
 /**
- * The Dispatch schedules: the notice about when they run, the list with its switches and actions, and the form to add or
- * edit one. A change is saved as soon as the switch moves. The list loads from this device, so a failed read is shown
- * with Try again.
+ * The Dispatch schedules: the notice about when they run, the accordion of schedules with their switches and menus, and
+ * the drawer to add or edit one. A change is saved as soon as the switch moves. The list loads from this device, so a
+ * failed read is shown with Try again. `?schedule=<id>` opens that schedule's entry, as a card on the landing does.
  */
 export default function DispatchSchedulesPage() {
-  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const initialOpenId = params.get("schedule");
   const schedules = useDispatchScheduleStore((s) => s.schedules);
   const loaded = useDispatchScheduleStore((s) => s.loaded);
   const loadError = useDispatchScheduleStore((s) => s.loadError);
@@ -70,13 +71,6 @@ export default function DispatchSchedulesPage() {
           actions={
             <Flex gap="s" wrap>
               <Button
-                appearance="secondary"
-                icon={<ArrowLeftRegular />}
-                onClick={() => navigate("/dispatch")}
-              >
-                Back to Dispatch
-              </Button>
-              <Button
                 appearance="primary"
                 icon={<AddRegular />}
                 disabled={!canAdd}
@@ -105,6 +99,8 @@ export default function DispatchSchedulesPage() {
         {loaded ? (
           <ScheduleList
             schedules={schedules}
+            listState={{ loaded, loadError }}
+            initialOpenId={initialOpenId}
             onToggle={(schedule, enabled) => void toggle(schedule, enabled)}
             onRunNow={runNow}
             onEdit={(schedule) => setEditing(schedule)}
@@ -122,7 +118,7 @@ export default function DispatchSchedulesPage() {
       </div>
 
       {editing !== null && (
-        <ScheduleDialog
+        <ScheduleDrawer
           schedule={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
         />

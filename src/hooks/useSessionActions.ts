@@ -3,7 +3,6 @@ import * as db from "../services/database";
 import { abortToolLoop } from "../services/toolLoop";
 import { useChatStore } from "../stores/chatStore";
 import { useToolStore } from "../stores/toolStore";
-import type { ChatSession } from "../types";
 
 /**
  * Rename, pin and delete for a conversation, shared by the context header and the conversation list.
@@ -21,8 +20,9 @@ export function useSessionActions() {
     renameSession(sessionId, title);
   };
 
-  const togglePin = (session: ChatSession) => {
-    setSessionPinned(session.id, !session.pinned);
+  /** Pins or unpins a conversation: `pinned` is the new state. */
+  const togglePin = (sessionId: string, pinned: boolean) => {
+    setSessionPinned(sessionId, pinned);
   };
 
   const remove = (sessionId: string) => {

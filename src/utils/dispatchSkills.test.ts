@@ -148,12 +148,9 @@ describe("skillPickerSummary", () => {
 });
 
 describe("skillsChipLabel", () => {
-  it("reads Skills alone when no skill is attached", () => {
-    expect(skillsChipLabel(0)).toBe("Skills");
-  });
-
-  it("names the count of attached skills", () => {
-    expect(skillsChipLabel(1)).toBe("Skills: 1");
-    expect(skillsChipLabel(8)).toBe("Skills: 8");
+  it("names the count of attached skills, as the tools trigger does", () => {
+    expect(skillsChipLabel(0)).toBe("Skills 0");
+    expect(skillsChipLabel(1)).toBe("Skills 1");
+    expect(skillsChipLabel(8)).toBe("Skills 8");
   });
 });

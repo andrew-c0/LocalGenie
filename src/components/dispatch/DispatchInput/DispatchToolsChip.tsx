@@ -4,7 +4,9 @@ import {
   effectiveDispatchStates,
   riskWarningText,
 } from "../../../utils/dispatchTools";
-import { checkedCount, toolEntriesOf } from "../../../utils/toolsChip";
+import { countInUse } from "../../../utils/pickList";
+import { toolPickItems } from "../../../utils/toolPickItems";
+import { toolEntriesOf } from "../../../utils/toolsChip";
 import {
   type ToolSwitches,
   ToolsChipPanel,
@@ -17,8 +19,8 @@ interface DispatchToolsChipProps {
 
 /**
  * The tools chip under a Dispatch conversation's field. It lists every tool with its Dispatch state; an Off tool is
- * disabled, and the ones On or Request approval are used. A read tool with a network tool, or a write tool, shows the risk warning.
- * Renders nothing when there are no tools.
+ * unavailable, and the ones On or Request approval are used when switched on here. A read tool with a network tool,
+ * or a write tool, shows the risk warning. Renders nothing when there are no tools.
  */
 export function DispatchToolsChip({ switches }: DispatchToolsChipProps) {
   const tools = useToolStore((s) => s.tools);
@@ -39,15 +41,15 @@ export function DispatchToolsChip({ switches }: DispatchToolsChipProps) {
     searchSources,
     disabled: switches.disabled,
   });
+  const items = toolPickItems(entries);
   const offered = entries.filter((entry) => entry.checked).map((entry) => entry.tool.name);
 
   return (
     <ToolsChipPanel
-      entries={entries}
-      label={conversationToolsLabel(checkedCount(entries))}
+      items={items}
+      label={conversationToolsLabel(countInUse(items))}
       heading="Tools for this conversation"
       warning={riskWarningText(tools, offered)}
-      switchLabel="Use in this conversation"
       onToggle={switches.onToggle}
     />
   );

@@ -74,7 +74,6 @@ export default function BenchmarkPrompts() {
           {
             label: "Delete",
             icon: <DeleteRegular />,
-            danger: true,
             onClick: () => setDeleting(prompt),
           },
         ]}

@@ -46,7 +46,16 @@ export function serverModelRefusal(state: ModelTurnState): string | null {
 }
 
 /**
- * The line under the field when another conversation runs and this one is idle: the message is queued.
+ * The message field's placeholder on the Dispatch landing: typing and sending starts a conversation. A missing CLI is the
+ * one state the placeholder names; a stopped server or a missing model is explained by the Send tooltip.
+ */
+export function newConversationPlaceholder(cliLock: string | null): string {
+  if (cliLock !== null) return "Install the GenieX CLI to use Dispatch";
+  return "Type to start a new Dispatch conversation… (Shift+Enter for new line)";
+}
+
+/**
+ * The note of the Send tooltip when another conversation runs and this one is idle: the message is queued.
  * Null when nothing runs, or when the running one is this conversation.
  */
 export function queuedNoteFor(runningTaskId: string | null, taskId: string | null): string | null {

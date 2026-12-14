@@ -1,17 +1,21 @@
+import { useOverlayPanel } from "../../../hooks/useOverlayPanel";
 import { useSessionMessages } from "../../../hooks/useSessionMessages";
 import { useTurnAvailability } from "../../../hooks/useTurnAvailability";
 import { useChatStore } from "../../../stores/chatStore";
 import { useToolJobStore } from "../../../stores/toolJobStore";
 import type { DispatchTask } from "../../../types";
+import { toolCallsLabel } from "../../../utils/conversationActivity";
 import { isBusy } from "../../../utils/dispatchTask";
 import { streamBelongsTo, summaryBelongsTo } from "../../../utils/streamOwner";
 import MessageList from "../../chat/MessageList/MessageList";
+import { OverlayBar } from "../../ui/OverlayBar/OverlayBar";
+import { OverlayPanel } from "../../ui/OverlayPanel/OverlayPanel";
 import { Secondary } from "../../ui/Typography/Typography";
-import { AttachedSkillsLine } from "../AttachedSkillsLine/AttachedSkillsLine";
-import { ConversationNotes } from "../ConversationNotes/ConversationNotes";
+import { AttachedSkillsChip } from "../AttachedSkillsChip/AttachedSkillsChip";
+import { ConversationActivity } from "../ConversationActivity/ConversationActivity";
+import { DispatchContextButton } from "../DispatchContextButton/DispatchContextButton";
 import { DispatchHeaderActions } from "../DispatchHeaderActions/DispatchHeaderActions";
 import { DispatchInput } from "../DispatchInput/DispatchInput";
-import { ToolActivityPanel } from "../ToolActivityPanel/ToolActivityPanel";
 import { useToolActivity } from "../ToolActivityPanel/useToolActivity";
 import "./ConversationView.css";
 import { useConversationActions } from "./useConversationActions";
@@ -22,9 +26,9 @@ interface ConversationViewProps {
 }
 
 /**
- * One Dispatch conversation, laid out as the chat is: its header actions in the breadcrumbs, its notes above the
- * transcript, the transcript (read-only, the chat's own rendering) and the message field at the bottom. It is a
- * part of the page's canvas, so the parts stack in it.
+ * One Dispatch conversation, laid out as the chat is: its header actions in the breadcrumbs, the notices in the
+ * column, the transcript (read-only, the chat's own rendering) and the message box at the bottom. The plan and the
+ * tool calls open over the transcript from a bar above the box, so nothing below them moves.
  */
 export function ConversationView({ task }: ConversationViewProps) {
   const messages = useSessionMessages(task.sessionId);
@@ -38,37 +42,59 @@ export function ConversationView({ task }: ConversationViewProps) {
   const toolActivity = useToolActivity(messages);
   const toolPhase = useToolJobStore((s) => s.phases[task.sessionId]);
   const runningCall = useToolJobStore((s) => s.running[task.sessionId]);
+  const activityPanel = useOverlayPanel(false);
+  const interrupted = task.status === "interrupted";
 
   return (
     <>
       <DispatchHeaderActions task={task} actions={actions} />
 
-      <div className="conversation-view__notes">
-        {task.status === "interrupted" && (
-          <Secondary>
-            LocalGenie closed while this conversation was working. Continue picks it up from the
-            messages so far.
-          </Secondary>
-        )}
-        <AttachedSkillsLine skills={task.skills} />
-        <ConversationNotes notes={task.notes} />
-        <ToolActivityPanel entries={toolActivity} />
-      </div>
+      {interrupted && (
+        <div className="conversation-canvas__dock">
+          <div className="conversation-canvas__column conversation-view__notices">
+            <Secondary>
+              LocalGenie closed while this conversation was working. Continue picks it up from the
+              messages so far.
+            </Secondary>
+          </div>
+        </div>
+      )}
 
-      <MessageList
-        viewKey={task.sessionId}
-        messages={messages}
-        isStreaming={isStreaming}
-        compacting={compacting}
-        replyOwned={streamBelongsTo(activeStream, task.sessionId)}
-        summaryOwned={summaryBelongsTo(compactingSessionId, task.sessionId)}
-        toolPhase={toolPhase}
-        runningCall={runningCall}
-        readOnly
-        inDispatch
-        quickReplies={{ canAnswer: blocker === null, onAnswer: actions.send }}
-        className="conversation-canvas__transcript"
-      />
+      <div className="conversation-view__body">
+        <MessageList
+          viewKey={task.sessionId}
+          messages={messages}
+          isStreaming={isStreaming}
+          compacting={compacting}
+          replyOwned={streamBelongsTo(activeStream, task.sessionId)}
+          summaryOwned={summaryBelongsTo(compactingSessionId, task.sessionId)}
+          toolPhase={toolPhase}
+          runningCall={runningCall}
+          readOnly
+          inDispatch
+          quickReplies={{ canAnswer: blocker === null, onAnswer: actions.send }}
+          className="conversation-canvas__transcript"
+        />
+        {activityPanel.open && (
+          <div className="conversation-view__overlay conversation-canvas__dock">
+            <div className="conversation-canvas__column conversation-view__overlay-column">
+              <div className="conversation-view__overlay-frame">
+                <OverlayPanel
+                  id={activityPanel.panelId}
+                  label="Plan and notes and tool calls"
+                  onClose={activityPanel.close}
+                >
+                  <ConversationActivity
+                    notes={task.notes}
+                    entries={toolActivity}
+                    onShown={activityPanel.close}
+                  />
+                </OverlayPanel>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       <DispatchInput
         blocker={blocker}
@@ -77,6 +103,19 @@ export function ConversationView({ task }: ConversationViewProps) {
         onSend={actions.send}
         onStop={actions.stop}
         switches={switches}
+        above={
+          <OverlayBar
+            ref={activityPanel.headerRef}
+            open={activityPanel.open}
+            label="Plan and notes"
+            summary={toolCallsLabel(toolActivity.length)}
+            panelId={activityPanel.panelId}
+            disabled={false}
+            onToggle={activityPanel.toggle}
+          />
+        }
+        extraTools={<AttachedSkillsChip skills={task.skills} />}
+        context={<DispatchContextButton task={task} />}
         placeholder="Message Dispatch… (Shift+Enter for new line)"
       />
     </>

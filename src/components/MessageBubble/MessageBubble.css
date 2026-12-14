@@ -11,9 +11,8 @@
 /* Hover or keyboard focus on the message reveals its actions, on the outer side of the bubble. */
 .message-bubble__actions {
   display: flex;
-  flex-direction: column;
   align-self: center;
-  gap: var(--spacingVerticalXXS);
+  gap: var(--spacingHorizontalXXS);
   opacity: 0;
   transition: opacity 120ms ease-in-out;
 }

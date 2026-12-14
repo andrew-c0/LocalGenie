@@ -11,7 +11,9 @@ export interface SkillPicks {
   loadError: unknown;
   /** Reads the skill list again, after a failed read. */
   retry: () => Promise<void>;
-  /** The skills that are on: the only ones the picker offers. */
+  /** Every saved skill, on or off: the picker lists them all, and the off ones cannot be picked. */
+  skills: DispatchSkill[];
+  /** The skills that are on: the only ones that can be attached. */
   available: DispatchSkill[];
   /** The ids picked for the next conversation. */
   pickedIds: string[];
@@ -45,6 +47,7 @@ export function useSkillPicks(): SkillPicks {
     loaded,
     loadError,
     retry: load,
+    skills,
     available,
     pickedIds,
     setPickedIds,

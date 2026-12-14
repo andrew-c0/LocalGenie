@@ -7,7 +7,7 @@ export const ASK_USER = "ask_user";
 
 /** The fewest and the most options an `ask_user` question offers. */
 export const ASK_MIN_OPTIONS = 2;
-export const ASK_MAX_OPTIONS = 4;
+export const ASK_MAX_OPTIONS = 10;
 
 /** An option keeps this many characters. A longer one is cut. */
 export const ASK_OPTION_MAX_CHARS = 80;

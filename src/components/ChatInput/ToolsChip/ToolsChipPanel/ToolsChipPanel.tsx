@@ -1,11 +1,10 @@
-import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
+import { MessageBar, MessageBarBody } from "@fluentui/react-components";
 import { WrenchRegular } from "@fluentui/react-icons";
 import { useNavigate } from "react-router-dom";
 import { routeById } from "../../../../navigation/routeUtils";
-import type { ToolEntry } from "../../../../utils/toolsChip";
-import { checkedCount } from "../../../../utils/toolsChip";
+import { countInUse, type PickItem } from "../../../../utils/pickList";
 import { ChipPopover } from "../../../ui/ChipPopover/ChipPopover";
-import { ToolsPopoverRows } from "../ToolsPopoverRows";
+import { PickList } from "../../../ui/PickList/PickList";
 
 const TOOL_SETTINGS_PATH = routeById("settings-tools")?.path ?? "/settings/tools";
 
@@ -19,52 +18,46 @@ export interface ToolSwitches {
 }
 
 interface ToolsChipPanelProps {
-  /** The rows of the popover, one switch each. */
-  entries: ToolEntry[];
+  /** The rows of the popup, one per tool. */
+  items: PickItem[];
   /** The trigger's title and accessible name: the count of tools in use, in words. */
   label: string;
-  /** The popover's heading. */
+  /** The popup's heading. */
   heading: string;
-  /** A warning shown above the rows, or null for none. */
+  /** A warning shown above the list, or null for none. */
   warning: string | null;
-  /** The switch label of every row, naming where the tools are used. */
-  switchLabel: string;
   onToggle: ToolSwitches["onToggle"];
 }
 
 /**
- * The composer's tools chip, shared by a chat and a Dispatch conversation: "Tools" with the count in use, and a
- * popover with one switch per tool and a link to the tool settings. The owner builds the entries and the text.
+ * The composer's tools chip, shared by a chat and a Dispatch conversation: "Tools" with the count in use, and a popup
+ * with the shared pick list. The owner builds the rows and the text.
  */
-export function ToolsChipPanel({
-  entries,
-  label,
-  heading,
-  warning,
-  switchLabel,
-  onToggle,
-}: ToolsChipPanelProps) {
+export function ToolsChipPanel({ items, label, heading, warning, onToggle }: ToolsChipPanelProps) {
   const navigate = useNavigate();
-  const active = checkedCount(entries);
 
   return (
     <ChipPopover
       icon={<WrenchRegular />}
-      text={`Tools ${active}`}
+      text={`Tools ${countInUse(items)}`}
       label={label}
       heading={heading}
-      footer={
-        <Button appearance="subtle" onClick={() => navigate(TOOL_SETTINGS_PATH)}>
-          Tool settings
-        </Button>
-      }
     >
-      {warning !== null && (
-        <MessageBar intent="warning">
-          <MessageBarBody>{warning}</MessageBarBody>
-        </MessageBar>
-      )}
-      <ToolsPopoverRows entries={entries} switchLabel={switchLabel} onToggle={onToggle} />
+      <PickList
+        ariaLabel={label}
+        items={items}
+        onToggle={onToggle}
+        notices={
+          warning === null ? null : (
+            <MessageBar intent="warning">
+              <MessageBarBody>{warning}</MessageBarBody>
+            </MessageBar>
+          )
+        }
+        emptyText="No tools are available."
+        settingsLabel="Tool settings"
+        onOpenSettings={() => navigate(TOOL_SETTINGS_PATH)}
+      />
     </ChipPopover>
   );
 }

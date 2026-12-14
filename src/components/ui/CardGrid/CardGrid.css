@@ -1,0 +1,6 @@
+/* Two columns of equal cards; a column is at least 20rem, so a narrow window stacks them into one. */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--spacingVerticalS) var(--spacingHorizontalM);
+}

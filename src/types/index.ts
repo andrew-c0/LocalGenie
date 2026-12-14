@@ -1287,7 +1287,7 @@ export interface BackgroundSettings {
 }
 
 /** The colour of a status badge. The shared StatusBadge maps each tone to a Fluent colour. */
-export type StatusTone = "default" | "blue" | "cyan" | "purple" | "green" | "red";
+export type StatusTone = "default" | "blue" | "cyan" | "purple" | "green" | "red" | "amber";
 
 /**
  * Where a Dispatch conversation stands. `queued` waits for the running turn; `running` is a turn in progress;

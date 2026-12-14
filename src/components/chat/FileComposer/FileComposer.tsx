@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { FileInput } from "../../../hooks/useFileInput";
 import { type ComposerAction, MessageComposer } from "../../ui/MessageComposer/MessageComposer";
 import { AttachMenu } from "../AttachMenu/AttachMenu";
-import { AttachmentList } from "../AttachmentList/AttachmentList";
+import { AttachmentChips } from "../AttachmentChips/AttachmentChips";
 import "./FileComposer.css";
 
 interface FileComposerProps {
@@ -13,17 +13,20 @@ interface FileComposerProps {
   /** Turns the field and the attach button off. */
   disabled: boolean;
   action: ComposerAction;
-  /** A line under the field: why the message cannot be sent, or that it waits. */
+  /** Why the message cannot be sent, or that it waits. Shown in the tooltip of Send or Stop. */
   note: string | null;
-  /** The row under the field: the conversation's tools chip. */
-  tools: ReactNode;
+  /** Directly above the box: the Dispatch activity bar. */
+  above?: ReactNode;
+  /** The box's last row, on the left: the tools, skills and context buttons. */
+  controls: ReactNode;
   /** The message's files and the attach menu (see `useFileInput`). */
   files: FileInput;
 }
 
 /**
- * The message field of a chat or a Dispatch conversation: the picked files above it, and the attach button before it.
- * The owner decides what sending does; this renders the files and the field.
+ * The message box of a chat or a Dispatch conversation, in the conversation's column. The attach button is left out
+ * when the model takes no files; the picked files sit in the box's first row. The owner decides what sending does;
+ * this renders the files and the box.
  */
 export function FileComposer({
   value,
@@ -33,29 +36,36 @@ export function FileComposer({
   disabled,
   action,
   note,
-  tools,
+  above,
+  controls,
   files,
 }: FileComposerProps) {
+  const canAttach = files.attachKinds.length > 0;
   return (
-    <div className="conversation-canvas__composer">
-      {files.pending.length > 0 && (
-        <div className="file-composer__attachments">
-          <AttachmentList attachments={files.pending} onRemove={files.removePending} />
-        </div>
-      )}
-      <MessageComposer
-        value={value}
-        onChange={onChange}
-        onSubmit={onSubmit}
-        placeholder={placeholder}
-        disabled={disabled}
-        leading={
-          <AttachMenu kinds={files.attachKinds} disabled={disabled} onAttach={files.attach} />
-        }
-        action={action}
-        note={note}
-        tools={tools}
-      />
+    <div className="conversation-canvas__dock">
+      <div className="file-composer conversation-canvas__column">
+        <MessageComposer
+          value={value}
+          onChange={onChange}
+          onSubmit={onSubmit}
+          placeholder={placeholder}
+          disabled={disabled}
+          above={above}
+          note={note}
+          attach={
+            canAttach ? (
+              <AttachMenu kinds={files.attachKinds} disabled={disabled} onAttach={files.attach} />
+            ) : undefined
+          }
+          attachments={
+            files.pending.length > 0 ? (
+              <AttachmentChips files={files.pending} onRemove={files.removePending} />
+            ) : undefined
+          }
+          action={action}
+          controls={controls}
+        />
+      </div>
     </div>
   );
 }

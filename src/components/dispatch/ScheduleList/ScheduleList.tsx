@@ -1,48 +1,77 @@
+import { useState } from "react";
+import { useDispatchEntries } from "../../../hooks/useConversationEntries";
+import { useDispatchSkillStore } from "../../../stores/dispatchSkillStore";
 import type { DispatchSchedule } from "../../../types";
+import {
+  deletedScheduleRunsOf,
+  runsOfSchedule,
+  type ScheduleListState,
+} from "../../../utils/scheduleRuns";
 import { Flex } from "../../ui/Flex/Flex";
 import { StateBlock } from "../../ui/StateBlock/StateBlock";
-import { ScheduleRow } from "../ScheduleRow/ScheduleRow";
+import { DeletedScheduleRuns } from "../DeletedScheduleRuns/DeletedScheduleRuns";
+import { ScheduleItem } from "../ScheduleItem/ScheduleItem";
 
 interface ScheduleListProps {
   /** Oldest first. */
   schedules: DispatchSchedule[];
+  /** Whether the schedule list has loaded, for telling deleted schedules apart. */
+  listState: ScheduleListState;
+  /** The schedule whose entry starts expanded, from the landing's card. */
+  initialOpenId: string | null;
   onToggle: (schedule: DispatchSchedule, enabled: boolean) => void;
   onRunNow: (schedule: DispatchSchedule) => void;
   onEdit: (schedule: DispatchSchedule) => void;
   onDelete: (schedule: DispatchSchedule) => void;
 }
 
-/** The loaded schedules as rows, or an empty state that says what a schedule does. */
+/**
+ * The schedules as an accordion, one item each, all starting collapsed except the one the landing opened. Below them,
+ * the runs of deleted schedules when there are any.
+ */
 export function ScheduleList({
   schedules,
+  listState,
+  initialOpenId,
   onToggle,
   onRunNow,
   onEdit,
   onDelete,
 }: ScheduleListProps) {
-  if (schedules.length === 0) {
-    return (
-      <StateBlock
-        icon="⏱"
-        message="No schedules yet. Add one to start a Dispatch conversation on a timer, with its goal and skills."
-      />
-    );
-  }
-  // The relative times are read once per render; a change in the list re-renders them.
+  const entries = useDispatchEntries();
+  const skills = useDispatchSkillStore((s) => s.skills);
+  const [openIds, setOpenIds] = useState<string[]>(() => (initialOpenId ? [initialOpenId] : []));
   const now = Date.now();
+
+  const setOpen = (id: string, open: boolean) => {
+    setOpenIds((ids) => (open ? [...ids, id] : ids.filter((item) => item !== id)));
+  };
+
   return (
-    <Flex direction="column" gap="none">
-      {schedules.map((schedule) => (
-        <ScheduleRow
-          key={schedule.id}
-          schedule={schedule}
-          now={now}
-          onToggle={(enabled) => onToggle(schedule, enabled)}
-          onRunNow={() => onRunNow(schedule)}
-          onEdit={() => onEdit(schedule)}
-          onDelete={() => onDelete(schedule)}
+    <Flex direction="column" gap="s">
+      {schedules.length === 0 ? (
+        <StateBlock
+          icon="⏱"
+          message="No schedules yet. Add one to start a Dispatch conversation on a timer, with its goal and skills."
         />
-      ))}
+      ) : (
+        schedules.map((schedule) => (
+          <ScheduleItem
+            key={schedule.id}
+            schedule={schedule}
+            runs={runsOfSchedule(entries, schedule.id)}
+            skills={skills}
+            now={now}
+            open={openIds.includes(schedule.id)}
+            onOpenChange={(open) => setOpen(schedule.id, open)}
+            onToggle={(enabled) => onToggle(schedule, enabled)}
+            onRunNow={() => onRunNow(schedule)}
+            onEdit={() => onEdit(schedule)}
+            onDelete={() => onDelete(schedule)}
+          />
+        ))
+      )}
+      <DeletedScheduleRuns runs={deletedScheduleRunsOf(entries, schedules, listState)} now={now} />
     </Flex>
   );
 }

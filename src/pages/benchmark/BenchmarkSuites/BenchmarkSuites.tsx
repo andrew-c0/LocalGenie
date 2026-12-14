@@ -88,7 +88,6 @@ export default function BenchmarkSuites() {
           {
             label: "Delete",
             icon: <DeleteRegular />,
-            danger: true,
             onClick: () => setDeleting(suite),
           },
         ]}

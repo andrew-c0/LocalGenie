@@ -1,12 +1,13 @@
 # UI and UX guidelines
 
-For every new or changed page. References: Settings (rows), Benchmarks (tables, comparisons, drawers), Playground (tools). Other pages do not follow all of this yet; bring a page up to it when you change it, and do not widen a task just to do so.
+For every new or changed page. References: Settings (rows), Benchmarks (tables, comparisons, drawers), Playground (tools), Chat and Dispatch (conversations). Other pages do not follow all of this yet; bring a page up to it when you change it, and do not widen a task just to do so.
 
 ## Page layout
 - Model pages on Windows 11 Settings: a page title, then rows. No card titles; group rows under a short subtitle (`SettingsSection`), or none when the page title already says it.
 - Split large areas into subpages with a landing page, not tabs.
 - A control that changes the whole page (a scope switch) goes on the right of the title row (`PageHeader` `actions`).
 - Explanations go at the top, under the title. Never leave a paragraph at the bottom of a page. Keep it to a few short sentences.
+- No Back button where the breadcrumb already leads back (for example Dispatch > Schedules): the crumbs do it.
 - Order by use: everyday settings first, maintenance (updates, reset) last.
 - Use the width: put a chart or summary beside its list rather than above a half-empty row.
 - A landing page shows what the user came to check (latest result and its change, the leaders), not explanation cards. Explain only when there is nothing yet, as a few clickable steps.
@@ -41,11 +42,24 @@ Built on `ToolShell` and `ToolComposer`, chat-like, top to bottom:
 1. **Content:** the picture, player or text. It takes the free space and grows with the window; pictures are scaled to fit, never sized by their own pixels. Two panes (input and result) sit side by side and stack when narrow.
 2. **Advanced settings:** a full-width, collapsed bar with a one-line summary. It opens *over* the content, upwards, so nothing below moves and the page does not scroll. Closed and disabled while a job runs.
 3. **One notice place:** every error and warning of the page, directly above the composer.
-4. **Composer:** attachment row (paper clip, then the chip), the prompt, then one button row with all buttons: settings and facts on the left, actions on the right, primary last.
+4. **Composer:** the attachment chip (the row shows only with a file), the prompt, then one button row with all buttons: paper clip first, then settings and facts on the left, actions on the right, primary last.
 - The primary button always shows, disabled with its reason when blocked, and becomes Cancel in the same place while running.
 - Other actions (compare, show in folder, use as input, clear, copy) show only while they can be used; do not leave a row of greyed buttons. This is the exception to showing disabled controls.
 - Wherever a file is taken, it can also be dropped on the content area (`useFileDrop`), with a highlight and a message for a wrong type.
 - An attachment chip is one line, as high as the button: the name is cut with an ellipsis, the extension stays, the full name is in the tooltip (`FileNameText`).
+
+## Conversation pages (Chat, Dispatch)
+- **One column:** messages, notices, bars, landing content and composer share the same left and right edges, also beside a scrollbar (`ConversationCanvas`, `scrollbar-gutter`). Only the messages scroll.
+- **Composer:** one box: file chips (only with a file), the text field, then one row: paper clip, tools, skills, context; Send or Stop last. All buttons 32px high, shown from the start. The reason Send is off is its tooltip, not a line of text. Typing and attaching stay on while blocked.
+- **Placeholder:** on a start page it says that sending starts a new conversation.
+- **Start page:** no status or intro banner. The last conversation as a card, up to four pinned and recent ones (pinned first), a row to "All conversations", composer at the foot. Dispatch adds up to four schedule cards (needs you first, then the most recent run) and "Manage schedules".
+- **All conversations:** its own page: search, filters, one-line rows grouped by date.
+- **Card menus:** Chat cards have one; Dispatch cards do not, since renaming waits until the conversation is open. Its actions sit in one three-dots menu (rename, settings, pin, delete).
+- **Extra panels** (advanced settings, plan and tool calls): a collapsed bar above the composer that opens upwards over the content (`OverlayBar`, `OverlayPanel`).
+- **Pickers in a popup** (tools, skills): one searchable grouped list (`PickList`), unavailable items last with the reason.
+
+## Schedules
+- Each schedule is an accordion: state icon, On/Off switch and a three-dots menu in the header; details and its runs inside. Scheduled runs live with their schedule, not in the main list.
 
 ## Tables and comparisons
 - A cell is one line with an ellipsis and a tooltip. Narrow columns have a fixed width; name columns share the rest. Row lines and hover run the full width when the table scrolls.
@@ -64,10 +78,12 @@ Built on `ToolShell` and `ToolComposer`, chat-like, top to bottom:
 
 ## Destructive actions
 - Every delete, remove, clear, reject or reset asks for confirmation (`ConfirmDialog`). The text names what goes, what stays and whether it can be undone.
+- No red menu items: a menu's Delete looks like the other items; the confirmation carries the warning.
 - Disable it while it cannot run safely (no uninstall during a download).
 
 ## Icons, tags and charts
 - Short properties of an item are coloured icons with a tooltip and accessible name, not text badges. Related meanings use related glyphs (document with a magnifier / with a pencil).
+- Statuses (Dispatch, schedules) use `StatusIcon`: the word is its tooltip and accessible name. No status chips.
 - Capabilities use the same icons and colours everywhere (`ModelCapabilityIcons`). Where the name matters, show a button-like tag with icon and label.
 - Colour never carries meaning alone: add a glyph, text or border style.
 - Charts and their lists highlight each other on hover; the chart is centred against its list.

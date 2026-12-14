@@ -71,7 +71,8 @@ describe("dispatchContextBreakdown", () => {
       "skills",
       "memory",
       "notes",
-      "conversation",
+      "messages",
+      "files",
       "free",
     ]);
   });
@@ -100,10 +101,21 @@ describe("dispatchContextBreakdown", () => {
     expect(rowOf(withNotes, "notes").tokens).toBeGreaterThan(0);
   });
 
-  it("counts the conversation with the context usage, so a summary and its messages agree with the trigger", () => {
+  it("counts the messages and the files with the context usage, so the trigger and the rows agree", () => {
     const messages = [message("user", "x".repeat(800)), message("assistant", "y".repeat(400))];
     const breakdown = dispatchContextBreakdown(input({ messages }));
-    expect(rowOf(breakdown, "conversation").tokens).toBe(contextUsageOf(messages).total);
+    const usage = contextUsageOf(messages);
+    expect(rowOf(breakdown, "messages").tokens + rowOf(breakdown, "files").tokens).toBe(
+      usage.total,
+    );
+    expect(rowOf(breakdown, "files").tokens).toBe(usage.fileTokens);
+  });
+
+  it("leaves Free out when the window is not known", () => {
+    const breakdown = dispatchContextBreakdown(input({ windowTokens: null, tools: [tool("a")] }));
+    expect(breakdown.rows.some((row) => row.id === "free")).toBe(false);
+    expect(breakdown.percentUsed).toBe(0);
+    expect(breakdown.windowTokens).toBeNull();
   });
 
   it("gives the tool and skill rows their counts as details", () => {

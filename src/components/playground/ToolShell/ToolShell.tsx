@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { useId, useRef, useState } from "react";
 import { useFileDrop } from "../../../hooks/useFileDrop";
+import { useOverlayPanel } from "../../../hooks/useOverlayPanel";
+import { ADVANCED_SETTINGS_LABEL } from "../../../utils/playgroundText";
 import type { ToolNotice } from "../../../utils/toolNotices";
+import { OverlayBar } from "../../ui/OverlayBar/OverlayBar";
+import { OverlayPanel } from "../../ui/OverlayPanel/OverlayPanel";
 import { Body } from "../../ui/Typography/Typography";
-import { ToolAdvancedAccordion } from "../ToolAdvancedAccordion/ToolAdvancedAccordion";
-import { ToolAdvancedPanel } from "../ToolAdvancedPanel/ToolAdvancedPanel";
 import { ToolNotices } from "../ToolNotices/ToolNotices";
 import "./ToolShell.css";
 
@@ -51,27 +52,20 @@ export function ToolShell({ stage, advanced, notices, composer, drop }: ToolShel
     enabled: drop?.enabled ?? false,
     onDrop: drop?.onDrop ?? ignoreDrop,
   });
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const headerRef = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
-
-  // A job closes the panel for good, so it does not reopen by itself when the job ends.
-  if (advanced?.disabled && advancedOpen) setAdvancedOpen(false);
-
-  const toggleAdvanced = () => setAdvancedOpen((open) => !open);
-  const closeAdvanced = () => {
-    setAdvancedOpen(false);
-    headerRef.current?.focus();
-  };
+  const overlay = useOverlayPanel(advanced?.disabled ?? false);
 
   return (
     <section className="tool-shell">
       <div className="tool-shell__content">
         {stage}
-        {advanced && !advanced.disabled && advancedOpen && (
-          <ToolAdvancedPanel id={panelId} onClose={closeAdvanced}>
+        {advanced && !advanced.disabled && overlay.open && (
+          <OverlayPanel
+            id={overlay.panelId}
+            label={ADVANCED_SETTINGS_LABEL}
+            onClose={overlay.close}
+          >
             {advanced.settings}
-          </ToolAdvancedPanel>
+          </OverlayPanel>
         )}
         {hovering && drop && (
           <div className="tool-shell__drop" role="status">
@@ -80,13 +74,14 @@ export function ToolShell({ stage, advanced, notices, composer, drop }: ToolShel
         )}
       </div>
       {advanced && (
-        <ToolAdvancedAccordion
-          ref={headerRef}
-          open={advancedOpen && !advanced.disabled}
-          disabled={advanced.disabled}
+        <OverlayBar
+          ref={overlay.headerRef}
+          open={overlay.open}
+          label={ADVANCED_SETTINGS_LABEL}
           summary={advanced.summary}
-          panelId={panelId}
-          onToggle={toggleAdvanced}
+          panelId={overlay.panelId}
+          disabled={advanced.disabled}
+          onToggle={overlay.toggle}
         />
       )}
       <ToolNotices notices={notices} />

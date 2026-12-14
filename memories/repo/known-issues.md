@@ -66,11 +66,11 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 ## Image upscaling and Image to image redesign (2026-11-05; code-read, not run in the app)
 - Tested by the user 2026-11-20 (release build): the upscaling flow, Compare, Clear, tab leave and cancel work. Known and accepted: the Compare keyboard controls only work while the box or handle has focus (no obvious place to click to get it), and a result finished while the user was on another tab is not shown when they come back (it is saved on disk). A picture over 1024 px blocks Upscale with a short reason (`UPSCALE_OVERSIZE_REASON`; checked in the release build, 2026-11-20).
 - The new cards (one stage plus controls, Compare, Clear, the info icons; Image to image also the size popover and Advanced settings) are not run. Steps: `manual-checklist.md`, sections "Playground: Image upscaling redesign" and "Playground: Image to image redesign". The committed tabs before this were run by the user (see "Runtime status of the Playground").
-- The input picture is read twice while a result for it shows: the hidden `InputImagePreview` in `PictureStage` and `useResultStage` each call `readInputImage`. Code-read; not measured.
+- The input picture is read twice while a result for it shows: `useInputPicture` and `useResultStage` each call `readInputImage` (code-read before the 2026-12-14 redesign, which removed the hidden preview; not re-checked). Not measured.
 - The hidden input preview still mounts and loads, so its `onLoad` reports the picture size. Assumed to work in WebView2; not checked.
 - Clear returns to the first step and keeps the result in the store (`clearInputImage`, `clearUpscaleInput`). Picking the same file again brings the saved result back (code-read).
 - Image to image: Advanced settings is unmounted while a job runs (its settings are hidden then), so it closes after each job (code-read).
-- Image to image: the size button is off while a job runs (`jobRunning` in `EditHeaderAction` -> `ResolutionPopover` `disabled`; an open size editor closes). User-verified 2026-11-20 (release/dev build).
+- Image to image: the size button is off while a job runs (`jobRunning={busy}` in `ImageToImagePanel` -> `ResolutionPopover` `disabled`; an open size editor closes). User-verified 2026-11-20 (release/dev build).
 - Locked fields (CFG on a fixed-CFG model, negative prompt on a model without one) show their reason in a tooltip on a span (`LockedTooltip`), because a disabled control does not react to the pointer. Hover in WebView2 is not checked.
 - Unchecked: the controls row and the stage at narrow widths, the hover and focus tooltips on a blocked Generate or Upscale button (`BlockedReasonButton`, `disabledFocusable`), the Advanced grid alignment, Compare and enlarge on an edit result, Clear and "Use this image as input", and the upscale empty state.
 
@@ -157,7 +157,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - Every turn's model load carries the warmup-hang risk in "Active" (the same load path as chat).
 - Efficiency changes (2026-11-18, committed; one 8k app test by the user, nothing measured): the sampling profile (`dispatch_sampling`), the static system prompt with the notes as the last message, the day-only date block (since removed: the date comes from the `system_info` tool, see `codebase-map.md`) and the result budget (15% of the window, Dispatch only). The check is the console line `[dispatch] step N: prompt_tokens=...`: its prompt count should stay small as a conversation grows if the server reuses its cache. Do not claim a saving before a real run shows it. The stall guard's limits are in the bullet above.
 
-- The shared chat components were extracted in the same change (`MessageList`, `MessageComposer`, `ConversationCanvas`, `WelcomeLanding`, `PagedList`, the ToolsChip panel). The chat after that refactor is not run in the app, and neither is the Dispatch path with a real model (send, tool rounds, approvals, queue, stop, notices, tray line, resume, delete). Steps: `manual-checklist.md`, "Dispatch conversations".
+- The shared chat components were extracted in the same change (`MessageList`, `MessageComposer`, `ConversationCanvas`, `WelcomeLanding`, the ToolsChip panel). The chat after that refactor is not run in the app, and neither is the Dispatch path with a real model (send, tool rounds, approvals, queue, stop, notices, tray line, resume, delete). Steps: `manual-checklist.md`, "Dispatch conversations".
 
 ## Sidebar usage chart with Playground jobs (committed 9a18c4f; code-read, partly run)
 - Only the text to image and OCR lines were confirmed in the app by the user (2026-11-03). Upscaling, speech, image to image on a GPU or NPU device, and Auto on a device with no NPU counter are not checked.
@@ -267,6 +267,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 
 ## Native tools (2026-11-11 working tree, phases 1-3; code-read and unit tests written, not run with a model or a real site)
 - `ask_user` quick replies (2026-12-04 working tree; the user tested them in chat and Dispatch; `appTools.test.ts`, `askUser.test.ts`, `toolLoop.test.ts`): the parser, the chat halt and the Dispatch end are unit-tested. The model's choice of when to call it is not measured with a real model.
+- `ask_user` takes 2 to 10 options (2026-12-14 working tree; `utils/askUser.ts`, `ASK_MIN_OPTIONS` and `ASK_MAX_OPTIONS`; unit-tested). Answers beyond four are not checked in the app.
 - Nothing ran with a real tool-capable model or the real GenieX server. The request shape, the streamed call and the tool-reply pairing come from the GenieX source and LocalGenie's tests (`geniex-server-behaviour.md`, "Tool calls").
 - Live sites: the user fetched a Wikipedia page as Markdown and ran a DuckDuckGo search in the app (2026-11-18). The other `web_search` sources and the rest of `web_fetch` are unrun against live sites; the adapters are tested on saved responses.
 - The UI was not rendered by the sync agent. The user tested the approval dialog and the Tools list (reported 2026-11-11) and the image preview on the tool row (reported 2026-11-12). The per-chat tools chip is not confirmed yet (popover, switch, "Tool settings", delete, the off message); the other items are unticked in `manual-checklist.md`.
@@ -301,7 +302,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - A failed script registration leaves the window at `about:blank` (the navigation never starts) until the 20 s limit, and the note then gives the timeout as the reason.
 
 ## Dispatch schedules (`e800777`, 2026-12-07; the user tested runs, skips, toggles, tabs and the form in the app)
-- Not seen in the app: the deleted-schedule mark (`components/dispatch/DeletedScheduleMark/`), and the report of a scheduled run that waits for an approval (not verified).
+- Not seen in the app: the deleted-schedule runs accordion (`components/dispatch/DeletedScheduleRuns/`, 2026-12-14 working tree), and the report of a scheduled run that waits for an approval (not verified).
 - Daylight saving: the local-time recurrence is unit-tested only (`utils/dispatchSchedule.test.ts`).
 - The 2026-12-07 migration `m20261044_000001_add_dispatch_task_schedule_id` links a conversation to its schedule only when it is that schedule's `last_task_id`; earlier conversations of the same schedule stay hand-started (the migration test covers this). Intended by the migration, but it means the Scheduled tab shows only the latest run before this migration.
 
@@ -319,6 +320,10 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 ## Web page retry, outline, feeds and Dispatch cut-off retry (2026-12-09; code and unit tests pass, cargo test and vitest; not run in the app)
 - Not tried: the retry against a real slow site; the outline and feeds on live pages; the cut-off retry with a real model.
 - Limits: no bot-challenge detection for page reads (a challenge page reads as its text); a summary can still include a cut reply; the 45 s read budget is checked when the retry starts and is not a hard timer.
+
+## Chat and Dispatch redesign (2026-12-14 working tree; code and unit tests; the user saw the composer, start pages and several fixes)
+- Not checked in the app: a pin surviving an app restart (chat and Dispatch); Dispatch "All conversations" (`/dispatch/history`); the schedule drawer; narrow windows; the light theme; the header menu (Rename, Chat settings).
+- The Dispatch schedules page is accordions with the runs inside; its three-dots menu and `ScheduleDrawer` are not checked in the app. The landing shows at most four schedule cards (`LandingSchedules`).
 
 ## Resolved (code-verified; runtime-unverified)
 - `web_fetch` 404 from crates.io (`87e84a2`, 2026-12-07; `client.rs` `send_get`; the user fetched crates.io/crates/serde in the app): crates.io answered 404 to a request with no `Accept` header, so `send_get` now sends a browser-style one.

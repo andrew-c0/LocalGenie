@@ -10,6 +10,7 @@ const BADGE_COLOR: Record<StatusTone, NonNullable<BadgeProps["color"]>> = {
   purple: "brand",
   green: "success",
   red: "danger",
+  amber: "warning",
 };
 
 /** Small status pill. */

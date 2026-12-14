@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   modelChangeFault,
+  newConversationPlaceholder,
   queuedNoteFor,
   serverModelRefusal,
   type TurnState,
@@ -115,5 +116,16 @@ describe("modelChangeFault", () => {
 
   it("allows a turn that started with no model recorded", () => {
     expect(modelChangeFault(null, "m")).toBeNull();
+  });
+});
+
+describe("newConversationPlaceholder", () => {
+  it("names a missing CLI, and otherwise says that typing starts a Dispatch conversation", () => {
+    expect(newConversationPlaceholder("CLI missing")).toBe(
+      "Install the GenieX CLI to use Dispatch",
+    );
+    expect(newConversationPlaceholder(null)).toBe(
+      "Type to start a new Dispatch conversation… (Shift+Enter for new line)",
+    );
   });
 });

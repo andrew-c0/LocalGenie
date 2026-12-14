@@ -1,12 +1,5 @@
-/* The attached files sit above the message field. The field's padding and rule are the shared canvas's. */
-.file-composer__attachments {
-  margin-bottom: var(--spacingVerticalS);
-}
-
-/* On a very wide window the attached files stop at 80% of the width, as the composer does. */
-@media (min-width: 1600px) {
-  .file-composer__attachments {
-    max-width: 80%;
-    margin-inline: auto;
-  }
+/* The box sits at the foot of the conversation: a little space above it, and the page's bottom inset below. */
+.file-composer {
+  padding-top: var(--spacingVerticalS);
+  padding-bottom: var(--spacingVerticalM);
 }

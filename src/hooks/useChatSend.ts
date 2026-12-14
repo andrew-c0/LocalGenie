@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { ToolSwitches } from "../components/ChatInput/ToolsChip/ToolsChipPanel/ToolsChipPanel";
 import { stopSummary } from "../services/chatCompaction";
 import { retryPrompt, submitPrompt, userPrompt } from "../services/chatSend";
 import * as geniex from "../services/geniex";
@@ -22,6 +23,8 @@ export interface ChatSend {
   setText: (text: string) => void;
   /** The files of the next message, and the attach menu that picks them. */
   files: FileInput;
+  /** The open chat's tool switches, for the tools popup. */
+  toolSwitches: ToolSwitches;
   /** Sends the draft as a new message of the open chat. */
   send: () => Promise<void>;
   /** Stops the reply or the summary this chat owns. */
@@ -34,7 +37,7 @@ export interface ChatSend {
   busy: boolean;
   /** A Dispatch turn uses the model. */
   dispatchRunning: boolean;
-  /** The input is off: busy, a Dispatch turn, no GenieX CLI, or the server is stopped. */
+  /** The input is off: a reply or summary is in progress, or a Dispatch turn runs. */
   locked: boolean;
   /** The reason the CLI is missing, or null when it is installed. */
   cliLock: string | null;
@@ -61,9 +64,16 @@ export function useChatSend(): ChatSend {
   const switchedOff =
     useToolStore((s) => (activeSessionId ? s.chatDisabled[activeSessionId] : undefined)) ??
     NO_SWITCHES;
+  const setChatToolEnabled = useToolStore((s) => s.setChatToolEnabled);
+  const toolSwitches: ToolSwitches = {
+    disabled: switchedOff,
+    onToggle: (toolName, enabled) => {
+      if (activeSessionId) setChatToolEnabled(activeSessionId, toolName, enabled);
+    },
+  };
   const files = useFileInput("chat", switchedOff);
   const { pending, clearPending } = files;
-  /** Without the GenieX CLI nothing can be sent. The reason is shown under the field. */
+  /** Without the GenieX CLI nothing can be sent. The reason is shown in the Send tooltip. */
   const cliLock = useCliLock();
   /** A reply or a summary is in progress, in this chat or another. The input waits. */
   const busy = isStreaming || compacting;
@@ -125,6 +135,7 @@ export function useChatSend(): ChatSend {
     text,
     setText,
     files,
+    toolSwitches,
     send,
     stop,
     showStop,

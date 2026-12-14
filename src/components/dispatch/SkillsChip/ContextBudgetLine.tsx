@@ -11,9 +11,9 @@ import {
 } from "../../../utils/dispatchContextBreakdown";
 import { activeMemoryOf, memoryTokens } from "../../../utils/dispatchMemory";
 import { skillsTokens } from "../../../utils/dispatchSkills";
+import { ContextBreakdown } from "../../ui/ContextBreakdown/ContextBreakdown";
 import { Flex } from "../../ui/Flex/Flex";
 import { Meta } from "../../ui/Typography/Typography";
-import { ContextBreakdown } from "../ContextBreakdown/ContextBreakdown";
 
 interface ContextBudgetLineProps {
   /** The skills picked for the next conversation. */

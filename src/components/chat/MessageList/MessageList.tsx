@@ -110,7 +110,7 @@ export default function MessageList({
 
   return (
     <div className={className} onScroll={onScroll}>
-      <div className="message-list__items">
+      <div className="message-list__items conversation-canvas__column">
         {items.map((item, index) => {
           if (item.kind === "message") return renderMessage(item.message);
           if (item.kind === "question") {

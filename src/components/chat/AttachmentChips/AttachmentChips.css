@@ -1,0 +1,72 @@
+/* The chips wrap onto the next line only when the row is full; each chip is one line. */
+.attachment-chips {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A chip is as high as the attach button (32px), with the same border and radius as the other chips. */
+.attachment-chip {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding-left: var(--spacingHorizontalS);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground2);
+}
+
+.attachment-chip__open {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalXS);
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.attachment-chip__open:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.attachment-chip__icon {
+  flex: none;
+  font-size: 16px;
+}
+
+/* A small square thumbnail of an image, cut to its centre. */
+.attachment-chip__thumb {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--borderRadiusSmall);
+  object-fit: cover;
+}
+
+/* The remove button sits at the chip's end, the same height as the chip. */
+.attachment-chips .attachment-chip__remove {
+  flex: none;
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: var(--spacingHorizontalXXS);
+  padding: 0;
+}

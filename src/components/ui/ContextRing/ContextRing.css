@@ -1,0 +1,61 @@
+.context-ring {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.context-ring__svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.context-ring__track,
+.context-ring__value {
+  fill: none;
+  stroke-width: 3;
+}
+
+.context-ring__track {
+  stroke: var(--colorNeutralStroke2);
+}
+
+.context-ring--brand .context-ring__value {
+  stroke: var(--colorBrandBackground);
+}
+
+.context-ring--danger .context-ring__value {
+  stroke: var(--colorPaletteRedBackground3);
+}
+
+.context-ring__text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Text files in the context: a second arc after the chat text, in its own colour. */
+.context-ring__file {
+  fill: none;
+  stroke-width: 3;
+  stroke: var(--colorPaletteDarkOrangeForeground1);
+}
+
+.context-ring__file-tip {
+  color: var(--colorNeutralForeground3);
+}
+
+/* The small ring sits in a button's icon slot. Its stroke is thicker, since the ring is drawn at a sixth of its size. */
+.context-ring--small {
+  width: 16px;
+  height: 16px;
+}
+
+.context-ring--small .context-ring__track,
+.context-ring--small .context-ring__value,
+.context-ring--small .context-ring__file {
+  stroke-width: 5;
+}

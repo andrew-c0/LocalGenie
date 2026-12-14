@@ -1,0 +1,26 @@
+/* The label sits in a fixed column, the value takes the rest and wraps. Long goals keep their line breaks. */
+.schedule-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  margin: 0;
+  padding: var(--spacingVerticalS) 0;
+}
+
+.schedule-details__row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr);
+  gap: var(--spacingHorizontalM);
+  align-items: baseline;
+}
+
+.schedule-details dt,
+.schedule-details dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.schedule-details dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

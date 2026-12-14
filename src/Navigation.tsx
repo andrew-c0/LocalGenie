@@ -11,7 +11,9 @@ import BenchmarkRunDetail from "./pages/benchmark/BenchmarkRunDetail/BenchmarkRu
 import BenchmarkRunItem from "./pages/benchmark/BenchmarkRunItem/BenchmarkRunItem";
 import BenchmarkRuns from "./pages/benchmark/BenchmarkRuns/BenchmarkRuns";
 import BenchmarkSuites from "./pages/benchmark/BenchmarkSuites/BenchmarkSuites";
+import ChatHistoryPage from "./pages/ChatHistoryPage/ChatHistoryPage";
 import ChatPage from "./pages/ChatPage/ChatPage";
+import DispatchHistoryPage from "./pages/DispatchHistoryPage/DispatchHistoryPage";
 import DispatchPage from "./pages/DispatchPage/DispatchPage";
 import DispatchSchedulesPage from "./pages/DispatchSchedulesPage/DispatchSchedulesPage";
 import HubModelsPage from "./pages/HubModelsPage/HubModelsPage";
@@ -43,9 +45,9 @@ import { audioTaskUrl } from "./utils/audioTask";
  *   one Playground model, `/models/local` installed models, `/models/local/:repoId` one installed model
  * - `/models/huggingface` Hugging Face browser, `/models/huggingface/:repoId` its detail
  * - `/models/aihub` Qualcomm AI Hub catalog, `/models/aihub/:id` its detail
- * - `/chat` default content, `/chat/:sessionId` one conversation
- * - `/dispatch` the landing (recent conversations and the message field that starts one), `/dispatch/schedules` the
- *   schedules, `/dispatch/:taskId` one conversation
+ * - `/chat` default content, `/chat/history` every chat, `/chat/:sessionId` one conversation
+ * - `/dispatch` the landing (recent conversations and the message field that starts one), `/dispatch/history` every
+ *   conversation, `/dispatch/schedules` the schedules, `/dispatch/:taskId` one conversation
  * - `/playground` landing, `/playground/text-to-image|image-to-image|image-upscaling|ocr|audio` one tool each; the old
  *   `speech-to-text|text-to-speech|audio-to-audio` paths redirect to `audio` with `?task=`
  * - `/settings` landing, `/settings/app|runtimes|tools|logs|about` one page each, `/settings/inference` its landing and
@@ -82,8 +84,11 @@ export default function Navigation() {
           <Route path="/models/aihub" element={<AihubModelsPage />} />
           <Route path="/models/aihub/:id" element={<AihubModelDetail />} />
           <Route path="/chat" element={<ChatPage />} />
+          {/* Before `/chat/:sessionId`, so `history` is not read as a conversation id. */}
+          <Route path="/chat/history" element={<ChatHistoryPage />} />
           <Route path="/chat/:sessionId" element={<ChatPage />} />
           <Route path="/dispatch" element={<DispatchPage />} />
+          <Route path="/dispatch/history" element={<DispatchHistoryPage />} />
           <Route path="/dispatch/schedules" element={<DispatchSchedulesPage />} />
           <Route path="/dispatch/:taskId" element={<DispatchPage />} />
           <Route path="/benchmarks">

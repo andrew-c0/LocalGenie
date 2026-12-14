@@ -1,5 +1,5 @@
 import type { SearchSourceInfo, ToolSpec } from "../types";
-import { chatToolStateText } from "./chatTools";
+import { CHAT_OFF_REASON, chatToolStateText } from "./chatTools";
 import { dispatchToolNote } from "./dispatchTools";
 import type { ToolState } from "./toolAccess";
 import { isOfferable } from "./webSearchSources";
@@ -7,6 +7,8 @@ import { isOfferable } from "./webSearchSources";
 /** One tool as the tools popover shows it: its state, whether it is used here, and why it cannot be. */
 export interface ToolEntry {
   tool: ToolSpec;
+  /** The tool's state for this kind of conversation. "ask" puts the approval glyph on its row. */
+  state: ToolState;
   /** The state as small text: "On", "Asks first", "Off" or "No search source on". */
   stateText: string;
   /** The tool can be used here now. Its switch is enabled then. */
@@ -19,8 +21,8 @@ export interface ToolEntry {
 
 export interface ToolEntrySettings {
   /**
-   * A Dispatch conversation: a tool it lists is used when its Dispatch state is On or Request approval (an Off
-   * tool is disabled), and `states` must then be the Dispatch states. A chat uses the chat states.
+   * A Dispatch conversation, whose `states` must then be the Dispatch states; a chat uses the chat states. Either way
+   * an Off tool is listed but cannot be used. This picks the reason its row gives.
    */
   isDispatch: boolean;
   /** The state of each tool for this kind of conversation: the chat states, or the Dispatch states in Dispatch. */
@@ -36,21 +38,20 @@ export function toolEntriesOf(tools: ToolSpec[], settings: ToolEntrySettings): T
   return tools.map((tool) => entryOf(tool, settings));
 }
 
+function chatReasonOf(state: ToolState): string | null {
+  return state === "off" ? CHAT_OFF_REASON : null;
+}
+
 function entryOf(tool: ToolSpec, settings: ToolEntrySettings): ToolEntry {
   const state = settings.states[tool.name] ?? "off";
   const offerable = isOfferable(tool, settings.enabledSearchSources, settings.searchSources);
-  const usable = !settings.isDispatch || state !== "off";
-  const available = offerable && usable;
+  const available = offerable && state !== "off";
   return {
     tool,
+    state,
     stateText: chatToolStateText(state, offerable),
     available,
     checked: available && !settings.disabled.includes(tool.name),
-    reason: settings.isDispatch ? dispatchToolNote(state) : null,
+    reason: settings.isDispatch ? dispatchToolNote(state) : chatReasonOf(state),
   };
-}
-
-/** How many entries are used here: their switch is on. */
-export function checkedCount(entries: readonly ToolEntry[]): number {
-  return entries.filter((entry) => entry.checked).length;
 }

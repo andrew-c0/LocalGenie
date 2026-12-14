@@ -1,0 +1,30 @@
+/* The search box fills the popup. Scoped so it beats Fluent's own width for an input. */
+.pick-list .pick-list__search {
+  width: 100%;
+  max-width: none;
+}
+
+/* The rows scroll inside the popup; the search and the footer stay in view. */
+.pick-list__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+  padding-inline-end: var(--spacingHorizontalXS);
+}
+
+.pick-list__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.pick-list__heading {
+  padding-block-end: var(--spacingVerticalXXS);
+  color: var(--colorNeutralForeground3);
+}
+
+.pick-list__foot {
+  padding-block-start: var(--spacingVerticalXS);
+  border-top: 1px solid var(--colorNeutralStroke2);
+}

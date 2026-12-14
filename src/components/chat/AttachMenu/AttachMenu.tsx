@@ -27,7 +27,7 @@ export function AttachMenu({ kinds, disabled, onAttach }: AttachMenuProps) {
         <Button
           type="button"
           appearance="secondary"
-          className="message-composer__button"
+          className="message-composer__square"
           disabled={disabled}
           title="Attach a file"
           aria-label="Attach a file"

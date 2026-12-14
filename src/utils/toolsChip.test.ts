@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { SearchSourceInfo, ToolSpec } from "../types";
 import { ASKS_BEFORE_USE_NOTE, DISPATCH_OFF_REASON } from "./dispatchTools";
 import type { ToolState } from "./toolAccess";
-import { checkedCount, type ToolEntrySettings, toolEntriesOf } from "./toolsChip";
+import { type ToolEntry, type ToolEntrySettings, toolEntriesOf } from "./toolsChip";
+
+/** How many entries are used here: their switch is on. */
+function checkedCount(entries: readonly ToolEntry[]): number {
+  return entries.filter((entry) => entry.checked).length;
+}
 
 function spec(name: string, risk: ToolSpec["risk"] = "read"): ToolSpec {
   return { id: name, name, description: "", parameters: {}, risk, source: "native" };

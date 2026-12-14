@@ -9,7 +9,7 @@ export const ASK_USER_SPEC: ToolSpec = {
   id: ASK_USER,
   name: ASK_USER,
   description:
-    "Ask the user a question and show 2 to 4 answers as buttons they can click. Use it instead of writing a question in your reply whenever you need the user's decision, preference, confirmation or a fact you do not have: for example which option to pick, whether to go ahead, or a missing detail such as a place, a date or a format. Ask before you do work that depends on the answer; do not guess. Do not use it for questions a tool can answer. The user may also type their own answer. Your reply ends when you call this, and the answer comes as the user's next message.",
+    "Ask the user a question and show 2 to 10 answers as buttons they can click. Use it instead of writing a question in your reply whenever you need the user's decision, preference, confirmation or a fact you do not have: for example which option to pick, whether to go ahead, or a missing detail such as a place, a date or a format. Ask before you do work that depends on the answer; do not guess. Do not use it for questions a tool can answer. The user may also type their own answer. Your reply ends when you call this, and the answer comes as the user's next message.",
   parameters: {
     type: "object",
     properties: {
@@ -23,7 +23,7 @@ export const ASK_USER_SPEC: ToolSpec = {
         minItems: ASK_MIN_OPTIONS,
         maxItems: ASK_MAX_OPTIONS,
         description:
-          "2 to 4 short, distinct answers the user is likely to pick, most likely first.",
+          "2 to 10 short, distinct answers the user is likely to pick, most likely first.",
       },
     },
     required: ["question", "options"],

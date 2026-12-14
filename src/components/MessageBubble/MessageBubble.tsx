@@ -1,8 +1,9 @@
 import { Avatar, Body1, Button, Caption1 } from "@fluentui/react-components";
-import { ArrowReplyRegular, DeleteRegular } from "@fluentui/react-icons";
+import { ArrowReplyRegular, BotRegular, DeleteRegular } from "@fluentui/react-icons";
 import { useState } from "react";
 import * as db from "../../services/database";
 import { useChatStore } from "../../stores/chatStore";
+import { useReplyStatsStore } from "../../stores/replyStatsStore";
 import type { Message } from "../../types";
 import { canRemoveFrom } from "../../utils/compaction";
 import { formatDuration, formatTokPerSec } from "../../utils/format";
@@ -55,6 +56,7 @@ export default function MessageBubble({
   const isUser = message.role === "user";
   const isAssistant = message.role === "assistant";
   const setRetryFromMessageId = useChatStore((s) => s.setRetryFromMessageId);
+  const showStats = useReplyStatsStore((s) => s.show);
   const activeSessionId = useChatStore((s) => s.activeSessionId);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -78,7 +80,13 @@ export default function MessageBubble({
 
   return (
     <div className={`${"message-bubble__row"} ${isUser ? "message-bubble__row-user" : ""}`}>
-      <Avatar name={isUser ? "User" : "AI"} size={32} color={isUser ? "neutral" : "brand"} />
+      {/* No name: the user gets Fluent's default person icon, the assistant a robot. */}
+      <Avatar
+        aria-label={isUser ? "You" : "Assistant"}
+        icon={isUser ? undefined : <BotRegular />}
+        size={32}
+        color={isUser ? "neutral" : "brand"}
+      />
       <div className={`${"message-bubble__bubble"} ${isUser ? "message-bubble__bubble-user" : ""}`}>
         {isUser && hasAttachments && <AttachmentList attachments={message.attachments ?? []} />}
         {isUser && message.content && (
@@ -95,7 +103,7 @@ export default function MessageBubble({
           </Caption1>
         )}
 
-        {isAssistant && stats && (
+        {isAssistant && stats && showStats && (
           <div className="message-bubble__stats">
             <Caption1 title="Time to first token">
               ⏱ {formatDuration(stats.timeToFirstToken)}

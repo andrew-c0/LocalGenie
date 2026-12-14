@@ -1,0 +1,26 @@
+/* The header spans the width of its column: the label and summary at the start, the chevron at the end. */
+.overlay-bar {
+  min-width: 0;
+}
+
+/* Two classes, to beat Fluent's button sizing. */
+.overlay-bar .overlay-bar__header {
+  width: 100%;
+  max-width: none;
+  justify-content: space-between;
+}
+
+.overlay-bar__text {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacingHorizontalM);
+  min-width: 0;
+}
+
+/* One line, cut with an ellipsis rather than wrapping the bar. */
+.overlay-bar .overlay-bar__summary {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

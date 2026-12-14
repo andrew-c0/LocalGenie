@@ -101,25 +101,25 @@ export default function OcrPanel() {
       composer={
         <ToolComposer
           files={
-            <>
-              {!busy && (
-                <Button
-                  appearance="secondary"
-                  icon={<AttachRegular />}
-                  aria-label={INPUT_PICK_LABEL}
-                  title={INPUT_PICK_LABEL}
-                  onClick={picker.chooseFile}
-                />
-              )}
-              {input && (
-                <InputChip
-                  input={input}
-                  dataUrl={inputPicture.dataUrl}
-                  canRemove={!busy}
-                  onRemove={clearInput}
-                />
-              )}
-            </>
+            input && (
+              <InputChip
+                input={input}
+                dataUrl={inputPicture.dataUrl}
+                canRemove={!busy}
+                onRemove={clearInput}
+              />
+            )
+          }
+          attach={
+            !busy && (
+              <Button
+                appearance="secondary"
+                icon={<AttachRegular />}
+                aria-label={INPUT_PICK_LABEL}
+                title={INPUT_PICK_LABEL}
+                onClick={picker.chooseFile}
+              />
+            )
           }
           quick={
             <>

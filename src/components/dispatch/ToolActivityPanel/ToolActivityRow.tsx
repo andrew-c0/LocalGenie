@@ -10,6 +10,8 @@ import { focusToolRun } from "./focusToolRun";
 
 interface ToolActivityRowProps {
   entry: ToolActivityEntry;
+  /** Called after the call is shown in the transcript. */
+  onShown: () => void;
 }
 
 /**
@@ -18,7 +20,7 @@ interface ToolActivityRowProps {
  * has a button beside the row that opens the file. It is a sibling of the row, not inside it, so its click never
  * reaches the row's scroll.
  */
-export function ToolActivityRow({ entry }: ToolActivityRowProps) {
+export function ToolActivityRow({ entry, onShown }: ToolActivityRowProps) {
   const { runKey, writtenPath } = entry;
   const outcomeClass = isWarningOutcome(entry.outcome)
     ? "tool-activity__outcome tool-activity__outcome--warning"
@@ -35,7 +37,7 @@ export function ToolActivityRow({ entry }: ToolActivityRowProps) {
             : "Show this call in the conversation"
         }
         onClick={() => {
-          if (runKey !== null) focusToolRun(runKey);
+          if (runKey !== null && focusToolRun(runKey)) onShown();
         }}
       >
         <Body as="span" className="tool-activity__label">

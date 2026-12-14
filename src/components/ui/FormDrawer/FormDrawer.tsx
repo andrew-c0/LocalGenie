@@ -19,6 +19,8 @@ interface FormDrawerProps {
   submitLabel: string;
   /** True while the form is being saved: the buttons are disabled and the drawer stays open. */
   submitting?: boolean;
+  /** False while the form cannot be saved yet (a field has a problem): the submit button is disabled. */
+  canSubmit?: boolean;
   onSubmit: () => void;
   onClose: () => void;
   /** The fields, one per row. */
@@ -34,6 +36,7 @@ export function FormDrawer({
   dirty,
   submitLabel,
   submitting = false,
+  canSubmit = true,
   onSubmit,
   onClose,
   children,
@@ -79,7 +82,7 @@ export function FormDrawer({
           </Flex>
         </DrawerBody>
         <DrawerFooter>
-          <Button appearance="primary" disabled={submitting} onClick={onSubmit}>
+          <Button appearance="primary" disabled={submitting || !canSubmit} onClick={onSubmit}>
             {submitLabel}
           </Button>
           <Button appearance="secondary" disabled={submitting} onClick={requestClose}>

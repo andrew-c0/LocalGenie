@@ -1,4 +1,4 @@
-/* The context ring and the action group, as one row at the end of the breadcrumbs. */
+/* The action group, as one row at the end of the breadcrumbs. */
 .chat-header-actions {
   display: flex;
   flex-wrap: wrap;
@@ -7,8 +7,8 @@
   gap: var(--spacingHorizontalS);
 }
 
-/* The settings icon with the count of custom settings pinned to its corner. */
-.chat-header-actions__settings-icon {
+/* The menu icon with the count of custom chat settings pinned to its corner. */
+.chat-header-actions__menu-icon {
   position: relative;
   display: inline-flex;
 }

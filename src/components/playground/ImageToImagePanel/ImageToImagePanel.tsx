@@ -165,25 +165,25 @@ export default function ImageToImagePanel() {
       composer={
         <ToolComposer
           files={
-            <>
-              {!busy && (
-                <Button
-                  appearance="secondary"
-                  icon={<AttachRegular />}
-                  aria-label={INPUT_PICK_LABEL}
-                  title={INPUT_PICK_LABEL}
-                  onClick={inputPicker.chooseFile}
-                />
-              )}
-              {inputImage && (
-                <InputChip
-                  input={inputImage}
-                  dataUrl={inputPicture.dataUrl}
-                  canRemove={!busy}
-                  onRemove={clearInputImage}
-                />
-              )}
-            </>
+            inputImage && (
+              <InputChip
+                input={inputImage}
+                dataUrl={inputPicture.dataUrl}
+                canRemove={!busy}
+                onRemove={clearInputImage}
+              />
+            )
+          }
+          attach={
+            !busy && (
+              <Button
+                appearance="secondary"
+                icon={<AttachRegular />}
+                aria-label={INPUT_PICK_LABEL}
+                title={INPUT_PICK_LABEL}
+                onClick={inputPicker.chooseFile}
+              />
+            )
           }
           prompt={{
             label: editPromptLabel(kind),

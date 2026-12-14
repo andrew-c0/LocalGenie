@@ -8,7 +8,7 @@ import { queuedNoteFor } from "../utils/dispatchStart";
 export interface TurnAvailability {
   /** Why the message cannot be sent now, or null when it can. */
   blocker: string | null;
-  /** Shown under the field when another conversation runs: the message is queued. Null otherwise. */
+  /** Shown in the Send tooltip when another conversation runs: the message is queued. Null otherwise. */
   queuedNote: string | null;
 }
 

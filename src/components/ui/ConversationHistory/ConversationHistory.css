@@ -1,0 +1,7 @@
+/* The search box fills the toolbar's free width; the filter buttons keep their size beside it. */
+.conversation-history__toolbar .fui-SearchBox {
+  flex: 1 1 16rem;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+}

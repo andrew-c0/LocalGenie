@@ -1,43 +1,45 @@
+import { useNavigate } from "react-router-dom";
+import { useDispatchEntries } from "../../../hooks/useConversationEntries";
 import { useDispatchStore } from "../../../stores/dispatchStore";
-import { useModelStore } from "../../../stores/modelStore";
+import { ConversationLanding } from "../../ui/ConversationLanding/ConversationLanding";
 import { WelcomeLanding } from "../../ui/WelcomeLanding/WelcomeLanding";
 import { DispatchLoadStatus } from "../DispatchLoadStatus/DispatchLoadStatus";
-import { DispatchTabs } from "../DispatchTabs/DispatchTabs";
+import { LandingSchedules } from "../LandingSchedules/LandingSchedules";
 import { MemorySuggestionsLine } from "../MemorySuggestionsLine/MemorySuggestionsLine";
 import { NewConversation } from "../NewConversation/NewConversation";
 
 /**
- * The Dispatch landing on `/dispatch`, laid out as the chat's: the server status and what Dispatch does, then the two
- * tabs over the conversations (or their load state). The message field that starts a conversation shows on the
- * Conversations tab only; the Scheduled tab links to the schedules.
+ * The Dispatch landing on `/dispatch`, laid out as the chat's: the last conversation started by hand with the pinned
+ * and recent ones, the row to the full history, then the scheduled conversations. The message field that starts a
+ * conversation is at the foot. The cards carry no menu; pin and rename are in the history and on the conversation.
  */
 export function DispatchLanding() {
-  const serverRunning = useModelStore((s) => s.serverStatus.running);
-  const modelCount = useModelStore((s) => s.serverStatus.models.length);
+  const navigate = useNavigate();
   const loaded = useDispatchStore((s) => s.loaded);
-  const tasks = useDispatchStore((s) => s.tasks);
-  const tab = useDispatchStore((s) => s.landingTab);
-  const setTab = useDispatchStore((s) => s.setLandingTab);
+  const entries = useDispatchEntries();
+  const handStarted = entries.filter((entry) => entry.scheduleId === null);
 
   return (
     <>
-      <WelcomeLanding
-        serverRunning={serverRunning}
-        modelCount={modelCount}
-        stoppedHint="Start the server from the model selector to run conversations"
-        title="Dispatch"
-        text="Conversations are worked on in the background, on the model you load. They keep going while LocalGenie runs in the tray."
-      >
+      <WelcomeLanding>
         {loaded ? (
           <>
             <MemorySuggestionsLine />
-            <DispatchTabs tasks={tasks} tab={tab} onTabChange={setTab} />
+            <ConversationLanding
+              entries={handStarted}
+              totalCount={entries.length}
+              actionLabel="Open"
+              emptyMessage="No conversations yet. Message Dispatch below to start one. It keeps working while LocalGenie runs in the tray."
+              onOpen={(entry) => navigate(`/dispatch/${entry.id}`)}
+              onShowAll={() => navigate("/dispatch/history")}
+            />
+            <LandingSchedules entries={entries} />
           </>
         ) : (
           <DispatchLoadStatus />
         )}
       </WelcomeLanding>
-      {tab === "conversations" && <NewConversation />}
+      <NewConversation />
     </>
   );
 }

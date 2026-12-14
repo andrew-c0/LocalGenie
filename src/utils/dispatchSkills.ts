@@ -67,9 +67,9 @@ export function pickedSkillsOf(
     .map((skill) => ({ name: skill.name, body: skill.body }));
 }
 
-/** The skills chip's text: "Skills" with none attached, else "Skills: N" with the count. */
+/** The skills trigger's text, like the tools one: "Skills" and the count attached, for example "Skills 2". */
 export function skillsChipLabel(attachedCount: number): string {
-  return attachedCount > 0 ? `Skills: ${attachedCount}` : "Skills";
+  return `Skills ${attachedCount}`;
 }
 
 /** The chip panel's line for the picked skills: the tokens, the share of the window when known, and the warning above the limit. */

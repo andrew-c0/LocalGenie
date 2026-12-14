@@ -1,10 +1,13 @@
-/* The conversation canvas takes the whole page. The chat and Dispatch share it, so both lay out alike. */
+/* The conversation canvas takes the whole page and never scrolls itself: the transcript does. The chat and Dispatch
+   share it, so both lay out alike. */
 .conversation-canvas {
+  --conversation-column: 52rem;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 /* A state shown in place of the content (no conversation, loading) fills the canvas. */
@@ -12,25 +15,30 @@
   flex: 1;
 }
 
-/* The transcript scrolls inside the canvas; the message field stays at the bottom. */
+/* The one centred column. The transcript messages, the notices and the message box all sit in it, so they share its
+   left and right edges. It is as wide as the window allows, up to the same maximum at every width. */
+.conversation-canvas__column {
+  box-sizing: border-box;
+  width: 100%;
+  /* The column is the width of the content, so the side padding is added to it (the landing's padding sits outside). */
+  max-width: calc(var(--conversation-column) + 2 * var(--spacingHorizontalL));
+  margin-inline: auto;
+  padding-inline: var(--spacingHorizontalL);
+}
+
+/* Around a column that does not scroll (the message box, a notice). It reserves the scrollbar's width as the scrolling
+   parts do, so their columns share the same edges. */
+.conversation-canvas__dock {
+  flex: none;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* The transcript scrolls inside the canvas, and its scrollbar sits at the canvas edge: only its column is inset. */
 .conversation-canvas__transcript {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--spacingHorizontalL);
-}
-
-/* The rule above the message field, then the shared composer (its field, buttons and tools row). */
-.conversation-canvas__composer {
-  padding: var(--spacingVerticalS) var(--spacingHorizontalL) var(--spacingVerticalM);
-  border-top: 1px solid var(--colorNeutralStroke2);
-}
-
-/* On a very wide window the composer stops at 80% of the width and is centred, as the transcript is. */
-@media (min-width: 1600px) {
-  .conversation-canvas__composer .message-composer__wrapper,
-  .conversation-canvas__composer .message-composer__toolbar {
-    max-width: 80%;
-    margin-inline: auto;
-  }
+  scrollbar-gutter: stable;
+  padding-block: var(--spacingVerticalL);
 }
