@@ -1,5 +1,5 @@
 import { Card } from "@fluentui/react-components";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRuntimeLocks } from "../../../hooks/useRuntimeLocks";
 import { childrenOf } from "../../../navigation/routeUtils";
@@ -27,6 +27,8 @@ interface SectionLandingProps {
   facts?: Record<string, string>;
   /** Route ids whose fact is a warning, shown tinted with an icon. */
   warnedFactIds?: string[];
+  /** Optional content between the title and the info cards or rows, for example a summary of the section's data. */
+  slot?: ReactNode;
 }
 
 /**
@@ -40,6 +42,7 @@ export function SectionLanding({
   infoCards = [],
   facts = {},
   warnedFactIds = [],
+  slot,
 }: SectionLandingProps) {
   const navigate = useNavigate();
   const lockReasonOf = useRuntimeLocks();
@@ -49,6 +52,8 @@ export function SectionLanding({
     <div className="section-landing__page">
       <div className="section-landing__inner">
         <PageHeader title={title} subtitle={subtitle} />
+
+        {slot}
 
         {infoCards.length > 0 && (
           <div className="section-landing__info">

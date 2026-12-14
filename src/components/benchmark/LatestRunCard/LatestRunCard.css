@@ -1,0 +1,33 @@
+/* The newest run: a rounded, bordered card like the other landing surfaces. */
+.latest-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalM);
+  padding: var(--spacingVerticalL) var(--spacingHorizontalL);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+}
+
+/* The heading and the suite line share the row with the button; min-width 0 lets them truncate. */
+.latest-run__head {
+  min-width: 0;
+}
+
+.latest-run__title {
+  min-width: 0;
+}
+
+/* The three figures sit side by side, wrapping onto more rows on a narrow window. */
+.latest-run__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--spacingVerticalM) var(--spacingHorizontalL);
+}
+
+.latest-run__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXXS);
+  min-width: 0;
+}

@@ -1,0 +1,60 @@
+/* The steps sit in one row and wrap onto more rows on a narrow window. */
+.benchmark-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingVerticalS) var(--spacingHorizontalS);
+}
+
+/* A step is a rounded, bordered button, like the sub-page rows. */
+.benchmark-steps__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  margin: 0;
+  padding: var(--spacingVerticalS) var(--spacingHorizontalL);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  cursor: pointer;
+}
+
+.benchmark-steps__step:hover:not(:disabled) {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.benchmark-steps__step:active:not(:disabled) {
+  background: var(--colorNeutralBackground1Pressed);
+}
+
+.benchmark-steps__step:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+/* A locked step keeps its surface but dims, and does not react to the pointer. */
+.benchmark-steps__step:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.benchmark-steps__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--borderRadiusCircular);
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+  font-size: var(--fontSizeBase200);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.benchmark-steps__arrow {
+  flex-shrink: 0;
+  color: var(--colorNeutralForeground3);
+}

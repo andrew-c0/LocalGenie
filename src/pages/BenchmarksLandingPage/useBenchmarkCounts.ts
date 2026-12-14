@@ -1,9 +1,6 @@
-import { useEffect, useState } from "react";
-import {
-  listBenchmarkPrompts,
-  listBenchmarkRuns,
-  listBenchmarkSuites,
-} from "../../services/benchmark";
+import { useEffect, useMemo, useState } from "react";
+import { listBenchmarkPrompts, listBenchmarkSuites } from "../../services/benchmark";
+import type { BenchmarkRunSummary } from "../../types";
 import { countLabel } from "../../utils/format";
 
 interface CountedList {
@@ -14,6 +11,7 @@ interface CountedList {
   plural: string;
 }
 
+/** The lists the landing reads itself. The runs come in from the landing, which reads them once for its summary. */
 const COUNTED_LISTS: CountedList[] = [
   {
     routeId: "benchmarks-prompts",
@@ -22,15 +20,19 @@ const COUNTED_LISTS: CountedList[] = [
     plural: "prompts",
   },
   { routeId: "benchmarks-suites", read: listBenchmarkSuites, singular: "suite", plural: "suites" },
-  { routeId: "benchmarks-runs", read: listBenchmarkRuns, singular: "run", plural: "runs" },
 ];
 
+const RUNS_ROUTE_ID = "benchmarks-runs";
+
 /**
- * The live fact on each Benchmarks landing row ("3 prompts"), keyed by route id. Each list is read once
- * on mount. A row has no fact while its list loads, and none if the read fails.
+ * The live fact on each Benchmarks landing row ("3 prompts"), keyed by route id. Prompts and suites are read
+ * once on mount; the runs count comes from the `runs` the landing already holds, so it is not read twice. A row
+ * has no fact while its list loads, and none if the read fails (or, for runs, while they are not loaded).
  */
-export function useBenchmarkCounts(): Record<string, string> {
-  const [facts, setFacts] = useState<Record<string, string>>({});
+export function useBenchmarkCounts(
+  runs: readonly BenchmarkRunSummary[] | null,
+): Record<string, string> {
+  const [loaded, setLoaded] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -40,7 +42,7 @@ export function useBenchmarkCounts(): Record<string, string> {
         .then((items) => {
           if (!active) return;
           const label = countLabel(items.length, counted.singular, counted.plural);
-          setFacts((current) => ({ ...current, [counted.routeId]: label }));
+          setLoaded((current) => ({ ...current, [counted.routeId]: label }));
         })
         .catch(() => undefined);
     }
@@ -49,5 +51,8 @@ export function useBenchmarkCounts(): Record<string, string> {
     };
   }, []);
 
-  return facts;
+  return useMemo(() => {
+    if (runs === null) return loaded;
+    return { ...loaded, [RUNS_ROUTE_ID]: countLabel(runs.length, "run", "runs") };
+  }, [loaded, runs]);
 }
