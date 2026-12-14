@@ -8,8 +8,8 @@ interface BlockedReasonButtonProps {
 }
 
 /**
- * A primary action that explains why it is off. While it is blocked it stays focusable, so hovering or tabbing to it
- * shows the reason in a tooltip (a plain disabled button would not react to the pointer).
+ * A tool's primary button. It is always shown; while it is blocked it stays focusable and disabled, so hovering or
+ * tabbing to it shows the reason in a tooltip (a plain disabled button would not react to the pointer or keyboard).
  */
 export function BlockedReasonButton({ label, blockedReason, onClick }: BlockedReasonButtonProps) {
   const button = (

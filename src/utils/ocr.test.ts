@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { OcrModel } from "../types";
+import type { OcrJob, OcrModel, OcrResult } from "../types";
 import {
   buildOcrRequest,
   DEFAULT_OCR_COMPUTE,
   defaultOcrMode,
   effectiveOcrMode,
   ocrBlockedReason,
+  ocrFailureMessage,
+  ocrModeChoices,
   ocrOversizedWarning,
+  ocrReadoutOf,
   ocrResultOf,
+  ocrResultText,
   ocrSaveName,
 } from "./ocr";
 
@@ -90,5 +94,56 @@ describe("ocr helpers", () => {
   it("suggests a .txt name from the picture name", () => {
     expect(ocrSaveName("scan.page1.png")).toBe("scan.page1.txt");
     expect(ocrSaveName(null)).toBe("ocr-text.txt");
+  });
+});
+
+describe("ocr stage and notices", () => {
+  const job: OcrJob = {
+    jobId: "j",
+    modelId: "m",
+    startedAt: 0,
+    compute: "cpu",
+    visionCompute: "npu",
+  };
+  const result = (overrides: Partial<OcrResult>): OcrResult => ({
+    jobId: "j",
+    status: "done",
+    text: "hello",
+    error: null,
+    seconds: 1,
+    inputName: "page.png",
+    ...overrides,
+  });
+
+  it("offers the model's modes, or the two defaults with no model", () => {
+    expect(ocrModeChoices([{ id: "table", label: "Tables" }])).toEqual([
+      { id: "table", label: "Tables" },
+    ]);
+    expect(ocrModeChoices([]).map((mode) => mode.id)).toEqual(["text", "table"]);
+  });
+
+  it("reports a failed job, with its reason or the default, and never while a job runs", () => {
+    expect(ocrFailureMessage(result({ status: "error", error: "Server down" }), false)).toBe(
+      "Server down",
+    );
+    expect(ocrFailureMessage(result({ status: "error", error: null }), false)).not.toBeNull();
+    expect(ocrFailureMessage(result({ status: "error" }), true)).toBeNull();
+    expect(ocrFailureMessage(result({ status: "cancelled" }), false)).toBeNull();
+    expect(ocrFailureMessage(null, false)).toBeNull();
+  });
+
+  it("returns the text only for a finished job", () => {
+    expect(ocrResultText(result({ text: "abc" }))).toBe("abc");
+    expect(ocrResultText(result({ text: null }))).toBe("");
+    expect(ocrResultText(result({ status: "cancelled", text: "abc" }))).toBe("");
+    expect(ocrResultText(null)).toBe("");
+  });
+
+  it("picks the readout: progress while a job runs, then the text, the cancelled line or the placeholder", () => {
+    expect(ocrReadoutOf(job, result({ status: "done" }))).toBe("progress");
+    expect(ocrReadoutOf(null, result({ status: "done" }))).toBe("text");
+    expect(ocrReadoutOf(null, result({ status: "cancelled" }))).toBe("cancelled");
+    expect(ocrReadoutOf(null, result({ status: "error" }))).toBe("placeholder");
+    expect(ocrReadoutOf(null, null)).toBe("placeholder");
   });
 });

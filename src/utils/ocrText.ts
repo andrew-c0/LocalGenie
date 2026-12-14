@@ -2,8 +2,6 @@
 
 export const OCR_TAB_LABEL = "OCR";
 
-export const OCR_SECTION_TITLE = "Read text from a picture";
-
 export const OCR_ACTION_LABEL = "Read text";
 
 export const OCR_PROGRESS_TITLE = "Reading";

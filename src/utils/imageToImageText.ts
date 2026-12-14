@@ -2,11 +2,7 @@ import type { CompareCopy, ResultBarCopy, ResultCopy } from "./playgroundText";
 
 /** Copy for the Playground image to image tab, kept in one place so wording changes stay in one file. */
 
-export const EDIT_SECTION_TITLE = "Edit image";
-
 export const INPUT_PICK_LABEL = "Choose image";
-
-export const INPUT_HINT = "PNG or JPG. The picture is read from disk and not changed.";
 
 /** The accessible name of the info icon that holds the hint when the hint sits in a tooltip. */
 export const INPUT_HINT_LABEL = "About the picture";
@@ -93,3 +89,15 @@ export const EDIT_BAR_COPY: ResultBarCopy = {
   timeLabel: EDIT_RESULT_TIME_LABEL,
   timeHelp: editedInLabel,
 };
+
+/** The hint over the content area while a file is dragged over the tool. */
+export const INPUT_DROP_LABEL = "Drop a PNG or JPG to use it as the input picture";
+
+/** Refusal for a drop of more than one file. */
+export const DROP_ONE_MESSAGE = "Drop one picture at a time.";
+
+/** Accessible name of the input picture in the stage, for both image tools that take one. */
+export const INPUT_ENLARGE_LABEL = "Enlarge input picture";
+
+/** Alt text of the input picture in the image to image stage. */
+export const EDIT_INPUT_ALT = "Input image";

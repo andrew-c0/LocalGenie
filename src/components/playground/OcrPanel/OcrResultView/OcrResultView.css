@@ -1,0 +1,45 @@
+/* The field and the Markdown box take the pane's height. The field's own box is the flex item; the textarea inside it
+   fills that box and scrolls. Scoped to the field so the other textareas of the app keep Fluent's sizing. */
+.ocr-result-view__text,
+.ocr-result-view__markdown {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ocr-result-view .ocr-result-view__text textarea {
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* The Markdown view: a bordered box that looks like the field, scrolling inside the pane. */
+.ocr-result-view__markdown {
+  box-sizing: border-box;
+  overflow: auto;
+  padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorNeutralBackground1);
+}
+
+.ocr-result-view__markdown > .markdown-content__root > :first-child {
+  margin-top: 0;
+}
+
+/* Tables are not styled for this box in the chat renderer: the header is bold and shaded, and a table wider than
+   the box scrolls sideways instead of squeezing its columns. Scoped here so chat tables are unchanged. The selectors
+   repeat the root class so they win over MarkdownContent's own table rules. */
+.ocr-result-view__markdown .markdown-content__root table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.ocr-result-view__markdown .markdown-content__root th,
+.ocr-result-view__markdown .markdown-content__root td {
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalS);
+  vertical-align: top;
+}
+
+.ocr-result-view__markdown .markdown-content__root th {
+  font-weight: var(--fontWeightSemibold);
+  background-color: var(--colorNeutralBackground3);
+}

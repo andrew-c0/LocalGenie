@@ -1,0 +1,20 @@
+/* The composer sits under the notices, on the same rule as the chat's message field. */
+.tool-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  padding-top: var(--spacingVerticalS);
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.tool-composer__files {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  flex-wrap: wrap;
+}
+
+/* Fluent's Textarea does not fill its row by itself. */
+.tool-composer__prompt {
+  width: 100%;
+}

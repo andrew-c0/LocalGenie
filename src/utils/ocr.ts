@@ -1,8 +1,10 @@
 import type {
   ImageSize,
   OcrComputeSettings,
+  OcrJob,
   OcrMode,
   OcrModel,
+  OcrModeOption,
   OcrRequest,
   OcrResult,
   PlaygroundOcrDone,
@@ -10,6 +12,7 @@ import type {
 import { NO_INPUT_REASON } from "./imageToImageText";
 import {
   OCR_DOWNLOAD_FIRST_REASON,
+  OCR_FAILED_MESSAGE,
   OCR_JOB_RUNNING_REASON,
   OCR_NO_MODEL_REASON,
   OCR_SERVER_STARTING_REASON,
@@ -89,4 +92,37 @@ export function ocrResultOf(payload: PlaygroundOcrDone, inputName: string | null
 export function ocrSaveName(inputName: string | null): string {
   const base = inputName?.replace(/\.[^./\\]+$/, "").trim();
   return `${base || "ocr-text"}.txt`;
+}
+
+/** The two modes the mode control shows while no model is chosen. It is off then, so the labels only give it a shape. */
+const OCR_DEFAULT_MODES: OcrModeOption[] = [
+  { id: "text", label: "Text" },
+  { id: "table", label: "Table" },
+];
+
+/** The modes the mode control offers: the model's own, or the defaults while no model is chosen. */
+export function ocrModeChoices(modes: OcrModeOption[]): OcrModeOption[] {
+  return modes.length > 0 ? modes : OCR_DEFAULT_MODES;
+}
+
+/** The notice for a failed OCR job, while no job runs. A cancelled job is not an error, so it gives null. */
+export function ocrFailureMessage(result: OcrResult | null, jobRunning: boolean): string | null {
+  if (jobRunning || result === null || result.status !== "error") return null;
+  return result.error ?? OCR_FAILED_MESSAGE;
+}
+
+/** The text of a finished OCR job, or an empty string when there is none to copy or save. */
+export function ocrResultText(result: OcrResult | null): string {
+  if (result === null || result.status !== "done") return "";
+  return result.text ?? "";
+}
+
+/** What the right half of the OCR stage shows: the running job, the recognised text, a cancelled line or the placeholder. */
+export type OcrReadout = "progress" | "text" | "cancelled" | "placeholder";
+
+export function ocrReadoutOf(job: OcrJob | null, result: OcrResult | null): OcrReadout {
+  if (job !== null) return "progress";
+  if (result?.status === "done") return "text";
+  if (result?.status === "cancelled") return "cancelled";
+  return "placeholder";
 }

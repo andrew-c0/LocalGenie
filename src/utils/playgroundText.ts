@@ -57,9 +57,6 @@ export const NO_NEGATIVE_PROMPT_REASON = "This model does not use a negative pro
 export const SIZE_HINT_WITHOUT_MODEL =
   "Models work best near their native size. Other sizes are allowed but may look worse and are slower.";
 
-export const MODEL_LOAD_NOTE =
-  "The model is loaded when you generate and released when the image is done.";
-
 export const COMPUTE_HELP =
   "Where the image is computed. Auto uses the CPU. GPU (OpenCL, Qualcomm Adreno) is experimental: on small models it can be slower than the CPU, and very small images (around 128 px) may come out blank; it may be faster on larger models. NPU is not supported yet. Only the devices your build reports are listed.";
 
@@ -161,10 +158,38 @@ export function seedLabel(seed: number): string {
   return `Seed ${seed}`;
 }
 
-export const GENERATE_SECTION_TITLE = "Generate";
-
 export const GENERATE_PROMPT_LABEL = "Prompt";
 
 export const GENERATE_PROMPT_PLACEHOLDER = "Describe the image";
 
-export const GENERATE_TIME_INFO_LABEL = "About the generation time";
+/** The hint shown in a tool's notices while no model is chosen. The models are picked in the header's selector. */
+export const PICK_MODEL_MESSAGE = "Pick a model in the selector above";
+
+/** Why a result action is off while a job runs. */
+export const JOB_RUNNING_REASON = "Wait for the job to finish.";
+
+/** Why a result action is off before any picture exists. */
+export const NO_RESULT_REASON = "No picture to use yet. Make one first.";
+
+/** Why Compare is off while the result's two pictures load. */
+export const COMPARE_LOADING_REASON = "Both pictures are still loading.";
+
+/** The reason Compare is off, for a tool's button row. Null when it can be used. */
+export function compareReason(busy: boolean, hasResult: boolean, ready: boolean): string | null {
+  if (busy) return JOB_RUNNING_REASON;
+  if (!hasResult) return NO_RESULT_REASON;
+  return ready ? null : COMPARE_LOADING_REASON;
+}
+
+/**
+ * Why a result's secondary action (copy, show in folder, use as input) is off: while a job runs, or when there is no
+ * result to act on yet. Null when the action can run.
+ */
+export function resultActionReason(
+  jobRunning: boolean,
+  hasResult: boolean,
+  noResultReason: string,
+): string | null {
+  if (jobRunning) return JOB_RUNNING_REASON;
+  return hasResult ? null : noResultReason;
+}

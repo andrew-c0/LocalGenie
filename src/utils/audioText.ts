@@ -1,4 +1,5 @@
 import type { AudioTask, EnhanceKind } from "../types";
+import { AUDIO_INPUT_HINT, REFERENCE_HINT } from "./speechText";
 
 /** Copy for the Playground Audio tool. The copy shared with the other speech parts is in speechText.ts. */
 
@@ -86,3 +87,26 @@ export const FORWARD_LABEL = "Forward 10 seconds";
 export const DECODE_FAILED_MESSAGE = "The audio could not be decoded.";
 export const PLAY_FAILED_TITLE = "Could not play the audio";
 export const INPUT_LABEL_PREFIX = "Input: ";
+
+/** The drop highlight over the Audio stage. */
+export const AUDIO_DROP_LABEL = "Drop a .wav file to use it as the input";
+
+export const CHOOSE_WAV_LABEL = "Choose .wav file";
+export const RECORD_LABEL = "Record";
+export const STOP_RECORDING_LABEL = "Stop";
+export const SAVING_RECORDING_LABEL = "Saving recording…";
+export const RECORDING_IN_PROGRESS_REASON = "Stop the recording first.";
+export const RECORDING_SAVING_REASON = "The recording is still being saved.";
+export const COPY_TRANSCRIPT_LABEL = "Copy";
+export const NO_RESULT_YET_REASON = "Nothing to use yet. Run the task first.";
+export const DROP_ONE_WAV_MESSAGE = "Drop one .wav file at a time.";
+export const NO_AUDIO_INPUT_MESSAGE =
+  "This task takes no audio. Only a model that copies a voice takes a clip.";
+export const SPEAK_EMPTY_MESSAGE =
+  "Type what the voice should say in the box below, then choose a voice.";
+
+/** The empty frame's message while the task has no input or result: the input hint, or the speak prompt. */
+export function audioEmptyMessage(task: AudioTask, needsReference: boolean): string {
+  if (task === "speak") return needsReference ? REFERENCE_HINT : SPEAK_EMPTY_MESSAGE;
+  return task === "transcribe" ? AUDIO_INPUT_HINT : ENHANCE_INPUT_HINT;
+}

@@ -1,11 +1,11 @@
-import { Field } from "@fluentui/react-components";
 import type { SpeechVoice } from "../../../types";
 import { SPEED_MAX, SPEED_MIN, SPEED_STEP, voiceOptions } from "../../../utils/speech";
 import { SPEED_HELP } from "../../../utils/speechText";
 import { CompactSlider } from "../../ui/CompactSlider/CompactSlider";
 import { Flex } from "../../ui/Flex/Flex";
-import { HelpLabel } from "../../ui/HelpLabel/HelpLabel";
+import { InfoTooltip } from "../../ui/InfoTooltip/InfoTooltip";
 import { OptionDropdown } from "../../ui/OptionDropdown/OptionDropdown";
+import { Meta } from "../../ui/Typography/Typography";
 import "./SpeakSettings.css";
 
 interface SpeakSettingsProps {
@@ -17,7 +17,10 @@ interface SpeakSettingsProps {
   onSpeedChange: (speed: number) => void;
 }
 
-/** The voice and speed of a text to speech model, on one row. The speed is a short slider with its value beside it. */
+/**
+ * The voice and speed of a text to speech model, as quick controls on one row. The voice is a dropdown; the speed is a
+ * short slider with its value beside it and an info icon for what it does.
+ */
 export function SpeakSettings({
   voices,
   voiceId,
@@ -26,10 +29,10 @@ export function SpeakSettings({
   onSpeedChange,
 }: SpeakSettingsProps) {
   return (
-    <Flex gap="l" align="start" wrap>
+    <Flex gap="xl" align="center" wrap className="speak-settings">
       <div className="speak-settings__voice">
         <OptionDropdown
-          label="Voice"
+          ariaLabel="Voice"
           fullWidth
           options={voiceOptions(voices)}
           value={voiceId === null ? null : String(voiceId)}
@@ -37,7 +40,8 @@ export function SpeakSettings({
           disabled={voiceId === null}
         />
       </div>
-      <Field label={<HelpLabel label="Speed" help={SPEED_HELP} />}>
+      <Flex gap="m" align="center">
+        <Meta>Speed</Meta>
         <div className="speak-settings__speed">
           <CompactSlider
             fill
@@ -50,7 +54,8 @@ export function SpeakSettings({
             onChange={onSpeedChange}
           />
         </div>
-      </Field>
+        <InfoTooltip label="About the speed" help={SPEED_HELP} />
+      </Flex>
     </Flex>
   );
 }

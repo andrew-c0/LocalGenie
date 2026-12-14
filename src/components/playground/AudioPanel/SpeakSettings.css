@@ -1,9 +1,19 @@
-/* The voice list takes the room it needs on the row; the speed slider is short, so both fit side by side. */
+/* The voice list and the speed slider are quick controls in the composer's row: each keeps a fixed share of the row. */
+/* Space after the speed, so the job's time and folder do not crowd its value and info icon. */
+.speak-settings {
+  margin-inline-end: var(--spacingHorizontalL);
+}
+
 .speak-settings__voice {
-  flex: 1 1 240px;
-  max-width: 420px;
+  width: 240px;
+}
+
+/* Fluent gives a dropdown a minimum width of its own, which would run past its box into the speed label. */
+.speak-settings__voice .fui-Dropdown {
+  min-width: 0;
+  width: 100%;
 }
 
 .speak-settings__speed {
-  width: 200px;
+  width: 180px;
 }

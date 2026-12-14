@@ -1,38 +1,63 @@
+import { Button } from "@fluentui/react-components";
+import { AttachRegular } from "@fluentui/react-icons";
 import { usePlaygroundStore } from "../../../stores/playgroundStore";
 import {
   buildEditRequest,
+  EDIT_SIZE_STEP,
   editBlockedReason,
+  editPromptLabel,
   imageToImageModels,
   inputFileName,
 } from "../../../utils/imageToImage";
 import {
+  CLEAR_INPUT_LABEL,
+  EDIT_BAR_COPY,
+  EDIT_INPUT_ALT,
   EDIT_PROGRESS_LABEL,
   EDIT_RESULT_COPY,
-  EDIT_SECTION_TITLE,
+  EDIT_SIZE_HINT,
   EDIT_STAGE_EMPTY_MESSAGE,
+  EDIT_TIME_INFO_LABEL,
+  EDIT_TIME_NOTE,
+  INPUT_DROP_LABEL,
+  INPUT_ENLARGE_LABEL,
+  INPUT_PICK_LABEL,
+  PROMPT_PLACEHOLDER_INIT,
+  PROMPT_PLACEHOLDER_REFERENCE,
 } from "../../../utils/imageToImageText";
 import { SD_CPP_NAME, SD_CPP_RUNTIME_ID } from "../../../utils/playground";
-import { runtimeMissingMessage } from "../../../utils/playgroundText";
-import { resultForInput } from "../../../utils/resultStage";
+import {
+  compareReason,
+  GENERATE_LABEL,
+  PICK_MODEL_MESSAGE,
+  runtimeMissingMessage,
+} from "../../../utils/playgroundText";
+import { resultErrorMessage, resultForInput } from "../../../utils/resultStage";
+import { buildToolNotices } from "../../../utils/toolNotices";
+import { imageSettingsSummary } from "../../../utils/toolSummary";
 import { jobOfKind, resultOfKind } from "../../../utils/upscale";
-import { ErrorBanner } from "../../ui/ErrorBanner/ErrorBanner";
-import { Flex } from "../../ui/Flex/Flex";
-import { SurfaceCard } from "../../ui/SurfaceCard/SurfaceCard";
+import { InfoTooltip } from "../../ui/InfoTooltip/InfoTooltip";
+import { CompareToggle } from "../CompareToggle/CompareToggle";
+import { AdvancedSettings } from "../ImageGeneration/AdvancedSettings/AdvancedSettings";
+import { GenerationResultBar } from "../ImageGeneration/GenerationResultBar/GenerationResultBar";
 import { ImageJobProgress } from "../ImageGeneration/ImageJobProgress/ImageJobProgress";
 import { newImageJobId, useImageGeneration } from "../ImageGeneration/useImageGeneration";
-import { PickModelHint } from "../PickModelHint/PickModelHint";
+import { InputChip } from "../InputChip/InputChip";
 import { PictureStage } from "../PictureStage/PictureStage";
-import { RuntimeNotice } from "../RuntimeNotice/RuntimeNotice";
+import { ResolutionPopover } from "../ResolutionPopover/ResolutionPopover";
+import { ResultButtons } from "../ResultButtons/ResultButtons";
+import { RunButton } from "../RunButton/RunButton";
+import { ToolComposer } from "../ToolComposer/ToolComposer";
+import { ToolShell } from "../ToolShell/ToolShell";
+import { useInputPicture } from "../useInputPicture";
 import { useResultStage } from "../useResultStage";
 import { useRuntimeCheck } from "../useRuntimeCheck";
-import { EditControls } from "./EditControls/EditControls";
-import { EditHeaderAction } from "./EditHeaderAction";
-import { EditSettings } from "./EditSettings/EditSettings";
 import { useInputImagePicker } from "./InputImagePicker/useInputImagePicker";
+import { StrengthSetting } from "./StrengthSetting/StrengthSetting";
 
 /**
- * Image to image: one card with the edit stage on top (the input picture, the running edit or the result) and the
- * prompts, settings and controls below it. The models that take a picture are picked in the header's selector.
+ * Image to image: the stage shows the input picture, the running edit or the result. The input picture is attached in
+ * the composer, or dropped on the stage. The models that take a picture are picked in the header's selector.
  */
 export default function ImageToImagePanel() {
   const runtime = useRuntimeCheck(SD_CPP_RUNTIME_ID);
@@ -59,18 +84,36 @@ export default function ImageToImagePanel() {
     usePlaygroundStore((s) => s.result),
     "generate",
   );
+  const inputPicture = useInputPicture(inputImage);
   const stage = useResultStage(resultForInput(lastResult, inputImage));
 
   const editModels = models ? imageToImageModels(models) : null;
   const selected = editModels?.find((m) => m.id === selectedModelId) ?? null;
+  const kind = selected?.imageInput ?? null;
+  const busy = job !== null;
   const blockedReason = editBlockedReason({
     runtime: runtime.status,
     model: selected,
     inputPath: inputImage?.path ?? null,
     prompt: form.prompt,
-    jobRunning: job !== null,
+    jobRunning: busy,
   });
   const shownResult = stage.pictureShown ? stage.result : null;
+  const canClear = !busy && inputImage !== null;
+  const compareBlockedReason = compareReason(busy, stage.result !== null, stage.compareReady);
+
+  const notices = buildToolNotices({
+    runtimeMissing:
+      runtime.status === "missing" ? runtimeMissingMessage("Image editing", SD_CPP_NAME) : null,
+    runtimeError: runtime.error,
+    pickModel: editModels !== null && selected === null ? PICK_MODEL_MESSAGE : null,
+    warnings: [],
+    errors: [
+      inputPicker.error,
+      inputPicture.error,
+      busy ? null : resultErrorMessage(stage.result, stage.output.error, EDIT_RESULT_COPY),
+    ],
+  });
 
   const startEdit = () => {
     if (!selected || !inputImage) return;
@@ -83,73 +126,118 @@ export default function ImageToImagePanel() {
   };
 
   return (
-    <Flex direction="column" gap="l">
-      {runtime.status === "missing" && (
-        <RuntimeNotice message={runtimeMissingMessage("Image editing", SD_CPP_NAME)} />
-      )}
-      {runtime.error && <ErrorBanner message={runtime.error} />}
-
-      {editModels && selected === null && <PickModelHint />}
-
-      {models && (
-        <SurfaceCard
-          title={EDIT_SECTION_TITLE}
-          action={
-            <EditHeaderAction
-              width={form.width}
-              height={form.height}
-              nativeSize={selected?.defaults ?? null}
-              onSizeChange={setForm}
-              pictureShown={stage.pictureShown}
-              comparing={stage.comparing}
-              compareReady={stage.compareReady}
-              onToggleCompare={stage.toggleCompare}
-              jobRunning={job !== null}
-            />
+    <ToolShell
+      stage={
+        <PictureStage
+          stageInput={
+            inputImage
+              ? {
+                  input: inputImage,
+                  dataUrl: inputPicture.dataUrl,
+                  error: inputPicture.error,
+                  onSourceSize: setInputSourceSize,
+                  alt: EDIT_INPUT_ALT,
+                  enlargeLabel: INPUT_ENLARGE_LABEL,
+                }
+              : null
           }
-        >
-          <Flex direction="column" gap="m">
-            <PictureStage
-              input={inputImage}
-              jobRunning={job !== null}
-              progress={
-                job && (
-                  <ImageJobProgress job={job} label={EDIT_PROGRESS_LABEL} onCancel={cancelJob} />
-                )
-              }
-              emptyMessage={EDIT_STAGE_EMPTY_MESSAGE}
-              copy={EDIT_RESULT_COPY}
-              stage={stage}
-              onSourceSize={setInputSourceSize}
-            />
-            {shownResult === null && job === null && (
-              <EditSettings
-                form={form}
-                model={selected}
-                strength={strength}
+          jobRunning={busy}
+          progress={job && <ImageJobProgress job={job} label={EDIT_PROGRESS_LABEL} />}
+          emptyMessage={EDIT_STAGE_EMPTY_MESSAGE}
+          copy={EDIT_RESULT_COPY}
+          stage={stage}
+        />
+      }
+      advanced={{
+        disabled: busy,
+        summary: imageSettingsSummary(form, kind === "init" ? strength : null),
+        settings: (
+          <AdvancedSettings
+            form={form}
+            model={selected}
+            onChange={setForm}
+            extra={kind === "init" && <StrengthSetting value={strength} onChange={setStrength} />}
+          />
+        ),
+      }}
+      notices={notices}
+      drop={{ enabled: !busy, label: INPUT_DROP_LABEL, onDrop: inputPicker.dropFiles }}
+      composer={
+        <ToolComposer
+          files={
+            <>
+              {!busy && (
+                <Button
+                  appearance="secondary"
+                  icon={<AttachRegular />}
+                  aria-label={INPUT_PICK_LABEL}
+                  title={INPUT_PICK_LABEL}
+                  onClick={inputPicker.chooseFile}
+                />
+              )}
+              {inputImage && (
+                <InputChip
+                  input={inputImage}
+                  dataUrl={inputPicture.dataUrl}
+                  canRemove={!busy}
+                  onRemove={clearInputImage}
+                />
+              )}
+            </>
+          }
+          prompt={{
+            label: editPromptLabel(kind),
+            value: form.prompt,
+            placeholder:
+              kind === "reference" ? PROMPT_PLACEHOLDER_REFERENCE : PROMPT_PLACEHOLDER_INIT,
+            disabled: busy,
+            onChange: (prompt) => setForm({ prompt }),
+          }}
+          quick={
+            <>
+              <ResolutionPopover
+                width={form.width}
+                height={form.height}
+                nativeSize={selected?.defaults ?? null}
                 onChange={setForm}
-                onStrengthChange={setStrength}
+                step={EDIT_SIZE_STEP}
+                hint={EDIT_SIZE_HINT}
+                disabled={busy}
               />
-            )}
-            {job === null && (
-              <EditControls
-                input={inputImage}
-                pickerError={inputPicker.error}
-                jobRunning={job !== null}
-                blockedReason={blockedReason}
-                result={shownResult}
-                devices={devices}
-                onChoose={inputPicker.chooseFile}
-                onSourceSize={setInputSourceSize}
-                onGenerate={startEdit}
+              <InfoTooltip label={EDIT_TIME_INFO_LABEL} help={EDIT_TIME_NOTE} />
+              {shownResult && (
+                <GenerationResultBar result={shownResult} devices={devices} copy={EDIT_BAR_COPY} />
+              )}
+            </>
+          }
+          actions={
+            <>
+              {compareBlockedReason === null && (
+                <CompareToggle checked={stage.comparing} onToggle={stage.toggleCompare} />
+              )}
+              <ResultButtons
+                disabled={busy}
+                savedPath={shownResult?.path ?? null}
+                seed={shownResult?.seed ?? null}
                 onUseAsInput={useResultAsInput}
                 onUseSeed={applySeed}
-                onClear={clearInputImage}
               />
-            )}
-          </Flex>
-        </SurfaceCard>
-      )}
-    </Flex>
+              {canClear && (
+                <Button appearance="secondary" onClick={clearInputImage}>
+                  {CLEAR_INPUT_LABEL}
+                </Button>
+              )}
+              <RunButton
+                label={GENERATE_LABEL}
+                blockedReason={blockedReason}
+                running={busy}
+                onRun={startEdit}
+                onCancel={cancelJob}
+              />
+            </>
+          }
+        />
+      }
+    />
   );
 }

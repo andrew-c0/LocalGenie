@@ -9,7 +9,11 @@ import type {
   SpeechResult,
   SpeechVoice,
 } from "../../../types";
-import { audioTaskBlockedReason, speechKindOfTask } from "../../../utils/audioTask";
+import {
+  audioTaskBlockedReason,
+  failedResultMessage,
+  speechKindOfTask,
+} from "../../../utils/audioTask";
 import type { RuntimeStatus } from "../../../utils/playground";
 import {
   fileNameOf,
@@ -17,13 +21,14 @@ import {
   SHERPA_RUNTIME_ID,
   shownSpeechResult,
 } from "../../../utils/speech";
+import { speechFailedTitle } from "../../../utils/speechText";
 import { useSpeechJobCancel } from "../SpeechJobProgress/useSpeechJobCancel";
 import { useRuntimeCheck } from "../useRuntimeCheck";
 import { useEnhancement } from "./useEnhancement";
 import { useSynthesis } from "./useSynthesis";
 import { useTranscription } from "./useTranscription";
 
-/** What the Audio card reads and does. */
+/** What the Audio tool reads and does. */
 export interface AudioPanelState {
   runtime: { status: RuntimeStatus; error: string | null };
   /** Every speech model, or null until the catalog has been read. */
@@ -34,6 +39,8 @@ export interface AudioPanelState {
   enhanceKind: EnhanceKind;
   /** The active task's own input clip, or null. */
   audio: SpeechAudioInput | null;
+  /** Clears the active task's input clip. */
+  clearAudio: () => void;
   form: SpeechForm;
   setForm: (patch: Partial<SpeechForm>) => void;
   setAudioTask: (task: AudioTask) => void;
@@ -45,9 +52,13 @@ export interface AudioPanelState {
   job: SpeechJob | null;
   /**
    * The result the stage shows for the task's kind: a finished or cancelled job, only while no job runs. A failed job
-   * shows no result here; its toast carries the reason.
+   * shows no result here; `failureMessage` says why instead.
    */
   shownResult: SpeechResult | null;
+  /** The result of the task's kind, as the store keeps it, for its actions (show in folder, copy). */
+  result: SpeechResult | null;
+  /** The failed job of the task's kind, for the notice place, or null. */
+  failureMessage: string | null;
   blockedReason: string | null;
   cancel: () => void;
   /** Starts the active task's job with the model and input chosen. */
@@ -57,7 +68,7 @@ export interface AudioPanelState {
 }
 
 /**
- * Everything the Audio card reads and does: the active task, the model it uses, its own input clip and the job. The
+ * Everything the Audio tool reads and does: the active task, the model it uses, its own input clip and the job. The
  * task's own work (transcribe, synthesize, enhance) starts from `run`, and a finished file can be taken as the input.
  */
 export function useAudioPanel(): AudioPanelState {
@@ -69,6 +80,7 @@ export function useAudioPanel(): AudioPanelState {
   const selectedId = useSpeechStore((s) => s.selectedModelIds[kind]);
   const result = useSpeechStore((s) => s.results[kind]);
   const audio = useSpeechStore((s) => s.audios[task]);
+  const setAudio = useSpeechStore((s) => s.setAudio);
   const job = useSpeechStore((s) => s.job);
   const form = useSpeechStore((s) => s.form);
   const setForm = useSpeechStore((s) => s.setForm);
@@ -117,6 +129,7 @@ export function useAudioPanel(): AudioPanelState {
     task,
     enhanceKind,
     audio,
+    clearAudio: () => setAudio(task, null),
     form,
     setForm,
     setAudioTask,
@@ -126,6 +139,8 @@ export function useAudioPanel(): AudioPanelState {
     needsReference: selected?.needsReference ?? false,
     job,
     shownResult: shownSpeechResult(result, job !== null),
+    result,
+    failureMessage: failedResultMessage(result, job !== null, speechFailedTitle(kind)),
     blockedReason,
     cancel,
     run,

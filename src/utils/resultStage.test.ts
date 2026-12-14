@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ImageResult, InputImage } from "../types";
-import { resultForInput, textResultOf } from "./resultStage";
+import { resultErrorMessage, resultForInput, textResultOf } from "./resultStage";
 
 const picture = (path: string): InputImage => ({ path, name: "a.png", sourceSize: null });
 
@@ -48,5 +48,41 @@ describe("textResultOf", () => {
 
   it("shows nothing without a result", () => {
     expect(textResultOf(null)).toBeNull();
+  });
+});
+
+describe("resultErrorMessage", () => {
+  const copy = {
+    failedMessage: "Failed.",
+    cancelledMessage: "Cancelled.",
+    notSavedMessage: "Not saved.",
+    enlargeLabel: "Enlarge",
+    outputAlt: "Output",
+  };
+
+  it("gives the job's own error, else the copy's failure text", () => {
+    expect(
+      resultErrorMessage({ ...result(null), status: "error", error: "Out of memory." }, null, copy),
+    ).toBe("Out of memory.");
+    expect(resultErrorMessage({ ...result(null), status: "error", error: null }, null, copy)).toBe(
+      "Failed.",
+    );
+  });
+
+  it("is not an error for a cancelled job", () => {
+    expect(resultErrorMessage({ ...result(null), status: "cancelled" }, null, copy)).toBeNull();
+  });
+
+  it("reports a result that was not saved", () => {
+    expect(resultErrorMessage({ ...result(null), path: null }, null, copy)).toBe("Not saved.");
+  });
+
+  it("passes on the picture's load error for a saved result", () => {
+    expect(resultErrorMessage(result(null), "Could not open.", copy)).toBe("Could not open.");
+    expect(resultErrorMessage(result(null), null, copy)).toBeNull();
+  });
+
+  it("is null without a result", () => {
+    expect(resultErrorMessage(null, "Could not open.", copy)).toBeNull();
   });
 });

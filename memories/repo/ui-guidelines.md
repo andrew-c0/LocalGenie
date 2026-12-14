@@ -1,6 +1,6 @@
 # UI and UX guidelines
 
-For every new or changed page. Settings (ad57923) is the reference. Other pages do not follow all of this yet; bring a page up to it when you change it, and do not widen a task just to do so.
+For every new or changed page. References: Settings (rows), Benchmarks (tables, comparisons, drawers), Playground (tools). Other pages do not follow all of this yet; bring a page up to it when you change it, and do not widen a task just to do so.
 
 ## Page layout
 - Model pages on Windows 11 Settings: a page title, then rows. No card titles; group rows under a short subtitle (`SettingsSection`), or none when the page title already says it.
@@ -9,6 +9,8 @@ For every new or changed page. Settings (ad57923) is the reference. Other pages 
 - Explanations go at the top, under the title. Never leave a paragraph at the bottom of a page. Keep it to a few short sentences.
 - Order by use: everyday settings first, maintenance (updates, reset) last.
 - Use the width: put a chart or summary beside its list rather than above a half-empty row.
+- A landing page shows what the user came to check (latest result and its change, the leaders), not explanation cards. Explain only when there is nothing yet, as a few clickable steps.
+- Propose layout choices as mockups and let the user pick before building.
 
 ## Rows and accordions
 - One setting is one row: optional icon, title, short description, control on the right (`SettingsRowCard`).
@@ -23,6 +25,7 @@ For every new or changed page. Settings (ad57923) is the reference. Other pages 
 - Keep visible text short. Long or optional explanations go in the info icon tooltip (`help`, `InfoTooltip`, `HelpLabel`).
 - Keep visible: warnings, errors, empty states and anything that needs action.
 - A disabled control says why (`LockedTooltip` or a row message).
+- Do not repeat on screen a value that another control already shows (the picture size is on its button, so not in the advanced summary).
 
 ## Controls
 - **Buttons:** one size (32px high, 120px minimum width in rows and accordion headers).
@@ -33,6 +36,22 @@ For every new or changed page. Settings (ad57923) is the reference. Other pages 
 - **On/off:** `Switch`.
 - **Paths:** pick them with the system dialog; do not ask the user to type one.
 
+## Tool pages (input, run, result)
+Built on `ToolShell` and `ToolComposer`, chat-like, top to bottom:
+1. **Content:** the picture, player or text. It takes the free space and grows with the window; pictures are scaled to fit, never sized by their own pixels. Two panes (input and result) sit side by side and stack when narrow.
+2. **Advanced settings:** a full-width, collapsed bar with a one-line summary. It opens *over* the content, upwards, so nothing below moves and the page does not scroll. Closed and disabled while a job runs.
+3. **One notice place:** every error and warning of the page, directly above the composer.
+4. **Composer:** attachment row (paper clip, then the chip), the prompt, then one button row with all buttons: settings and facts on the left, actions on the right, primary last.
+- The primary button always shows, disabled with its reason when blocked, and becomes Cancel in the same place while running.
+- Other actions (compare, show in folder, use as input, clear, copy) show only while they can be used; do not leave a row of greyed buttons. This is the exception to showing disabled controls.
+- Wherever a file is taken, it can also be dropped on the content area (`useFileDrop`), with a highlight and a message for a wrong type.
+- An attachment chip is one line, as high as the button: the name is cut with an ellipsis, the extension stays, the full name is in the tooltip (`FileNameText`).
+
+## Tables and comparisons
+- A cell is one line with an ellipsis and a tooltip. Narrow columns have a fixed width; name columns share the rest. Row lines and hover run the full width when the table scrolls.
+- Compare with figures side by side, not one metric per chart: say which way is better, tag the best (with an icon), give the factor or change in words, and add a small bar or sparkline.
+- Between runs or versions, show what differs first, with a switch for everything.
+
 ## Saving
 - Settings save on their own: switches and dropdowns at once, sliders after a pause, text on Enter or blur. No Save buttons or save bars (`utils/autoSave.ts`).
 - Keep the user's value when a save fails, and say so.
@@ -41,6 +60,7 @@ For every new or changed page. Settings (ad57923) is the reference. Other pages 
 ## Creating and editing records
 - When the user creates or edits a record (a benchmark, a schedule, a server), use a drawer on the right, with one field per row. Not a modal.
 - Modals are for confirmation only.
+- Closing a drawer with unsaved edits asks first (`FormDrawer`).
 
 ## Destructive actions
 - Every delete, remove, clear, reject or reset asks for confirmation (`ConfirmDialog`). The text names what goes, what stays and whether it can be undone.
@@ -56,3 +76,5 @@ For every new or changed page. Settings (ad57923) is the reference. Other pages 
 - Use theme tokens only, and check light and dark.
 - Keyboard focus reaches every tooltip and control; icons have accessible names.
 - Anything loaded from the internet has a skeleton and a Try again block.
+- Keep space between neighbouring controls, and the same padding on every side inside a chip or box.
+- Fluent's components set their own display, wrapping and minimum width. To override one, use a more specific selector or a plain element, and look at the result.

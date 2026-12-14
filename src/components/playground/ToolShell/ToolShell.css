@@ -1,0 +1,34 @@
+/* The tool fills the page's height. The content area takes the free space and never gets smaller than its minimum,
+   so the page scrolls only when the window is too small for the stage and the controls. */
+.tool-shell {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--spacingVerticalM);
+}
+
+/* Its own stacking context: the advanced panel's layer and the drop highlight stack inside it, above the picture. */
+.tool-shell__content {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: 260px;
+  border-radius: var(--borderRadiusMedium);
+  isolation: isolate;
+}
+
+/* The drop highlight covers the content area: a dashed brand frame with the hint in the middle. */
+.tool-shell__drop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacingHorizontalL);
+  border: var(--strokeWidthThick) dashed var(--colorBrandStroke1);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorBrandBackground2);
+  pointer-events: none;
+}

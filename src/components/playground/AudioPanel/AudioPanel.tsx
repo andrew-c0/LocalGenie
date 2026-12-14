@@ -1,86 +1,150 @@
-import { AUDIO_CARD_TITLE, AUDIO_TASK_LABEL, AUDIO_TASK_OPTIONS } from "../../../utils/audioText";
-import { runtimeMissingMessage } from "../../../utils/playgroundText";
+import { audioInputBlockedReason } from "../../../utils/audioInput";
+import { savedPathOf, taskTakesAudio, transcriptText } from "../../../utils/audioTask";
+import {
+  AUDIO_CARD_TITLE,
+  AUDIO_DROP_LABEL,
+  AUDIO_TASK_LABEL,
+  AUDIO_TASK_OPTIONS,
+  audioEmptyMessage,
+  SPEAK_TEXT_LABEL,
+  SPEAK_TEXT_PLACEHOLDER,
+} from "../../../utils/audioText";
+import { PICK_MODEL_MESSAGE, runtimeMissingMessage } from "../../../utils/playgroundText";
 import { SHERPA_NAME } from "../../../utils/speech";
+import { buildToolNotices } from "../../../utils/toolNotices";
 import { ChipRow } from "../../ui/ChipRow/ChipRow";
-import { ErrorBanner } from "../../ui/ErrorBanner/ErrorBanner";
 import { Flex } from "../../ui/Flex/Flex";
-import { SurfaceCard } from "../../ui/SurfaceCard/SurfaceCard";
-import { PickModelHint } from "../PickModelHint/PickModelHint";
-import { RuntimeNotice } from "../RuntimeNotice/RuntimeNotice";
-import { AudioControls } from "./AudioControls";
+import { AudioAttachRow } from "../AudioInput/AudioAttachRow";
+import { RecordButton } from "../AudioInput/RecordButton";
+import { useAudioFilePicker } from "../AudioInput/useAudioFilePicker";
+import { useMicrophoneRecording } from "../AudioInput/useMicrophoneRecording";
+import { ToolComposer } from "../ToolComposer/ToolComposer";
+import { ToolShell } from "../ToolShell/ToolShell";
+import { AudioActions } from "./AudioActions";
+import { AudioResultSummary } from "./AudioResultSummary";
 import { AudioSettings } from "./AudioSettings";
-import { AudioStage } from "./AudioStage";
+import { AudioStage } from "./AudioStage/AudioStage";
+import { copyTranscript, revealAudioFile } from "./audioResultActions";
 import { useAudioEntryTask } from "./useAudioEntryTask";
 import { useAudioPanel } from "./useAudioPanel";
+import "./AudioPanel.css";
 
 /**
- * The Audio tool: one card with the task switch in its header, then the stage (the input, the running job, the result),
- * the settings of the task and the controls. The model of the task is picked in the header's selector.
+ * The Audio tool on the tool shell. The task switch sits on top in the same place for every task. The content shows the
+ * input clip and the result; the composer holds the clip's chip, the text to speak, the quick controls and the buttons.
  */
 export default function AudioPanel() {
   useAudioEntryTask();
   const panel = useAudioPanel();
   const { task, enhanceKind, job, shownResult } = panel;
-  const idle = job === null;
+  const takesAudio = taskTakesAudio(task, panel.needsReference);
+  const picker = useAudioFilePicker(task, takesAudio);
+  const recording = useMicrophoneRecording(task);
+  const busy = job !== null;
+  const clip = takesAudio ? panel.audio : null;
+  const stageClip = recording.startedAt === null && !recording.isSaving ? clip : null;
+  const savedPath = savedPathOf(shownResult);
+  // Choosing a file and starting a recording are allowed at the same times.
+  const canAddAudio =
+    audioInputBlockedReason({
+      takesAudio,
+      jobRunning: busy,
+      recording: recording.startedAt !== null,
+      saving: recording.isSaving,
+    }) === null;
+
+  const notices = buildToolNotices({
+    runtimeMissing:
+      panel.runtime.status === "missing"
+        ? runtimeMissingMessage(AUDIO_CARD_TITLE, SHERPA_NAME)
+        : null,
+    runtimeError: panel.runtime.error,
+    pickModel: panel.models !== null && panel.selected === null ? PICK_MODEL_MESSAGE : null,
+    warnings: [],
+    errors: [picker.error, recording.error, panel.failureMessage],
+  });
 
   return (
-    <Flex direction="column" gap="l">
-      {panel.runtime.status === "missing" && (
-        <RuntimeNotice message={runtimeMissingMessage(AUDIO_CARD_TITLE, SHERPA_NAME)} />
-      )}
-      {panel.runtime.error && <ErrorBanner message={panel.runtime.error} />}
-
-      {panel.models && panel.selected === null && <PickModelHint />}
-
-      <SurfaceCard
-        title={AUDIO_CARD_TITLE}
-        action={
-          <ChipRow
-            ariaLabel={AUDIO_TASK_LABEL}
-            options={AUDIO_TASK_OPTIONS}
-            value={task}
-            onChange={panel.setAudioTask}
-          />
-        }
-      >
-        <Flex direction="column" gap="m">
+    <div className="audio-panel">
+      <Flex justify="end">
+        <ChipRow
+          ariaLabel={AUDIO_TASK_LABEL}
+          options={AUDIO_TASK_OPTIONS}
+          value={task}
+          onChange={panel.setAudioTask}
+        />
+      </Flex>
+      <ToolShell
+        stage={
           <AudioStage
             task={task}
-            audio={panel.audio}
-            form={panel.form}
-            onFormChange={panel.setForm}
-            needsReference={panel.needsReference}
+            clip={stageClip}
+            emptyMessage={audioEmptyMessage(task, panel.needsReference)}
             job={job}
-            onCancel={panel.cancel}
             result={shownResult}
             onUseAsInput={panel.takeAsInput}
           />
-          {idle && (
-            <AudioSettings
-              task={task}
-              form={panel.form}
-              onFormChange={panel.setForm}
-              voices={panel.voices}
-              voiceId={panel.voiceId}
-              needsReference={panel.needsReference}
-              enhanceKind={enhanceKind}
-              onEnhanceKindChange={panel.setEnhanceKind}
-            />
-          )}
-          {idle && (
-            <AudioControls
-              task={task}
-              enhanceKind={enhanceKind}
-              result={shownResult}
-              blockedReason={panel.blockedReason}
-              onRun={panel.run}
-              onUseAsInput={
-                task === "speak" ? (path) => panel.takeAsInput(path, "transcribe") : null
-              }
-            />
-          )}
-        </Flex>
-      </SurfaceCard>
-    </Flex>
+        }
+        notices={notices}
+        drop={{ enabled: !busy, label: AUDIO_DROP_LABEL, onDrop: picker.dropFiles }}
+        composer={
+          <ToolComposer
+            files={
+              takesAudio ? (
+                <AudioAttachRow
+                  canChoose={canAddAudio}
+                  clip={recording.startedAt === null ? clip : null}
+                  canRemove={!busy}
+                  onChoose={picker.chooseFile}
+                  onRemove={panel.clearAudio}
+                />
+              ) : undefined
+            }
+            prompt={
+              task === "speak"
+                ? {
+                    label: SPEAK_TEXT_LABEL,
+                    value: panel.form.text,
+                    placeholder: SPEAK_TEXT_PLACEHOLDER,
+                    disabled: busy,
+                    onChange: (text) => panel.setForm({ text }),
+                  }
+                : undefined
+            }
+            quick={
+              <>
+                {takesAudio && <RecordButton canStart={canAddAudio} recording={recording} />}
+                <AudioSettings
+                  task={task}
+                  form={panel.form}
+                  onFormChange={panel.setForm}
+                  voices={panel.voices}
+                  voiceId={panel.voiceId}
+                  needsReference={panel.needsReference}
+                  enhanceKind={enhanceKind}
+                  onEnhanceKindChange={panel.setEnhanceKind}
+                />
+                {shownResult && <AudioResultSummary result={shownResult} savedPath={savedPath} />}
+              </>
+            }
+            actions={
+              <AudioActions
+                task={task}
+                enhanceKind={enhanceKind}
+                savedPath={savedPath}
+                transcript={transcriptText(shownResult)}
+                jobRunning={busy}
+                blockedReason={panel.blockedReason}
+                onRun={panel.run}
+                onCancel={panel.cancel}
+                onReveal={revealAudioFile}
+                onCopy={copyTranscript}
+                onUseAsInput={(path) => panel.takeAsInput(path, "transcribe")}
+              />
+            }
+          />
+        }
+      />
+    </div>
   );
 }

@@ -1,0 +1,25 @@
+/* A layer the size of the content area. It lets clicks through except on the panel, and the panel grows up from its
+   bottom edge, which sits on the header's row. The layer stacks above the picture, the compare slider and the drop
+   highlight. */
+.tool-advanced-panel__layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+/* Its height is capped by the layer, which is the content area's size; a long list scrolls inside. */
+.tool-advanced-panel {
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow-y: auto;
+  pointer-events: auto;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusLarge);
+  background-color: var(--colorNeutralBackground1);
+  box-shadow: var(--shadow16);
+}

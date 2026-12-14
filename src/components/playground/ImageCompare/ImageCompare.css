@@ -1,12 +1,9 @@
-/* Both pictures fill this box at the same displayed size, so the divider points at the same place in each. The box
-   takes the card width, its shape comes from the upscaled picture (aspect-ratio, set inline), and it has no
-   height cap, like the single picture. Until that picture has loaded, the box keeps a minimum height. */
+/* The box fills the stage, so both pictures share one displayed rectangle and the divider points at the same place in each.
+   Each picture is scaled inside the box (contain), so it keeps its shape. */
 .image-compare__box {
-  position: relative;
+  position: absolute;
+  inset: 0;
   box-sizing: border-box;
-  width: 100%;
-  min-height: 160px;
-  margin: 0 auto;
   overflow: hidden;
   border-radius: var(--borderRadiusMedium);
   background-color: var(--colorNeutralBackground3);
@@ -15,16 +12,13 @@
   user-select: none;
 }
 
-/* Both pictures sit on the box, not in the flow. Clicks and drags go to the box, so the pictures ignore the pointer.
-   Both are stretched to the box (fill, not contain): an edit result can differ slightly in shape from its input, and
-   contain would leave a strip of the other picture showing at the edge. A small stretch keeps every detail at the
-   same place in both pictures, which is what the divider compares. */
+/* Both pictures sit on the box, not in the flow. Clicks and drags go to the box, so the pictures ignore the pointer. */
 .image-compare__picture {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: contain;
   pointer-events: none;
 }
 

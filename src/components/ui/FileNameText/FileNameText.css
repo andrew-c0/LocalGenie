@@ -1,0 +1,22 @@
+/*
+ * One line: the stem gives way first and the extension never shrinks, so the file type stays readable. A plain span,
+ * because Fluent's text components set their own display and wrapping, which would win over these.
+ */
+.file-name-text {
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.file-name-text__stem {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-name-text__extension {
+  flex: none;
+}

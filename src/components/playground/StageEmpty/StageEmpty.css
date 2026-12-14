@@ -1,0 +1,12 @@
+/* The empty frame takes the room its stage gives it, so the dashed box is the size of the place the content will go. */
+.stage-empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--spacingVerticalL) var(--spacingHorizontalL);
+  text-align: center;
+  border: var(--strokeWidthThin) dashed var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+}

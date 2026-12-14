@@ -39,6 +39,8 @@ interface OcrState {
   setServerStarting: (starting: boolean) => void;
   setMode: (mode: OcrMode) => void;
   setInput: (input: InputImage) => void;
+  /** Removes the input picture. Its result stays, so the text can still be copied. */
+  clearInput: () => void;
   setInputSize: (size: ImageSize) => void;
   setCompute: (compute: OcrCompute) => void;
   setVisionCompute: (visionCompute: OcrVisionCompute) => void;
@@ -83,6 +85,8 @@ export const useOcrStore = create<OcrState>((set) => ({
   setMode: (mode) => set({ mode }),
 
   setInput: (input) => set({ input }),
+
+  clearInput: () => set({ input: null }),
 
   setInputSize: (size) =>
     set((state) => (state.input ? { input: { ...state.input, sourceSize: size } } : {})),

@@ -1,27 +1,24 @@
-/* The stage holds a minimum height, so the controls below it stay in one place whether the stage is empty, shows
-   the picture, or shows the running job. The content is centred in it. */
+/* The stage fills the content area. Its children are either in the flow (the running job, centred) or cover the stage
+   (the picture, the empty frame, the comparison). */
 .picture-stage {
+  position: relative;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: var(--spacingVerticalM);
-  min-height: 240px;
+  min-height: 0;
 }
 
 /* The empty prompt: a dashed frame the size of the stage, where the picture will go. */
 .picture-stage__empty {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex: 1 1 auto;
   align-items: center;
   justify-content: center;
-  min-height: 240px;
   padding: var(--spacingVerticalL) var(--spacingHorizontalL);
   text-align: center;
   border: var(--strokeWidthThin) dashed var(--colorNeutralStroke1);
   border-radius: var(--borderRadiusMedium);
-}
-
-/* The picture's file name under it. It exists only while the input picture is shown. */
-.picture-stage__name {
-  overflow-wrap: anywhere;
 }

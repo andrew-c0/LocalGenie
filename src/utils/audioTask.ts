@@ -82,3 +82,24 @@ export function audioTaskBlockedReason(task: AudioTask, gate: AudioTaskGate): st
     jobRunning: gate.jobRunning,
   });
 }
+
+/** Whether the task takes an audio clip as its input. Transcribe and clean up or split always do; speak only when its model copies a voice from a clip. */
+export function taskTakesAudio(task: AudioTask, needsReference: boolean): boolean {
+  return task === "speak" ? needsReference : true;
+}
+
+/** The notice for the task's failed job, while no job runs. A cancelled job is not an error, so it gives null. */
+export function failedResultMessage(
+  result: SpeechResult | null,
+  jobRunning: boolean,
+  fallback: string,
+): string | null {
+  if (jobRunning || result === null || result.status !== "error") return null;
+  return result.error ?? fallback;
+}
+
+/** The transcript of a finished transcription, or an empty string when there is none to copy. */
+export function transcriptText(result: SpeechResult | null): string {
+  if (result === null || result.status !== "ok") return "";
+  return result.text ?? "";
+}

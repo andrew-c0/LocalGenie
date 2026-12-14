@@ -1,4 +1,3 @@
-import { Button } from "@fluentui/react-components";
 import type { SpeechJob } from "../../../types";
 import { formatElapsed } from "../../../utils/playground";
 import { speechJobTitle, speechPhaseLabel } from "../../../utils/speechText";
@@ -12,14 +11,13 @@ const CLOCK_TICK_MS = 1000;
 
 interface SpeechJobProgressProps {
   job: SpeechJob;
-  onCancel: () => void;
 }
 
 /**
  * The running speech job in the Audio stage: its stage, a bar that moves with the work (speech has no step count, so
- * the bar is indeterminate), the elapsed time and Cancel. It has no card of its own; the stage holds it.
+ * the bar is indeterminate) and the elapsed time. Cancel is the composer's primary button, which holds its place.
  */
-export function SpeechJobProgress({ job, onCancel }: SpeechJobProgressProps) {
+export function SpeechJobProgress({ job }: SpeechJobProgressProps) {
   const now = useNow(CLOCK_TICK_MS);
 
   return (
@@ -38,9 +36,6 @@ export function SpeechJobProgress({ job, onCancel }: SpeechJobProgressProps) {
           <Meta>Elapsed {formatElapsed(now - job.startedAt)}</Meta>
         </Flex>
       </div>
-      <Button appearance="secondary" onClick={onCancel}>
-        Cancel
-      </Button>
     </Flex>
   );
 }

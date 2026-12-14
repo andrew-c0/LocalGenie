@@ -1,0 +1,35 @@
+/* The stage is a size container, so the panes follow the width of the content area rather than the window. */
+.ocr-stage {
+  container-type: inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Wide: the picture and the text side by side. Each pane takes an equal share of the height and scrolls inside. */
+.ocr-stage__panes {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--spacingHorizontalL);
+  min-height: 0;
+}
+
+/* Narrow: stacked, the picture first and the text under it. */
+@container (max-width: 640px) {
+  .ocr-stage__panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* A pane is positioned so the picture (which covers its pane) and the empty frame fill it. */
+.ocr-stage__pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}

@@ -1,39 +1,58 @@
+import { Button } from "@fluentui/react-components";
+import { AttachRegular } from "@fluentui/react-icons";
 import { usePlaygroundStore } from "../../../stores/playgroundStore";
+import {
+  INPUT_DROP_LABEL,
+  INPUT_ENLARGE_LABEL,
+  INPUT_HINT_LABEL,
+  INPUT_PICK_LABEL,
+} from "../../../utils/imageToImageText";
 import { SD_CPP_NAME, SD_CPP_RUNTIME_ID } from "../../../utils/playground";
-import { runtimeMissingMessage } from "../../../utils/playgroundText";
-import { resultForInput } from "../../../utils/resultStage";
+import {
+  compareReason,
+  PICK_MODEL_MESSAGE,
+  runtimeMissingMessage,
+} from "../../../utils/playgroundText";
+import { resultErrorMessage, resultForInput } from "../../../utils/resultStage";
+import { buildToolNotices } from "../../../utils/toolNotices";
 import {
   buildUpscaleRequest,
   jobOfKind,
   oversizedInputWarning,
   resultOfKind,
+  UPSCALE_FACTOR,
   upscaleBlockedReason,
 } from "../../../utils/upscale";
 import {
+  UPSCALE_ACTION_LABEL,
+  UPSCALE_CLEAR_LABEL,
+  UPSCALE_INPUT_ALT,
+  UPSCALE_INPUT_HINT,
   UPSCALE_RESULT_COPY,
   UPSCALE_RUNTIME_PURPOSE,
-  UPSCALE_SECTION_TITLE,
   UPSCALE_STAGE_EMPTY_MESSAGE,
 } from "../../../utils/upscaleText";
-import { ErrorBanner } from "../../ui/ErrorBanner/ErrorBanner";
-import { Flex } from "../../ui/Flex/Flex";
-import { SurfaceCard } from "../../ui/SurfaceCard/SurfaceCard";
+import { InfoTooltip } from "../../ui/InfoTooltip/InfoTooltip";
+import { Body } from "../../ui/Typography/Typography";
 import { CompareToggle } from "../CompareToggle/CompareToggle";
 import { newImageJobId, useImageGeneration } from "../ImageGeneration/useImageGeneration";
 import { useInputImagePicker } from "../ImageToImagePanel/InputImagePicker/useInputImagePicker";
-import { PickModelHint } from "../PickModelHint/PickModelHint";
+import { InputChip } from "../InputChip/InputChip";
 import { PictureStage } from "../PictureStage/PictureStage";
-import { RuntimeNotice } from "../RuntimeNotice/RuntimeNotice";
+import { ResultButtons } from "../ResultButtons/ResultButtons";
+import { RunButton } from "../RunButton/RunButton";
+import { ToolComposer } from "../ToolComposer/ToolComposer";
+import { ToolShell } from "../ToolShell/ToolShell";
+import { useInputPicture } from "../useInputPicture";
 import { useResultStage } from "../useResultStage";
 import { useRuntimeCheck } from "../useRuntimeCheck";
-import { UpscaleForm } from "./UpscaleForm";
 import { UpscaleProgress } from "./UpscaleProgress/UpscaleProgress";
-import { UpscaleScale } from "./UpscaleScale";
+import { UpscaleResultBar } from "./UpscaleResultBar";
 import { useUpscale } from "./useUpscale";
 
 /**
- * Image upscaling (CPU only): one card with the picture stage on top and the controls below it. The upscaling model
- * is picked in the header's selector.
+ * Image upscaling (CPU only): the stage shows the picture, the upscaled result or the comparison. The picture is
+ * attached in the composer or dropped on the stage. The upscaling model is picked in the header's selector.
  */
 export default function ImageUpscalingPanel() {
   const runtime = useRuntimeCheck(SD_CPP_RUNTIME_ID);
@@ -53,15 +72,35 @@ export default function ImageUpscalingPanel() {
     "upscale",
   );
   const picker = useInputImagePicker(setInput);
+  const inputPicture = useInputPicture(input);
   const stage = useResultStage(resultForInput(lastResult, input));
 
   const selected = models?.find((m) => m.id === selectedModelId) ?? null;
+  const busy = job !== null;
   const blockedReason = upscaleBlockedReason({
     runtime: runtime.status,
     model: selected,
     inputPath: input?.path ?? null,
     inputSize: input?.sourceSize ?? null,
     jobRunning: anyJob !== null,
+  });
+  const shownResult = stage.pictureShown ? stage.result : null;
+  const canClear = !busy && input !== null;
+  const compareBlockedReason = compareReason(busy, stage.result !== null, stage.compareReady);
+
+  const notices = buildToolNotices({
+    runtimeMissing:
+      runtime.status === "missing"
+        ? runtimeMissingMessage(UPSCALE_RUNTIME_PURPOSE, SD_CPP_NAME)
+        : null,
+    runtimeError: runtime.error,
+    pickModel: models !== null && selected === null ? PICK_MODEL_MESSAGE : null,
+    warnings: [oversizedInputWarning(input?.sourceSize ?? null)],
+    errors: [
+      picker.error,
+      inputPicture.error,
+      busy ? null : resultErrorMessage(stage.result, stage.output.error, UPSCALE_RESULT_COPY),
+    ],
   });
 
   const start = () => {
@@ -70,55 +109,82 @@ export default function ImageUpscalingPanel() {
   };
 
   return (
-    <Flex direction="column" gap="l">
-      {runtime.status === "missing" && (
-        <RuntimeNotice message={runtimeMissingMessage(UPSCALE_RUNTIME_PURPOSE, SD_CPP_NAME)} />
-      )}
-      {runtime.error && <ErrorBanner message={runtime.error} />}
-
-      {models && selected === null && <PickModelHint />}
-
-      {models && (
-        <SurfaceCard
-          title={UPSCALE_SECTION_TITLE}
-          action={
-            <Flex gap="m" align="center">
-              <UpscaleScale />
-              {stage.pictureShown && (
-                <CompareToggle
-                  checked={stage.comparing}
-                  disabled={!stage.compareReady}
-                  onToggle={stage.toggleCompare}
+    <ToolShell
+      stage={
+        <PictureStage
+          stageInput={
+            input
+              ? {
+                  input,
+                  dataUrl: inputPicture.dataUrl,
+                  error: inputPicture.error,
+                  onSourceSize: setInputSize,
+                  alt: UPSCALE_INPUT_ALT,
+                  enlargeLabel: INPUT_ENLARGE_LABEL,
+                }
+              : null
+          }
+          jobRunning={busy}
+          progress={job && <UpscaleProgress job={job} />}
+          emptyMessage={UPSCALE_STAGE_EMPTY_MESSAGE}
+          copy={UPSCALE_RESULT_COPY}
+          stage={stage}
+        />
+      }
+      notices={notices}
+      drop={{ enabled: !busy, label: INPUT_DROP_LABEL, onDrop: picker.dropFiles }}
+      composer={
+        <ToolComposer
+          files={
+            <>
+              {!busy && (
+                <Button
+                  appearance="secondary"
+                  icon={<AttachRegular />}
+                  aria-label={INPUT_PICK_LABEL}
+                  title={INPUT_PICK_LABEL}
+                  onClick={picker.chooseFile}
                 />
               )}
-            </Flex>
+              {input && (
+                <InputChip
+                  input={input}
+                  dataUrl={inputPicture.dataUrl}
+                  canRemove={!busy}
+                  onRemove={clearInput}
+                />
+              )}
+            </>
           }
-        >
-          <Flex direction="column" gap="m">
-            <PictureStage
-              input={input}
-              jobRunning={job !== null}
-              progress={job && <UpscaleProgress job={job} onCancel={cancel} />}
-              emptyMessage={UPSCALE_STAGE_EMPTY_MESSAGE}
-              copy={UPSCALE_RESULT_COPY}
-              stage={stage}
-              onSourceSize={setInputSize}
-            />
-            <UpscaleForm
-              input={input}
-              pickerError={picker.error}
-              jobRunning={job !== null}
-              sizeWarning={oversizedInputWarning(input?.sourceSize ?? null)}
-              blockedReason={blockedReason}
-              onChoose={picker.chooseFile}
-              onSourceSize={setInputSize}
-              onUpscale={start}
-              upscaled={stage.pictureShown ? stage.result : null}
-              onClear={clearInput}
-            />
-          </Flex>
-        </SurfaceCard>
-      )}
-    </Flex>
+          quick={
+            <>
+              <Body>Scale {UPSCALE_FACTOR}x</Body>
+              <InfoTooltip label={INPUT_HINT_LABEL} help={UPSCALE_INPUT_HINT} />
+              {shownResult && <UpscaleResultBar result={shownResult} />}
+            </>
+          }
+          actions={
+            <>
+              {compareBlockedReason === null && (
+                <CompareToggle checked={stage.comparing} onToggle={stage.toggleCompare} />
+              )}
+              <ResultButtons disabled={busy} savedPath={shownResult?.path ?? null} seed={null} />
+              {canClear && (
+                <Button appearance="secondary" onClick={clearInput}>
+                  {UPSCALE_CLEAR_LABEL}
+                </Button>
+              )}
+              <RunButton
+                label={UPSCALE_ACTION_LABEL}
+                blockedReason={blockedReason}
+                running={busy}
+                onRun={start}
+                onCancel={cancel}
+              />
+            </>
+          }
+        />
+      }
+    />
   );
 }

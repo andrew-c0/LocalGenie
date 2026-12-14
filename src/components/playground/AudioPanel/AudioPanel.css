@@ -1,0 +1,9 @@
+/* The task switch sits on top, in the same place for every task. The tool fills the rest of the page's height, so its
+   content area takes the free space and the composer stays at the bottom. */
+.audio-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--spacingVerticalM);
+  min-height: 0;
+}

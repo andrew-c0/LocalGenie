@@ -1,4 +1,6 @@
-/* Same page frame as the other sub-pages (Settings, Benchmarks): padding on all sides, scrolls, takes the free height. */
+/* Same page frame as the other sub-pages (Settings, Benchmarks): padding on all sides, scrolls, takes the free height.
+   The inner column is at least the page's height, so a tool's content area can fill the window; the page only scrolls
+   when the window is too small for the tool. */
 .playground-page__page {
   flex: 1;
   min-height: 0;
@@ -10,6 +12,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacingVerticalL);
+  min-height: 100%;
 }
 
 /* On a very wide window the content stops at 80% of the width and is centred. */

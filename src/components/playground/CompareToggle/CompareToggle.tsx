@@ -4,19 +4,19 @@ import { COMPARE_LABEL } from "../../../utils/playgroundText";
 
 interface CompareToggleProps {
   checked: boolean;
-  /** Off until both the input and the result picture have loaded. */
-  disabled: boolean;
   onToggle: () => void;
 }
 
-/** The Compare switch in a card header. It shows the input and the result split by a divider. */
-export function CompareToggle({ checked, disabled, onToggle }: CompareToggleProps) {
+/**
+ * The Compare switch of a tool's button row. It shows the input and the result split by a divider. The tool shows it
+ * only while a comparison can be made.
+ */
+export function CompareToggle({ checked, onToggle }: CompareToggleProps) {
   return (
     <ToggleButton
       appearance="secondary"
       icon={<SplitHorizontalRegular />}
       checked={checked}
-      disabled={disabled}
       onClick={onToggle}
     >
       {COMPARE_LABEL}

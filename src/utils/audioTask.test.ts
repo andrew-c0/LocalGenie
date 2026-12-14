@@ -7,8 +7,11 @@ import {
   audioTaskFromParam,
   audioTaskUrl,
   DEFAULT_AUDIO_TASK,
+  failedResultMessage,
   savedPathOf,
   speechKindOfTask,
+  taskTakesAudio,
+  transcriptText,
 } from "./audioTask";
 import { REFERENCE_REQUIRED_MESSAGE } from "./speechText";
 
@@ -190,5 +193,62 @@ describe("audioTaskBlockedReason", () => {
     for (const task of TASKS) {
       expect(audioTaskBlockedReason(task, { ...ready, runtime: "missing" })).not.toBeNull();
     }
+  });
+});
+
+describe("taskTakesAudio", () => {
+  it("takes a clip for transcribe and clean up or split, and for speak only when the model copies a voice", () => {
+    expect(taskTakesAudio("transcribe", false)).toBe(true);
+    expect(taskTakesAudio("enhance", false)).toBe(true);
+    expect(taskTakesAudio("speak", false)).toBe(false);
+    expect(taskTakesAudio("speak", true)).toBe(true);
+  });
+});
+
+describe("failedResultMessage", () => {
+  const base: SpeechResult = {
+    jobId: "j",
+    kind: "stt",
+    status: "error",
+    text: null,
+    outputPath: null,
+    outputs: [],
+    audioSeconds: null,
+    elapsedSeconds: null,
+    error: null,
+  };
+
+  it("gives the failure's reason, or the fallback when it has none", () => {
+    expect(failedResultMessage({ ...base, error: "Model missing" }, false, "fallback")).toBe(
+      "Model missing",
+    );
+    expect(failedResultMessage(base, false, "fallback")).toBe("fallback");
+  });
+
+  it("is null for a cancelled, a finished or a missing result, and while a job runs", () => {
+    expect(failedResultMessage({ ...base, status: "cancelled" }, false, "f")).toBeNull();
+    expect(failedResultMessage({ ...base, status: "ok" }, false, "f")).toBeNull();
+    expect(failedResultMessage(null, false, "f")).toBeNull();
+    expect(failedResultMessage(base, true, "f")).toBeNull();
+  });
+});
+
+describe("transcriptText", () => {
+  it("returns the transcript of a finished transcription only", () => {
+    const done: SpeechResult = {
+      jobId: "j",
+      kind: "stt",
+      status: "ok",
+      text: "hello there",
+      outputPath: null,
+      outputs: [],
+      audioSeconds: 2,
+      elapsedSeconds: 1,
+      error: null,
+    };
+    expect(transcriptText(done)).toBe("hello there");
+    expect(transcriptText({ ...done, text: null })).toBe("");
+    expect(transcriptText({ ...done, status: "cancelled" })).toBe("");
+    expect(transcriptText(null)).toBe("");
   });
 });

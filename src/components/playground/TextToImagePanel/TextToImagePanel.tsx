@@ -7,27 +7,32 @@ import {
   SD_CPP_RUNTIME_ID,
 } from "../../../utils/playground";
 import {
+  GENERATE_LABEL,
   GENERATE_PROGRESS_LABEL,
+  GENERATE_PROMPT_LABEL,
+  GENERATE_PROMPT_PLACEHOLDER,
+  GENERATE_RESULT_BAR_COPY,
   GENERATE_RESULT_COPY,
-  GENERATE_SECTION_TITLE,
+  PICK_MODEL_MESSAGE,
   runtimeMissingMessage,
   TEXT_STAGE_EMPTY_MESSAGE,
 } from "../../../utils/playgroundText";
-import { textResultOf } from "../../../utils/resultStage";
+import { resultErrorMessage, textResultOf } from "../../../utils/resultStage";
+import { buildToolNotices } from "../../../utils/toolNotices";
+import { imageSettingsSummary } from "../../../utils/toolSummary";
 import { jobOfKind, resultOfKind } from "../../../utils/upscale";
-import { ErrorBanner } from "../../ui/ErrorBanner/ErrorBanner";
-import { Flex } from "../../ui/Flex/Flex";
-import { SurfaceCard } from "../../ui/SurfaceCard/SurfaceCard";
+import { AdvancedSettings } from "../ImageGeneration/AdvancedSettings/AdvancedSettings";
+import { GenerationResultBar } from "../ImageGeneration/GenerationResultBar/GenerationResultBar";
 import { ImageJobProgress } from "../ImageGeneration/ImageJobProgress/ImageJobProgress";
 import { newImageJobId, useImageGeneration } from "../ImageGeneration/useImageGeneration";
-import { PickModelHint } from "../PickModelHint/PickModelHint";
 import { PictureStage } from "../PictureStage/PictureStage";
 import { ResolutionPopover } from "../ResolutionPopover/ResolutionPopover";
-import { RuntimeNotice } from "../RuntimeNotice/RuntimeNotice";
+import { ResultButtons } from "../ResultButtons/ResultButtons";
+import { RunButton } from "../RunButton/RunButton";
+import { ToolComposer } from "../ToolComposer/ToolComposer";
+import { ToolShell } from "../ToolShell/ToolShell";
 import { useResultStage } from "../useResultStage";
 import { useRuntimeCheck } from "../useRuntimeCheck";
-import { GenerateControls } from "./GenerateControls/GenerateControls";
-import GenerateForm from "./GenerateForm/GenerateForm";
 
 interface TextToImagePanelProps {
   /** Opens the image to image tab, once a result has been sent there as its input. */
@@ -35,8 +40,9 @@ interface TextToImagePanelProps {
 }
 
 /**
- * Text to image: one card with the picture stage on top (the running job or the last result), then the prompt and the
- * settings, then the controls. The model is picked in the header's selector.
+ * Text to image: the picture stage fills the content area, the advanced settings and the notices sit above the
+ * composer, and the composer holds the prompt, the size and the buttons. The model is picked in the header's selector.
+ * Files are not dropped here: the tool takes none.
  */
 export default function TextToImagePanel({ onOpenImageToImage }: TextToImagePanelProps) {
   const runtime = useRuntimeCheck(SD_CPP_RUNTIME_ID);
@@ -60,13 +66,25 @@ export default function TextToImagePanel({ onOpenImageToImage }: TextToImagePane
   const stage = useResultStage(textResultOf(lastResult));
 
   const selected = models?.find((m) => m.id === selectedModelId) ?? null;
+  const busy = job !== null;
   const blockedReason = generateBlockedReason({
     runtime: runtime.status,
     model: selected,
     prompt: form.prompt,
-    jobRunning: job !== null,
+    jobRunning: busy,
   });
   const shownResult = stage.pictureShown ? stage.result : null;
+
+  const notices = buildToolNotices({
+    runtimeMissing:
+      runtime.status === "missing" ? runtimeMissingMessage("Image generation", SD_CPP_NAME) : null,
+    runtimeError: runtime.error,
+    pickModel: models !== null && selected === null ? PICK_MODEL_MESSAGE : null,
+    warnings: [],
+    errors: [
+      busy ? null : resultErrorMessage(stage.result, stage.output.error, GENERATE_RESULT_COPY),
+    ],
+  });
 
   const startGenerate = () => {
     if (selected) generate(buildImageRequest(newImageJobId(), selected, form), form, null);
@@ -78,58 +96,70 @@ export default function TextToImagePanel({ onOpenImageToImage }: TextToImagePane
   };
 
   return (
-    <Flex direction="column" gap="l">
-      {runtime.status === "missing" && (
-        <RuntimeNotice message={runtimeMissingMessage("Image generation", SD_CPP_NAME)} />
-      )}
-      {runtime.error && <ErrorBanner message={runtime.error} />}
-
-      {models && selected === null && <PickModelHint />}
-
-      {models && (
-        <SurfaceCard
-          title={GENERATE_SECTION_TITLE}
-          action={
-            <ResolutionPopover
-              width={form.width}
-              height={form.height}
-              nativeSize={selected?.defaults ?? null}
-              onChange={setForm}
-              disabled={job !== null}
-            />
-          }
-        >
-          <Flex direction="column" gap="m">
-            <PictureStage
-              input={null}
-              jobRunning={job !== null}
-              progress={
-                job && (
-                  <ImageJobProgress
-                    job={job}
-                    label={GENERATE_PROGRESS_LABEL}
-                    onCancel={cancelJob}
-                  />
-                )
-              }
-              emptyMessage={TEXT_STAGE_EMPTY_MESSAGE}
-              copy={GENERATE_RESULT_COPY}
-              stage={stage}
-            />
-            {job === null && <GenerateForm form={form} model={selected} onChange={setForm} />}
-            {job === null && (
-              <GenerateControls
-                result={shownResult}
-                blockedReason={blockedReason}
-                devices={devices}
-                onGenerate={startGenerate}
-                onUseSeed={applySeed}
-                onUseAsInput={useResultAsInput}
+    <ToolShell
+      stage={
+        <PictureStage
+          stageInput={null}
+          jobRunning={busy}
+          progress={job && <ImageJobProgress job={job} label={GENERATE_PROGRESS_LABEL} />}
+          emptyMessage={TEXT_STAGE_EMPTY_MESSAGE}
+          copy={GENERATE_RESULT_COPY}
+          stage={stage}
+        />
+      }
+      advanced={{
+        disabled: busy,
+        summary: imageSettingsSummary(form, null),
+        settings: <AdvancedSettings form={form} model={selected} onChange={setForm} />,
+      }}
+      notices={notices}
+      composer={
+        <ToolComposer
+          prompt={{
+            label: GENERATE_PROMPT_LABEL,
+            value: form.prompt,
+            placeholder: GENERATE_PROMPT_PLACEHOLDER,
+            disabled: busy,
+            onChange: (prompt) => setForm({ prompt }),
+          }}
+          quick={
+            <>
+              <ResolutionPopover
+                width={form.width}
+                height={form.height}
+                nativeSize={selected?.defaults ?? null}
+                onChange={setForm}
+                disabled={busy}
               />
-            )}
-          </Flex>
-        </SurfaceCard>
-      )}
-    </Flex>
+              {shownResult && (
+                <GenerationResultBar
+                  result={shownResult}
+                  devices={devices}
+                  copy={GENERATE_RESULT_BAR_COPY}
+                />
+              )}
+            </>
+          }
+          actions={
+            <>
+              <ResultButtons
+                disabled={busy}
+                savedPath={shownResult?.path ?? null}
+                seed={shownResult?.seed ?? null}
+                onUseAsInput={useResultAsInput}
+                onUseSeed={applySeed}
+              />
+              <RunButton
+                label={GENERATE_LABEL}
+                blockedReason={blockedReason}
+                running={busy}
+                onRun={startGenerate}
+                onCancel={cancelJob}
+              />
+            </>
+          }
+        />
+      }
+    />
   );
 }

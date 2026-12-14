@@ -1,4 +1,3 @@
-import { Button } from "@fluentui/react-components";
 import type { ImageJob } from "../../../../types";
 import { formatElapsed, jobProgressPercent } from "../../../../utils/playground";
 import { upscalePhaseLabel } from "../../../../utils/upscale";
@@ -13,11 +12,10 @@ const CLOCK_TICK_MS = 1000;
 
 interface UpscaleProgressProps {
   job: ImageJob;
-  onCancel: () => void;
 }
 
-/** The running upscale in the stage: its stage name, one bar (indeterminate until the runtime counts parts), the elapsed time and Cancel. */
-export function UpscaleProgress({ job, onCancel }: UpscaleProgressProps) {
+/** The running upscale in the stage: its stage name, one bar (indeterminate until the runtime counts parts) and the elapsed time. Cancel is the composer's primary button. */
+export function UpscaleProgress({ job }: UpscaleProgressProps) {
   const now = useNow(CLOCK_TICK_MS);
 
   return (
@@ -36,9 +34,6 @@ export function UpscaleProgress({ job, onCancel }: UpscaleProgressProps) {
           <Meta>Elapsed {formatElapsed(now - job.startedAt)}</Meta>
         </Flex>
       </div>
-      <Button appearance="secondary" onClick={onCancel}>
-        Cancel
-      </Button>
     </Flex>
   );
 }

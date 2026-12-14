@@ -1,4 +1,3 @@
-import { Button } from "@fluentui/react-components";
 import { DesktopRegular, FolderRegular, TimerRegular } from "@fluentui/react-icons";
 import type { ImageResult, PlaygroundDevice } from "../../../../types";
 import { formatDuration } from "../../../../utils/format";
@@ -9,7 +8,6 @@ import {
   computedOnLabel,
   SAVED_PATH_LABEL,
   seedLabel,
-  USE_SEED_LABEL,
 } from "../../../../utils/playgroundText";
 import { Flex } from "../../../ui/Flex/Flex";
 import { InfoTooltip } from "../../../ui/InfoTooltip/InfoTooltip";
@@ -19,23 +17,16 @@ interface GenerationResultBarProps {
   result: ImageResult;
   /** Names the device the result ran on. Empty until the devices have been read. */
   devices: PlaygroundDevice[] | null;
-  onUseSeed: (seed: number) => void;
-  /** The time tooltip's wording, which differs by tab. */
+  /** The time tooltip's wording, which differs by tool. */
   copy: ResultBarCopy;
 }
 
 /**
- * What a finished image says about itself, shared by both image tabs: how long it took, the device it ran on, its seed
- * (shown, with Use seed) and where it was saved. The time, device and path are icons with tooltips.
+ * What a finished image says about itself, shared by the image tools: how long it took, the device it ran on, its seed
+ * and where it was saved. The time, device and path are icons with tooltips. The seed's button is in the composer.
  */
-export function GenerationResultBar({
-  result,
-  devices,
-  onUseSeed,
-  copy,
-}: GenerationResultBarProps) {
+export function GenerationResultBar({ result, devices, copy }: GenerationResultBarProps) {
   const duration = result.seconds === null ? null : formatDuration(result.seconds * 1000);
-  const seed = result.seed;
 
   return (
     <Flex gap="s" align="center" wrap>
@@ -54,14 +45,7 @@ export function GenerationResultBar({
         help={computedOnLabel(deviceSummaryLabel(result.device, devices ?? []))}
         icon={<DesktopRegular aria-hidden />}
       />
-      {seed !== null && (
-        <Flex gap="xs" align="center">
-          <Meta>{seedLabel(seed)}</Meta>
-          <Button size="small" appearance="secondary" onClick={() => onUseSeed(seed)}>
-            {USE_SEED_LABEL}
-          </Button>
-        </Flex>
-      )}
+      {result.seed !== null && <Meta>{seedLabel(result.seed)}</Meta>}
       {result.path && (
         <InfoTooltip
           label={SAVED_PATH_LABEL}

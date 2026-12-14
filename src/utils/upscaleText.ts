@@ -5,8 +5,6 @@ import type { ResultCopy } from "./playgroundText";
 
 export const UPSCALE_TAB_LABEL = "Image upscaling";
 
-export const UPSCALE_SECTION_TITLE = "Upscale image";
-
 export const UPSCALE_ACTION_LABEL = "Upscale";
 
 export const UPSCALE_PROGRESS_TITLE = "Upscaling";
@@ -15,12 +13,6 @@ export const UPSCALE_ENLARGE_LABEL = "Enlarge upscaled picture";
 
 /** Shown in the stage before a picture is chosen, so the empty card still says what to do. */
 export const UPSCALE_STAGE_EMPTY_MESSAGE = "Choose a picture to upscale it here.";
-
-export const UPSCALE_FACTOR_NOTE =
-  "Upscaling is fixed at 4x: each side of the picture becomes four times longer.";
-
-/** The accessible name of the info icon next to the scale in the card header. */
-export const UPSCALE_SCALE_INFO_LABEL = "About the scale";
 
 export const UPSCALE_CLEAR_LABEL = "Clear";
 

@@ -1,0 +1,11 @@
+/* The stage fills the content area and scrolls inside it, so a long transcript never pushes the composer off the window.
+   Its last child (the empty frame) takes the free height. */
+.audio-stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--spacingVerticalL);
+  min-height: 0;
+  overflow-y: auto;
+  padding-block: var(--spacingVerticalXS);
+}
