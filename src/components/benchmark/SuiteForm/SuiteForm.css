@@ -1,0 +1,9 @@
+/* The steps are an ordered list with no bullets: the number on each card says the order. */
+.suite-form__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalM);
+}

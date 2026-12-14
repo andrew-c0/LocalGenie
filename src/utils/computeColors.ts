@@ -1,6 +1,6 @@
 import type { ComputeTarget } from "../types";
 
-/** Colour per compute target, shared by the usage graph and the benchmark charts. */
+/** Colour per compute target, shared by the usage graph and the benchmark views. */
 export const COMPUTE_COLOR: Record<ComputeTarget, string> = {
   cpu: "#36afd8",
   gpu: "#e8833a",

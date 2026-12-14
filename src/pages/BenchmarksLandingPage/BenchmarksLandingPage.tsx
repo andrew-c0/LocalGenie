@@ -19,7 +19,7 @@ const INFO_CARDS: SectionInfoCard[] = [
   {
     icon: <PlayRegular />,
     title: "Run and compare",
-    body: "Run starts a suite on the loaded model. Compare charts the runs ticked on Runs, or all completed runs if none is ticked.",
+    body: "Run starts a suite on the loaded model. Compare shows the runs ticked on Runs as a scorecard or a history, or, in its Runs view, the ticked runs side by side with the settings that differ.",
   },
 ];
 

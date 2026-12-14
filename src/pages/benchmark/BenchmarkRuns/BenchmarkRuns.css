@@ -4,21 +4,66 @@
   gap: var(--spacingVerticalS);
 }
 
-.benchmark-runs__filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--spacingHorizontalM);
+/*
+ * The wrapper scrolls and the grid inside it is never narrower than its columns, so the rows, their lines and their
+ * backgrounds reach the far end. The minimum is the column widths below (71.5rem) plus the 44px selection column.
+ */
+.benchmark-runs__scroll {
+  overflow-x: auto;
 }
 
 .benchmark-runs__grid {
   width: 100%;
-  overflow-x: auto;
+  min-width: calc(71.5rem + 44px);
 }
 
-.benchmark-runs__toast {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--spacingVerticalXS);
+/*
+ * Short values keep a fixed width. Suite and Model share the rest of the window, Model taking twice as much, and
+ * never shrink below a readable width: on a narrower window the grid scrolls sideways.
+ */
+.benchmark-runs__grid .benchmark-runs__cell {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.benchmark-runs__grid .benchmark-runs__cell--started {
+  flex: 0 0 12rem;
+}
+
+.benchmark-runs__grid .benchmark-runs__cell--suite {
+  flex: 1 1 0;
+  min-width: 6rem;
+}
+
+.benchmark-runs__grid .benchmark-runs__cell--model {
+  flex: 2 1 0;
+  min-width: 10rem;
+}
+
+.benchmark-runs__grid .benchmark-runs__cell--compute,
+.benchmark-runs__grid .benchmark-runs__cell--status {
+  flex: 0 0 5.5rem;
+}
+
+.benchmark-runs__grid .benchmark-runs__cell--ttft,
+.benchmark-runs__grid .benchmark-runs__cell--tps,
+.benchmark-runs__grid .benchmark-runs__cell--keywords {
+  flex: 0 0 6.5rem;
+}
+
+.benchmark-runs__grid .benchmark-runs__cell--memory {
+  flex: 0 0 9rem;
+}
+
+.benchmark-runs__grid .benchmark-runs__cell--details {
+  flex: 0 0 4rem;
+}
+
+/* Every cell and heading is one line. */
+.benchmark-runs__text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

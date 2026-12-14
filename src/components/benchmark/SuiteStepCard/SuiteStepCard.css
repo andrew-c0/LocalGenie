@@ -1,0 +1,9 @@
+/* A step is a bordered card in the ordered list; the cards sit apart by the list's gap. */
+.suite-step-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  padding: var(--spacingVerticalM);
+  border-radius: var(--borderRadiusLarge);
+  border: 1px solid var(--colorNeutralStroke2);
+}

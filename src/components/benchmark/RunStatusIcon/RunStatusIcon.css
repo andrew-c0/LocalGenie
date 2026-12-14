@@ -1,0 +1,27 @@
+.run-status-icon {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fontSizeBase400);
+  border-radius: var(--borderRadiusCircular);
+}
+
+.run-status-icon:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.run-status-icon--completed {
+  color: var(--colorPaletteGreenForeground1);
+}
+
+.run-status-icon--failed {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.run-status-icon--running {
+  color: var(--colorBrandForeground1);
+}
+
+.run-status-icon--cancelled {
+  color: var(--colorNeutralForeground3);
+}

@@ -12,7 +12,6 @@ export function ExportToastBody({ path }: { path: string }) {
     <div className="export-toast">
       <Meta>{name}</Meta>
       <Button
-        size="small"
         appearance="primary"
         onClick={() =>
           void openBenchmarkExport(path).catch((e) =>

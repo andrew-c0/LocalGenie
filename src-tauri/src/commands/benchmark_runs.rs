@@ -27,6 +27,59 @@ pub struct BenchmarkRunSummaryDto {
     pub started_at: i64,
     pub finished_at: Option<i64>,
     pub metrics: RunMetrics,
+    pub config: RunConfigDto,
+}
+
+/// The configuration a run was made with. `config_recorded` is false for runs made before the
+/// configuration was saved; their other fields are whatever the run row holds.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RunConfigDto {
+    pub config_recorded: bool,
+    pub precision: Option<String>,
+    pub nctx: Option<i64>,
+    pub ngl: Option<i32>,
+    pub seed: Option<i64>,
+    pub temperature: Option<f64>,
+    pub top_p: Option<f64>,
+    pub max_tokens: Option<i64>,
+    pub power_mode: Option<String>,
+    pub windows_power_plan: Option<String>,
+    pub on_battery: Option<bool>,
+    pub spec_type: Option<String>,
+    pub spec_draft_model: Option<String>,
+    pub spec_n_max: Option<i32>,
+    pub spec_n_min: Option<i32>,
+    pub spec_p_min: Option<f64>,
+    pub geniex_version: Option<String>,
+    pub chipset: Option<String>,
+    pub total_memory_bytes: Option<i64>,
+}
+
+impl From<&benchmark_run::Model> for RunConfigDto {
+    fn from(run: &benchmark_run::Model) -> Self {
+        Self {
+            config_recorded: run.config_recorded.unwrap_or(false),
+            precision: run.precision.clone(),
+            nctx: run.nctx,
+            ngl: run.ngl,
+            seed: run.seed,
+            temperature: run.temperature,
+            top_p: run.top_p,
+            max_tokens: run.max_tokens,
+            power_mode: run.power_mode.clone(),
+            windows_power_plan: run.windows_power_plan.clone(),
+            on_battery: run.on_battery,
+            spec_type: run.spec_type.clone(),
+            spec_draft_model: run.spec_draft_model.clone(),
+            spec_n_max: run.spec_n_max,
+            spec_n_min: run.spec_n_min,
+            spec_p_min: run.spec_p_min,
+            geniex_version: run.geniex_version.clone(),
+            chipset: run.chipset.clone(),
+            total_memory_bytes: run.total_memory_bytes,
+        }
+    }
 }
 
 /// Figures for one run. Means and peaks use the timed passes that completed; the counts cover
@@ -70,10 +123,7 @@ pub(super) fn summarize(steps: &[benchmark_run_step::Model]) -> RunMetrics {
     metrics.mean_cpu = mean(timed.iter().filter_map(|s| s.avg_cpu));
     metrics.mean_gpu = mean(timed.iter().filter_map(|s| s.avg_gpu));
     metrics.mean_npu = mean(timed.iter().filter_map(|s| s.avg_npu));
-    metrics.peak_model_memory_bytes = timed
-        .iter()
-        .filter_map(|s| s.peak_model_memory_bytes)
-        .max();
+    metrics.peak_model_memory_bytes = timed.iter().filter_map(|s| s.peak_model_memory_bytes).max();
 
     for step in &timed {
         if let Some(passed) = step.passed {
@@ -193,6 +243,7 @@ async fn list_runs(db: &DatabaseConnection) -> Result<Vec<BenchmarkRunSummaryDto
             .await
             .map_err(|e| e.to_string())?;
         let metrics = summarize(&steps);
+        let config = RunConfigDto::from(&run);
         out.push(BenchmarkRunSummaryDto {
             id: run.id,
             suite_id: run.suite_id,
@@ -208,6 +259,7 @@ async fn list_runs(db: &DatabaseConnection) -> Result<Vec<BenchmarkRunSummaryDto
             started_at: run.started_at,
             finished_at: run.finished_at,
             metrics,
+            config,
         });
     }
     Ok(out)
@@ -308,7 +360,12 @@ fn open_in_default_app(_file: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn step(status: &str, warmup: bool, ttft: Option<f64>, tps: Option<f64>) -> benchmark_run_step::Model {
+    fn step(
+        status: &str,
+        warmup: bool,
+        ttft: Option<f64>,
+        tps: Option<f64>,
+    ) -> benchmark_run_step::Model {
         benchmark_run_step::Model {
             id: format!("s-{status}-{warmup}-{ttft:?}"),
             run_id: "r1".into(),
@@ -363,5 +420,108 @@ mod tests {
         let m = summarize(&[step("failed", false, None, None)]);
         assert_eq!(m.mean_ttft_ms, None);
         assert_eq!(m.peak_model_memory_bytes, None);
+    }
+
+    #[test]
+    fn config_uses_the_contract_field_names() {
+        let value = serde_json::to_value(RunConfigDto::default()).expect("json");
+        let mut keys: Vec<&str> = value
+            .as_object()
+            .expect("an object")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        let mut expected = vec![
+            "configRecorded",
+            "precision",
+            "nctx",
+            "ngl",
+            "seed",
+            "temperature",
+            "topP",
+            "maxTokens",
+            "powerMode",
+            "windowsPowerPlan",
+            "onBattery",
+            "specType",
+            "specDraftModel",
+            "specNMax",
+            "specNMin",
+            "specPMin",
+            "geniexVersion",
+            "chipset",
+            "totalMemoryBytes",
+        ];
+        expected.sort_unstable();
+        assert_eq!(keys, expected);
+    }
+
+    #[tokio::test]
+    async fn runs_list_their_configuration_and_old_runs_say_it_was_not_recorded() {
+        use crate::commands::benchmark_files::tests::TempStore;
+        use sea_orm::{ActiveModelTrait, Set};
+
+        let store = TempStore::new("runs-config");
+        let db = store.db().await;
+        benchmark_run::ActiveModel {
+            id: Set("old".into()),
+            suite_name: Set("Old".into()),
+            model_name: Set("org/model".into()),
+            model_key: Set("org/model".into()),
+            compute: Set("cpu".into()),
+            mode: Set("independent".into()),
+            warmup_runs: Set(0),
+            repetitions: Set(1),
+            status: Set("completed".into()),
+            started_at: Set(1),
+            temperature: Set(Some(0.2)),
+            ..Default::default()
+        }
+        .insert(&db)
+        .await
+        .expect("old run");
+        benchmark_run::ActiveModel {
+            id: Set("new".into()),
+            suite_name: Set("New".into()),
+            model_name: Set("org/model:W4A16".into()),
+            model_key: Set("org/model".into()),
+            compute: Set("npu".into()),
+            mode: Set("independent".into()),
+            warmup_runs: Set(0),
+            repetitions: Set(1),
+            status: Set("completed".into()),
+            started_at: Set(2),
+            temperature: Set(Some(0.2)),
+            precision: Set(Some("W4A16".into())),
+            nctx: Set(Some(4096)),
+            ngl: Set(Some(99)),
+            spec_type: Set(Some("ngram".into())),
+            spec_p_min: Set(Some(0.75)),
+            config_recorded: Set(Some(true)),
+            geniex_version: Set(Some("0.3.17".into())),
+            total_memory_bytes: Set(Some(16)),
+            ..Default::default()
+        }
+        .insert(&db)
+        .await
+        .expect("new run");
+
+        let runs = list_runs(&db).await.expect("list");
+        let new = runs.iter().find(|r| r.id == "new").expect("new run");
+        assert!(new.config.config_recorded);
+        assert_eq!(new.config.precision.as_deref(), Some("W4A16"));
+        assert_eq!(new.config.nctx, Some(4096));
+        assert_eq!(new.config.ngl, Some(99));
+        assert_eq!(new.config.spec_type.as_deref(), Some("ngram"));
+        assert_eq!(new.config.spec_p_min, Some(0.75));
+        assert_eq!(new.config.geniex_version.as_deref(), Some("0.3.17"));
+        assert_eq!(new.config.total_memory_bytes, Some(16));
+
+        let old = runs.iter().find(|r| r.id == "old").expect("old run");
+        assert!(!old.config.config_recorded);
+        assert_eq!(old.config.precision, None);
+        assert_eq!(old.config.nctx, None);
+        assert_eq!(old.config.temperature, Some(0.2));
     }
 }

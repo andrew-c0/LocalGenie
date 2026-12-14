@@ -1,0 +1,125 @@
+.compare-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  width: 100%;
+}
+
+/*
+ * A rounded, bordered box. A table wider than it scrolls sideways, and its row lines run the full width of the table.
+ */
+.compare-history__scroll {
+  overflow-x: auto;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+}
+
+/*
+ * Fixed measure columns and a name column that takes the rest. Fluent sizes table columns to their content,
+ * which would let a long model name push the measures out, so the layout is set here (scoped, to beat Fluent).
+ */
+.compare-history table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+/* The padding is inside the column widths, so the name column keeps its share. */
+.compare-history th,
+.compare-history td {
+  box-sizing: border-box;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  vertical-align: top;
+}
+
+/* The box draws the bottom edge. */
+.compare-history tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.compare-history .compare-history__measure-col {
+  width: 13rem;
+}
+
+.compare-history .compare-history__name-col {
+  min-width: 0;
+}
+
+/* The whole row lights up on hover, body rows only. */
+.compare-history tbody tr:hover td {
+  background-color: var(--colorNeutralBackground1Hover);
+}
+
+.compare-history__ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-history__figure {
+  display: inline-block;
+  font-weight: var(--fontWeightSemibold);
+  white-space: nowrap;
+}
+
+/* The change: an arrow and its words. The colour is a second signal; the words say better or worse. */
+.compare-history__change {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacingHorizontalXS);
+  font-size: var(--fontSizeBase200);
+  white-space: nowrap;
+}
+
+.compare-history__change--good {
+  color: var(--colorPaletteGreenForeground1);
+}
+
+.compare-history__change--bad {
+  color: var(--colorPaletteRedForeground1);
+}
+
+/* The trend is focusable for its tooltip; the button is reset to plain graphics. */
+.compare-history__trend {
+  display: block;
+  width: 100%;
+  margin-top: var(--spacingVerticalXS);
+  padding: 0;
+  border: 0;
+  border-radius: var(--borderRadiusSmall);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+}
+
+.compare-history__trend:focus-visible {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+/* The sparkline takes the full width of the cell, its height fixed at 28px. */
+.compare-history__spark {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.compare-history__spark svg {
+  display: block;
+  overflow: visible;
+}
+
+.compare-history__spark-line {
+  fill: none;
+  stroke: var(--colorBrandBackground);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.compare-history__spark-dot {
+  fill: var(--colorBrandBackground);
+}

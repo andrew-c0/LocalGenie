@@ -1,47 +1,13 @@
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-/** Style properties copied from the page onto the image, so colours do not depend on page CSS variables. */
-const STYLE_PROPS = [
-  "fill",
-  "stroke",
-  "color",
-  "font-family",
-  "font-size",
-  "font-weight",
-  "opacity",
-];
-
-/** Copy the resolved styles of `source` onto `target`, element by element. The trees must match. */
-function inlineStyles(source: Element, target: Element): void {
-  const computed = getComputedStyle(source);
-  for (const prop of STYLE_PROPS) {
-    const value = computed.getPropertyValue(prop);
-    if (value) target.setAttribute(prop, value);
-  }
-  const sourceChildren = Array.from(source.children);
-  const targetChildren = Array.from(target.children);
-  sourceChildren.forEach((child, index) => {
-    const match = targetChildren[index];
-    if (match) inlineStyles(child, match);
-  });
-}
-
 /**
- * A PNG of an SVG chart, as base64 without the data URL prefix. The image is drawn at twice the
- * on-screen size, on `background`.
+ * A PNG of SVG markup that declares its own size (the scorecard and the history table), as base64 without
+ * the data URL prefix. Drawn at twice the size, on `background`.
  */
-export async function svgToPngBase64(svg: SVGSVGElement, background: string): Promise<string> {
-  const rect = svg.getBoundingClientRect();
-  const width = Math.ceil(rect.width);
-  const height = Math.ceil(rect.height);
-
-  const copy = svg.cloneNode(true) as SVGSVGElement;
-  inlineStyles(svg, copy);
-  copy.setAttribute("xmlns", SVG_NS);
-  copy.setAttribute("width", String(width));
-  copy.setAttribute("height", String(height));
-  const markup = new XMLSerializer().serializeToString(copy);
-
+export async function markupToPngBase64(
+  markup: string,
+  width: number,
+  height: number,
+  background: string,
+): Promise<string> {
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
   await image.decode();

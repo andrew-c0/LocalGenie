@@ -1,8 +1,11 @@
 import { create } from "zustand";
 import type { ComputeTarget } from "../types";
-import type { CompareMetric } from "../utils/compare";
 
-export type CompareGroupBy = "model" | "compute" | "run" | "time";
+/**
+ * How the Compare page shows its runs: a scorecard by model or by compute, the history table, or one column
+ * per ticked run with the settings that differ.
+ */
+export type CompareGroupBy = "model" | "compute" | "history" | "runs";
 
 interface BenchmarkUiState {
   /** Runs ticked on the Runs tab. The Compare tab charts these. */
@@ -18,10 +21,17 @@ interface BenchmarkUiState {
   setRunsModel: (value: string) => void;
 
   /** Settings on the Compare tab. */
-  compareMetric: CompareMetric;
   compareGroupBy: CompareGroupBy;
-  setCompareMetric: (value: CompareMetric) => void;
   setCompareGroupBy: (value: CompareGroupBy) => void;
+  /**
+   * Models the Compute view compares. May name models with no runs now: the page falls back to the default
+   * model when none of them has runs.
+   */
+  compareModels: string[];
+  setCompareModels: (value: string[]) => void;
+  /** The Runs view: show every setting, not only the ones that differ between the runs. */
+  compareShowAllSettings: boolean;
+  setCompareShowAllSettings: (value: boolean) => void;
 }
 
 /**
@@ -39,8 +49,10 @@ export const useBenchmarkUiStore = create<BenchmarkUiState>((set) => ({
   setRunsSuite: (runsSuite) => set({ runsSuite }),
   setRunsModel: (runsModel) => set({ runsModel }),
 
-  compareMetric: "ttft",
   compareGroupBy: "model",
-  setCompareMetric: (compareMetric) => set({ compareMetric }),
   setCompareGroupBy: (compareGroupBy) => set({ compareGroupBy }),
+  compareModels: [],
+  setCompareModels: (compareModels) => set({ compareModels }),
+  compareShowAllSettings: false,
+  setCompareShowAllSettings: (compareShowAllSettings) => set({ compareShowAllSettings }),
 }));

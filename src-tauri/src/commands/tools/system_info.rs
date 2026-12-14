@@ -61,7 +61,7 @@ async fn read_machine() -> Result<Machine, String> {
 
 /// The chipset from the GenieX CLI, or `None` when it cannot be read. A failed read is not cached,
 /// so a later call asks the CLI again.
-async fn chipset() -> Option<String> {
+pub(crate) async fn chipset() -> Option<String> {
     CHIPSET.get_or_try_init(read_chipset).await.ok().cloned()
 }
 

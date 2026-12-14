@@ -1,8 +1,7 @@
-import { Checkbox } from "@fluentui/react-components";
 import type { DispatchSkill } from "../../../types";
-import { canPickScheduleSkill, SCHEDULE_SKILLS_MAX } from "../../../utils/dispatchScheduleLimits";
-import { Flex } from "../../ui/Flex/Flex";
+import { SCHEDULE_SKILLS_MAX } from "../../../utils/dispatchScheduleLimits";
 import { LabelledGroup } from "../../ui/LabelledGroup/LabelledGroup";
+import { MultiSelectDropdown } from "../../ui/MultiSelectDropdown/MultiSelectDropdown";
 import { Meta } from "../../ui/Typography/Typography";
 
 interface ScheduleSkillsFieldProps {
@@ -15,8 +14,9 @@ interface ScheduleSkillsFieldProps {
 }
 
 /**
- * The skills a schedule attaches to each conversation it starts: a checkbox per skill that is on, at most eight. A skill
- * that is later turned off or deleted is left out of the run, and the run's outcome says so.
+ * The skills a schedule attaches to each conversation it starts: a multi-select of the skills that are on, at most
+ * eight. A skill that is later turned off or deleted is left out of the run, and the run's outcome says so. The list
+ * opens in the portal, not inline: the dialog's content scrolls and would clip it.
  */
 export function ScheduleSkillsField({
   skills,
@@ -24,13 +24,6 @@ export function ScheduleSkillsField({
   onChange,
   error,
 }: ScheduleSkillsFieldProps) {
-  const atLimit = !canPickScheduleSkill(selectedIds.length);
-
-  const setPicked = (id: string, picked: boolean) => {
-    const others = selectedIds.filter((item) => item !== id);
-    onChange(picked ? [...others, id] : others);
-  };
-
   return (
     <LabelledGroup
       label="Skills"
@@ -40,20 +33,18 @@ export function ScheduleSkillsField({
       {skills.length === 0 ? (
         <Meta>No skills are on. Turn one on in Settings &gt; Dispatch skills to attach it.</Meta>
       ) : (
-        <Flex direction="column" gap="xs">
-          {skills.map((skill) => {
-            const checked = selectedIds.includes(skill.id);
-            return (
-              <Checkbox
-                key={skill.id}
-                label={skill.name}
-                checked={checked}
-                disabled={!checked && atLimit}
-                onChange={(_, data) => setPicked(skill.id, data.checked === true)}
-              />
-            );
-          })}
-        </Flex>
+        <MultiSelectDropdown
+          ariaLabel="Skills for this schedule"
+          placeholder="Pick skills"
+          options={skills.map((skill) => ({
+            value: skill.id,
+            label: skill.name,
+            description: skill.description,
+          }))}
+          selected={selectedIds}
+          onChange={onChange}
+          max={SCHEDULE_SKILLS_MAX}
+        />
       )}
     </LabelledGroup>
   );

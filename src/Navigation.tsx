@@ -5,13 +5,11 @@ import AihubModelsPage from "./pages/AihubModelsPage/AihubModelsPage";
 import BenchmarkPage from "./pages/BenchmarkPage/BenchmarkPage";
 import BenchmarksLandingPage from "./pages/BenchmarksLandingPage/BenchmarksLandingPage";
 import BenchmarkCompare from "./pages/benchmark/BenchmarkCompare/BenchmarkCompare";
-import BenchmarkPromptItem from "./pages/benchmark/BenchmarkPromptItem/BenchmarkPromptItem";
 import BenchmarkPrompts from "./pages/benchmark/BenchmarkPrompts/BenchmarkPrompts";
 import BenchmarkRun from "./pages/benchmark/BenchmarkRun/BenchmarkRun";
 import BenchmarkRunDetail from "./pages/benchmark/BenchmarkRunDetail/BenchmarkRunDetail";
 import BenchmarkRunItem from "./pages/benchmark/BenchmarkRunItem/BenchmarkRunItem";
 import BenchmarkRuns from "./pages/benchmark/BenchmarkRuns/BenchmarkRuns";
-import BenchmarkSuiteItem from "./pages/benchmark/BenchmarkSuiteItem/BenchmarkSuiteItem";
 import BenchmarkSuites from "./pages/benchmark/BenchmarkSuites/BenchmarkSuites";
 import ChatPage from "./pages/ChatPage/ChatPage";
 import DispatchPage from "./pages/DispatchPage/DispatchPage";
@@ -53,7 +51,8 @@ import { audioTaskUrl } from "./utils/audioTask";
  * - `/settings` landing, `/settings/app|runtimes|tools|logs|about` one page each, `/settings/inference` its landing and
  *   `/settings/inference/all|per-model|dispatch` one page each
  * - `/benchmarks` landing, `/benchmarks/prompts|suites|run|runs|compare` (benchmark sub-pages share one frame),
- *   `/benchmarks/prompts/new|:promptId`, `/benchmarks/suites/new|:suiteId`, `/benchmarks/run/:suiteId`,
+ *   `/benchmarks/prompts/new|:promptId` and `/benchmarks/suites/new|:suiteId` open their form in a drawer over the list,
+ *   `/benchmarks/run/:suiteId`,
  *   `/benchmarks/runs/:runId` (one item each)
  * - `/setup` redirects to `/setup/welcome`; the first-run guide's steps `/setup/welcome|runtime|model` share a full-screen layout outside the shell
  * Route paths are absolute, even under a parent path: `navigation/routePaths.test.ts` compares them with
@@ -92,12 +91,12 @@ export default function Navigation() {
             {/* The sub-pages share one frame (padding, scrolling); the landing sits outside it. */}
             <Route element={<BenchmarkPage />}>
               <Route path="/benchmarks/prompts" element={<BenchmarkPrompts />} />
-              {/* One item page for both: `new` has no id, so its params are empty. */}
-              <Route path="/benchmarks/prompts/new" element={<BenchmarkPromptItem />} />
-              <Route path="/benchmarks/prompts/:promptId" element={<BenchmarkPromptItem />} />
+              {/* The list opens the form in a drawer: `new` has no id, so its params are empty. */}
+              <Route path="/benchmarks/prompts/new" element={<BenchmarkPrompts />} />
+              <Route path="/benchmarks/prompts/:promptId" element={<BenchmarkPrompts />} />
               <Route path="/benchmarks/suites" element={<BenchmarkSuites />} />
-              <Route path="/benchmarks/suites/new" element={<BenchmarkSuiteItem />} />
-              <Route path="/benchmarks/suites/:suiteId" element={<BenchmarkSuiteItem />} />
+              <Route path="/benchmarks/suites/new" element={<BenchmarkSuites />} />
+              <Route path="/benchmarks/suites/:suiteId" element={<BenchmarkSuites />} />
               <Route path="/benchmarks/run" element={<BenchmarkRun />} />
               <Route path="/benchmarks/run/:suiteId" element={<BenchmarkRunItem />} />
               <Route path="/benchmarks/runs" element={<BenchmarkRuns />} />

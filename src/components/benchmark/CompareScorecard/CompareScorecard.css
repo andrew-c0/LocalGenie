@@ -1,0 +1,99 @@
+.compare-scorecard {
+  width: 100%;
+}
+
+/*
+ * A rounded, bordered box. A table wider than it scrolls sideways, and its row lines run the full width of the table.
+ */
+.compare-scorecard__scroll {
+  overflow-x: auto;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+}
+
+/*
+ * Fixed measure columns and a name column that takes the rest. Fluent sizes table columns to their content,
+ * which would let a long model name push the measures out, so the layout is set here (scoped, to beat Fluent).
+ */
+.compare-scorecard table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+/* The padding is inside the column widths, so the name column keeps its share. */
+.compare-scorecard th,
+.compare-scorecard td {
+  box-sizing: border-box;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  vertical-align: top;
+}
+
+/* The box draws the bottom edge. */
+.compare-scorecard tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.compare-scorecard .compare-scorecard__measure-col {
+  width: 11rem;
+}
+
+.compare-scorecard .compare-scorecard__name-col {
+  min-width: 0;
+}
+
+/* The whole row lights up on hover, body rows only. */
+.compare-scorecard tbody tr:hover td {
+  background-color: var(--colorNeutralBackground1Hover);
+}
+
+.compare-scorecard__ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-scorecard__figure {
+  display: inline-block;
+  font-weight: var(--fontWeightSemibold);
+  white-space: nowrap;
+}
+
+/* A figure with a spread is focusable for its tooltip; the button is reset to plain text. */
+.compare-scorecard__figure--range {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: default;
+}
+
+.compare-scorecard__note {
+  min-height: 1.5em;
+  white-space: nowrap;
+}
+
+/* The bar is 8px high with rounded ends, on a faint track of the column's full width. */
+.compare-scorecard__track {
+  width: 100%;
+  margin-top: var(--spacingVerticalXS);
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralBackground4);
+}
+
+.compare-scorecard__bar {
+  display: block;
+  height: 8px;
+  max-width: 100%;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralForeground3);
+}
+
+.compare-scorecard__bar--best {
+  background-color: var(--colorBrandBackground);
+}

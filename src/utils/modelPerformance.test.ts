@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RECORDED_CONFIG } from "../test/benchmarkFixtures";
 import type { BenchmarkRunSummary, ChatSession, Message } from "../types";
 import {
   benchmarkFigure,
@@ -25,6 +26,7 @@ function run(overrides: Partial<BenchmarkRunSummary> = {}): BenchmarkRunSummary 
     error: null,
     startedAt: DAY,
     finishedAt: DAY + 1000,
+    config: RECORDED_CONFIG,
     metrics: {
       stepsCompleted: 1,
       stepsFailed: 0,

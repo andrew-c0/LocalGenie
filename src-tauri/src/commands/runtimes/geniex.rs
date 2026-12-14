@@ -54,7 +54,7 @@ const SETUP_EXE_SUFFIX: &str = ".exe";
 const SETUP_PARTIAL_SUFFIX: &str = ".exe.part";
 
 /// The installed GenieX CLI version, or None when it is missing or the platform is unsupported.
-pub(super) async fn installed_version() -> Option<String> {
+pub(crate) async fn installed_version() -> Option<String> {
     if !platform_supported() {
         return None;
     }

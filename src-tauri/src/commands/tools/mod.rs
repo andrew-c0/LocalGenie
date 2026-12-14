@@ -33,6 +33,8 @@ use web::search::SearchSourceInfo;
 
 // Drops the stored page versions of a scheduled `web_fetch` watch, when its schedule is deleted.
 pub(crate) use web::watch_store::delete_scope as delete_watch_scope;
+// The chipset the GenieX CLI reports, read once and kept; benchmark runs record it too.
+pub(crate) use system_info::chipset;
 
 const TIMED_OUT: &str = "The tool timed out";
 const PATH_REQUIRED: &str = "The argument 'path' is required and must be a string";

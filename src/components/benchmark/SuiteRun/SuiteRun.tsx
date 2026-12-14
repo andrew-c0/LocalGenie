@@ -1,4 +1,13 @@
-import { Button, ProgressBar } from "@fluentui/react-components";
+import {
+  Button,
+  ProgressBar,
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from "@fluentui/react-components";
 import { PlayRegular, StopRegular } from "@fluentui/react-icons";
 import { useEffect, useState } from "react";
 import { useCliLock } from "../../../hooks/useCliLock";
@@ -7,6 +16,7 @@ import * as geniex from "../../../services/geniex";
 import { reloadModel, savedLoadParams } from "../../../services/modelLoad";
 import { useModelStore } from "../../../stores/modelStore";
 import type { BenchmarkProgressEvent, ComputeTarget } from "../../../types";
+import { stepOutcomeOf } from "../../../utils/benchmarkStatus";
 import { errorMessage } from "../../../utils/errorMessage";
 import { shortModelKey } from "../../../utils/modelKey";
 import { toast } from "../../../utils/toast";
@@ -15,6 +25,7 @@ import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { ErrorBanner } from "../../ui/ErrorBanner/ErrorBanner";
 import { LockedTooltip } from "../../ui/LockedTooltip/LockedTooltip";
 import { BodyStrong, Meta } from "../../ui/Typography/Typography";
+import { StepResult } from "../StepResult/StepResult";
 import { RunConsentDialog } from "./RunConsentDialog";
 import { useSuiteRun } from "./useSuiteRun";
 import "./SuiteRun.css";
@@ -34,13 +45,6 @@ const RUN_SETTINGS = { temperature: 0.2, topP: 0.9, maxTokens: 512 } as const;
 function passLabel(step: BenchmarkProgressEvent): string {
   const pass = `Pass ${step.pass + 1} of ${step.totalPasses}`;
   return step.isWarmup ? `${pass} (warmup)` : pass;
-}
-
-function resultLabel(step: BenchmarkProgressEvent): string {
-  if (step.state === "skipped") return "Skipped";
-  if (step.state === "failed") return "Failed";
-  if (step.passed === null) return step.state === "started" ? "Running" : "No keywords";
-  return step.passed ? "Passed" : "Missed";
 }
 
 /** Progress of a running suite: a bar, the step now running, and the elapsed time. */
@@ -233,32 +237,36 @@ export function SuiteRun({ suiteId }: { suiteId: string }) {
       {run.phase === "running" && <RunProgress steps={run.steps} startedAt={run.startedAt} />}
 
       {run.steps.length > 0 && (
-        <table className="suite-run__table">
-          <thead>
-            <tr>
-              <th>Pass</th>
-              <th>Step</th>
-              <th>Prompt</th>
-              <th>Result</th>
-              <th>TTFT (ms)</th>
-              <th>Tokens/s</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table aria-label="Steps of this run">
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell>Pass</TableHeaderCell>
+              <TableHeaderCell>Step</TableHeaderCell>
+              <TableHeaderCell>Prompt</TableHeaderCell>
+              <TableHeaderCell>Result</TableHeaderCell>
+              <TableHeaderCell>TTFT (ms)</TableHeaderCell>
+              <TableHeaderCell>Tokens/s</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {run.steps.map((step) => (
-              <tr key={`${step.pass}-${step.stepIndex}`}>
-                <td>{passLabel(step)}</td>
-                <td>
+              <TableRow key={`${step.pass}-${step.stepIndex}`}>
+                <TableCell>{passLabel(step)}</TableCell>
+                <TableCell>
                   {step.stepIndex + 1} of {step.totalSteps}
-                </td>
-                <td>{step.promptName}</td>
-                <td>{resultLabel(step)}</td>
-                <td>{step.ttftMs != null ? step.ttftMs.toFixed(0) : "—"}</td>
-                <td>{step.tokensPerSec != null ? step.tokensPerSec.toFixed(1) : "—"}</td>
-              </tr>
+                </TableCell>
+                <TableCell>{step.promptName}</TableCell>
+                <TableCell>
+                  <StepResult outcome={stepOutcomeOf(step)} />
+                </TableCell>
+                <TableCell>{step.ttftMs != null ? step.ttftMs.toFixed(0) : "—"}</TableCell>
+                <TableCell>
+                  {step.tokensPerSec != null ? step.tokensPerSec.toFixed(1) : "—"}
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
 
       {run.phase === "finished" && run.finished && (

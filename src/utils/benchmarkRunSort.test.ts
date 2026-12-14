@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RECORDED_CONFIG } from "../test/benchmarkFixtures";
 import type { BenchmarkRunSummary } from "../types";
 import { isRunSortColumn, sortRuns } from "./benchmarkRunSort";
 import { pageOf } from "./pagination";
@@ -18,6 +19,7 @@ function run(id: string, overrides: Partial<BenchmarkRunSummary> = {}, ttft: num
     error: null,
     startedAt: 0,
     finishedAt: null,
+    config: RECORDED_CONFIG,
     metrics: {
       stepsCompleted: 1,
       stepsFailed: 0,

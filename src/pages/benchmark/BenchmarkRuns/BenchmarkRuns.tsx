@@ -7,27 +7,27 @@ import {
   DataGridHeader,
   DataGridHeaderCell,
   DataGridRow,
-  Dropdown,
   Field,
-  Option,
   Spinner,
-  TableCellLayout,
   type TableColumnDefinition,
   type TableColumnId,
   type TableRowId,
 } from "@fluentui/react-components";
-import { ArrowDownloadRegular, DataBarVerticalRegular } from "@fluentui/react-icons";
+import { ArrowDownloadRegular, DataBarVerticalRegular, OpenRegular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ExportToastBody } from "../../../components/benchmark/ExportToastBody/ExportToastBody";
-import { ChipRow } from "../../../components/ui/ChipRow/ChipRow";
+import { RunStatusIcon } from "../../../components/benchmark/RunStatusIcon/RunStatusIcon";
 import { ErrorBanner } from "../../../components/ui/ErrorBanner/ErrorBanner";
 import { Flex } from "../../../components/ui/Flex/Flex";
+import { IconButton } from "../../../components/ui/IconButton/IconButton";
+import { OptionDropdown } from "../../../components/ui/OptionDropdown/OptionDropdown";
 import { PageHeader } from "../../../components/ui/PageHeader/PageHeader";
 import { Pager } from "../../../components/ui/Pager/Pager";
+import { SegmentedControl } from "../../../components/ui/SegmentedControl/SegmentedControl";
 import { StateBlock } from "../../../components/ui/StateBlock/StateBlock";
 import { SurfaceCard } from "../../../components/ui/SurfaceCard/SurfaceCard";
-import { Meta } from "../../../components/ui/Typography/Typography";
+import { Body, Meta } from "../../../components/ui/Typography/Typography";
 import { routeById } from "../../../navigation/routeUtils";
 import { saveBenchmarkExport } from "../../../services/benchmark";
 import { useBenchmarkUiStore } from "../../../stores/benchmarkUiStore";
@@ -50,6 +50,13 @@ import "./BenchmarkRuns.css";
 const ALL = "all";
 const PAGE_SIZE = 10;
 
+const COMPUTE_OPTIONS: { value: "all" | ComputeTarget; label: string; title: string }[] = [
+  { value: ALL, label: "All", title: "Every compute target" },
+  { value: "npu", label: "NPU", title: "Runs on the NPU" },
+  { value: "gpu", label: "GPU", title: "Runs on the GPU" },
+  { value: "cpu", label: "CPU", title: "Runs on the CPU" },
+];
+
 function fixed(value: number | null, digits: number): string {
   return value === null ? "—" : value.toFixed(digits);
 }
@@ -68,80 +75,86 @@ function keywords(run: BenchmarkRunSummary): string {
   return m.keywordChecked === 0 ? "—" : `${m.keywordPassed} / ${m.keywordChecked}`;
 }
 
+/** One line of cell text, cut with an ellipsis when the column is narrower. The tooltip holds it whole. */
+function textCell(text: string) {
+  return (
+    <span className="benchmark-runs__text" title={text}>
+      {text}
+    </span>
+  );
+}
+
+/** The width rule of a column, from BenchmarkRuns.css. */
+function cellClass(columnId: TableColumnId): string {
+  return `benchmark-runs__cell benchmark-runs__cell--${columnId}`;
+}
+
 const COLUMNS: TableColumnDefinition<BenchmarkRunSummary>[] = [
   createTableColumn<BenchmarkRunSummary>({
     columnId: "started",
     compare: RUN_COMPARERS.started,
     renderHeaderCell: () => "Started",
-    renderCell: (run) => <TableCellLayout>{when(run.startedAt)}</TableCellLayout>,
+    renderCell: (run) => textCell(when(run.startedAt)),
   }),
   createTableColumn<BenchmarkRunSummary>({
     columnId: "suite",
     compare: RUN_COMPARERS.suite,
     renderHeaderCell: () => "Suite",
-    renderCell: (run) => <TableCellLayout>{run.suiteName}</TableCellLayout>,
+    renderCell: (run) => textCell(run.suiteName),
   }),
   createTableColumn<BenchmarkRunSummary>({
     columnId: "model",
     compare: RUN_COMPARERS.model,
     renderHeaderCell: () => "Model",
-    renderCell: (run) => <TableCellLayout>{run.modelName}</TableCellLayout>,
+    renderCell: (run) => textCell(run.modelName),
   }),
   createTableColumn<BenchmarkRunSummary>({
     columnId: "compute",
     compare: RUN_COMPARERS.compute,
     renderHeaderCell: () => "Compute",
-    renderCell: (run) => <TableCellLayout>{run.compute.toUpperCase()}</TableCellLayout>,
+    renderCell: (run) => textCell(run.compute.toUpperCase()),
   }),
   createTableColumn<BenchmarkRunSummary>({
     columnId: "status",
     compare: RUN_COMPARERS.status,
     renderHeaderCell: () => "Status",
-    renderCell: (run) => <TableCellLayout>{run.status}</TableCellLayout>,
+    renderCell: (run) => <RunStatusIcon status={run.status} />,
   }),
   createTableColumn<BenchmarkRunSummary>({
     columnId: "ttft",
     compare: RUN_COMPARERS.ttft,
     renderHeaderCell: () => "TTFT (ms)",
-    renderCell: (run) => <TableCellLayout>{fixed(run.metrics.meanTtftMs, 0)}</TableCellLayout>,
+    renderCell: (run) => textCell(fixed(run.metrics.meanTtftMs, 0)),
   }),
   createTableColumn<BenchmarkRunSummary>({
     columnId: "tps",
     compare: RUN_COMPARERS.tps,
     renderHeaderCell: () => "Tokens/s",
-    renderCell: (run) => (
-      <TableCellLayout>{fixed(run.metrics.meanTokensPerSec, 1)}</TableCellLayout>
-    ),
+    renderCell: (run) => textCell(fixed(run.metrics.meanTokensPerSec, 1)),
   }),
   createTableColumn<BenchmarkRunSummary>({
     columnId: "keywords",
     compare: RUN_COMPARERS.keywords,
     renderHeaderCell: () => "Keywords",
-    renderCell: (run) => <TableCellLayout>{keywords(run)}</TableCellLayout>,
+    renderCell: (run) => textCell(keywords(run)),
   }),
   createTableColumn<BenchmarkRunSummary>({
     columnId: "memory",
     compare: RUN_COMPARERS.memory,
     renderHeaderCell: () => "Peak model RAM",
-    renderCell: (run) => (
-      <TableCellLayout>{gigabytes(run.metrics.peakModelMemoryBytes)}</TableCellLayout>
-    ),
+    renderCell: (run) => textCell(gigabytes(run.metrics.peakModelMemoryBytes)),
   }),
 ];
 
-/** A column whose button opens the run's details page. */
+/** A column whose icon button opens the run's details page. */
 function detailsColumn(
   onOpen: (run: BenchmarkRunSummary) => void,
 ): TableColumnDefinition<BenchmarkRunSummary> {
   return createTableColumn<BenchmarkRunSummary>({
     columnId: "details",
-    renderHeaderCell: () => "Details",
+    renderHeaderCell: () => "Open",
     renderCell: (run) => (
-      <TableCellLayout>
-        <Button appearance="subtle" size="small" onClick={() => onOpen(run)}>
-          Details
-        </Button>
-      </TableCellLayout>
+      <IconButton icon={<OpenRegular />} label="Open run" onClick={() => onOpen(run)} />
     ),
   });
 }
@@ -231,7 +244,7 @@ export default function BenchmarkRuns() {
     <Flex direction="column" gap="m">
       <PageHeader
         title={route?.title}
-        subtitle={route?.description}
+        subtitle="Tick runs to compare or export them. The filters narrow the table. Export takes the ticked runs, or every run shown when none is ticked."
         actions={
           <>
             <Button
@@ -262,100 +275,91 @@ export default function BenchmarkRuns() {
 
         {runs !== null && runs.length > 0 && (
           <div className="benchmark-runs">
-            <div className="benchmark-runs__filters">
-              <ChipRow<"all" | ComputeTarget>
-                ariaLabel="Compute"
+            <Flex align="end" gap="m" wrap className="benchmark-runs__filters">
+              <Field label={<Body>Compute</Body>}>
+                <SegmentedControl
+                  aria-label="Compute"
+                  options={COMPUTE_OPTIONS}
+                  value={compute}
+                  onChange={setCompute}
+                />
+              </Field>
+              <OptionDropdown
+                label="Suite"
+                ariaLabel="Filter by suite"
+                value={suite}
+                onChange={setSuite}
                 options={[
-                  [ALL, "All"],
-                  ["npu", "NPU"],
-                  ["gpu", "GPU"],
-                  ["cpu", "CPU"],
+                  { value: ALL, label: "All suites" },
+                  ...suites.map((name) => ({ value: name, label: name })),
                 ]}
-                value={compute}
-                onChange={setCompute}
               />
-              <Field label="Suite">
-                <Dropdown
-                  aria-label="Filter by suite"
-                  value={suite === ALL ? "All suites" : suite}
-                  selectedOptions={[suite]}
-                  onOptionSelect={(_, d) => setSuite(d.optionValue ?? ALL)}
-                >
-                  <Option value={ALL} text="All suites">
-                    All suites
-                  </Option>
-                  {suites.map((name) => (
-                    <Option key={name} value={name} text={name}>
-                      {name}
-                    </Option>
-                  ))}
-                </Dropdown>
-              </Field>
-              <Field label="Model">
-                <Dropdown
-                  aria-label="Filter by model"
-                  value={model === ALL ? "All models" : model}
-                  selectedOptions={[model]}
-                  onOptionSelect={(_, d) => setModel(d.optionValue ?? ALL)}
-                >
-                  <Option value={ALL} text="All models">
-                    All models
-                  </Option>
-                  {models.map((name) => (
-                    <Option key={name} value={name} text={name}>
-                      {name}
-                    </Option>
-                  ))}
-                </Dropdown>
-              </Field>
-            </div>
+              <OptionDropdown
+                label="Model"
+                ariaLabel="Filter by model"
+                value={model}
+                onChange={setModel}
+                options={[
+                  { value: ALL, label: "All models" },
+                  ...models.map((name) => ({ value: name, label: name })),
+                ]}
+              />
+            </Flex>
 
             <Meta>
               {filtered.length} of {runs.length} runs
               {chosen.length > 0 ? ` · ${chosen.length} selected` : ""}
             </Meta>
 
-            <DataGrid
-              items={sorted}
-              columns={columns}
-              sortable
-              sortState={{
-                sortColumn: sort?.columnId,
-                sortDirection: sort?.direction ?? "ascending",
-              }}
-              onSortChange={(_event, data) => changeSort(data.sortColumn, data.sortDirection)}
-              getRowId={(run) => run.id}
-              selectionMode="multiselect"
-              selectedItems={selected}
-              onSelectionChange={(_, data) =>
-                setSelectedRunIds([...(data.selectedItems as Set<string>)])
-              }
-              focusMode="composite"
-              className="benchmark-runs__grid"
-            >
-              <DataGridHeader>
-                <DataGridRow
-                  selectionCell={{ checkboxIndicator: { "aria-label": "Select all runs" } }}
-                >
-                  {({ renderHeaderCell }) => (
-                    <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
-                  )}
-                </DataGridRow>
-              </DataGridHeader>
-              {/* Every run is in the grid so select all covers them all; only this page is drawn. */}
-              <DataGridBody<BenchmarkRunSummary>>
-                {({ item, rowId }) =>
-                  pageRowIds.has(rowId) ? (
-                    <DataGridRow<BenchmarkRunSummary>
-                      key={rowId}
-                      selectionCell={{ checkboxIndicator: { "aria-label": "Select run" } }}
-                    >
-                      {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}
-                    </DataGridRow>
-                  ) : null
+            <div className="benchmark-runs__scroll">
+              <DataGrid
+                items={sorted}
+                columns={columns}
+                sortable
+                sortState={{
+                  sortColumn: sort?.columnId,
+                  sortDirection: sort?.direction ?? "ascending",
+                }}
+                onSortChange={(_event, data) => changeSort(data.sortColumn, data.sortDirection)}
+                getRowId={(run) => run.id}
+                selectionMode="multiselect"
+                selectedItems={selected}
+                onSelectionChange={(_, data) =>
+                  setSelectedRunIds([...(data.selectedItems as Set<string>)])
                 }
-              </DataGridBody>
-            </DataGrid>
+                focusMode="composite"
+                className="benchmark-runs__grid"
+              >
+                <DataGridHeader>
+                  <DataGridRow
+                    selectionCell={{ checkboxIndicator: { "aria-label": "Select all runs" } }}
+                  >
+                    {({ renderHeaderCell, columnId }) => (
+                      <DataGridHeaderCell className={cellClass(columnId)}>
+                        <span className="benchmark-runs__text">{renderHeaderCell()}</span>
+                      </DataGridHeaderCell>
+                    )}
+                  </DataGridRow>
+                </DataGridHeader>
+                {/* Every run is in the grid so select all covers them all; only this page is drawn. */}
+                <DataGridBody<BenchmarkRunSummary>>
+                  {({ item, rowId }) =>
+                    pageRowIds.has(rowId) ? (
+                      <DataGridRow<BenchmarkRunSummary>
+                        key={rowId}
+                        selectionCell={{ checkboxIndicator: { "aria-label": "Select run" } }}
+                      >
+                        {({ renderCell, columnId }) => (
+                          <DataGridCell className={cellClass(columnId)}>
+                            {renderCell(item)}
+                          </DataGridCell>
+                        )}
+                      </DataGridRow>
+                    ) : null
+                  }
+                </DataGridBody>
+              </DataGrid>
+            </div>
 
             <Pager
               page={current}

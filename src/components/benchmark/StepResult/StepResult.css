@@ -1,0 +1,24 @@
+.step-result {
+  white-space: nowrap;
+}
+
+.step-result--passed {
+  color: var(--colorPaletteGreenForeground1);
+}
+
+.step-result--missed {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}
+
+.step-result--failed {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.step-result--running {
+  color: var(--colorBrandForeground1);
+}
+
+.step-result--noKeywords,
+.step-result--skipped {
+  color: var(--colorNeutralForeground3);
+}

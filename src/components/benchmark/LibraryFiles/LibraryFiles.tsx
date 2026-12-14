@@ -6,6 +6,7 @@ import {
   MusicNote2Regular,
 } from "@fluentui/react-icons";
 import type { AttachmentKind, BenchmarkFile } from "../../../types";
+import { IconButton } from "../../ui/IconButton/IconButton";
 import { Meta } from "../../ui/Typography/Typography";
 import "./LibraryFiles.css";
 
@@ -45,7 +46,6 @@ export function LibraryFileButtons({
         <Button
           key={kind}
           appearance="secondary"
-          size="small"
           disabled={count >= max}
           onClick={() => onPick(kind)}
         >
@@ -77,11 +77,9 @@ export function LibraryFileList({
             <Meta>{fileDetail(file)}</Meta>
           </div>
           {onRemove && (
-            <Button
-              appearance="subtle"
-              size="small"
+            <IconButton
               icon={<DismissRegular />}
-              aria-label={`Remove ${file.name}`}
+              label={`Remove ${file.name}`}
               onClick={() => onRemove(file.id)}
             />
           )}

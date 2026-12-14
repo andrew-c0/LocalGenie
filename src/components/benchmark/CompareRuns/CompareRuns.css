@@ -1,0 +1,75 @@
+.compare-runs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  width: 100%;
+}
+
+/*
+ * The same box as the scorecard: a rounded, bordered box. A table wider than it scrolls sideways, and its row
+ * lines run the full width of the table.
+ */
+.compare-runs__scroll {
+  overflow-x: auto;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+}
+
+/* Fixed columns: the label column keeps its width and the run columns scroll beside it. */
+.compare-runs table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+/* The padding is inside the column widths, so the label column keeps its share. */
+.compare-runs th,
+.compare-runs td {
+  box-sizing: border-box;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  vertical-align: top;
+}
+
+/* The box draws the bottom edge. */
+.compare-runs tbody tr:last-child {
+  border-bottom: 0;
+}
+
+/*
+ * The label column stays in view while the runs scroll sideways. Its background matches the row, so the runs
+ * do not show through it.
+ */
+.compare-runs .compare-runs__label-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 16rem;
+  min-width: 0;
+  background-color: var(--colorNeutralBackground1);
+}
+
+/*
+ * Run columns are a fixed width. The scorecard's measure cells use the same class, so their width is set here
+ * too (scoped, to beat the scorecard's own width for its columns).
+ */
+.compare-runs .compare-runs__run-col,
+.compare-runs .compare-scorecard__measure-col {
+  width: 13rem;
+}
+
+/* The whole row lights up on hover, body rows only. The label column follows it, so it is not left behind. */
+.compare-runs tbody tr:hover td {
+  background-color: var(--colorNeutralBackground1Hover);
+}
+
+/* Section headings ("Results", "Settings") span the table and sit on a light band. */
+.compare-runs .compare-runs__section {
+  background-color: var(--colorNeutralBackground2);
+}
+
+.compare-runs__ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

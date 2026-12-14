@@ -242,7 +242,7 @@ const BENCHMARKS_ROUTE: RouteMeta = {
       path: "/benchmarks/compare",
       title: "Compare",
       icon: createElement(DataBarVerticalRegular),
-      description: "Charts of the selected runs",
+      description: "Scorecards, history and runs side by side, for the runs ticked on Runs",
     },
   ],
 };

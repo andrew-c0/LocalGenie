@@ -1,13 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import { routeById } from "../../../navigation/routeUtils";
-import { canAttachSkill, SKILLS_MAX_ATTACHED } from "../../../utils/dispatchSkillLimits";
+import { SKILLS_MAX_ATTACHED } from "../../../utils/dispatchSkillLimits";
 import { skillPickerSummary } from "../../../utils/dispatchSkills";
 import { errorMessage } from "../../../utils/errorMessage";
 import { Flex } from "../../ui/Flex/Flex";
+import { MultiSelectDropdown } from "../../ui/MultiSelectDropdown/MultiSelectDropdown";
 import { Meta } from "../../ui/Typography/Typography";
 import { SkillPickerNotice } from "../SkillPickerNotice/SkillPickerNotice";
 import { ContextBudgetLine } from "./ContextBudgetLine";
-import { SkillRow } from "./SkillRow";
 import type { SkillPicks } from "./useSkillPicks";
 import "./SkillsChipBody.css";
 
@@ -22,10 +22,10 @@ interface SkillsChipBodyProps {
 }
 
 /**
- * The skills chip's panel: one switch per skill that is on (at most 8), and the tokens they take with the share of
- * the window when it is known. A total over 15% of the window is warned about, not blocked here; the turn then
- * refuses to run (see `skillsBudgetReason`). Under them, the budget of the rules, the tools and the skills. A failed
- * read offers a retry, and no skill on links to Settings.
+ * The skills chip's panel: a multi-select of the skills that are on (at most 8), and the tokens they take with the
+ * share of the window when it is known. A total over 15% of the window is warned about, not blocked here; the turn
+ * then refuses to run (see `skillsBudgetReason`). Under them, the budget of the rules, the tools and the skills. A
+ * failed read offers a retry, and no skill on links to Settings.
  */
 export function SkillsChipBody({ picks, switchedOff }: SkillsChipBodyProps) {
   const navigate = useNavigate();
@@ -54,23 +54,24 @@ export function SkillsChipBody({ picks, switchedOff }: SkillsChipBodyProps) {
   }
 
   const summary = skillPickerSummary(picks.attached, picks.windowTokens);
-  const canPickMore = canAttachSkill(picks.attached.length);
 
   return (
     <Flex direction="column" gap="s">
       <Meta>Up to {SKILLS_MAX_ATTACHED} skills.</Meta>
-      {picks.available.map((skill) => {
-        const isPicked = picks.pickedIds.includes(skill.id);
-        return (
-          <SkillRow
-            key={skill.id}
-            skill={skill}
-            checked={isPicked}
-            disabled={!isPicked && !canPickMore}
-            onToggle={() => picks.toggle(skill.id)}
-          />
-        );
-      })}
+      {/* Inline: the chip's popover would close on a click in a portal. */}
+      <MultiSelectDropdown
+        ariaLabel="Skills for this conversation"
+        placeholder="Pick skills"
+        options={picks.available.map((skill) => ({
+          value: skill.id,
+          label: skill.name,
+          description: skill.description,
+        }))}
+        selected={picks.pickedIds}
+        onChange={picks.setPickedIds}
+        max={SKILLS_MAX_ATTACHED}
+        inlinePopup
+      />
       {picks.attached.length > 0 && (
         <Meta className={summary.overLimit ? "skills-chip-body__warning" : undefined}>
           {summary.text}

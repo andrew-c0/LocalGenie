@@ -83,8 +83,3 @@ export function skillFormIsValid(errors: SkillFieldErrors): boolean {
 export function canAddSkill(savedCount: number): boolean {
   return savedCount < SKILLS_MAX_TOTAL;
 }
-
-/** True when a conversation can attach one more skill. */
-export function canAttachSkill(attachedCount: number): boolean {
-  return attachedCount < SKILLS_MAX_ATTACHED;
-}

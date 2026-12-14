@@ -232,6 +232,14 @@ pub(super) fn strip_precision(name: &str) -> &str {
     }
 }
 
+/// The precision suffix of a model name, the part `strip_precision` removes, for example `W4A16`.
+/// None when the name has no suffix.
+pub(super) fn precision_suffix(name: &str) -> Option<&str> {
+    name.rfind(':')
+        .map(|pos| &name[pos + 1..])
+        .filter(|suffix| !suffix.is_empty())
+}
+
 /// Remove the model's thinking from `text`: closed `<think>` blocks, a lone closing tag and what
 /// comes before it, and a block that never closed.
 pub(super) fn strip_think(text: &str) -> String {
@@ -466,8 +474,9 @@ pub(super) fn no_output_error(url: &str, limit_secs: u64) -> String {
 mod tests {
     use super::{
         apply_tools, build_chat_body, chat_done_payload, finish_reason_from_chunk, is_first_output,
-        message_json, no_output_error, strip_precision, strip_think, usage_from_chunk, ChatMessage,
-        GenerationSettings, ModelLoadParams, ReplyUsage, ToolCallAccumulator,
+        message_json, no_output_error, precision_suffix, strip_precision, strip_think,
+        usage_from_chunk, ChatMessage, GenerationSettings, ModelLoadParams, ReplyUsage,
+        ToolCallAccumulator,
     };
 
     fn plain_message(role: &str, content: serde_json::Value) -> ChatMessage {
@@ -814,6 +823,13 @@ mod tests {
     fn strips_precision_suffix() {
         assert_eq!(strip_precision("qualcomm/Qwen3:W4A16"), "qualcomm/Qwen3");
         assert_eq!(strip_precision("qualcomm/Qwen3"), "qualcomm/Qwen3");
+    }
+
+    #[test]
+    fn reads_the_precision_suffix_the_same_way() {
+        assert_eq!(precision_suffix("qualcomm/Qwen3:W4A16"), Some("W4A16"));
+        assert_eq!(precision_suffix("qualcomm/Qwen3"), None);
+        assert_eq!(precision_suffix("qualcomm/Qwen3:"), None);
     }
 
     #[test]

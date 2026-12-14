@@ -17,15 +17,19 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::attachments::{read_attachment_file, AttachmentFile, AttachmentKind};
 use super::chat_helpers::{
-    build_chat_body, strip_precision, usage_from_chunk, GenerationSettings, ModelLoadParams,
+    build_chat_body, precision_suffix, strip_precision, usage_from_chunk, GenerationSettings,
+    ModelLoadParams,
 };
+use super::runtimes::geniex::installed_version;
 use super::server::fetch_loaded_models;
+use super::system::read_system_memory;
 use super::system_usage::{sample_usage, SystemUsage};
+use super::tools;
 use super::AppState;
 use crate::entities::{
-    benchmark_file, benchmark_prompt, benchmark_prompt_file, benchmark_prompt_keyword, benchmark_run,
-    benchmark_run_step, benchmark_run_step_file, benchmark_step_file, benchmark_suite,
-    benchmark_suite_step,
+    benchmark_file, benchmark_prompt, benchmark_prompt_file, benchmark_prompt_keyword,
+    benchmark_run, benchmark_run_step, benchmark_run_step_file, benchmark_step_file,
+    benchmark_suite, benchmark_suite_step,
 };
 
 const EVENT_PROGRESS: &str = "benchmark-progress";
@@ -200,6 +204,32 @@ struct RunResult {
     total_memory: Option<u64>,
 }
 
+/// Facts about the model and the machine, read when a run starts. Each one is read on its own and is
+/// None when it cannot be read, so a failed read never stops the run.
+#[derive(Debug, Default, Clone, PartialEq)]
+struct RunSetup {
+    /// The precision suffix of the model name, for example `W4A16`.
+    precision: Option<String>,
+    geniex_version: Option<String>,
+    chipset: Option<String>,
+    total_memory_bytes: Option<i64>,
+}
+
+/// Reads the run's setup. `requested` is the model name the user picked; `server_model` is the id the
+/// server reports, used when the picked name has no precision suffix.
+async fn read_setup(requested: &str, server_model: &str) -> RunSetup {
+    let (geniex_version, chipset, memory) =
+        tokio::join!(installed_version(), tools::chipset(), read_system_memory(),);
+    RunSetup {
+        precision: run_precision(requested, server_model),
+        geniex_version,
+        chipset,
+        total_memory_bytes: memory
+            .ok()
+            .and_then(|info| i64::try_from(info.total_bytes).ok()),
+    }
+}
+
 #[tauri::command]
 pub async fn start_benchmark_run(
     app: AppHandle,
@@ -232,7 +262,10 @@ pub async fn start_benchmark_run(
     let task_app = app.clone();
     tauri::async_runtime::spawn(async move {
         let result = execute(&task_app, &db, &request, &plan, &cancel).await;
-        eprintln!("[benchmark] run {} ended: {}", request.run_id, result.status);
+        eprintln!(
+            "[benchmark] run {} ended: {}",
+            request.run_id, result.status
+        );
         if let Err(e) = finish_run(&db, &request.run_id, &plan, &result).await {
             eprintln!("[benchmark] could not save the run result: {e}");
         }
@@ -269,7 +302,9 @@ fn validate_request(request: &StartRunRequest) -> Result<(), String> {
         return Err("The compute target must be npu, gpu or cpu.".to_string());
     }
     if !(0.0..=MAX_TEMPERATURE).contains(&request.temperature) {
-        return Err(format!("Temperature must be between 0 and {MAX_TEMPERATURE}."));
+        return Err(format!(
+            "Temperature must be between 0 and {MAX_TEMPERATURE}."
+        ));
     }
     if !(0.0..=1.0).contains(&request.top_p) {
         return Err("Top-p must be between 0 and 1.".to_string());
@@ -292,9 +327,9 @@ async fn prepare(
 ) -> Result<(Plan, String), String> {
     let client = app.state::<AppState>().http_client.clone();
     let base = format!("http://127.0.0.1:{}", request.port);
-    let loaded = fetch_loaded_models(&client, &base)
-        .await
-        .map_err(|_| "The GenieX server is not responding. Start it and load the model first.".to_string())?;
+    let loaded = fetch_loaded_models(&client, &base).await.map_err(|_| {
+        "The GenieX server is not responding. Start it and load the model first.".to_string()
+    })?;
     let server_model = loaded
         .iter()
         .find(|m| same_model(m, &request.model_name))
@@ -326,7 +361,8 @@ async fn prepare(
     let power = tokio::task::spawn_blocking(super::power::read_power_state)
         .await
         .unwrap_or_default();
-    create_run_row(db, &stored, &plan, &power).await?;
+    let setup = read_setup(&request.model_name, &server_model).await;
+    create_run_row(db, &stored, &plan, &power, &setup).await?;
     Ok((plan, server_model))
 }
 
@@ -435,12 +471,27 @@ async fn build_plan(db: &DatabaseConnection, suite_id: &str) -> Result<Plan, Str
     })
 }
 
+/// The precision a run records: the suffix of the name the user picked, or of the server's id when
+/// the picked name has none.
+fn run_precision(requested: &str, server_model: &str) -> Option<String> {
+    precision_suffix(requested)
+        .or_else(|| precision_suffix(server_model))
+        .map(str::to_string)
+}
+
+/// The text of an optional load setting, or None when it is unset or empty (the server default applies).
+fn non_empty(value: Option<&str>) -> Option<String> {
+    value.filter(|s| !s.is_empty()).map(str::to_string)
+}
+
 async fn create_run_row(
     db: &DatabaseConnection,
     request: &StartRunRequest,
     plan: &Plan,
     power: &super::power::PowerState,
+    setup: &RunSetup,
 ) -> Result<(), String> {
+    let load = request.load.as_ref();
     benchmark_run::ActiveModel {
         id: Set(request.run_id.clone()),
         suite_id: Set(Some(plan.suite_id.clone())),
@@ -448,23 +499,30 @@ async fn create_run_row(
         model_name: Set(request.model_name.clone()),
         model_key: Set(strip_precision(&request.model_name).to_string()),
         compute: Set(request.compute.clone()),
-        precision: Set(None),
-        nctx: Set(None),
-        ngl: Set(None),
+        precision: Set(setup.precision.clone()),
+        // None means the server default, as the load settings leave it.
+        nctx: Set(load.and_then(|l| l.nctx).map(i64::from)),
+        ngl: Set(load.and_then(|l| l.ngl)),
         // The GenieX power mode the model was loaded with, when one was set.
-        power_mode: Set(request.load.as_ref().and_then(|l| l.power_mode.clone()).filter(|m| !m.is_empty())),
+        power_mode: Set(load.and_then(|l| non_empty(l.power_mode.as_deref()))),
         windows_power_plan: Set(power.windows_power_plan.clone()),
         on_battery: Set(power.on_battery),
         temperature: Set(Some(request.temperature)),
         top_p: Set(Some(request.top_p)),
         seed: Set(None),
         max_tokens: Set(Some(i64::from(request.max_tokens))),
+        spec_type: Set(load.and_then(|l| non_empty(l.spec_type.as_deref()))),
+        spec_draft_model: Set(load.and_then(|l| non_empty(l.spec_draft_model.as_deref()))),
+        spec_n_max: Set(load.and_then(|l| l.spec_n_max)),
+        spec_n_min: Set(load.and_then(|l| l.spec_n_min)),
+        spec_p_min: Set(load.and_then(|l| l.spec_p_min).map(f64::from)),
+        config_recorded: Set(Some(true)),
         mode: Set(plan.mode.clone()),
         warmup_runs: Set(plan.warmup_runs),
         repetitions: Set(plan.repetitions),
-        geniex_version: Set(None),
-        chipset: Set(None),
-        total_memory_bytes: Set(None),
+        geniex_version: Set(setup.geniex_version.clone()),
+        chipset: Set(setup.chipset.clone()),
+        total_memory_bytes: Set(setup.total_memory_bytes),
         status: Set("running".to_string()),
         error: Set(None),
         started_at: Set(now_millis()),
@@ -576,7 +634,14 @@ async fn execute(
                         StepRow::failed(&message, &resources),
                     )
                     .await;
-                    emit(app, &request.run_id, cursor, step, "failed", Some(message.clone()));
+                    emit(
+                        app,
+                        &request.run_id,
+                        cursor,
+                        step,
+                        "failed",
+                        Some(message.clone()),
+                    );
                     if conversation {
                         stop_rest = true;
                         status = "failed";
@@ -584,7 +649,8 @@ async fn execute(
                     }
                 }
                 Ok(output) => {
-                    let keyword = evaluate_keywords(&output.output, &step.keywords, &step.match_rule);
+                    let keyword =
+                        evaluate_keywords(&output.output, &step.keywords, &step.match_rule);
                     save_step(
                         db,
                         &request.run_id,
@@ -627,7 +693,10 @@ async fn finish_run(
     run.status = Set(result.status.to_string());
     run.error = Set(result.error.clone());
     run.finished_at = Set(Some(now_millis()));
-    run.total_memory_bytes = Set(result.total_memory.map(|v| v as i64));
+    // Keep the figure read at start when the run sampled no memory.
+    if let Some(total) = result.total_memory {
+        run.total_memory_bytes = Set(i64::try_from(total).ok());
+    }
     run.update(&txn).await.map_err(|e| e.to_string())?;
 
     if result.status == "completed" {
@@ -703,7 +772,9 @@ fn user_message(step: &PlanStep) -> Value {
 
 fn settings_for(request: &StartRunRequest) -> Result<GenerationSettings, String> {
     let mut value = match &request.load {
-        Some(load) => serde_json::to_value(load).map_err(|e| format!("invalid load settings: {e}"))?,
+        Some(load) => {
+            serde_json::to_value(load).map_err(|e| format!("invalid load settings: {e}"))?
+        }
         None => json!({}),
     };
     let fields = value
@@ -833,8 +904,8 @@ impl StreamReader {
         let completion_tokens = self.usage.map(|u| u.completion_tokens as i64);
         // Without a usage chunk (a stream the server cut short) count the text chunks instead.
         let tokens = completion_tokens.unwrap_or(self.chunks);
-        let tokens_per_sec = (total_ms > 0 && tokens > 0)
-            .then(|| tokens as f64 / (total_ms as f64 / 1000.0));
+        let tokens_per_sec =
+            (total_ms > 0 && tokens > 0).then(|| tokens as f64 / (total_ms as f64 / 1000.0));
         StepOutput {
             output: self.output,
             ttft_ms: self.first_token_ms,
@@ -892,7 +963,10 @@ fn summarize(samples: &[SystemUsage]) -> ResourceSummary {
     if samples.is_empty() {
         return ResourceSummary::default();
     }
-    let model: Vec<u64> = samples.iter().filter_map(|s| s.model_memory_bytes).collect();
+    let model: Vec<u64> = samples
+        .iter()
+        .filter_map(|s| s.model_memory_bytes)
+        .collect();
     let (peak_model_memory, avg_model_memory) = if model.is_empty() {
         (None, None)
     } else {
@@ -1163,14 +1237,24 @@ fn now_millis() -> i64 {
 
 #[cfg(test)]
 mod tests {
+    use super::super::benchmark_files::tests::TempStore;
     use super::*;
 
     #[test]
     fn a_model_matches_with_or_without_org_and_precision() {
-        assert!(same_model("unsloth/Qwen3.5-0.8B-GGUF", "unsloth/Qwen3.5-0.8B-GGUF"));
-        assert!(same_model("unsloth/Qwen3.5-0.8B-GGUF:Q4_K_M", "unsloth/Qwen3.5-0.8B-GGUF"));
+        assert!(same_model(
+            "unsloth/Qwen3.5-0.8B-GGUF",
+            "unsloth/Qwen3.5-0.8B-GGUF"
+        ));
+        assert!(same_model(
+            "unsloth/Qwen3.5-0.8B-GGUF:Q4_K_M",
+            "unsloth/Qwen3.5-0.8B-GGUF"
+        ));
         assert!(same_model("unsloth/Qwen3.5-0.8B-GGUF", "Qwen3.5-0.8B-GGUF"));
-        assert!(!same_model("unsloth/Qwen3.5-0.8B-GGUF", "unsloth/Qwen3.5-2B-GGUF"));
+        assert!(!same_model(
+            "unsloth/Qwen3.5-0.8B-GGUF",
+            "unsloth/Qwen3.5-2B-GGUF"
+        ));
     }
 
     #[test]
@@ -1193,8 +1277,14 @@ mod tests {
         assert_eq!(one.passed, Some(false));
         assert_eq!(one.matched, Some(1));
         assert_eq!(one.expected, Some(2));
-        assert_eq!(evaluate_keywords("only red here", &keywords, "any").passed, Some(true));
-        assert_eq!(evaluate_keywords("red and blue", &keywords, "all").passed, Some(true));
+        assert_eq!(
+            evaluate_keywords("only red here", &keywords, "any").passed,
+            Some(true)
+        );
+        assert_eq!(
+            evaluate_keywords("red and blue", &keywords, "all").passed,
+            Some(true)
+        );
     }
 
     #[test]
@@ -1241,7 +1331,9 @@ mod tests {
             keywords: vec![],
             file_ids: vec![],
         };
-        save_prompt(&db, &store.root(), prompt.clone()).await.expect("prompt");
+        save_prompt(&db, &store.root(), prompt.clone())
+            .await
+            .expect("prompt");
         save_suite(
             &db,
             &store.root(),
@@ -1282,9 +1374,15 @@ mod tests {
             max_tokens: 64,
             load: None,
         };
-        create_run_row(&db, &request, &plan, &super::super::power::PowerState::default())
-            .await
-            .expect("run row");
+        create_run_row(
+            &db,
+            &request,
+            &plan,
+            &super::super::power::PowerState::default(),
+            &RunSetup::default(),
+        )
+        .await
+        .expect("run row");
         let done = RunResult {
             status: "completed",
             error: None,
@@ -1306,13 +1404,213 @@ mod tests {
         assert_eq!(prompt_row.run_count, 1);
 
         // Saving the prompt is an edit: its counter starts again.
-        save_prompt(&db, &store.root(), prompt).await.expect("edit prompt");
+        save_prompt(&db, &store.root(), prompt)
+            .await
+            .expect("edit prompt");
         let prompt_row = benchmark_prompt::Entity::find_by_id("p1")
             .one(&db)
             .await
             .expect("query")
             .expect("prompt");
         assert_eq!(prompt_row.run_count, 0);
+    }
+
+    /// A database with the suite "s1" saved, and the plan that runs it.
+    async fn saved_suite_plan(store: &TempStore) -> (DatabaseConnection, Plan) {
+        use crate::commands::benchmark_prompts::{save_prompt, BenchmarkPromptInput};
+        use crate::commands::benchmark_suites::{
+            save_suite, BenchmarkSuiteInput, BenchmarkSuiteStepInput,
+        };
+
+        let db = store.db().await;
+        save_prompt(
+            &db,
+            &store.root(),
+            BenchmarkPromptInput {
+                id: "p1".into(),
+                name: "Capital".into(),
+                description: None,
+                text: "What is the capital of France?".into(),
+                match_rule: "any".into(),
+                keywords: vec![],
+                file_ids: vec![],
+            },
+        )
+        .await
+        .expect("prompt");
+        save_suite(
+            &db,
+            &store.root(),
+            BenchmarkSuiteInput {
+                id: "s1".into(),
+                name: "Smoke".into(),
+                description: None,
+                mode: "independent".into(),
+                warmup_runs: 0,
+                repetitions: 1,
+                steps: vec![BenchmarkSuiteStepInput {
+                    id: "st1".into(),
+                    prompt_id: "p1".into(),
+                    file_ids: vec![],
+                }],
+            },
+        )
+        .await
+        .expect("suite");
+        let plan = Plan {
+            suite_id: "s1".into(),
+            suite_name: "Smoke".into(),
+            mode: "independent".into(),
+            warmup_runs: 0,
+            repetitions: 1,
+            steps: vec![],
+            prompt_ids: vec!["p1".into()],
+        };
+        (db, plan)
+    }
+
+    fn start_request(load: Option<ModelLoadParams>) -> StartRunRequest {
+        StartRunRequest {
+            run_id: "r1".into(),
+            suite_id: "s1".into(),
+            model_name: "org/model:W4A16".into(),
+            compute: "npu".into(),
+            port: 18181,
+            temperature: 0.2,
+            top_p: 0.9,
+            max_tokens: 64,
+            load,
+        }
+    }
+
+    async fn run_row(db: &DatabaseConnection) -> benchmark_run::Model {
+        benchmark_run::Entity::find_by_id("r1")
+            .one(db)
+            .await
+            .expect("query")
+            .expect("run row")
+    }
+
+    #[tokio::test]
+    async fn run_row_records_the_load_settings_and_the_setup() {
+        let store = TempStore::new("runner-config");
+        let (db, plan) = saved_suite_plan(&store).await;
+        let load = ModelLoadParams {
+            nctx: Some(4096),
+            ngl: Some(99),
+            power_mode: Some("burst".into()),
+            spec_type: Some("ngram".into()),
+            spec_draft_model: Some(String::new()),
+            spec_n_max: Some(16),
+            spec_n_min: Some(2),
+            spec_p_min: Some(0.75),
+            ..Default::default()
+        };
+        let setup = RunSetup {
+            precision: Some("W4A16".into()),
+            geniex_version: Some("0.3.17".into()),
+            chipset: Some("Snapdragon X Elite".into()),
+            total_memory_bytes: Some(34_000_000_000),
+        };
+        create_run_row(
+            &db,
+            &start_request(Some(load)),
+            &plan,
+            &super::super::power::PowerState::default(),
+            &setup,
+        )
+        .await
+        .expect("run row");
+
+        let row = run_row(&db).await;
+        assert_eq!(row.precision.as_deref(), Some("W4A16"));
+        assert_eq!(row.nctx, Some(4096));
+        assert_eq!(row.ngl, Some(99));
+        assert_eq!(row.power_mode.as_deref(), Some("burst"));
+        assert_eq!(row.spec_type.as_deref(), Some("ngram"));
+        assert_eq!(
+            row.spec_draft_model, None,
+            "an empty draft model is no draft model"
+        );
+        assert_eq!(row.spec_n_max, Some(16));
+        assert_eq!(row.spec_n_min, Some(2));
+        assert_eq!(row.spec_p_min, Some(0.75));
+        assert_eq!(row.config_recorded, Some(true));
+        assert_eq!(row.geniex_version.as_deref(), Some("0.3.17"));
+        assert_eq!(row.chipset.as_deref(), Some("Snapdragon X Elite"));
+        assert_eq!(row.total_memory_bytes, Some(34_000_000_000));
+    }
+
+    #[tokio::test]
+    async fn run_row_without_load_or_setup_leaves_the_unknowns_empty() {
+        let store = TempStore::new("runner-config-empty");
+        let (db, plan) = saved_suite_plan(&store).await;
+        create_run_row(
+            &db,
+            &start_request(None),
+            &plan,
+            &super::super::power::PowerState::default(),
+            &RunSetup::default(),
+        )
+        .await
+        .expect("run row");
+
+        let row = run_row(&db).await;
+        assert_eq!(row.nctx, None);
+        assert_eq!(row.ngl, None);
+        assert_eq!(row.spec_type, None);
+        assert_eq!(row.spec_p_min, None);
+        assert_eq!(row.precision, None);
+        assert_eq!(row.geniex_version, None);
+        assert_eq!(row.chipset, None);
+        assert_eq!(row.total_memory_bytes, None);
+        assert_eq!(
+            row.config_recorded,
+            Some(true),
+            "the run still records that its config was saved"
+        );
+    }
+
+    #[tokio::test]
+    async fn finish_keeps_the_memory_read_at_start_when_nothing_was_sampled() {
+        let store = TempStore::new("runner-memory");
+        let (db, plan) = saved_suite_plan(&store).await;
+        let setup = RunSetup {
+            total_memory_bytes: Some(16_000),
+            ..Default::default()
+        };
+        create_run_row(
+            &db,
+            &start_request(None),
+            &plan,
+            &super::super::power::PowerState::default(),
+            &setup,
+        )
+        .await
+        .expect("run row");
+        let result = RunResult {
+            status: "cancelled",
+            error: None,
+            total_memory: None,
+        };
+        finish_run(&db, "r1", &plan, &result).await.expect("finish");
+
+        let row = run_row(&db).await;
+        assert_eq!(row.status, "cancelled");
+        assert_eq!(row.total_memory_bytes, Some(16_000));
+    }
+
+    #[test]
+    fn run_precision_comes_from_the_picked_name_then_the_server_id() {
+        assert_eq!(
+            run_precision("org/model:W4A16", "model:W8A16").as_deref(),
+            Some("W4A16")
+        );
+        assert_eq!(
+            run_precision("org/model", "org/model:W8A16").as_deref(),
+            Some("W8A16")
+        );
+        assert_eq!(run_precision("org/model", "org/model"), None);
     }
 
     #[test]
@@ -1365,7 +1663,10 @@ mod tests {
             files: vec![],
         };
         let message = user_message(&step);
-        assert_eq!(message["content"], json!("Summarise.\n\n--- file: a.txt ---\nhi"));
+        assert_eq!(
+            message["content"],
+            json!("Summarise.\n\n--- file: a.txt ---\nhi")
+        );
 
         let with_image = PlanStep {
             attachments: vec![AttachmentFile {

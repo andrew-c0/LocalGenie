@@ -1,0 +1,9 @@
+/*
+ * Icon-only: a square the height of the other buttons, so a row of them lines up. Scoped to the icon-button
+ * class, because Fluent's own button sizing gives an icon-only button a text-button width.
+ */
+.icon-button.fui-Button {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+}

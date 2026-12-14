@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useContextWindow } from "../../../hooks/useContextWindow";
 import { useDispatchSkillStore } from "../../../stores/dispatchSkillStore";
 import type { AttachedSkill, DispatchSkill } from "../../../types";
-import { canAttachSkill } from "../../../utils/dispatchSkillLimits";
+import { SKILLS_MAX_ATTACHED } from "../../../utils/dispatchSkillLimits";
 import { pickedSkillsOf } from "../../../utils/dispatchSkills";
 
 /** What the new-conversation picker shows and the skills it would attach. */
@@ -15,8 +15,8 @@ export interface SkillPicks {
   available: DispatchSkill[];
   /** The ids picked for the next conversation. */
   pickedIds: string[];
-  /** Picks or unpicks a skill. Picking stops at the attach limit. */
-  toggle: (id: string) => void;
+  /** Replaces the picked ids. Ids past the attach limit are dropped. */
+  setPickedIds: (ids: string[]) => void;
   /** The picked skills as the conversation keeps them (name and text). */
   attached: AttachedSkill[];
   /** The window the skills are measured against, in tokens: the Dispatch window, or the model's. Null when unknown. */
@@ -34,17 +34,12 @@ export function useSkillPicks(): SkillPicks {
   const loadError = useDispatchSkillStore((s) => s.loadError);
   const load = useDispatchSkillStore((s) => s.load);
   const windowTokens = useContextWindow("dispatch");
-  const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const [pickedIds, setDraftIds] = useState<string[]>([]);
 
   const available = skills.filter((skill) => skill.enabled);
   const attached = pickedSkillsOf(available, pickedIds);
 
-  const toggle = (id: string) => {
-    setPickedIds((current) => {
-      if (current.includes(id)) return current.filter((item) => item !== id);
-      return canAttachSkill(attached.length) ? [...current, id] : current;
-    });
-  };
+  const setPickedIds = (ids: string[]) => setDraftIds(ids.slice(0, SKILLS_MAX_ATTACHED));
 
   return {
     loaded,
@@ -52,7 +47,7 @@ export function useSkillPicks(): SkillPicks {
     retry: load,
     available,
     pickedIds,
-    toggle,
+    setPickedIds,
     attached,
     windowTokens,
   };

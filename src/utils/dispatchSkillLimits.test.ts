@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { DispatchSkill } from "../types";
 import {
   canAddSkill,
-  canAttachSkill,
   charCount,
   SKILL_BODY_MAX_CHARS,
   SKILL_DESCRIPTION_MAX_CHARS,
@@ -94,10 +93,8 @@ describe("sameSkillName", () => {
 });
 
 describe("the counts", () => {
-  it("allow a new skill up to 30 saved, and an attach up to 8", () => {
+  it("allow a new skill up to 30 saved", () => {
     expect(canAddSkill(29)).toBe(true);
     expect(canAddSkill(30)).toBe(false);
-    expect(canAttachSkill(7)).toBe(true);
-    expect(canAttachSkill(8)).toBe(false);
   });
 });

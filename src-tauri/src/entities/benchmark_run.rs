@@ -34,6 +34,14 @@ pub struct Model {
     pub windows_power_plan: Option<String>,
     /// True when the machine was running on battery at the start of the run.
     pub on_battery: Option<bool>,
+    /// Speculative decoding type the model was loaded with. Null when none was set.
+    pub spec_type: Option<String>,
+    pub spec_draft_model: Option<String>,
+    pub spec_n_max: Option<i32>,
+    pub spec_n_min: Option<i32>,
+    pub spec_p_min: Option<f64>,
+    /// True for runs that recorded their configuration. Null on runs made before it was recorded.
+    pub config_recorded: Option<bool>,
     /// `running`, `completed`, `failed` or `cancelled`.
     pub status: String,
     pub error: Option<String>,

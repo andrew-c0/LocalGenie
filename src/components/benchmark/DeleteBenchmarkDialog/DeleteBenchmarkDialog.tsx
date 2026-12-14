@@ -18,7 +18,7 @@ interface DeleteBenchmarkDialogProps {
   onCancel: () => void;
 }
 
-/** The confirmation before a prompt or suite is deleted, from a list or from its item page. */
+/** The confirmation before a prompt or suite is deleted, from the row menu of its list. */
 export function DeleteBenchmarkDialog({
   kind,
   name,

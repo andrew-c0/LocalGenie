@@ -1058,6 +1058,33 @@ interface BenchmarkRunMetrics {
   meanNpu: number | null;
 }
 
+/**
+ * The settings a run was made with. `configRecorded` is false for runs saved before settings were kept:
+ * their settings are null and show as "Not recorded". A null on a recorded run means the default (or off).
+ */
+export interface BenchmarkRunConfig {
+  configRecorded: boolean;
+  precision: string | null;
+  nctx: number | null;
+  ngl: number | null;
+  seed: number | null;
+  temperature: number | null;
+  topP: number | null;
+  maxTokens: number | null;
+  powerMode: string | null;
+  windowsPowerPlan: string | null;
+  /** True on battery, false when plugged in. */
+  onBattery: boolean | null;
+  specType: string | null;
+  specDraftModel: string | null;
+  specNMax: number | null;
+  specNMin: number | null;
+  specPMin: number | null;
+  geniexVersion: string | null;
+  chipset: string | null;
+  totalMemoryBytes: number | null;
+}
+
 /** A benchmark run as the runs table lists it. */
 export interface BenchmarkRunSummary {
   id: string;
@@ -1074,6 +1101,7 @@ export interface BenchmarkRunSummary {
   startedAt: number;
   finishedAt: number | null;
   metrics: BenchmarkRunMetrics;
+  config: BenchmarkRunConfig;
 }
 
 /** When the uninstaller removes a storage location: always, only if the user ticks Delete the application data, or never. The card hides "never" rows. */

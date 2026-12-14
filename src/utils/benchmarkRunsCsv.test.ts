@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RECORDED_CONFIG } from "../test/benchmarkFixtures";
 import type { BenchmarkRunSummary } from "../types";
 import { runsCsv } from "./benchmarkRunsCsv";
 
@@ -16,6 +17,7 @@ const run: BenchmarkRunSummary = {
   error: null,
   startedAt: Date.UTC(2026, 9, 25, 12, 0, 0),
   finishedAt: null,
+  config: RECORDED_CONFIG,
   metrics: {
     stepsCompleted: 6,
     stepsFailed: 0,
