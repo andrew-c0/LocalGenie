@@ -10,11 +10,11 @@ export interface ModelFileRow {
   source?: { label: string; url: string };
 }
 
-/** One row of the Files card: the name on the left, the size and source link on the right. */
+/** One line of the Files accordion: the name on the left, the size and source link on the right. */
 export function ModelFileLine({ row }: { row: ModelFileRow }) {
   return (
     <Flex align="center" justify="between" gap="s" wrap>
-      <Meta className="flex-grow model-files-card__name">{row.name}</Meta>
+      <Meta className="flex-grow model-files-section__name">{row.name}</Meta>
       <Flex align="center" gap="m">
         <Meta>{row.sizeLabel}</Meta>
         {row.source && <ExternalLink url={row.source.url}>{row.source.label}</ExternalLink>}

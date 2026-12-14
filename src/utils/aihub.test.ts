@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { AihubCardInfo, AihubModelDetail } from "../services/aihub";
 import {
   aihubCapabilityBadges,
-  aihubCardInfoLine,
-  aihubCardInfoLines,
   aihubContextLength,
   aihubDetailCapabilityBadges,
   aihubFacets,
@@ -116,55 +114,6 @@ const CARD: AihubCardInfo = {
   contextLengths: "512, 1024, 4096",
   languages: "100+ languages and dialects.",
 };
-
-describe("aihubCardInfoLine", () => {
-  it("joins quantisation, size, modalities and context with dots", () => {
-    expect(aihubCardInfoLine(CARD)).toBe(
-      "Q4_0 (GGUF) · 429.0 MB · text → text · Context 512, 1024, 4096",
-    );
-  });
-
-  it("leaves out the facts that are missing", () => {
-    const sparse: AihubCardInfo = {
-      ...CARD,
-      quantization: null,
-      contextLengths: null,
-    };
-    expect(aihubCardInfoLine(sparse)).toBe("429.0 MB · text → text");
-  });
-
-  it("returns null without a summary or with no facts", () => {
-    expect(aihubCardInfoLine(null)).toBeNull();
-    const empty: AihubCardInfo = {
-      ...CARD,
-      quantization: null,
-      modelSizeBytes: null,
-      inputModalities: [],
-      outputModalities: [],
-      contextLengths: null,
-    };
-    expect(aihubCardInfoLine(empty)).toBeNull();
-  });
-
-  it("does not show a modality arrow when one side is missing", () => {
-    expect(aihubCardInfoLine({ ...CARD, outputModalities: [] })).toBe(
-      "Q4_0 (GGUF) · 429.0 MB · Context 512, 1024, 4096",
-    );
-  });
-});
-
-describe("aihubCardInfoLines", () => {
-  it("adds the languages line when the model lists languages", () => {
-    expect(aihubCardInfoLines(CARD)).toEqual([
-      "Q4_0 (GGUF) · 429.0 MB · text → text · Context 512, 1024, 4096",
-      "Languages: 100+ languages and dialects.",
-    ]);
-  });
-
-  it("is empty without a summary", () => {
-    expect(aihubCardInfoLines(null)).toEqual([]);
-  });
-});
 
 describe("aihubDetailCapabilityBadges", () => {
   const detailWith = (

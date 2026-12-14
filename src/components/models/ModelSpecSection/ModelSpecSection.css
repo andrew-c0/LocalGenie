@@ -1,4 +1,4 @@
-/* Label and value cells of a model page section. Cells wrap in as many columns as the width allows. */
+/* Label and value cells of a model page's accordion. Cells wrap in as many columns as the width allows. */
 .model-spec-section__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

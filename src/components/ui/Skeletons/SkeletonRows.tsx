@@ -6,8 +6,8 @@ interface SkeletonRowsProps {
   /** How many placeholder rows to show. */
   count?: number;
   /**
-   * "row" matches an ItemRow (leading circle, title, detail, trailing pill). "card" matches a
-   * ModelCard (title with a pill, then a line of facts).
+   * "row" matches an ItemRow or a ModelListRow (a single line of text and a pill). "card" matches a
+   * card with a title and a line of facts.
    */
   variant?: "row" | "card";
 }

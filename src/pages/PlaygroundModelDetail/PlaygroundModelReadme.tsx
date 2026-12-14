@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ModelCardPanel } from "../../components/models/ModelDetailLayout";
+import { ModelCardPanel } from "../../components/models/ModelCardPanel/ModelCardPanel";
 import { ExternalLink } from "../../components/ui/ExternalLink/ExternalLink";
 import { Flex } from "../../components/ui/Flex/Flex";
 import { MarkdownContent } from "../../components/ui/MarkdownContent/MarkdownContent";

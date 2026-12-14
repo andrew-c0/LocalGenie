@@ -1,50 +1,56 @@
-import { ArrowDownloadRegular, RamRegular, ServerRegular } from "@fluentui/react-icons";
+import { useMemo } from "react";
+import { ModelsSteps } from "../../components/models/ModelsSteps/ModelsSteps";
+import { ModelsSummary } from "../../components/models/ModelsSummary/ModelsSummary";
 import { usePlaygroundStoredCatalogs } from "../../components/models/usePlaygroundStoredCatalogs";
 import { usePlaygroundCatalogs } from "../../components/playground/usePlaygroundCatalogs";
-import {
-  type SectionInfoCard,
-  SectionLanding,
-} from "../../components/ui/SectionLanding/SectionLanding";
+import { SectionLanding } from "../../components/ui/SectionLanding/SectionLanding";
+import { isDownloadActive, useDownloadStore } from "../../stores/downloadStore";
 import { useModelStore } from "../../stores/modelStore";
+import { modelsSummaryOf } from "../../utils/modelsSummary";
+import { collectInstalledPlaygroundModels } from "../../utils/playgroundLocalModels";
 import { playgroundModelsFactOf } from "../../utils/playgroundModelsCatalog";
 
-const INFO_CARDS: SectionInfoCard[] = [
-  {
-    icon: <ArrowDownloadRegular />,
-    title: "Where models come from",
-    body: "Hugging Face GGUF files and Qualcomm AI Hub assets are downloaded to this device, then imported into GenieX from local files.",
-  },
-  {
-    icon: <ServerRegular />,
-    title: "What runs where",
-    body: "Chat and OCR run on the GenieX server. Playground image and speech models run in optional runtimes, installed from Settings > Runtimes.",
-  },
-  {
-    icon: <RamRegular />,
-    title: "RAM fit",
-    body: "Each card shows a RAM badge (Fits, Tight or May not fit), estimated from the model size against this PC's memory. It is an estimate.",
-  },
-];
+/** The landing's summary, or the steps when nothing is installed yet. */
+function landingSlotOf(
+  installedSizes: string[],
+  loaded: string[],
+  downloadLabels: string[],
+  nothingInstalled: boolean,
+) {
+  if (nothingInstalled) return <ModelsSteps />;
+  return <ModelsSummary lines={modelsSummaryOf({ installedSizes, loaded, downloadLabels })} />;
+}
 
 /**
- * Models landing: where models come from and what runs where, then one row per library page. The GenieX
- * row counts the GenieX models; the Playground models row counts the installed Playground models out of
- * every curated one. The Playground catalogs are read here so the count is known on arrival.
+ * Models landing: what the user came to check (the installed models and their disk use, the loaded model, the
+ * downloads in progress), then one row per library page with its count. With nothing installed it shows steps.
+ * The Playground catalogs are read here so the Playground count is known on arrival.
  */
 export default function ModelsLandingPage() {
-  const genieCount = useModelStore((s) => s.models.length);
+  const installed = useModelStore((s) => s.models);
+  const loaded = useModelStore((s) => s.serverStatus.models);
+  const downloads = useDownloadStore((s) => s.downloads);
   usePlaygroundCatalogs();
-  const playgroundFact = playgroundModelsFactOf(usePlaygroundStoredCatalogs());
+  const playground = usePlaygroundStoredCatalogs();
+  const playgroundInstalled = collectInstalledPlaygroundModels(playground).length;
+
+  const activeLabels = useMemo(
+    () => downloads.filter((d) => isDownloadActive(d.status)).map((d) => d.label),
+    [downloads],
+  );
+  const installedSizes = useMemo(() => installed.map((m) => m.size), [installed]);
+  const nothingInstalled = installed.length === 0 && playgroundInstalled === 0;
+
   return (
     <SectionLanding
       sectionId="models"
       title="Models"
       subtitle="Find, download and manage the models GenieX runs on this device."
-      infoCards={INFO_CARDS}
       facts={{
-        "models-local": `${genieCount} installed`,
-        "models-playground": playgroundFact,
+        "models-local": `${installed.length} installed`,
+        "models-playground": playgroundModelsFactOf(playground),
       }}
+      slot={landingSlotOf(installedSizes, loaded, activeLabels, nothingInstalled)}
     />
   );
 }

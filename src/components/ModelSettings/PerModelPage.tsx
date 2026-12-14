@@ -1,7 +1,7 @@
 import { useModelStore } from "../../stores/modelStore";
 import { engineOf, modelSettingsKey, sameModel } from "../../utils/modelSettings";
+import { diskSizeOf } from "../../utils/modelSize";
 import { settingsButtons } from "../../utils/settingsButtons";
-import { diskSizeOf } from "../ui/ModelCard/modelCardData";
 import { Body } from "../ui/Typography/Typography";
 import PerModelSettings from "./sections/PerModelSettings";
 import type { ActionState } from "./sections/types";

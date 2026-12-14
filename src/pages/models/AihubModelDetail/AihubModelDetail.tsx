@@ -1,24 +1,24 @@
-import { Button, Card } from "@fluentui/react-components";
-import { OpenRegular } from "@fluentui/react-icons";
-import { open } from "@tauri-apps/plugin-shell";
+import { OpenRegular, WarningRegular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { CapabilitiesSection } from "../../../components/models/CapabilitiesSection";
-import { ModelCardPanel, ModelDetailLayout } from "../../../components/models/ModelDetailLayout";
-import { ModelFacts } from "../../../components/models/ModelFacts";
+import { ModelCardPanel } from "../../../components/models/ModelCardPanel/ModelCardPanel";
+import { ModelDetailActions } from "../../../components/models/ModelDetailActions/ModelDetailActions";
+import { ModelDetailLayout } from "../../../components/models/ModelDetailLayout";
+import { ModelFacts } from "../../../components/models/ModelFacts/ModelFacts";
 import { ModelSpecSection } from "../../../components/models/ModelSpecSection/ModelSpecSection";
-import { Flex } from "../../../components/ui/Flex/Flex";
+import type { ItemRowMenuItem } from "../../../components/ui/ItemRowMenu/ItemRowMenu";
 import { MarkdownContent } from "../../../components/ui/MarkdownContent/MarkdownContent";
 import { RetryBlock } from "../../../components/ui/RetryBlock/RetryBlock";
+import { SettingsRowCard } from "../../../components/ui/SettingsRowCard/SettingsRowCard";
 import { SkeletonBlock } from "../../../components/ui/Skeletons/SkeletonBlock";
 import { SkeletonLines } from "../../../components/ui/Skeletons/SkeletonLines";
 import { SkeletonRows } from "../../../components/ui/Skeletons/SkeletonRows";
 import { StateBlock } from "../../../components/ui/StateBlock/StateBlock";
-import { StatusBadge } from "../../../components/ui/StatusBadge/StatusBadge";
-import { Meta } from "../../../components/ui/Typography/Typography";
 import type { AsyncData } from "../../../hooks/useAsyncData";
 import { useBreadcrumbLabel } from "../../../navigation/useBreadcrumbLabel";
 import type { AihubAsset } from "../../../services/aihub";
+import { openExternal } from "../../../services/system";
 import { aihubDetailCapabilityBadges, hfFileOf } from "../../../utils/aihub";
 import { aihubCompatibilityCells, aihubSpecCells } from "../../../utils/modelSpecs";
 import { SERVICE_NAMES } from "../../../utils/networkError";
@@ -26,10 +26,10 @@ import { AihubAboutSection } from "./AihubAboutSection/AihubAboutSection";
 import { AihubAssetPicker } from "./AihubAssetPicker";
 import { useAihubModelDetail } from "./useAihubModelDetail";
 
-/** Shown on the assets card when the release assets could not be read. Not a network text, so it shows as written. */
+/** Shown on the assets block when the release assets could not be read. Not a network text, so it shows as written. */
 const ASSETS_UNAVAILABLE = "Could not read this model's assets from Qualcomm AI Hub.";
 
-/** Detail of a Qualcomm AI Hub model: facts, QAIRT assets to download, and the model card. */
+/** Detail of a Qualcomm AI Hub model: the assets to download first, then facts, accordions and the model card. */
 export default function AihubModelDetail() {
   const { id = "" } = useParams<{ id: string }>();
   // Keyed by id so switching models starts from a clean state.
@@ -46,7 +46,7 @@ function libraryOf(assets: AihubAsset[]): string | null {
 }
 
 function openLink(url: string) {
-  open(url).catch((err) => console.error("Failed to open browser:", err));
+  openExternal(url).catch((err) => console.error("Failed to open browser:", err));
 }
 
 /** The model card panel's body: a skeleton while it loads, a retry for a failed read, else the text. */
@@ -94,76 +94,69 @@ function AihubModelDetailView({ id }: { id: string }) {
 
   const quantisation = [...new Set(detail.assets?.map((a) => a.precision))].join(", ");
   const assets = detail.assets ?? [];
+  const menu: ItemRowMenuItem[] = [
+    ...(detail.licenseUrl
+      ? [
+          {
+            label: "Open licence",
+            icon: <OpenRegular />,
+            onClick: () => openLink(detail.licenseUrl ?? ""),
+          },
+        ]
+      : []),
+    ...(detail.sourceRepo
+      ? [
+          {
+            label: "Open source repo",
+            icon: <OpenRegular />,
+            onClick: () => openLink(detail.sourceRepo ?? ""),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <ModelDetailLayout
       title={detail.name || detail.id}
       subtitle={detail.headline || undefined}
-      actions={
-        <div className="model-detail__actions">
-          {detail.licenseUrl && (
-            <Button
-              appearance="secondary"
-              icon={<OpenRegular />}
-              onClick={() => openLink(detail.licenseUrl ?? "")}
-            >
-              Open licence
-            </Button>
-          )}
-          {detail.sourceRepo && (
-            <Button
-              appearance="secondary"
-              icon={<OpenRegular />}
-              onClick={() => openLink(detail.sourceRepo ?? "")}
-            >
-              Open source repo
-            </Button>
-          )}
-        </div>
-      }
+      actions={<ModelDetailActions name={detail.name || detail.id} menu={menu} />}
     >
       {detail.restrictModelSharing && (
-        <Flex gap="s" align="center">
-          <StatusBadge tone="red">Sharing restricted</StatusBadge>
-          <Meta>The model's assets should not be redistributed.</Meta>
-        </Flex>
+        <SettingsRowCard
+          title="Sharing restricted"
+          description="The model's assets should not be redistributed."
+          icon={<WarningRegular />}
+        />
       )}
 
-      <Card size="small">
-        <ModelFacts
-          facts={[
-            // The catalog has no task or parameter count, so those facts are N/A.
-            { label: "Task", value: null },
-            { label: "Parameters", value: null },
-            { label: "Library", value: libraryOf(assets) },
-            { label: "License", value: detail.licenseType },
-            { label: "Model tree", value: null },
-            { label: "Quantisation", value: quantisation },
-          ]}
+      {/* What the user came for first: the asset to download. */}
+      {detail.assets === null ? (
+        <RetryBlock
+          compact
+          error={ASSETS_UNAVAILABLE}
+          subject={SERVICE_NAMES.aihub}
+          onRetry={detailLoad.retry}
         />
-      </Card>
+      ) : assets.length === 0 ? (
+        <StateBlock icon="📦" message="No QAIRT assets for this model." />
+      ) : (
+        <AihubAssetPicker model={detail} assets={assets} />
+      )}
 
-      <CapabilitiesSection
-        badges={aihubDetailCapabilityBadges(detail)}
-        cells={aihubCompatibilityCells(detail)}
+      <ModelFacts
+        facts={[
+          { label: "Library", value: libraryOf(assets) },
+          { label: "Licence", value: detail.licenseType },
+          { label: "Quantisation", value: quantisation },
+        ]}
       />
-      <ModelSpecSection title="Specifications" cells={aihubSpecCells(detail)} />
-      <AihubAboutSection detail={detail} />
+      <CapabilitiesSection badges={aihubDetailCapabilityBadges(detail)} />
 
-      <Card size="small">
-        {detail.assets === null ? (
-          <RetryBlock
-            compact
-            error={ASSETS_UNAVAILABLE}
-            subject={SERVICE_NAMES.aihub}
-            onRetry={detailLoad.retry}
-          />
-        ) : assets.length === 0 ? (
-          <StateBlock icon="📦" message="No QAIRT assets for this model." />
-        ) : (
-          <AihubAssetPicker model={detail} assets={assets} />
-        )}
-      </Card>
+      <ModelSpecSection
+        title="Specifications"
+        cells={[...aihubCompatibilityCells(detail), ...aihubSpecCells(detail)]}
+      />
+      <AihubAboutSection detail={detail} />
 
       <ModelCardPanel>{readmeBody(readme)}</ModelCardPanel>
     </ModelDetailLayout>

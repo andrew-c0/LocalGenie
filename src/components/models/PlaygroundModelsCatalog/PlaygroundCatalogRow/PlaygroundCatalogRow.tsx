@@ -1,25 +1,16 @@
-import { Button, Card, Link } from "@fluentui/react-components";
-import {
-  DeleteRegular,
-  DocumentRegular,
-  HardDriveRegular,
-  TargetArrowRegular,
-  TranslateRegular,
-} from "@fluentui/react-icons";
-import type { MouseEvent, ReactNode } from "react";
+import { ArrowDownloadRegular, DeleteRegular } from "@fluentui/react-icons";
 import { useNavigate } from "react-router-dom";
 import { useCliLock } from "../../../../hooks/useCliLock";
 import { usePlaygroundDownload } from "../../../../hooks/usePlaygroundDownload";
+import { deleteBlockedReason, downloadBlockedReason } from "../../../../utils/modelActions";
+import { playgroundRowData } from "../../../../utils/modelListRow";
 import { downloadButtonLabelOf } from "../../../../utils/modelRecommendations";
 import { playgroundModelPathOf } from "../../../../utils/playgroundModelDetail";
 import type { CatalogModelRow } from "../../../../utils/playgroundModelsCatalog";
 import { downloadCatalogModel } from "../../../playground/playgroundSelection";
-import { ExternalLink } from "../../../ui/ExternalLink/ExternalLink";
-import { Flex } from "../../../ui/Flex/Flex";
-import { LockedTooltip } from "../../../ui/LockedTooltip/LockedTooltip";
-import { StatusBadge } from "../../../ui/StatusBadge/StatusBadge";
-import { BodyStrong, Meta } from "../../../ui/Typography/Typography";
-import "./PlaygroundCatalogRow.css";
+import type { ItemRowMenuItem } from "../../../ui/ItemRowMenu/ItemRowMenu";
+import { ModelListRow } from "../../../ui/ModelListRow/ModelListRow";
+import type { ModelPrimaryActionProps } from "../../../ui/ModelPrimaryAction/ModelPrimaryAction";
 
 interface PlaygroundCatalogRowProps {
   row: CatalogModelRow;
@@ -30,21 +21,9 @@ interface PlaygroundCatalogRowProps {
   onDelete: (modelId: string) => void;
 }
 
-/** One fact of the row: an icon and its text on the muted line. */
-function fact(icon: ReactNode, text: ReactNode) {
-  return (
-    <Flex align="center" gap="xs">
-      <span className="playground-catalog-row__icon" aria-hidden="true">
-        {icon}
-      </span>
-      {text}
-    </Flex>
-  );
-}
-
 /**
- * One curated Playground model: its name and state, a one-line description, and its facts. An installed
- * model can be deleted here; one not yet installed downloads from here, and its progress is in the drawer.
+ * One curated Playground model as a list row. An installed model is deleted from its menu; one not yet
+ * installed downloads from its primary action, and its progress is in the drawer.
  */
 export function PlaygroundCatalogRow({
   row,
@@ -60,63 +39,37 @@ export function PlaygroundCatalogRow({
   const cliLock = useCliLock();
   const ocrLock = row.catalog === "ocr" ? cliLock : null;
 
-  const openDetail = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    navigate(detailPath);
-  };
+  const primary: ModelPrimaryActionProps | undefined = row.installed
+    ? undefined
+    : {
+        label: downloadButtonLabelOf(download),
+        icon: <ArrowDownloadRegular />,
+        onClick: () => downloadCatalogModel(row.catalog, row),
+        blockedReason: downloadBlockedReason({
+          cliLock: ocrLock,
+          isDownloading,
+          isAnotherDownloading: isAnyDownloading,
+        }),
+      };
+
+  const menu: ItemRowMenuItem[] | undefined = row.installed
+    ? [
+        {
+          label: "Delete",
+          icon: <DeleteRegular />,
+          onClick: () => onDelete(row.id),
+          disabled: isDeleteBusy || ocrLock !== null,
+          disabledReason: deleteBlockedReason({ cliLock: ocrLock, isDeleting: isDeleteBusy }),
+        },
+      ]
+    : undefined;
 
   return (
-    <Card size="small">
-      <Flex align="center" gap="m">
-        <Flex direction="column" gap="xxs" grow>
-          <Flex align="center" gap="s">
-            <Link href={detailPath} title={row.name} onClick={openDetail}>
-              <BodyStrong>{row.name}</BodyStrong>
-            </Link>
-            {row.installed && <StatusBadge tone="green">Installed</StatusBadge>}
-            {!row.installed && isDownloading && <StatusBadge tone="blue">Downloading</StatusBadge>}
-          </Flex>
-          <Meta truncate title={row.description}>
-            {row.description}
-          </Meta>
-          <Flex align="center" gap="m" wrap>
-            {fact(<HardDriveRegular />, <Meta>{row.sizeLabel}</Meta>)}
-            {row.license &&
-              fact(
-                <DocumentRegular />,
-                row.licenseUrl ? (
-                  <ExternalLink url={row.licenseUrl}>{row.license}</ExternalLink>
-                ) : (
-                  <Meta>{row.license}</Meta>
-                ),
-              )}
-            {row.languagesLabel && fact(<TranslateRegular />, <Meta>{row.languagesLabel}</Meta>)}
-            {row.bestFor && fact(<TargetArrowRegular />, <Meta>{row.bestFor}</Meta>)}
-          </Flex>
-        </Flex>
-        {row.installed ? (
-          <LockedTooltip reason={ocrLock}>
-            <Button
-              appearance="secondary"
-              icon={<DeleteRegular />}
-              disabled={isDeleteBusy || ocrLock !== null}
-              onClick={() => onDelete(row.id)}
-            >
-              Delete
-            </Button>
-          </LockedTooltip>
-        ) : (
-          <LockedTooltip reason={ocrLock}>
-            <Button
-              appearance="secondary"
-              disabled={isDownloading || isAnyDownloading || ocrLock !== null}
-              onClick={() => downloadCatalogModel(row.catalog, row)}
-            >
-              {downloadButtonLabelOf(download)}
-            </Button>
-          </LockedTooltip>
-        )}
-      </Flex>
-    </Card>
+    <ModelListRow
+      model={playgroundRowData(row, { downloading: isDownloading })}
+      onOpen={() => navigate(detailPath)}
+      primary={primary}
+      menu={menu}
+    />
   );
 }

@@ -1,0 +1,18 @@
+/* An option's row takes the full width of the list. */
+.aihub-asset-picker__option {
+  width: 100%;
+}
+
+.aihub-asset-picker__precision {
+  min-width: 5rem;
+}
+
+/* The dropdown takes the row's free width; the action sits beside it. */
+.aihub-asset-picker__picker {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.aihub-asset-picker__picker .fui-Dropdown {
+  width: 100%;
+}

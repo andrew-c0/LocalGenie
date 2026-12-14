@@ -1,0 +1,33 @@
+.model-state-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  font-size: var(--fontSizeBase400);
+  border-radius: var(--borderRadiusCircular);
+}
+
+.model-state-icon:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+/* Fluent palette foreground tokens, so each tone keeps its contrast in light and dark themes. */
+.model-state-icon--green {
+  color: var(--colorPaletteGreenForeground1);
+}
+
+.model-state-icon--blue {
+  color: var(--colorPaletteBlueForeground2);
+}
+
+.model-state-icon--amber {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}
+
+.model-state-icon--red {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.model-state-icon--neutral {
+  color: var(--colorNeutralForeground3);
+}

@@ -25,12 +25,6 @@
   align-items: center;
 }
 
-.local-models-browser-page__downloads {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacingVerticalS);
-}
-
 /* The search box fills the toolbar; scoped so it wins over Fluent's fixed SearchBox width. */
 .local-models-browser-page__toolbar .local-models-browser-page__search {
   flex: 1 1 auto;

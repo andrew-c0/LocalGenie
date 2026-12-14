@@ -1,0 +1,4 @@
+/* The progress bar of a download row keeps a fixed width beside the row's text. */
+.active-download-row__bar {
+  width: 180px;
+}

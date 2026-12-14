@@ -1,9 +1,10 @@
 import { Button } from "@fluentui/react-components";
+import { WarningRegular } from "@fluentui/react-icons";
 import { useNavigate } from "react-router-dom";
 import { useRuntimeLocks } from "../../../hooks/useRuntimeLocks";
 import { type CatalogSection, runtimeNeedOf } from "../../../utils/playgroundModelsCatalog";
-import { Flex } from "../../ui/Flex/Flex";
-import { Meta, SectionTitle } from "../../ui/Typography/Typography";
+import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
+import { SettingsSection } from "../../ui/SettingsSection/SettingsSection";
 import { PlaygroundCatalogRow } from "./PlaygroundCatalogRow/PlaygroundCatalogRow";
 
 interface PlaygroundCatalogSectionProps {
@@ -16,8 +17,8 @@ interface PlaygroundCatalogSectionProps {
 }
 
 /**
- * One tool's heading and its models. When the tool's runtime is missing, a line says so with a button
- * to Settings > Runtimes. The models can still be downloaded; only running them needs the runtime.
+ * One tool's models under a Settings-style subtitle. When the tool's runtime is missing, the first row says so
+ * with a button to Settings > Runtimes. The models can still be downloaded; only running them needs the runtime.
  */
 export function PlaygroundCatalogSection({
   section,
@@ -29,31 +30,27 @@ export function PlaygroundCatalogSection({
   const lockedReason = useRuntimeLocks()(runtimeNeedOf(section.group));
 
   return (
-    <section aria-label={section.label}>
-      <Flex direction="column" gap="s">
-        <SectionTitle as="h3">{section.label}</SectionTitle>
-        {lockedReason && (
-          <Flex align="center" gap="s" wrap>
-            <Meta>{lockedReason}</Meta>
-            <Button
-              appearance="secondary"
-              size="small"
-              onClick={() => navigate("/settings/runtimes")}
-            >
-              Open Runtimes
-            </Button>
-          </Flex>
-        )}
-        {section.rows.map((row) => (
-          <PlaygroundCatalogRow
-            key={row.id}
-            row={row}
-            isDeleteBusy={deletingModelId === row.id}
-            isAnyDownloading={isAnyDownloading}
-            onDelete={onDelete}
-          />
-        ))}
-      </Flex>
-    </section>
+    <SettingsSection title={section.label}>
+      {lockedReason && (
+        <SettingsRowCard
+          title="Runtime needed to run these models"
+          description={lockedReason}
+          icon={<WarningRegular />}
+        >
+          <Button appearance="secondary" onClick={() => navigate("/settings/runtimes")}>
+            Open Runtimes
+          </Button>
+        </SettingsRowCard>
+      )}
+      {section.rows.map((row) => (
+        <PlaygroundCatalogRow
+          key={row.id}
+          row={row}
+          isDeleteBusy={deletingModelId === row.id}
+          isAnyDownloading={isAnyDownloading}
+          onDelete={onDelete}
+        />
+      ))}
+    </SettingsSection>
   );
 }

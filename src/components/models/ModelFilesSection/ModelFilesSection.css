@@ -1,0 +1,4 @@
+/* Long file names wrap inside the accordion instead of pushing the size and link off it. */
+.model-files-section__name {
+  overflow-wrap: anywhere;
+}

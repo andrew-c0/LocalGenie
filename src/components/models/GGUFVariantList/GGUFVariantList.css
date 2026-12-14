@@ -1,0 +1,23 @@
+/* An option's row takes the full width of the list, so its size can sit at the far end. */
+.gguf-variant-list__option {
+  width: 100%;
+}
+
+.gguf-variant-list__precision {
+  min-width: 5rem;
+}
+
+/* The size and sidecars sit at the far end of the option, after the icons. */
+.gguf-variant-list__size {
+  margin-inline-start: auto;
+}
+
+/* The dropdown takes the row's free width; the action sits beside it. */
+.gguf-variant-list__picker {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gguf-variant-list__picker .fui-Dropdown {
+  width: 100%;
+}

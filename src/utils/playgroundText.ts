@@ -85,7 +85,7 @@ export function deleteModelTitle(modelName: string): string {
 
 /** The delete dialog's body. `freedSize` is the disk space the model's own files take. */
 export function deleteModelMessage(freedSize: string): string {
-  return `This frees about ${freedSize} of disk space. You can download it again later. Files shared with other downloaded models are kept.`;
+  return `This frees about ${freedSize} of disk space. Files shared with other downloaded models are kept. It cannot be undone, but you can download the model again.`;
 }
 
 export const PHASE_LABELS: Record<ImagePhase, string> = {

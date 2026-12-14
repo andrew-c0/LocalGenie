@@ -1,0 +1,6 @@
+/* The three figures share one line on a wide window and stack on a narrow one. */
+.models-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--spacingHorizontalXS);
+}

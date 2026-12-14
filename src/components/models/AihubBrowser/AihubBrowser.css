@@ -1,7 +1,21 @@
+/* The toolbar matches the Hugging Face page: the search fills the row, the domain keeps a fixed width. */
+.aihub-browser__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+}
+
 /* The search box fills the toolbar; scoped so it wins over Fluent's fixed SearchBox width. */
 .aihub-browser__toolbar .aihub-browser__search {
-  flex: 1 1 auto;
-  width: 100%;
+  flex: 1 1 240px;
+  width: auto;
   max-width: none;
   min-width: 0;
+}
+
+/* Scoped so the dropdown's width wins over its own. */
+.aihub-browser__domain .fui-Dropdown {
+  width: 200px;
+  min-width: 200px;
 }

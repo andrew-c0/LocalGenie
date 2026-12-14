@@ -1,16 +1,18 @@
-import { Button, Card } from "@fluentui/react-components";
 import { ArrowDownloadRegular, DeleteRegular, OpenRegular } from "@fluentui/react-icons";
 import { useNavigate, useParams } from "react-router-dom";
 import { CapabilitiesSection } from "../../components/models/CapabilitiesSection";
+import { ModelDetailActions } from "../../components/models/ModelDetailActions/ModelDetailActions";
 import { ModelDetailLayout } from "../../components/models/ModelDetailLayout";
-import { type ModelFact, ModelFacts } from "../../components/models/ModelFacts";
-import type { ModelFileRow } from "../../components/models/ModelFilesCard/ModelFileLine";
-import { ModelFilesCard } from "../../components/models/ModelFilesCard/ModelFilesCard";
+import { type ModelFact, ModelFacts } from "../../components/models/ModelFacts/ModelFacts";
+import type { ModelFileRow } from "../../components/models/ModelFilesSection/ModelFileLine";
+import { ModelFilesSection } from "../../components/models/ModelFilesSection/ModelFilesSection";
 import { ModelSpecSection } from "../../components/models/ModelSpecSection/ModelSpecSection";
+import { openHubModelPage } from "../../components/models/openHubModelPage";
 import { downloadCatalogModel } from "../../components/playground/playgroundSelection";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog/ConfirmDialog";
 import { ExternalLink } from "../../components/ui/ExternalLink/ExternalLink";
-import { LockedTooltip } from "../../components/ui/LockedTooltip/LockedTooltip";
+import type { ItemRowMenuItem } from "../../components/ui/ItemRowMenu/ItemRowMenu";
+import { SettingsRowCard } from "../../components/ui/SettingsRowCard/SettingsRowCard";
 import { useCliLock } from "../../hooks/useCliLock";
 import { useBreadcrumbLabel } from "../../navigation/useBreadcrumbLabel";
 import { downloadButtonLabelOf } from "../../utils/modelRecommendations";
@@ -26,7 +28,7 @@ import { PlaygroundModelReadme } from "./PlaygroundModelReadme";
 import { PlaygroundModelUnavailable } from "./PlaygroundModelUnavailable";
 import { usePlaygroundModelDetail } from "./usePlaygroundModelDetail";
 
-/** A fact of the facts card. A cell with a link shows its value as that link. */
+/** A fact of the facts panel. A cell with a link shows its value as that link. */
 function factOf(cell: SpecCell): ModelFact {
   const value =
     cell.href && cell.value ? (
@@ -37,7 +39,7 @@ function factOf(cell: SpecCell): ModelFact {
   return { label: cell.label, value };
 }
 
-/** The Files card's rows: each file's name and size, and the repo or page it comes from. */
+/** The Files accordion's rows: each file's name and size, and the repo or page it comes from. */
 function fileRowsOf(files: PlaygroundModelFile[]): ModelFileRow[] {
   return files.map((file) => ({
     key: file.name,
@@ -48,9 +50,9 @@ function fileRowsOf(files: PlaygroundModelFile[]): ModelFileRow[] {
 }
 
 /**
- * One curated Playground model (`/models/playground/:group/:modelId`), in the same order as the Hugging Face
- * page: the facts, the capabilities, the specifications, the files, then the model card. Its download,
- * delete and open-in-tool actions sit in the header.
+ * One curated Playground model (`/models/playground/:group/:modelId`): its state first, then the facts, the
+ * capabilities, the collapsed Specifications and Files, and the model card. Download or open-in-tool is the
+ * primary action; delete and the Hugging Face page are in the menu.
  */
 export default function PlaygroundModelDetail() {
   const { group = "", modelId = "" } = useParams<{ group: string; modelId: string }>();
@@ -78,58 +80,81 @@ export default function PlaygroundModelDetail() {
     if (path) navigate(path);
   };
 
+  const downloadBlocked =
+    ocrLock ??
+    (isDownloading
+      ? "This model is downloading"
+      : detailState.isAnyDownloading
+        ? "Another Playground download is running"
+        : null);
+
+  const menu: ItemRowMenuItem[] = [
+    ...(detail.cardRepo
+      ? [
+          {
+            label: "Open on Hugging Face",
+            icon: <OpenRegular />,
+            onClick: () => openHubModelPage(detail.cardRepo ?? ""),
+          },
+        ]
+      : []),
+    ...(installed
+      ? [
+          {
+            label: "Delete",
+            icon: <DeleteRegular />,
+            onClick: () => deletion.requestDelete(installed),
+            disabled: deletion.deletingModelId === installed.id || ocrLock !== null,
+            disabledReason:
+              ocrLock ??
+              (deletion.deletingModelId === installed.id ? "This model is being deleted" : null),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <ModelDetailLayout
       title={detail.name}
       subtitle={detail.description || undefined}
       actions={
-        <div className="model-detail__actions">
-          {installed ? (
-            <>
-              <LockedTooltip reason={ocrLock}>
-                <Button
-                  appearance="secondary"
-                  icon={<DeleteRegular />}
-                  disabled={deletion.deletingModelId === installed.id || ocrLock !== null}
-                  onClick={() => deletion.requestDelete(installed)}
-                >
-                  Delete
-                </Button>
-              </LockedTooltip>
-              {detailState.toolTitle && (
-                <LockedTooltip reason={ocrLock}>
-                  <Button
-                    appearance="primary"
-                    icon={<OpenRegular />}
-                    disabled={ocrLock !== null}
-                    onClick={openInTool}
-                  >
-                    Open in {detailState.toolTitle}
-                  </Button>
-                </LockedTooltip>
-              )}
-            </>
-          ) : (
-            <LockedTooltip reason={ocrLock}>
-              <Button
-                appearance="secondary"
-                icon={<ArrowDownloadRegular />}
-                disabled={isDownloading || detailState.isAnyDownloading || ocrLock !== null}
-                onClick={() => downloadCatalogModel(entry.kind, entry.model)}
-              >
-                {downloadButtonLabelOf(download)}
-              </Button>
-            </LockedTooltip>
-          )}
-        </div>
+        <ModelDetailActions
+          name={detail.name}
+          primary={
+            installed
+              ? detailState.toolTitle
+                ? {
+                    label: `Open in ${detailState.toolTitle}`,
+                    icon: <OpenRegular />,
+                    onClick: openInTool,
+                    blockedReason: ocrLock,
+                  }
+                : undefined
+              : {
+                  label: downloadButtonLabelOf(download),
+                  icon: <ArrowDownloadRegular />,
+                  onClick: () => downloadCatalogModel(entry.kind, entry.model),
+                  blockedReason: downloadBlocked,
+                }
+          }
+          menu={menu}
+        />
       }
     >
-      <Card size="small">
-        <ModelFacts facts={detail.facts.map(factOf)} />
-      </Card>
+      {/* What the user came for first: whether the model is installed. */}
+      <SettingsRowCard
+        title={installed ? "Installed on this device" : "Not installed"}
+        description={
+          installed
+            ? (detailState.toolTitle ?? undefined)
+            : "Download it to use it in the Playground."
+        }
+      />
+
+      <ModelFacts facts={detail.facts.map(factOf)} />
       <CapabilitiesSection badges={detail.capabilities} />
       <ModelSpecSection title="Specifications" cells={detail.specs} />
-      <ModelFilesCard rows={fileRowsOf(detail.files)} />
+      <ModelFilesSection rows={fileRowsOf(detail.files)} />
       <PlaygroundModelReadme cardRepo={detail.cardRepo} sourceUrl={detail.sourceUrl} />
 
       {deletion.pendingModel && (

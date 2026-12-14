@@ -31,7 +31,6 @@ futures-util = "0.3"
 chrono = { version = "0.4", features = ["serde"] }
 # system_info tool: the IANA zone name (already in the lockfile through chrono's clock feature).
 iana-time-zone = "0.1"
-urlencoding = "2"
 # Web tools: URL parsing and query encoding (already in the lockfile through reqwest).
 url = "2"
 # Web tools: gzip bodies from Stack Overflow, unpacked by hand so the other clients keep their behaviour.

@@ -60,7 +60,7 @@ export interface PlaygroundCatalogs {
 /** The body of the delete dialog: the size is left out when the catalog does not list one. */
 export function deleteBodyOf(model: PlaygroundLocalModel): string {
   return model.sizeBytes === undefined
-    ? "You can download it again later. Files shared with other downloaded models are kept."
+    ? "Files shared with other downloaded models are kept. It cannot be undone, but you can download the model again."
     : deleteModelMessage(formatBytes(model.sizeBytes));
 }
 

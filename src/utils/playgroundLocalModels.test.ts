@@ -140,7 +140,7 @@ describe("deleteBodyOf", () => {
   it("leaves the size out when the catalog lists none", () => {
     const body = deleteBodyOf({ id: "a", kind: "upscale", label: "A" });
     expect(body).toBe(
-      "You can download it again later. Files shared with other downloaded models are kept.",
+      "Files shared with other downloaded models are kept. It cannot be undone, but you can download the model again.",
     );
   });
 });

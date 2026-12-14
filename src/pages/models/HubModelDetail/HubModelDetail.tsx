@@ -1,46 +1,43 @@
-import { Button, Card } from "@fluentui/react-components";
-import { ChatRegular, DeleteRegular, OpenRegular } from "@fluentui/react-icons";
+import { DeleteRegular, OpenRegular, WarningRegular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CapabilitiesSection } from "../../../components/models/CapabilitiesSection";
-import { GGUFVariantList } from "../../../components/models/GGUFVariantList";
-import { ModelCardPanel, ModelDetailLayout } from "../../../components/models/ModelDetailLayout";
-import { ModelFacetRow } from "../../../components/models/ModelFacetRow";
-import { ModelFilesCard } from "../../../components/models/ModelFilesCard/ModelFilesCard";
+import { GGUFVariantList } from "../../../components/models/GGUFVariantList/GGUFVariantList";
+import { ModelCardPanel } from "../../../components/models/ModelCardPanel/ModelCardPanel";
+import { ModelDetailActions } from "../../../components/models/ModelDetailActions/ModelDetailActions";
+import { ModelDetailLayout } from "../../../components/models/ModelDetailLayout";
+import { ModelFacts } from "../../../components/models/ModelFacts/ModelFacts";
+import { ModelFilesSection } from "../../../components/models/ModelFilesSection/ModelFilesSection";
 import { ModelSpecSection } from "../../../components/models/ModelSpecSection/ModelSpecSection";
+import { openHubModelPage } from "../../../components/models/openHubModelPage";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog/ConfirmDialog";
-import { Flex } from "../../../components/ui/Flex/Flex";
-import { LockedTooltip } from "../../../components/ui/LockedTooltip/LockedTooltip";
+import type { ItemRowMenuItem } from "../../../components/ui/ItemRowMenu/ItemRowMenu";
 import { MarkdownContent } from "../../../components/ui/MarkdownContent/MarkdownContent";
 import { RetryBlock } from "../../../components/ui/RetryBlock/RetryBlock";
+import { SettingsRowCard } from "../../../components/ui/SettingsRowCard/SettingsRowCard";
 import { SkeletonBlock } from "../../../components/ui/Skeletons/SkeletonBlock";
 import { SkeletonLines } from "../../../components/ui/Skeletons/SkeletonLines";
 import { SkeletonRows } from "../../../components/ui/Skeletons/SkeletonRows";
 import { StateBlock } from "../../../components/ui/StateBlock/StateBlock";
-import { StatusBadge } from "../../../components/ui/StatusBadge/StatusBadge";
-import { Meta } from "../../../components/ui/Typography/Typography";
 import type { AsyncData } from "../../../hooks/useAsyncData";
 import { useCliLock } from "../../../hooks/useCliLock";
 import { useModelCapabilityBadges } from "../../../hooks/useModelCapabilityBadges";
 import { useSystemMemory } from "../../../hooks/useSystemMemory";
 import * as db from "../../../services/database";
 import * as geniex from "../../../services/geniex";
-import {
-  estimateModelBytes,
-  hubModelPageUrl,
-  precisionInfo,
-  ramFitForBytes,
-} from "../../../services/hubApi";
+import { estimateModelBytes, precisionInfo, ramFitForBytes } from "../../../services/hubApi";
 import type { GGUFGroup } from "../../../services/hubModels";
-import { openExternal } from "../../../services/system";
 import { isDownloadActive, useDownloadStore } from "../../../stores/downloadStore";
 import { useModelStore } from "../../../stores/modelStore";
 import { cardRamVerdict } from "../../../utils/cardRam";
 import { errorMessage } from "../../../utils/errorMessage";
 import { formatBytes } from "../../../utils/format";
 import { inferredCapabilities, inferredCapabilityBadges } from "../../../utils/hubCapabilities";
+import { facetFactsOf } from "../../../utils/hubFacts";
 import { facetSummaryFromModel, parseFacets } from "../../../utils/hubModelInfo";
+import { stripFrontMatter } from "../../../utils/modelCard";
+import { removeInstalledCopy } from "../../../utils/modelRemoval";
 import { fitCell, hubSpecCells, installedSpecCells } from "../../../utils/modelSpecs";
 import { useDownloadedPrecisions, useHubModelData, useStoredModelRow } from "../useHubModelDetail";
 
@@ -54,7 +51,7 @@ function readmeBody(
   if (isLocal) {
     return localCard ? (
       <MarkdownContent allowHtml repoId={repoId}>
-        {localCard}
+        {stripFrontMatter(localCard)}
       </MarkdownContent>
     ) : undefined;
   }
@@ -67,7 +64,7 @@ function readmeBody(
   // A repo with no README (404) is ready with no content: the panel says there is no card.
   return readme.data ? (
     <MarkdownContent allowHtml repoId={repoId}>
-      {readme.data}
+      {stripFrontMatter(readme.data)}
     </MarkdownContent>
   ) : undefined;
 }
@@ -183,12 +180,14 @@ export default function HubModelDetail({ isLocal }: Props) {
   const storedFacets = parseFacets(storedRow?.facets);
   const facets = isLocal ? storedFacets : remoteFacets;
   const groupPrecisions = ggufGroups.map((g) => g.main.precision);
+  const precisions = isLocal ? [...downloadedPrecisions] : groupPrecisions;
 
   // Capabilities: inferred from the Hub's tags and chat template, or confirmed by a scan when installed.
   const capabilityBadges = isLocal
     ? confirmedBadges
     : inferredCapabilityBadges(inferredCapabilities(model));
-  const fitCells = isLocal
+  // The RAM fit of the repo reads as one more fact, after the facets.
+  const fitFacts = isLocal
     ? []
     : [
         fitCell(
@@ -196,6 +195,7 @@ export default function HubModelDetail({ isLocal }: Props) {
           remoteFacets.paramCountApproximate,
         ),
       ];
+  const facetFacts = facets ? facetFactsOf(facets, precisions) : [];
   const specCells = isLocal
     ? installedSpecCells(storedRow, storedFacets)
     : hubSpecCells(model, remoteFacets, groupPrecisions);
@@ -210,113 +210,96 @@ export default function HubModelDetail({ isLocal }: Props) {
   };
 
   const busy = isDownloading;
+  const deleteCopy = removeInstalledCopy(confirmDelete ?? model.id);
+  const menu: ItemRowMenuItem[] = [
+    {
+      label: "Open on Hugging Face",
+      icon: <OpenRegular />,
+      onClick: () => openHubModelPage(model.id),
+    },
+    ...(isLocal
+      ? [
+          {
+            label: "Delete",
+            icon: <DeleteRegular />,
+            onClick: () => setConfirmDelete(model.id),
+            disabled: cliLock !== null,
+            disabledReason: cliLock,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <ModelDetailLayout
       title={model.id}
       subtitle={model.author}
       actions={
-        <div className="model-detail__actions">
-          {isLocal && (
-            <LockedTooltip reason={cliLock}>
-              <Button
-                appearance="primary"
-                icon={<ChatRegular />}
-                disabled={cliLock !== null}
-                onClick={() => setSelectorOpen(true)}
-              >
-                Load & Chat
-              </Button>
-            </LockedTooltip>
-          )}
-          {isLocal && (
-            <LockedTooltip reason={cliLock}>
-              <Button
-                appearance="secondary"
-                icon={<DeleteRegular />}
-                title="Remove model"
-                disabled={cliLock !== null}
-                onClick={() => setConfirmDelete(model.id)}
-              >
-                Delete
-              </Button>
-            </LockedTooltip>
-          )}
-          <Button
-            appearance="secondary"
-            icon={<OpenRegular />}
-            onClick={() =>
-              openExternal(hubModelPageUrl(model.id)).catch((err) =>
-                console.error("Failed to open browser:", err),
-              )
-            }
-          >
-            Open on Hugging Face
-          </Button>
-        </div>
+        <ModelDetailActions
+          name={model.id}
+          primary={
+            isLocal
+              ? {
+                  label: "Load & Chat",
+                  onClick: () => setSelectorOpen(true),
+                  blockedReason: cliLock,
+                }
+              : undefined
+          }
+          menu={menu}
+        />
       }
     >
-      {!isLocal && model.gated && (
-        <Flex gap="s" align="center">
-          <StatusBadge tone="blue">Gated repo</StatusBadge>
-          <Meta>Access must be requested on Hugging Face.</Meta>
-        </Flex>
-      )}
-
-      {facets && (
-        <Card size="small">
-          <ModelFacetRow
-            facets={facets}
-            precisions={isLocal ? [...downloadedPrecisions] : groupPrecisions}
-          />
-        </Card>
-      )}
-
-      <CapabilitiesSection badges={capabilityBadges} isInferred={!isLocal} cells={fitCells} />
-      <ModelSpecSection title="Specifications" cells={specCells} />
-
-      {/* The file list drives the variant list and the Files card: each shows its own loading and retry. */}
-      {!isLocal && files.status === "loading" && <SkeletonRows count={3} variant="row" />}
-      {!isLocal && files.status === "error" && (
-        <Card size="small">
-          <RetryBlock compact error={files.error} subject="Hugging Face" onRetry={files.retry} />
-        </Card>
-      )}
-
-      {!isLocal && ggufGroups.length > 0 && (
-        <GGUFVariantList
-          groups={ggufGroups}
-          downloadedPrecisions={downloadedPrecisions}
-          fitFor={(group) =>
-            estimateRamFitFromFileSize(group.main.size ?? 0) ??
-            estimateMemoryRequirement(precisionInfo(group.main.precision).bitsPerWeight ?? 4)
-          }
-          activeFilename={activeFilename}
-          busy={busy}
-          cliLock={cliLock}
-          onDownload={handleDownload}
-          onLoad={() => setSelectorOpen(true)}
+      {/* What the user came for first: the installed state, or the variant to download. */}
+      {isLocal ? (
+        <SettingsRowCard
+          title="Installed on this device"
+          description={precisions.length > 0 ? precisions.join(" · ") : undefined}
         />
+      ) : (
+        <>
+          {model.gated && (
+            <SettingsRowCard
+              title="Gated repo"
+              description="Access must be requested on Hugging Face."
+              icon={<WarningRegular />}
+            />
+          )}
+          {/* The file list drives the variant list: each shows its own loading and retry. */}
+          {files.status === "loading" && <SkeletonBlock height={56} />}
+          {files.status === "error" && (
+            <RetryBlock compact error={files.error} subject="Hugging Face" onRetry={files.retry} />
+          )}
+          {ggufGroups.length > 0 && (
+            <GGUFVariantList
+              groups={ggufGroups}
+              downloadedPrecisions={downloadedPrecisions}
+              fitFor={(group) =>
+                estimateRamFitFromFileSize(group.main.size ?? 0) ??
+                estimateMemoryRequirement(precisionInfo(group.main.precision).bitsPerWeight ?? 4)
+              }
+              activeFilename={activeFilename}
+              busy={busy}
+              cliLock={cliLock}
+              onDownload={handleDownload}
+              onLoad={() => setSelectorOpen(true)}
+            />
+          )}
+        </>
       )}
 
-      {!isLocal && files.status === "loading" && (
-        <Card size="small">
-          <SkeletonBlock height={32} />
-        </Card>
-      )}
+      <ModelFacts facts={[...facetFacts, ...fitFacts]} />
+      <CapabilitiesSection badges={capabilityBadges} isInferred={!isLocal} />
 
-      {!isLocal && <ModelFilesCard rows={fileRows} />}
+      <ModelSpecSection title="Specifications" cells={specCells} />
+      {!isLocal && <ModelFilesSection rows={fileRows} />}
 
       <ModelCardPanel>{readmeBody(repoId, isLocal, localCard, readme)}</ModelCardPanel>
 
       {confirmDelete && (
         <ConfirmDialog
-          title="Remove model"
-          message={
-            <>
-              Remove <strong>{confirmDelete}</strong> from local storage?
-            </>
-          }
+          title={deleteCopy.title}
+          message={deleteCopy.body}
           confirmLabel="Remove"
           onConfirm={handleDelete}
           onCancel={() => setConfirmDelete(null)}

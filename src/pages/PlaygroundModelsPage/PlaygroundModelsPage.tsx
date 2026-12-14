@@ -87,7 +87,7 @@ export default function PlaygroundModelsPage() {
           />
         ))}
 
-        {catalog.isLoading && <SkeletonRows count={4} variant="card" />}
+        {catalog.isLoading && <SkeletonRows count={4} variant="row" />}
 
         {sections.map((section) => (
           <PlaygroundCatalogSection

@@ -1,12 +1,12 @@
-import { Card } from "@fluentui/react-components";
 import type { ReactNode } from "react";
 import type { SpecCell } from "../../../utils/modelSpecs";
 import { ExternalLink } from "../../ui/ExternalLink/ExternalLink";
-import { Flex } from "../../ui/Flex/Flex";
-import { Body, CardTitle, Meta } from "../../ui/Typography/Typography";
+import { SettingsExpander } from "../../ui/SettingsExpander/SettingsExpander";
+import { Body, Meta } from "../../ui/Typography/Typography";
 import "./ModelSpecSection.css";
 
 interface ModelSpecSectionProps {
+  /** The accordion's title, for example "Specifications" or "About". */
   title: string;
   /** Label and value cells. A cell with no value is not shown. */
   cells?: SpecCell[];
@@ -15,7 +15,7 @@ interface ModelSpecSectionProps {
 }
 
 /**
- * A titled card of label and value cells, shared by the model detail pages. Renders nothing when it
+ * A collapsed accordion of label and value cells, shared by the model detail pages. Renders nothing when it
  * has no cell with a value and no content.
  */
 export function ModelSpecSection({ title, cells = [], children }: ModelSpecSectionProps) {
@@ -23,25 +23,22 @@ export function ModelSpecSection({ title, cells = [], children }: ModelSpecSecti
   if (shown.length === 0 && !children) return null;
 
   return (
-    <Card size="small">
-      <Flex direction="column" gap="s">
-        <CardTitle>{title}</CardTitle>
-        {children}
-        {shown.length > 0 && (
-          <div className="model-spec-section__grid">
-            {shown.map((cell) => (
-              <div key={cell.label} className="model-spec-section__cell">
-                <Meta>{cell.label}</Meta>
-                {cell.href ? (
-                  <ExternalLink url={cell.href}>{cell.value ?? ""}</ExternalLink>
-                ) : (
-                  <Body>{cell.value}</Body>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </Flex>
-    </Card>
+    <SettingsExpander title={title}>
+      {children}
+      {shown.length > 0 && (
+        <div className="model-spec-section__grid">
+          {shown.map((cell) => (
+            <div key={cell.label} className="model-spec-section__cell">
+              <Meta>{cell.label}</Meta>
+              {cell.href ? (
+                <ExternalLink url={cell.href}>{cell.value ?? ""}</ExternalLink>
+              ) : (
+                <Body>{cell.value}</Body>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </SettingsExpander>
   );
 }

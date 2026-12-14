@@ -1,14 +1,13 @@
-import { Card, CardHeader } from "@fluentui/react-components";
 import type { ReactNode } from "react";
 import { PageHeader } from "../ui/PageHeader/PageHeader";
-import { Body, CardTitle } from "../ui/Typography/Typography";
 import "./ModelDetailLayout.css";
 
 interface ModelDetailLayoutProps {
   title: string;
   subtitle?: string;
+  /** The header actions: the main action and the three-dot menu. */
   actions?: ReactNode;
-  /** The sections the source fills in: facts, downloads, files and the model card. */
+  /** The page's sections in order: the state or variant picker, the facts, the accordions. */
   children: ReactNode;
 }
 
@@ -21,15 +20,5 @@ export function ModelDetailLayout({ title, subtitle, actions, children }: ModelD
         {children}
       </div>
     </div>
-  );
-}
-
-/** The model card section. Without content it says there is none. */
-export function ModelCardPanel({ children }: { children?: ReactNode }) {
-  return (
-    <Card>
-      <CardHeader header={<CardTitle>Model Card</CardTitle>} />
-      {children ?? <Body>No model card available for this model.</Body>}
-    </Card>
   );
 }

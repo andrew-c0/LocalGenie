@@ -8,7 +8,6 @@ import type {
   ModelInfo,
   ModelLoadParams,
   RuntimeVersions,
-  SearchModel,
   ServerLogLine,
   ServerStartOptions,
   ServerStatus,
@@ -50,10 +49,6 @@ export async function cleanModels(): Promise<void> {
 
 export async function setModelType(model: string, modelType: string): Promise<void> {
   return invoke("set_model_type", { model, modelType });
-}
-
-export async function searchModels(query: string): Promise<SearchModel[]> {
-  return invoke("search_models", { query });
 }
 
 // ─── Server Management ───────────────────────────────────────────

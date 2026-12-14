@@ -1,9 +1,14 @@
-import { Badge, Button, Spinner } from "@fluentui/react-components";
-import { ArrowDownloadRegular } from "@fluentui/react-icons";
+import { ArrowDownloadRegular, ArrowSyncRegular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { Flex } from "../../../components/ui/Flex/Flex";
+import {
+  ModelPrimaryAction,
+  type ModelPrimaryActionProps,
+} from "../../../components/ui/ModelPrimaryAction/ModelPrimaryAction";
+import { ModelStateIcon } from "../../../components/ui/ModelStateIcon/ModelStateIcon";
 import { OptionDropdown } from "../../../components/ui/OptionDropdown/OptionDropdown";
-import { Meta } from "../../../components/ui/Typography/Typography";
+import { SettingsRowCard } from "../../../components/ui/SettingsRowCard/SettingsRowCard";
+import { Body, Meta } from "../../../components/ui/Typography/Typography";
 import { useCliLock } from "../../../hooks/useCliLock";
 import type { AihubAsset, AihubModelDetail } from "../../../services/aihub";
 import { isDownloadActive, useDownloadStore } from "../../../stores/downloadStore";
@@ -20,6 +25,7 @@ import {
 } from "../../../utils/aihub";
 import { parseGGUFFilename } from "../../../utils/gguf";
 import { useDownloadedPrecisions } from "../useHubModelDetail";
+import "./AihubAssetPicker.css";
 
 interface Props {
   model: AihubModelDetail;
@@ -39,33 +45,80 @@ function precisionOf(asset: AihubAsset): string {
   return (gguf && parseGGUFFilename(gguf.filename)?.encoding) || asset.precision;
 }
 
-/** Whether an asset is universal, for this device, for another chipset, or the device is not known. */
-function DeviceMatchBadge({
-  chipset,
-  deviceChipset,
-  cliInstalled,
-}: {
-  chipset: string | null;
-  deviceChipset: string | null;
-  cliInstalled: boolean | null;
-}) {
+/** The chipset column of an option: "This device" with its icon, or the other chipset's name in plain text. */
+function chipsetContentOf(
+  chipset: string | null,
+  deviceChipset: string | null,
+  cliInstalled: boolean | null,
+) {
   const label = deviceMatchLabel(chipset, deviceChipset);
+  if (label === "This device") {
+    return (
+      <Flex align="center" gap="xs">
+        <ModelStateIcon state={{ kind: "device", label }} focusable={false} />
+        <Meta>{label}</Meta>
+      </Flex>
+    );
+  }
   return (
-    <Badge
-      appearance="tint"
-      color={label === "This device" ? "success" : "subtle"}
-      title={label === "Device unknown" ? chipsetUnknownHint(cliInstalled) : undefined}
-    >
+    <Meta title={label === "Device unknown" ? chipsetUnknownHint(cliInstalled) : undefined}>
       {label}
-    </Badge>
+    </Meta>
   );
 }
 
+/** The warning under the asset when it is for another chipset; null when it is for this device. */
+function chipsetWarningOf(
+  allowed: boolean,
+  chipset: string | null,
+  deviceChipset: string | null,
+  cliInstalled: boolean | null,
+): string | null {
+  if (allowed) return null;
+  if (deviceChipset) return `This asset is for ${chipset}, and this device is ${deviceChipset}.`;
+  return `This asset is for ${chipset}. ${chipsetUnknownHint(cliInstalled)}`;
+}
+
+/** The action of the chosen asset: Pulling while it downloads, Downloaded once imported, else Download. */
+function assetActionOf({
+  busy,
+  downloaded,
+  blockedReason,
+  onDownload,
+}: {
+  busy: boolean;
+  downloaded: boolean;
+  blockedReason: string | null;
+  onDownload: () => void;
+}): ModelPrimaryActionProps {
+  if (busy) {
+    return {
+      label: "Pulling…",
+      icon: <ArrowSyncRegular />,
+      onClick: onDownload,
+      blockedReason: "This asset is downloading",
+    };
+  }
+  if (downloaded) {
+    return {
+      label: "Downloaded",
+      onClick: onDownload,
+      blockedReason: "This asset is already downloaded",
+    };
+  }
+  return {
+    label: "Download",
+    icon: <ArrowDownloadRegular />,
+    onClick: onDownload,
+    blockedReason,
+  };
+}
+
 /**
- * The runnable assets of a model as a dropdown, like the Hugging Face quantization picker. Each row
- * shows its precision, its chipset and whether it is for this device. The device's own asset is picked
- * first. An asset for another chipset cannot be downloaded: the backend refuses it, so the button is
- * disabled. A zip is an AI Hub download; a GGUF file is downloaded from its Hugging Face repo.
+ * The runnable assets of a model as one block row: a dropdown with each asset's precision, chipset and whether
+ * it is for this device, then the Download action. The device's own asset is picked first. An asset for another
+ * chipset cannot be downloaded: the backend refuses it, so the action is off, and the reason is kept visible.
+ * A zip is an AI Hub download; a GGUF file is downloaded from its Hugging Face repo.
  */
 export function AihubAssetPicker({ model, assets }: Props) {
   const deviceChipset = useModelStore((s) => s.chipset);
@@ -74,7 +127,7 @@ export function AihubAssetPicker({ model, assets }: Props) {
   const downloads = useDownloadStore((s) => s.downloads);
   const enqueueAihub = useDownloadStore((s) => s.enqueueAihub);
   const enqueueGGUF = useDownloadStore((s) => s.enqueue);
-  /** A download imports into GenieX, so it waits for the CLI. Its reason is shown under the field. */
+  /** A download imports into GenieX, so it waits for the CLI. Its reason is the action's tooltip. */
   const cliLock = useCliLock();
   const [chosenKey, setChosenKey] = useState<string | null>(null);
 
@@ -99,22 +152,17 @@ export function AihubAssetPicker({ model, assets }: Props) {
     value: assetKey(asset),
     label: `${asset.precision} · ${asset.chipset ?? "Any chipset"}`,
     content: (
-      // Fluent's option wrapper shrinks to its content, so the row takes the full width itself.
-      <Flex align="center" justify="between" gap="s" wrap style={{ width: "100%" }}>
-        <Flex align="center" gap="s" wrap>
-          <Badge appearance="outline">{asset.precision}</Badge>
-          <Meta>{asset.chipset ?? "Any chipset"}</Meta>
-          {downloadedPrecisions.has(precisionOf(asset)) && (
-            <Badge appearance="tint" color="success" size="small">
-              Downloaded
-            </Badge>
-          )}
-        </Flex>
-        <DeviceMatchBadge
-          chipset={asset.chipset}
-          deviceChipset={deviceChipset}
-          cliInstalled={cliInstalled}
-        />
+      <Flex align="center" gap="m" wrap className="aihub-asset-picker__option">
+        <Body as="span" className="aihub-asset-picker__precision">
+          {asset.precision}
+        </Body>
+        {chipsetContentOf(asset.chipset, deviceChipset, cliInstalled)}
+        {downloadedPrecisions.has(precisionOf(asset)) && (
+          <Flex align="center" gap="xs">
+            <ModelStateIcon state={{ kind: "installed", label: "Downloaded" }} focusable={false} />
+            <Meta>Downloaded</Meta>
+          </Flex>
+        )}
       </Flex>
     ),
   }));
@@ -145,33 +193,32 @@ export function AihubAssetPicker({ model, assets }: Props) {
   };
 
   return (
-    <Flex direction="column" gap="s" align="stretch">
-      <OptionDropdown
-        fullWidth
-        label="Asset"
-        options={options}
-        value={assetKey(selected)}
-        onChange={setChosenKey}
-        disabled={busy}
-      />
-      {!allowed && (
-        <Meta>
-          {deviceChipset
-            ? `This asset is for ${selected.chipset}, and this device is ${deviceChipset}.`
-            : `This asset is for ${selected.chipset}. ${chipsetUnknownHint(cliInstalled)}`}
-        </Meta>
-      )}
-      <Flex justify="end" align="center" gap="s" wrap>
-        {cliLock && <Meta>{cliLock}</Meta>}
-        <Button
-          appearance="primary"
-          icon={busy ? <Spinner size="tiny" /> : <ArrowDownloadRegular />}
-          disabled={busy || !allowed || downloaded || cliLock !== null}
-          onClick={handleDownload}
-        >
-          {busy ? "Pulling…" : downloaded ? "Downloaded" : "Download"}
-        </Button>
+    <SettingsRowCard
+      title="Asset"
+      block
+      message={chipsetWarningOf(allowed, selected.chipset, deviceChipset, cliInstalled)}
+      messageTone="warning"
+    >
+      <Flex align="center" gap="s">
+        <div className="aihub-asset-picker__picker">
+          <OptionDropdown
+            fullWidth
+            ariaLabel="Asset"
+            options={options}
+            value={assetKey(selected)}
+            onChange={setChosenKey}
+            disabled={busy}
+          />
+        </div>
+        <ModelPrimaryAction
+          {...assetActionOf({
+            busy,
+            downloaded,
+            blockedReason: cliLock ?? (allowed ? null : "This asset is for another chipset"),
+            onDownload: handleDownload,
+          })}
+        />
       </Flex>
-    </Flex>
+    </SettingsRowCard>
   );
 }

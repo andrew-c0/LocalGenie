@@ -29,7 +29,6 @@ use commands::dispatch_memories;
 use commands::dispatch_schedules;
 use commands::dispatch_skills;
 use commands::files;
-use commands::hub;
 use commands::import;
 use commands::logs;
 use commands::models;
@@ -124,7 +123,6 @@ pub fn run() {
             // Model management
             models::list_models,
             models::remove_model,
-            hub::search_models,
             models::clean_models,
             models::set_model_type,
             capabilities::get_model_capabilities,

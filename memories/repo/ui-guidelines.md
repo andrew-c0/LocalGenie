@@ -61,6 +61,11 @@ Built on `ToolShell` and `ToolComposer`, chat-like, top to bottom:
 ## Schedules
 - Each schedule is an accordion: state icon, On/Off switch and a three-dots menu in the header; details and its runs inside. Scheduled runs live with their schedule, not in the main list.
 
+## Model lists
+- One row per model, one line each, in every list (`ModelListRow`): the name column lines up, states are icons, a click opens the details.
+- No text buttons in a row. Load & Chat and Remove or Delete are in the three-dots menu; a list that downloads shows a download icon with a `Download` tooltip.
+- Detail pages keep a text button for their main action.
+
 ## Tables and comparisons
 - A cell is one line with an ellipsis and a tooltip. Narrow columns have a fixed width; name columns share the rest. Row lines and hover run the full width when the table scrolls.
 - Compare with figures side by side, not one metric per chart: say which way is better, tag the best (with an icon), give the factor or change in words, and add a small bar or sparkline.

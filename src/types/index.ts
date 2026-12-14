@@ -5,15 +5,6 @@ export interface ModelInfo {
   precisions: string[];
 }
 
-export interface SearchModel {
-  id: string;
-  name: string;
-  downloads?: number;
-  likes?: number;
-  tags?: string[];
-  pipeline_tag?: string;
-}
-
 /** How a tool call ended. `error` ran and failed; `denied` and `cancelled` never ran. */
 export type ToolStatus = "ok" | "error" | "denied" | "cancelled";
 

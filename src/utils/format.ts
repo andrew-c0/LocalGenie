@@ -103,14 +103,6 @@ export function formatDay(iso: string | null | undefined): string | null {
   return then.toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
-/** Full date and time of an ISO date for a tooltip, in the user's locale. Null when missing or invalid. */
-export function formatFullDate(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const then = new Date(iso);
-  if (Number.isNaN(then.getTime())) return null;
-  return then.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
-
 /** Duration as `850ms` or `1.4s`. */
 export function formatDuration(ms: number): string {
   if (ms < 1000) return `${ms}ms`;

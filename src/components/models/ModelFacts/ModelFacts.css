@@ -1,0 +1,29 @@
+/* The facts of a model: one panel, a label and a value on each line, hairlines between the lines. */
+.model-facts {
+  overflow: hidden;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}
+
+.model-facts__row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacingHorizontalL);
+  padding: var(--spacingVerticalS) var(--spacingHorizontalL);
+}
+
+.model-facts__row + .model-facts__row {
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+}
+
+.model-facts__label {
+  color: var(--colorNeutralForeground2);
+}
+
+/* A long value (a repo id, a licence name) wraps inside its column instead of pushing the panel wider. */
+.model-facts__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

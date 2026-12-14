@@ -1,0 +1,98 @@
+/*
+ * One model row: a fixed-height line drawn like a Settings row. Every cell is one line; a cell that does not fit
+ * is cut with an ellipsis, and its full text is in the tooltip or the title.
+ */
+.model-list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  box-sizing: border-box;
+  height: 56px;
+  min-width: 0;
+  /* The name column is a share of the row, so the facts of every row start at the same place. */
+  container-type: inline-size;
+  padding: 0 var(--spacingHorizontalS) 0 var(--spacingHorizontalL);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}
+
+.model-list-row:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+/* The name, facts and capability icons take the free width; the states, action and menu keep their own. */
+.model-list-row__main {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+}
+
+/* The open part is a plain button: the row carries the surface, so the button draws no box of its own. */
+.model-list-row__open {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--spacingHorizontalM);
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.model-list-row__open:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+  border-radius: var(--borderRadiusMedium);
+}
+
+/* Two classes: Fluent's text styles set their own display and wrapping, which would win over one. */
+.model-list-row__open .model-list-row__name,
+.model-list-row__open .model-list-row__facts {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-list-row__open .model-list-row__name {
+  flex: 0 0 40cqw;
+}
+
+.model-list-row__open .model-list-row__facts {
+  flex: 1 1 0;
+  color: var(--colorNeutralForeground2);
+}
+
+.model-list-row__states {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--spacingHorizontalXS);
+}
+
+.model-list-row__primary,
+.model-list-row__menu {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+/* The download and menu buttons are 32px squares; the icon is their only content. */
+.model-list-row__primary .fui-Button,
+.model-list-row__menu .fui-Button {
+  min-width: 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}

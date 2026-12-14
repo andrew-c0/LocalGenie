@@ -20,7 +20,7 @@ description: TypeScript and React quality workflow for LocalGenie's frontend. Us
    - Each domain owns its side effects: downloads and their Tauri events in `components/shell/DownloadDrawer/`, model loading in `components/shell/Header/useModelLoader.ts`, chat streaming and session saves in `components/chat/ChatRuntime/`. Other components read the stores.
    - Tauri calls only in `src/services/`. Components and hooks import from services, never from `@tauri-apps/*` directly.
 4. Reuse before writing:
-   - `components/ui/`: `SurfaceCard`, `MetricCard`, `StatusBadge`, `ProgressBar`, `StateBlock`, `ChipRow`, `ConfirmDialog`, `ErrorBanner`, `ModelCard`, `PageHeader`, `MarkdownContent`, `Flex`, `Typography`, `OptionDropdown`.
+   - `components/ui/`: `SurfaceCard`, `MetricCard`, `StatusBadge`, `ProgressBar`, `StateBlock`, `ChipRow`, `ConfirmDialog`, `ErrorBanner`, `ModelListRow`, `PageHeader`, `MarkdownContent`, `Flex`, `Typography`, `OptionDropdown`.
    - `utils/format.ts` for formatting; `toast` from `utils/toast.ts` for user-awaited outcomes (not background loads).
    - `hooks/index.ts`: `useTauriEvent` (subscribes once per event name).
    - `stores/downloadStore.ts`: state only. Request a download with `enqueue(variant)`; `DownloadDrawer` runs the pipeline. `isDownloadActive` is the status check.
@@ -33,12 +33,12 @@ description: TypeScript and React quality workflow for LocalGenie's frontend. Us
 ### SOLID and structure
 - **Single responsibility:** a component renders, a hook owns state and effects, a store holds state, a service talks to Tauri. A component that fetches, transforms and renders is a split candidate.
 - **Open/closed:** a new variant (source, status, facet) extends a union or a map entry, not a chain of `if` checks in several places.
-- **Liskov:** a component that takes a variant of a prop (`ModelCard` with and without `onOpenSelector`) must behave correctly for every variant it accepts. Optional props must not change its meaning silently.
+- **Liskov:** a component that takes a variant of a prop (`ModelListRow` with and without `primary`) must behave correctly for every variant it accepts. Optional props must not change its meaning silently.
 - **Interface segregation:** props are narrow. A component receives `downloading: Set<string>`, not the whole download store. A hook returns only what its callers read.
 - **Dependency inversion:** components depend on service functions and store selectors, not on `invoke()` or the Tauri plugin. This makes the component testable with a mocked service.
 
 ### Readable names
-- Components are nouns that name the thing shown (`ModelCard`, `DownloadDrawer`). Hooks start with `use` and name what they provide (`useAihubCatalog`, not `useData`).
+- Components are nouns that name the thing shown (`ModelListRow`, `DownloadDrawer`). Hooks start with `use` and name what they provide (`useAihubCatalog`, not `useData`).
 - Event handlers read as actions: `handleSortSelect`, `openDetail`, `onOptionSelect`. Avoid `doIt`, `click1`, `onStuff`, `process`.
 - Booleans are questions: `isLoading`, `isDownloading`, `hasMore`, `canRetry`. Not `loading`, `flag`, `status2`.
 - Avoid generic names: `data`, `info`, `item`, `thing`, `temp`, `res`, `val`, `obj`, `utils`, `helpers`, `manager`, `common`. Name the domain: `aihubFacets`, `hubBrowseStore`, `downloadPipeline`.

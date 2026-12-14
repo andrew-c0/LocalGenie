@@ -5,7 +5,6 @@ import {
   formatContextLength,
   formatDay,
   formatEta,
-  formatFullDate,
   formatGigabytes,
   formatRelativeDate,
   formatWhole,
@@ -124,18 +123,6 @@ describe("formatRelativeDate", () => {
     expect(formatRelativeDate(undefined, NOW)).toBeNull();
     expect(formatRelativeDate("", NOW)).toBeNull();
     expect(formatRelativeDate("not a date", NOW)).toBeNull();
-  });
-});
-
-describe("formatFullDate", () => {
-  it("shows the full date with its year", () => {
-    expect(formatFullDate("2026-08-14T09:30:00Z")).toContain("2026");
-  });
-
-  it("returns null for a missing or invalid date", () => {
-    expect(formatFullDate(null)).toBeNull();
-    expect(formatFullDate(undefined)).toBeNull();
-    expect(formatFullDate("nope")).toBeNull();
   });
 });
 

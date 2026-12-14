@@ -2,7 +2,6 @@ import { create } from "zustand";
 import type {
   GenerationSettings,
   ModelInfo,
-  SearchModel,
   ServerSettings,
   ServerStatus,
 } from "../types/index.js";
@@ -22,8 +21,6 @@ interface ModelState {
   models: ModelInfo[];
   serverStatus: ServerStatus;
   serverPort: number;
-  searchResults: SearchModel[];
-  isSearching: boolean;
   /** The model currently loaded on the server — single source of truth. */
   activeModelId: string | null;
   /** Compute target used when starting the GenieX server. */
@@ -48,8 +45,6 @@ interface ModelState {
   setServerStatus: (status: ServerStatus) => void;
   setServerPort: (port: number) => void;
   setActiveModel: (modelId: string | null) => void;
-  setSearchResults: (results: SearchModel[]) => void;
-  setIsSearching: (v: boolean) => void;
   setCompute: (c: ComputeChoice) => void;
   setServerOptions: (o: ServerSettings | null) => void;
   setLoadedCompute: (c: ComputeChoice | null) => void;
@@ -62,8 +57,6 @@ export const useModelStore = create<ModelState>((set) => ({
   models: [],
   serverStatus: { running: false, port: DEFAULT_PORT, models: [] },
   serverPort: DEFAULT_PORT,
-  searchResults: [],
-  isSearching: false,
   activeModelId: null,
   compute: DEFAULT_COMPUTE,
   serverOptions: null,
@@ -105,8 +98,6 @@ export const useModelStore = create<ModelState>((set) => ({
       serverStatus: { ...state.serverStatus, port },
     })),
   setActiveModel: (modelId) => set({ activeModelId: modelId }),
-  setSearchResults: (results) => set({ searchResults: results }),
-  setIsSearching: (v) => set({ isSearching: v }),
   setCompute: (compute) => set({ compute }),
   setServerOptions: (o) => set({ serverOptions: o }),
   setLoadedCompute: (c) => set({ loadedCompute: c }),

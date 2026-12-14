@@ -1,54 +1,81 @@
-import type { DropdownProps } from "@fluentui/react-components";
-import { Button, Dropdown, Option, SearchBox, Spinner, Switch } from "@fluentui/react-components";
-import { ArrowSortRegular, ChevronDownRegular, ChevronRightRegular } from "@fluentui/react-icons";
+import { Button, SearchBox, Spinner, Switch } from "@fluentui/react-components";
+import {
+  ArrowSortRegular,
+  ChevronDownRegular,
+  ChevronRightRegular,
+  OpenRegular,
+} from "@fluentui/react-icons";
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSystemMemory } from "../../../hooks/useSystemMemory";
-import type { HubSort } from "../../../services/hubApi";
+import type { HubModel, HubSort } from "../../../services/hubApi";
 import { activeFacetCount, useHubBrowseStore } from "../../../stores/hubBrowseStore";
+import { useModelStore } from "../../../stores/modelStore";
 import { baseModelOf } from "../../../utils/hubModelInfo";
+import { hubRowData, isLoadedModel, isSameModel } from "../../../utils/modelListRow";
 import { Flex } from "../../ui/Flex/Flex";
-import { ModelCard } from "../../ui/ModelCard/ModelCard";
-import { hubCardData } from "../../ui/ModelCard/modelCardData";
+import { ModelListRow } from "../../ui/ModelListRow/ModelListRow";
+import { OptionDropdown } from "../../ui/OptionDropdown/OptionDropdown";
 import { RetryBlock } from "../../ui/RetryBlock/RetryBlock";
 import { SkeletonRows } from "../../ui/Skeletons/SkeletonRows";
 import { StateBlock } from "../../ui/StateBlock/StateBlock";
+import { openHubModelPage } from "../openHubModelPage";
 import { HubFacetPanel } from "./HubFacetPanel/HubFacetPanel";
 import "./HubModelBrowser.css";
 
-const SORT_OPTIONS: [HubSort, string][] = [
-  ["downloads", "Most downloads"],
-  ["likes", "Most likes"],
-  ["lastModified", "Recently updated"],
-  ["trendingScore", "Trending"],
-  ["createdAt", "Newest"],
+const SORT_OPTIONS: { value: HubSort; label: string }[] = [
+  { value: "downloads", label: "Most downloads" },
+  { value: "likes", label: "Most likes" },
+  { value: "lastModified", label: "Recently updated" },
+  { value: "trendingScore", label: "Trending" },
+  { value: "createdAt", label: "Newest" },
 ];
 
 interface Props {
+  /** The Hub ids with a download running. */
   downloading: Set<string>;
+  /** A search to run when the page opens, from the Installed page's "Search Hugging Face" row. */
+  initialSearch: string | null;
 }
 
-/** Hugging Face browse with sorting, facet filters and cursor pagination. */
-export default function HubModelBrowser({ downloading }: Props) {
+/** Hugging Face browse: a search, sorting, facet filters and cursor pagination, as a column of model rows. */
+export default function HubModelBrowser({ downloading, initialSearch }: Props) {
   const s = useHubBrowseStore();
   const navigate = useNavigate();
   const { models, isLoading, error, refresh } = s;
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // Read once here for every card; the RAM verdict is derived per model below.
+  // Read once here for every row; the RAM fit of each model is derived from it.
   const systemMemory = useSystemMemory();
+  const installedModels = useModelStore((st) => st.models);
+  const loadedNames = useModelStore((st) => st.serverStatus.models);
+
+  // A search handed over from another page runs once, with its text in the search box.
+  useEffect(() => {
+    if (!initialSearch) return;
+    const browse = useHubBrowseStore.getState();
+    browse.setSearch(initialSearch);
+    void browse.refresh();
+  }, [initialSearch]);
 
   useEffect(() => {
-    if (models.length === 0 && !isLoading && !error) void refresh();
-  }, [models.length, isLoading, error, refresh]);
+    if (!initialSearch && models.length === 0 && !isLoading && !error) void refresh();
+  }, [initialSearch, models.length, isLoading, error, refresh]);
+
+  /** A model's row: installed on this device, downloading, or loaded on the server. */
+  const rowOf = (model: HubModel) =>
+    hubRowData(model, systemMemory, {
+      installed: installedModels.some((local) => isSameModel(local.name, model.id)),
+      downloading: downloading.has(model.id),
+      loaded: isLoadedModel(loadedNames, model.id),
+    });
 
   const activeFilterCount = activeFacetCount(s.facets);
-  const sortLabel = SORT_OPTIONS.find(([value]) => value === s.sort)?.[1] ?? "";
   // "Base models only" is applied to the loaded page: the Hub has no filter for it.
   const shown = s.facets.baseOnly ? s.models.filter((m) => baseModelOf(m.tags) === null) : s.models;
 
-  /** The list area: a skeleton while loading, the retry for a failed first load, a text, or the cards. */
+  /** The list area: a skeleton while loading, the retry for a failed first load, a text, or the rows. */
   const resultsView = (): ReactNode => {
-    if (s.isLoading) return <SkeletonRows count={8} variant="card" />;
+    if (s.isLoading) return <SkeletonRows count={8} variant="row" />;
     // A failed first load shows only the retry, not the "no models" text.
     if (s.error && shown.length === 0) {
       return <RetryBlock error={s.error} subject="Hugging Face" onRetry={() => void s.refresh()} />;
@@ -67,22 +94,22 @@ export default function HubModelBrowser({ downloading }: Props) {
           />
         )}
         {shown.map((m) => (
-          <ModelCard
+          <ModelListRow
             key={m._id}
-            model={hubCardData(m, systemMemory)}
-            isLoaded={false}
-            isDownloading={downloading.has(m.id)}
-            onDetails={(name) => navigate(`/models/huggingface/${encodeURIComponent(name)}`)}
+            model={rowOf(m)}
+            onOpen={() => navigate(`/models/huggingface/${encodeURIComponent(m.id)}`)}
+            menu={[
+              {
+                label: "Open on Hugging Face",
+                icon: <OpenRegular />,
+                onClick: () => openHubModelPage(m.id),
+              },
+            ]}
           />
         ))}
-        {s.isFetchingMore && <SkeletonRows count={3} variant="card" />}
+        {s.isFetchingMore && <SkeletonRows count={3} variant="row" />}
       </Flex>
     );
-  };
-
-  const handleSortSelect: DropdownProps["onOptionSelect"] = (_, data) => {
-    const next = SORT_OPTIONS.find(([value]) => value === data.optionValue);
-    if (next) s.setSort(next[0]);
   };
 
   return (
@@ -101,6 +128,14 @@ export default function HubModelBrowser({ downloading }: Props) {
         <Button appearance="primary" onClick={() => void s.refresh()}>
           {s.isLoading ? <Spinner size="tiny" /> : "Search"}
         </Button>
+        <div className="hub-model-browser__sort">
+          <OptionDropdown
+            ariaLabel="Sort models"
+            options={SORT_OPTIONS}
+            value={s.sort}
+            onChange={s.setSort}
+          />
+        </div>
         <Button
           appearance="secondary"
           icon={filtersOpen ? <ChevronDownRegular /> : <ChevronRightRegular />}
@@ -113,20 +148,7 @@ export default function HubModelBrowser({ downloading }: Props) {
 
       {filtersOpen && (
         <div className="hub-model-browser__filters">
-          <div className="hub-model-browser__toolbar">
-            <Dropdown
-              className="hub-model-browser__sort"
-              aria-label="Sort models"
-              value={sortLabel}
-              selectedOptions={[s.sort]}
-              onOptionSelect={handleSortSelect}
-            >
-              {SORT_OPTIONS.map(([value, label]) => (
-                <Option key={value} value={value}>
-                  {label}
-                </Option>
-              ))}
-            </Dropdown>
+          <Flex gap="m" align="center" wrap>
             <Button
               appearance="secondary"
               icon={<ArrowSortRegular />}
@@ -141,8 +163,7 @@ export default function HubModelBrowser({ downloading }: Props) {
               onChange={(_, data) => s.setGgufOnly(data.checked)}
               title="Show only models with GGUF weights (runnable by GenieX)"
             />
-          </div>
-
+          </Flex>
           <HubFacetPanel />
         </div>
       )}
