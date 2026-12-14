@@ -66,6 +66,16 @@ Built on `ToolShell` and `ToolComposer`, chat-like, top to bottom:
 - No text buttons in a row. Load & Chat and Remove or Delete are in the three-dots menu; a list that downloads shows a download icon with a `Download` tooltip.
 - Detail pages keep a text button for their main action.
 
+## Overview (home page)
+- What needs the user first, then the last conversations, then what finished recently; this PC, work in progress, schedules and Playground tools at the side.
+- No chat input: a conversation starts on the Chat or Dispatch page.
+- One item shows once: a waiting conversation only under "Needs you", a scheduled run only under "Recent activity".
+- A section with nothing to show is hidden.
+- A short question can be answered where it shows, the same way as in its conversation; anything else (an approval, a long list of answers) only opens it.
+- Each section links to the page that holds the rest (All chats, All Dispatch, Schedules).
+- Recent conversations are cards of equal size with one line each for the title, the latest reply and the time or status.
+- Show only figures the app has stored; leave a kind of activity out rather than guess its time.
+
 ## Tables and comparisons
 - A cell is one line with an ellipsis and a tooltip. Narrow columns have a fixed width; name columns share the rest. Row lines and hover run the full width when the table scrolls.
 - Compare with figures side by side, not one metric per chart: say which way is better, tag the best (with an icon), give the factor or change in words, and add a small bar or sparkline.

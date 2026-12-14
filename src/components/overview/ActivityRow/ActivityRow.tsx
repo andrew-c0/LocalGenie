@@ -1,0 +1,48 @@
+import {
+  ArrowDownloadRegular,
+  CheckmarkCircleRegular,
+  ChevronRightRegular,
+  DataBarVerticalRegular,
+  DismissCircleRegular,
+} from "@fluentui/react-icons";
+import type { ReactElement } from "react";
+import { formatTimeOfDay } from "../../../utils/format";
+import type { ActivityItem, ActivityKind } from "../../../utils/overviewActivity";
+import { BodyStrong, Meta } from "../../ui/Typography/Typography";
+import "./ActivityRow.css";
+
+/** Each kind has its own glyph, so the row never relies on its colour alone. */
+const GLYPHS: Record<ActivityKind, ReactElement> = {
+  scheduled_done: <CheckmarkCircleRegular />,
+  scheduled_failed: <DismissCircleRegular />,
+  download: <ArrowDownloadRegular />,
+  benchmark: <DataBarVerticalRegular />,
+};
+
+interface ActivityRowProps {
+  item: ActivityItem;
+  onOpen: () => void;
+}
+
+/** One finished thing on one line: its glyph, name, detail, time, and a chevron. The whole row opens it. */
+export function ActivityRow({ item, onOpen }: ActivityRowProps) {
+  return (
+    <button type="button" className="activity-row" onClick={onOpen}>
+      <span className={`activity-row__glyph activity-row__glyph--${item.kind}`} aria-hidden="true">
+        {GLYPHS[item.kind]}
+      </span>
+      <BodyStrong as="span" truncate title={item.title} className="activity-row__title">
+        {item.title}
+      </BodyStrong>
+      <Meta as="span" truncate title={item.detail} className="activity-row__detail">
+        {item.detail}
+      </Meta>
+      <Meta as="span" className="activity-row__time">
+        {formatTimeOfDay(item.at)}
+      </Meta>
+      <span className="activity-row__chevron" aria-hidden="true">
+        <ChevronRightRegular />
+      </span>
+    </button>
+  );
+}

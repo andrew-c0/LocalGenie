@@ -1,106 +1,66 @@
-import { Button, Card, CardHeader } from "@fluentui/react-components";
-import { ArrowDownloadRegular, ChatRegular } from "@fluentui/react-icons";
+import { Button } from "@fluentui/react-components";
+import { PuzzlePieceRegular } from "@fluentui/react-icons";
 import { useNavigate } from "react-router-dom";
-import { SpeedList } from "../../components/benchmark/SpeedList/SpeedList";
-import { MetricCard } from "../../components/ui/MetricCard/MetricCard";
+import { ModelsSteps } from "../../components/models/ModelsSteps/ModelsSteps";
+import { ActiveWork } from "../../components/overview/ActiveWork/ActiveWork";
+import { ComingUp } from "../../components/overview/ComingUp/ComingUp";
+import { ContinueSection } from "../../components/overview/ContinueSection/ContinueSection";
+import { MakeSomething } from "../../components/overview/MakeSomething/MakeSomething";
+import { NeedsYou } from "../../components/overview/NeedsYou/NeedsYou";
+import { RecentActivity } from "../../components/overview/RecentActivity/RecentActivity";
+import { ThisPcCard } from "../../components/overview/ThisPcCard/ThisPcCard";
+import { Flex } from "../../components/ui/Flex/Flex";
 import { PageHeader } from "../../components/ui/PageHeader/PageHeader";
 import { StateBlock } from "../../components/ui/StateBlock/StateBlock";
-import { CardTitle, Meta } from "../../components/ui/Typography/Typography";
-import { useRuntimeLocks } from "../../hooks/useRuntimeLocks";
-import { useModelStore } from "../../stores/modelStore";
+import { useCliLock } from "../../hooks/useCliLock";
+import { useOverviewSetup } from "./useOverviewSetup";
+import { useRecentActivity } from "./useRecentActivity";
 import "./OverviewPage.css";
 
-/** Overview dashboard: server state, installed models and recent generation speeds. */
+/**
+ * The app's home page: what needs the user first, the conversations to pick up, and what finished recently in the main
+ * column; this PC, the work in progress, the next scheduled runs and the Playground tools in the side column. With the
+ * GenieX CLI missing the page says why; with nothing installed and nothing to show it offers the setup steps. It has no
+ * chat input.
+ */
 export default function OverviewPage() {
   const navigate = useNavigate();
-  const models = useModelStore((s) => s.models);
-  const serverStatus = useModelStore((s) => s.serverStatus);
-  // Without the GenieX CLI the model count is not shown ("—"), and the Runtimes block explains why. The two
-  // buttons open their pages anyway: the pages are readable, and the actions that need the CLI say why they are off.
-  const cliLock = useRuntimeLocks()("cli");
+  const cliLock = useCliLock();
+  const activity = useRecentActivity();
+  const setupSteps = useOverviewSetup(activity);
 
   return (
     <div className="overview-page__page">
       <div className="overview-page__inner">
-        <PageHeader
-          title="Overview"
-          subtitle="Run open-weights models locally on Qualcomm NPU, GPU or CPU. Zero cloud, zero API latency."
-          actions={
-            <div className="overview-page__hero-actions">
-              <Button
-                appearance="primary"
-                icon={<ArrowDownloadRegular />}
-                onClick={() => navigate("/models")}
-              >
-                Browse Models
-              </Button>
-              <Button
-                appearance="secondary"
-                icon={<ChatRegular />}
-                onClick={() => navigate("/chat")}
-              >
-                Start Local Chat
-              </Button>
-            </div>
-          }
-        />
-
-        <div className="overview-page__grid">
-          <MetricCard
-            label="Server Status"
-            value={serverStatus.running ? "Running" : "Stopped"}
-            sub={
-              serverStatus.running
-                ? `${serverStatus.models.length} loaded on server`
-                : "Start the server from the model selector"
-            }
-          />
-          <MetricCard
-            label="Models Installed"
-            value={cliLock ? "—" : models.length}
-            unit={cliLock ? "" : "available"}
-            sub={
-              cliLock
-                ? "Install the GenieX CLI to list them"
-                : serverStatus.models.length > 0
-                  ? `${serverStatus.models.length} loaded on server`
-                  : "None loaded on server"
-            }
-            progress={
-              models.length > 0
-                ? Math.min(100, (serverStatus.models.length / Math.max(1, models.length)) * 100)
-                : 0
-            }
-            progressColor="cyan"
-          />
-        </div>
-
-        <Card>
-          <CardHeader
-            header={<CardTitle>Recent Generation Speeds</CardTitle>}
-            action={<Meta>from your chats</Meta>}
-          />
-          <SpeedList />
-        </Card>
+        <PageHeader title="Overview" subtitle="What needs you first, then where you left off." />
 
         {cliLock && (
-          <StateBlock icon="🧩" message={cliLock}>
+          <StateBlock icon={<PuzzlePieceRegular />} message={cliLock}>
             <Button appearance="primary" onClick={() => navigate("/settings/runtimes")}>
               Open Runtimes
             </Button>
           </StateBlock>
         )}
 
-        {!cliLock && models.length === 0 && (
-          <StateBlock
-            icon="📦"
-            message="No models installed yet. Pull one from Hugging Face to get started."
-          >
-            <Button appearance="primary" onClick={() => navigate("/models")}>
-              Open Model Library
-            </Button>
-          </StateBlock>
-        )}
+        <div className="overview-page__layout">
+          <Flex direction="column" gap="l" className="overview-page__main">
+            {setupSteps ? (
+              <ModelsSteps />
+            ) : (
+              <>
+                <NeedsYou />
+                <ContinueSection />
+                <RecentActivity state={activity} />
+              </>
+            )}
+          </Flex>
+          <Flex direction="column" gap="l" className="overview-page__side">
+            <ThisPcCard />
+            <ActiveWork />
+            <ComingUp />
+            <MakeSomething />
+          </Flex>
+        </div>
       </div>
     </div>
   );

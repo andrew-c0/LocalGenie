@@ -1,0 +1,6 @@
+/* The cards share the row; each one takes an equal part, and a narrow main column wraps them to fewer per row. */
+.continue-section__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--spacingHorizontalM);
+}

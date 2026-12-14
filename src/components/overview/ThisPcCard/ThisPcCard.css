@@ -1,0 +1,19 @@
+.this-pc__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--colorPaletteGreenForeground1);
+}
+
+/* The model's name and facts each take one line; the name cuts first only when the card is narrow. */
+.this-pc__model {
+  min-width: 0;
+}
+
+/* The button fills the card. Fluent centres a button's label and sets its width, so the wrapper is a grid whose child is full width. */
+.this-pc__switch {
+  display: grid;
+}
+
+.this-pc__switch > button {
+  width: 100%;
+}

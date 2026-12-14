@@ -1,0 +1,59 @@
+/* A side-column row: one line. The title keeps its width when it can; the detail gives way first. */
+.side-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  text-align: start;
+}
+
+.side-row--action {
+  cursor: pointer;
+}
+
+.side-row--action:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.side-row--action:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.side-row__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--colorNeutralForeground2);
+}
+
+.side-row__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+}
+
+.side-row__detail {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--colorNeutralForeground2);
+}
+
+.side-row__fact {
+  flex-shrink: 0;
+  color: var(--colorNeutralForeground3);
+  white-space: nowrap;
+}
+
+.side-row__chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--colorNeutralForeground3);
+}

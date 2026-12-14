@@ -20,7 +20,7 @@ description: TypeScript and React quality workflow for LocalGenie's frontend. Us
    - Each domain owns its side effects: downloads and their Tauri events in `components/shell/DownloadDrawer/`, model loading in `components/shell/Header/useModelLoader.ts`, chat streaming and session saves in `components/chat/ChatRuntime/`. Other components read the stores.
    - Tauri calls only in `src/services/`. Components and hooks import from services, never from `@tauri-apps/*` directly.
 4. Reuse before writing:
-   - `components/ui/`: `SurfaceCard`, `MetricCard`, `StatusBadge`, `ProgressBar`, `StateBlock`, `ChipRow`, `ConfirmDialog`, `ErrorBanner`, `ModelListRow`, `PageHeader`, `MarkdownContent`, `Flex`, `Typography`, `OptionDropdown`.
+   - `components/ui/`: `SurfaceCard`, `StatusBadge`, `ProgressBar`, `StateBlock`, `ChipRow`, `ConfirmDialog`, `ErrorBanner`, `ModelListRow`, `PageHeader`, `MarkdownContent`, `Flex`, `Typography`, `OptionDropdown`.
    - `utils/format.ts` for formatting; `toast` from `utils/toast.ts` for user-awaited outcomes (not background loads).
    - `hooks/index.ts`: `useTauriEvent` (subscribes once per event name).
    - `stores/downloadStore.ts`: state only. Request a download with `enqueue(variant)`; `DownloadDrawer` runs the pipeline. `isDownloadActive` is the status check.

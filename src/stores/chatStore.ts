@@ -37,6 +37,10 @@ export function overridesOf(sessionId: string): ChatSettingsOverrides | undefine
 
 interface ChatState {
   sessions: ChatSession[];
+  /** True once the saved conversations were read. Until then a list of them is loading, not empty. */
+  sessionsLoaded: boolean;
+  /** The failure of the saved conversations' read, or null. Shown where they are listed. */
+  sessionsLoadError: unknown;
   activeSessionId: string | null;
   isStreaming: boolean;
   /** Stream in flight. Events are matched by its id and written to its session. */
@@ -81,6 +85,8 @@ interface ChatState {
   setRetryFromMessageId: (id: string | null) => void;
   setLastSendTime: (time: number) => void;
   loadSessions: (sessions: ChatSession[]) => void;
+  /** Records that the saved conversations could not be read. The first read's failure, shown where they are listed. */
+  failSessionsLoad: (error: unknown) => void;
   setSessionModel: (sessionId: string, modelId: string) => void;
   /** Pins or unpins a conversation. Leaves updatedAt alone so the list order by recency holds. */
   setSessionPinned: (sessionId: string, pinned: boolean) => void;
@@ -94,6 +100,8 @@ interface ChatState {
 
 export const useChatStore = create<ChatState>((set, get) => ({
   sessions: [],
+  sessionsLoaded: false,
+  sessionsLoadError: null,
   activeSessionId: null,
   isStreaming: false,
   activeStream: null,
@@ -323,7 +331,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   loadSessions: (sessions: ChatSession[]) => {
     // The URL decides which chat is open, so loading sessions does not pick one.
-    set({ sessions });
+    set({ sessions, sessionsLoaded: true, sessionsLoadError: null });
+  },
+
+  failSessionsLoad: (error: unknown) => {
+    set({ sessionsLoadError: error });
   },
 
   setSessionModel: (sessionId: string, modelId: string) => {

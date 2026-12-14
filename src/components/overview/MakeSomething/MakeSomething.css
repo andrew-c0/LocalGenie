@@ -1,0 +1,46 @@
+/* Four equal square tiles in one row; each is a button with an icon over its label. */
+.make-something {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacingHorizontalS);
+}
+
+.make-something__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacingVerticalXS);
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--spacingVerticalXS);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  cursor: pointer;
+}
+
+.make-something__tile:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.make-something__tile:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.make-something__icon {
+  display: inline-flex;
+  color: var(--colorBrandForeground1);
+  font-size: 20px;
+}
+
+.make-something__label {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

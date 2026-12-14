@@ -162,6 +162,7 @@ describe("hubSpecCells", () => {
 describe("installedSpecCells", () => {
   const row: DbDownloadedModel = {
     name: "org/model",
+    created_at: 0,
     precision: "Q4_K_M",
     context_size: 8192,
     param_count: 596049920,

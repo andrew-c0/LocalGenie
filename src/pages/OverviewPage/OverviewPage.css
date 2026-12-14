@@ -19,14 +19,22 @@
   }
 }
 
-.overview-page__hero-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacingHorizontalS);
+/* The main column takes the width; the side column is a fixed 300px beside it. Under a narrow window the side column
+   stacks under the main one. */
+.overview-page__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: var(--spacingVerticalL) var(--spacingHorizontalL);
 }
 
-.overview-page__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--spacingHorizontalM);
+@media (max-width: 900px) {
+  .overview-page__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.overview-page__main,
+.overview-page__side {
+  min-width: 0;
 }

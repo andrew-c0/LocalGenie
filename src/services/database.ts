@@ -345,6 +345,8 @@ export interface DbDownloadedModel {
   model_card: string | null;
   /** Facet summary as JSON text, or null. Parse with `parseFacets`. */
   facets: string | null;
+  /** When the model was first kept on this device (epoch ms). */
+  created_at: number;
   /** RAM the model needs apart from the context window, in bytes. Null until computed. */
   base_ram_bytes: number | null;
   /** KV-cache RAM for the model's saved context window, in bytes. Null until computed. */

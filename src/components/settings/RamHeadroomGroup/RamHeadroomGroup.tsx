@@ -1,3 +1,4 @@
+import { useLiveSystemMemory } from "../../../hooks/useLiveSystemMemory";
 import { RAM_HEADROOM_DEFAULT, RAM_HEADROOM_RANGE } from "../../../utils/ramHeadroom";
 import { memoryBarView } from "../../../utils/ramMemoryBar";
 import { CompactSlider } from "../../ui/CompactSlider/CompactSlider";
@@ -5,7 +6,6 @@ import { SettingsExpander } from "../../ui/SettingsExpander/SettingsExpander";
 import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 import { Meta } from "../../ui/Typography/Typography";
 import RamMemoryBar from "./RamMemoryBar/RamMemoryBar";
-import { useLiveSystemMemory } from "./useLiveSystemMemory";
 import type { RamHeadroomDraft } from "./useRamHeadroomDraft";
 
 interface Props {

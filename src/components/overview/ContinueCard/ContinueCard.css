@@ -1,0 +1,54 @@
+/* A card button: the whole card opens the conversation. Its lines cut on one line each. */
+.continue-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+  min-width: 0;
+  margin: 0;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.continue-card:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.continue-card:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.continue-card__head {
+  min-width: 0;
+}
+
+.continue-card__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--colorBrandForeground1);
+}
+
+.continue-card__title {
+  flex: 1 1 auto;
+}
+
+/* Two classes: Fluent's text styles set their own display and wrapping, which would win over one. */
+.continue-card .continue-card__title,
+.continue-card .continue-card__snippet,
+.continue-card .continue-card__meta {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.continue-card .continue-card__meta {
+  color: var(--colorNeutralForeground3);
+}

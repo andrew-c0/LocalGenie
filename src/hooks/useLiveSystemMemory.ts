@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { SystemMemoryInfo } from "../../../services/system";
-import { getSystemMemory } from "../../../services/system";
+import type { SystemMemoryInfo } from "../services/system";
+import { getSystemMemory } from "../services/system";
 
 /** How often the memory figures refresh while the window is visible. */
 const SYSTEM_MEMORY_POLL_MS = 5_000;

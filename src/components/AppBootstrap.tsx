@@ -70,8 +70,9 @@ export default function AppBootstrap({ children }: { children: ReactNode }) {
 
       // Independent reads run in parallel.
       const [saved, models, port, chipset] = await Promise.all([
-        db.loadSessions().catch((err) => {
+        db.loadSessions().catch((err: unknown) => {
           console.error("[init] Failed to load sessions:", err);
+          useChatStore.getState().failSessionsLoad(err);
           return null;
         }),
         geniex.listModels().catch(() => null), // CLI may not be installed

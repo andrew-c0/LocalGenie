@@ -1,0 +1,27 @@
+/* A waiting conversation: amber edge (the status icon and the word carry the meaning too). */
+.needs-you-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  min-width: 0;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border: 1px solid var(--colorPaletteYellowBorder2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+}
+
+/* The title and the time cut on one line; the time gives way first. */
+.needs-you-card__head {
+  min-width: 0;
+}
+
+.needs-you-card__title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.needs-you-card__time {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--colorNeutralForeground2);
+}
