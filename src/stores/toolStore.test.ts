@@ -37,6 +37,15 @@ vi.mock("../services/toolSettings", () => ({
 }));
 
 const toastError = vi.fn();
+const addToolGrant = vi.fn();
+const listToolGrants = vi.fn();
+const removeToolGrant = vi.fn();
+vi.mock("../services/toolGrants", () => ({
+  addToolGrant: (grant: unknown) => addToolGrant(grant),
+  listToolGrants: () => listToolGrants(),
+  removeToolGrant: (grant: unknown) => removeToolGrant(grant),
+}));
+
 vi.mock("../utils/toast", () => ({
   toast: { error: (title: string, body?: string) => toastError(title, body) },
 }));
@@ -102,6 +111,9 @@ describe("toolStore", () => {
     loadDispatchToolStates.mockResolvedValue({});
     saveAllowedFolders.mockResolvedValue(undefined);
     saveSearchSourceIds.mockResolvedValue(undefined);
+    addToolGrant.mockResolvedValue(undefined);
+    removeToolGrant.mockResolvedValue(undefined);
+    listToolGrants.mockResolvedValue([]);
     listSearchSources.mockResolvedValue([]);
     loadSearchSourceIds.mockResolvedValue([]);
     loadRenderPages.mockResolvedValue(true);
@@ -507,35 +519,115 @@ describe("toolStore", () => {
   });
 
   describe("chat grants", () => {
-    it("grants a tool to one chat only", () => {
-      const store = useToolStore.getState();
-      store.grantForChat("chat-1", "read_text_file");
+    const READ_DOCS = JSON.stringify({ path: "C:\\Work\\docs\\a.txt" });
+    const FETCH_EXAMPLE = JSON.stringify({ url: "https://example.com/page" });
 
-      expect(useToolStore.getState().hasChatGrant("chat-1", "read_text_file")).toBe(true);
-      expect(useToolStore.getState().hasChatGrant("chat-2", "read_text_file")).toBe(false);
-      expect(useToolStore.getState().hasChatGrant("chat-1", "list_directory")).toBe(false);
+    it("grants a folder for one conversation only, and covers the calls inside it", async () => {
+      await useToolStore.getState().grantForChat("chat-1", "read_text_file", "C:\\Work\\docs");
+
+      const state = useToolStore.getState();
+      expect(state.hasGrantFor("chat-1", "read_text_file", READ_DOCS)).toBe(true);
+      expect(state.hasGrantFor("chat-2", "read_text_file", READ_DOCS)).toBe(false);
+      expect(state.hasGrantFor("chat-1", "list_directory", READ_DOCS)).toBe(false);
     });
 
-    it("does not repeat a grant", () => {
-      const store = useToolStore.getState();
-      store.grantForChat("chat-1", "read_text_file");
-      store.grantForChat("chat-1", "read_text_file");
+    it("does not cover a sibling folder that shares the grant's name as a prefix", async () => {
+      await useToolStore.getState().grantForChat("chat-1", "read_text_file", "C:\\Work\\docs");
 
-      expect(useToolStore.getState().chatGrants["chat-1"]).toEqual(["read_text_file"]);
+      const sibling = JSON.stringify({ path: "C:\\Work\\docs-private\\a.txt" });
+      expect(useToolStore.getState().hasGrantFor("chat-1", "read_text_file", sibling)).toBe(false);
     });
 
-    it("clears only the given chat's grants", () => {
+    it("covers a host's pages for web_fetch, and not another host", async () => {
+      await useToolStore.getState().grantForChat("chat-1", "web_fetch", "example.com");
+
+      const state = useToolStore.getState();
+      expect(state.hasGrantFor("chat-1", "web_fetch", FETCH_EXAMPLE)).toBe(true);
+      expect(
+        state.hasGrantFor("chat-1", "web_fetch", JSON.stringify({ url: "https://a.example.com" })),
+      ).toBe(false);
+    });
+
+    it("a whole-tool grant covers every call of that tool", async () => {
+      await useToolStore.getState().grantForChat("chat-1", "web_search", "");
+
+      expect(useToolStore.getState().hasGrantFor("chat-1", "web_search", '{"query":"x"}')).toBe(
+        true,
+      );
+    });
+
+    it("saves the grant with its conversation, tool and target", async () => {
+      await useToolStore.getState().grantForChat("chat-1", "web_fetch", "example.com");
+
+      expect(addToolGrant).toHaveBeenCalledWith({
+        sessionId: "chat-1",
+        toolName: "web_fetch",
+        target: "example.com",
+      });
+      expect(useToolStore.getState().grantsOf("chat-1")).toEqual([
+        expect.objectContaining({ toolName: "web_fetch", target: "example.com" }),
+      ]);
+    });
+
+    it("does not save the same grant twice", async () => {
       const store = useToolStore.getState();
-      store.grantForChat("chat-1", "read_text_file");
-      store.grantForChat("chat-2", "read_text_file");
+      await store.grantForChat("chat-1", "read_text_file", "C:\\Work\\docs");
+      await store.grantForChat("chat-1", "read_text_file", "C:\\Work\\docs");
+
+      expect(useToolStore.getState().grantsOf("chat-1")).toHaveLength(1);
+      expect(addToolGrant).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the grant for the running session when its save fails, and says so", async () => {
+      addToolGrant.mockRejectedValue(new Error("database is locked"));
+
+      await useToolStore.getState().grantForChat("chat-1", "web_fetch", "example.com");
+
+      expect(useToolStore.getState().hasGrantFor("chat-1", "web_fetch", FETCH_EXAMPLE)).toBe(true);
+      expect(toastError).toHaveBeenCalledWith("Could not save the approval", expect.any(String));
+    });
+
+    it("revokes a grant at once and saves the removal", async () => {
+      await useToolStore.getState().grantForChat("chat-1", "web_fetch", "example.com");
+
+      await useToolStore.getState().revokeGrant("chat-1", "web_fetch", "example.com");
+
+      expect(useToolStore.getState().grantsOf("chat-1")).toEqual([]);
+      expect(useToolStore.getState().hasGrantFor("chat-1", "web_fetch", FETCH_EXAMPLE)).toBe(false);
+      expect(removeToolGrant).toHaveBeenCalledWith({
+        sessionId: "chat-1",
+        toolName: "web_fetch",
+        target: "example.com",
+      });
+    });
+
+    it("keeps a removal in memory when its save fails, and says so", async () => {
+      await useToolStore.getState().grantForChat("chat-1", "web_fetch", "example.com");
+      removeToolGrant.mockRejectedValue(new Error("database is locked"));
+
+      await useToolStore.getState().revokeGrant("chat-1", "web_fetch", "example.com");
+
+      expect(useToolStore.getState().grantsOf("chat-1")).toEqual([]);
+      expect(toastError).toHaveBeenCalledWith(
+        "Could not save the removed approval",
+        expect.any(String),
+      );
+    });
+
+    it("clears only the given chat's grants", async () => {
+      const store = useToolStore.getState();
+      await store.grantForChat("chat-1", "read_text_file", "C:\\Work\\docs");
+      await store.grantForChat("chat-2", "read_text_file", "C:\\Work\\docs");
 
       store.clearChatGrants("chat-1");
 
-      expect(useToolStore.getState().chatGrants).toEqual({ "chat-2": ["read_text_file"] });
+      expect(useToolStore.getState().chatGrants).toEqual({
+        "chat-2": [expect.objectContaining({ sessionId: "chat-2" })],
+      });
     });
 
     it("never writes grants to the preference table", async () => {
-      useToolStore.getState().grantForChat("chat-1", "read_text_file");
+      await useToolStore.getState().grantForChat("chat-1", "read_text_file", "C:\\Work\\docs");
       await useToolStore.getState().setState("list_directory", "on");
 
       expect(saveToolState).toHaveBeenCalledTimes(1);
@@ -543,6 +635,48 @@ describe("toolStore", () => {
       expect(saveAllowedFolders).not.toHaveBeenCalled();
     });
   });
+
+  describe("loadGrants", () => {
+    const saved = (sessionId: string, toolName: string, target: string) => ({
+      sessionId,
+      toolName,
+      target,
+      createdAt: 1,
+    });
+
+    it("loads the saved grants of every conversation, grouped by conversation", async () => {
+      listToolGrants.mockResolvedValue([
+        saved("chat-1", "web_fetch", "example.com"),
+        saved("chat-2", "list_directory", "C:\\Work"),
+      ]);
+
+      await useToolStore.getState().loadGrants();
+
+      expect(useToolStore.getState().chatGrants).toEqual({
+        "chat-1": [saved("chat-1", "web_fetch", "example.com")],
+        "chat-2": [saved("chat-2", "list_directory", "C:\\Work")],
+      });
+    });
+
+    it("keeps a grant made before the load finished once", async () => {
+      await useToolStore.getState().grantForChat("chat-1", "web_fetch", "example.com");
+      listToolGrants.mockResolvedValue([saved("chat-1", "web_fetch", "example.com")]);
+
+      await useToolStore.getState().loadGrants();
+
+      expect(useToolStore.getState().grantsOf("chat-1")).toHaveLength(1);
+    });
+
+    it("leaves no grants and does not reject when the read fails", async () => {
+      listToolGrants.mockRejectedValue(new Error("no database"));
+
+      await expect(useToolStore.getState().loadGrants()).resolves.toBeUndefined();
+
+      expect(useToolStore.getState().chatGrants).toEqual({});
+      expect(console.warn).toHaveBeenCalled();
+    });
+  });
+
   describe("per-chat tool settings", () => {
     it("is on for every tool until a chat switches it off", () => {
       expect(useToolStore.getState().isToolEnabledInChat("chat-1", "read_text_file")).toBe(true);
@@ -590,18 +724,29 @@ describe("toolStore", () => {
       expect(useToolStore.getState().isToolEnabledInChat("chat-1", "list_directory")).toBe(true);
     });
 
-    it("clears the deleted chat's grants and switched-off tools, and keeps another chat's", () => {
+    it("clears the deleted chat's grants and switched-off tools, and keeps another chat's", async () => {
       const store = useToolStore.getState();
-      store.grantForChat("chat-1", "read_text_file");
-      store.grantForChat("chat-2", "read_text_file");
+      await store.grantForChat("chat-1", "web_fetch", "example.com");
+      await store.grantForChat("chat-2", "web_fetch", "example.com");
       store.setChatToolEnabled("chat-1", "list_directory", false);
       store.setChatToolEnabled("chat-2", "list_directory", false);
 
       store.clearChatToolSettings("chat-1");
 
-      expect(useToolStore.getState().chatGrants).toEqual({ "chat-2": ["read_text_file"] });
+      expect(useToolStore.getState().grantsOf("chat-1")).toEqual([]);
+      expect(useToolStore.getState().grantsOf("chat-2")).toHaveLength(1);
       expect(useToolStore.getState().chatDisabled).toEqual({ "chat-2": ["list_directory"] });
-      expect(useToolStore.getState().hasChatGrant("chat-1", "read_text_file")).toBe(false);
+    });
+
+    it("clears only the switches when reset for a reused conversation, and keeps its grants", async () => {
+      const store = useToolStore.getState();
+      await store.grantForChat("chat-1", "web_fetch", "example.com");
+      store.setChatToolEnabled("chat-1", "list_directory", false);
+
+      store.clearChatSwitches("chat-1");
+
+      expect(useToolStore.getState().chatDisabled).toEqual({});
+      expect(useToolStore.getState().grantsOf("chat-1")).toHaveLength(1);
     });
   });
 

@@ -112,11 +112,14 @@ export function dispatchTitle(task: DispatchTask, titles: DispatchTitles): strin
   return titles[task.sessionId] ?? cutChars(task.goal, TITLE_MAX_CHARS);
 }
 
-/** The desktop notice for a tool call that waits for the user: the tool, then the conversation's title. */
+/**
+ * The desktop notice for a tool call that waits for the user: the tool, then the conversation's title, then
+ * where to answer. The toast has the Allow and Deny buttons; the hint covers the app for the details.
+ */
 export function approvalNotice(title: string, toolName: string): { title: string; body: string } {
   return {
     title: APPROVAL_NOTICE_TITLE,
-    body: `${toolName} in ${cutChars(title, TITLE_MAX_CHARS)}`,
+    body: `${toolName} in ${cutChars(title, TITLE_MAX_CHARS)}. Answer with the buttons, or open the app.`,
   };
 }
 

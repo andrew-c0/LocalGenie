@@ -1,3 +1,4 @@
+mod approval_toast;
 mod aihub_proto;
 mod commands;
 mod gguf;
@@ -36,6 +37,7 @@ use commands::playground;
 use commands::runtimes;
 use commands::server;
 use commands::system;
+use commands::tool_grants;
 use commands::tool_server;
 use commands::system_usage;
 use commands::tools;
@@ -188,6 +190,7 @@ pub fn run() {
             // Tray status (tooltip text) and notifications while the window is hidden
             tray::tray_set_tooltip,
             tray::notify_if_hidden,
+            approval_toast::approval_toast_show,
             // Settings Storage card (folder sizes, open a folder in Explorer)
             commands::storage::storage_usage,
             commands::storage::storage_open_folder,
@@ -282,6 +285,10 @@ pub fn run() {
             dispatch_schedules::dispatch_schedule_save,
             dispatch_schedules::dispatch_schedule_delete,
             dispatch_schedules::dispatch_schedule_record_run,
+            // Tool grants ("Allow for this conversation"), shared by chats and Dispatch conversations
+            tool_grants::tool_grant_list_all,
+            tool_grants::tool_grant_add,
+            tool_grants::tool_grant_remove,
             database::save_message,
             database::delete_message,
             database::save_chat_error,

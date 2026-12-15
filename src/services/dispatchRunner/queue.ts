@@ -61,6 +61,7 @@ async function beginTurn(task: DispatchTask, plan: StartPlan): Promise<void> {
     sessionId: task.sessionId,
     modelId: null,
     stopRequested: false,
+    approvalTimedOut: false,
     errorShown: false,
     guard: freshStallState(),
     samplingLogged: false,

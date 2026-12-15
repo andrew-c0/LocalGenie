@@ -41,9 +41,11 @@ function suggestedEntry(content: string): DispatchMemory {
   };
 }
 
+const clearChatSwitches = vi.fn();
+const clearChatGrants = vi.fn();
 const clearChatToolSettings = vi.fn();
 vi.mock("../stores/toolStore", () => ({
-  useToolStore: { getState: () => ({ clearChatToolSettings }) },
+  useToolStore: { getState: () => ({ clearChatSwitches, clearChatGrants, clearChatToolSettings }) },
 }));
 
 import { prepareReusedConversation } from "./dispatchReuse";
@@ -133,10 +135,17 @@ describe("prepareReusedConversation", () => {
     );
   });
 
-  it("clears the conversation's grants and tool switches, as a new conversation has none", async () => {
+  it("clears the conversation's tool switches, so the run starts with the tools the schedule chose", async () => {
     await prepareReusedConversation(task, skills, true, true);
 
-    expect(clearChatToolSettings).toHaveBeenCalledWith("session-1");
+    expect(clearChatSwitches).toHaveBeenCalledWith("session-1");
+  });
+
+  it("keeps the conversation's grants, so an approval given for it outlasts the run", async () => {
+    await prepareReusedConversation(task, skills, true, true);
+
+    expect(clearChatGrants).not.toHaveBeenCalled();
+    expect(clearChatToolSettings).not.toHaveBeenCalled();
   });
 
   it("keeps the notes, report and error when the earlier runs are used", async () => {
@@ -169,6 +178,6 @@ describe("prepareReusedConversation", () => {
     await expect(prepareReusedConversation(task, skills, true, true)).rejects.toThrow(
       "save refused",
     );
-    expect(clearChatToolSettings).not.toHaveBeenCalled();
+    expect(clearChatSwitches).not.toHaveBeenCalled();
   });
 });

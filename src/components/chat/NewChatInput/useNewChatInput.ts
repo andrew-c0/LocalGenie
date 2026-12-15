@@ -67,6 +67,7 @@ export function useNewChatInput(): NewChatInputState {
     setText,
     files,
     toolSwitches: {
+      sessionId: null,
       disabled: switchedOff,
       onToggle: (toolName, enabled) =>
         setSwitchedOff((current) => {

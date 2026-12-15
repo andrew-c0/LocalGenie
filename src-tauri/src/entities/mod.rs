@@ -20,6 +20,7 @@ pub mod mcp_server;
 pub mod message;
 pub mod model_capability_value;
 pub mod model_setting_value;
+pub mod tool_grant;
 pub mod user_preference;
 pub mod web_watch;
 
@@ -45,5 +46,6 @@ pub use mcp_server::Entity as McpServer;
 pub use message::Entity as Message;
 pub use model_capability_value::Entity as ModelCapabilityValue;
 pub use model_setting_value::Entity as ModelSettingValue;
+pub use tool_grant::Entity as ToolGrant;
 pub use user_preference::Entity as UserPreference;
 pub use web_watch::Entity as WebWatch;

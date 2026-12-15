@@ -8,6 +8,7 @@ export function useSessionToolSwitches(sessionId: string): ToolSwitches {
   const disabled = useToolStore((s) => s.chatDisabled[sessionId]) ?? NO_SWITCHES;
   const setChatToolEnabled = useToolStore((s) => s.setChatToolEnabled);
   return {
+    sessionId,
     disabled,
     onToggle: (toolName, enabled) => setChatToolEnabled(sessionId, toolName, enabled),
   };

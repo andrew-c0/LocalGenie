@@ -60,5 +60,5 @@ export function useNewConversation(attachedSkills: AttachedSkill[]): NewConversa
     return true;
   };
 
-  return { switches: { disabled: switchedOff, onToggle: toggleTool }, send };
+  return { switches: { sessionId: null, disabled: switchedOff, onToggle: toggleTool }, send };
 }

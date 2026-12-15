@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { addToolGrant, listToolGrants, removeToolGrant } from "../services/toolGrants";
 import {
   loadAllowedFolders,
   loadDispatchToolStates,
@@ -14,12 +15,21 @@ import {
   saveToolState,
 } from "../services/toolSettings";
 import { listSearchSources, listTools } from "../services/tools";
-import type { SearchSourceInfo, ToolSpec } from "../types";
+import type { SearchSourceInfo, ToolGrant, ToolSpec } from "../types";
 import { withAppTools } from "../utils/appTools";
 import { errorMessage } from "../utils/errorMessage";
 import { toast } from "../utils/toast";
 import { addAllowedFolder, removeAllowedFolder, type ToolState } from "../utils/toolAccess";
 import { toolCardLock } from "../utils/toolCardLock";
+import {
+  addGrantTo,
+  type GrantsBySession,
+  grantCovers,
+  grantTargetOf,
+  removeGrantFrom,
+  sameGrant,
+  withLoadedGrants,
+} from "../utils/toolGrants";
 import {
   groupOffChanges,
   groupOnChanges,
@@ -52,15 +62,23 @@ interface ToolStoreState {
   loaded: boolean;
   /** The first-load failure, kept as the raw error. Null when the last load worked or has not failed. */
   loadError: unknown;
-  /** Tools a chat was granted under "Request approval". In memory only: a restart forgets them. */
-  chatGrants: Record<string, string[]>;
+  /**
+   * The grants of each conversation ("Allow for this chat" or "this conversation"), by session id. Saved in the
+   * database; `loadGrants` reads them at startup.
+   */
+  chatGrants: GrantsBySession;
   /**
    * Tools switched off for one chat, by session id. A chat's tools are on unless listed here. In memory
-   * only, like `chatGrants`: a restart turns them back on.
+   * only: a restart turns them back on.
    */
   chatDisabled: Record<string, string[]>;
   /** Reads the tool list, the saved states, the folders and the search sources. Safe to call again to retry. */
   load: () => Promise<void>;
+  /**
+   * Reads the saved grants of every conversation, once at startup. A failure is logged and leaves no grants loaded;
+   * it does not block startup. Never rejects.
+   */
+  loadGrants: () => Promise<void>;
   /**
    * Resolves at once when the settings are loaded. Otherwise loads them, sharing one load in flight, and resolves
    * when it ends. Never rejects: a failed load leaves `loadError` set and `loaded` false.
@@ -93,16 +111,29 @@ interface ToolStoreState {
   setSourceEnabled: (id: string, on: boolean) => Promise<void>;
   /** Saves the "Read pages that need JavaScript" setting, then shows it. A failed save keeps the old value and shows a toast. */
   setRenderPages: (on: boolean) => Promise<void>;
-  /** Records that the chat may run this tool without asking again. */
-  grantForChat: (sessionId: string, toolName: string) => void;
-  hasChatGrant: (sessionId: string, toolName: string) => boolean;
-  /** Forgets a chat's grants. Called by `clearChatToolSettings` when the chat is deleted. */
+  /**
+   * Records that the conversation may run this tool for this target without asking again. The grant applies at once;
+   * the save follows. A failed save is logged and shown as a toast, and the grant still applies for this session.
+   */
+  grantForChat: (sessionId: string, toolName: string, target: string) => Promise<void>;
+  /** True when a grant of the conversation covers this call (its tool, and its host or folder). */
+  hasGrantFor: (sessionId: string, toolName: string, argumentsJson: string) => boolean;
+  /** The grants of one conversation. Empty when it has none. */
+  grantsOf: (sessionId: string) => ToolGrant[];
+  /**
+   * Removes a grant at once. The removal stays for this session even if the save fails (a failed save is shown as a
+   * toast); the grant could then come back after a restart.
+   */
+  revokeGrant: (sessionId: string, toolName: string, target: string) => Promise<void>;
+  /** Forgets a conversation's grants in memory. The saved grants go with the conversation on the Rust side. */
   clearChatGrants: (sessionId: string) => void;
   /** Turns a tool on or off for one chat. Other chats and the global state are not changed. */
   setChatToolEnabled: (sessionId: string, toolName: string, enabled: boolean) => void;
   /** True unless the tool is switched off for this chat. */
   isToolEnabledInChat: (sessionId: string, toolName: string) => boolean;
-  /** Forgets a chat's per-chat tool settings and its grants, when the chat is deleted. */
+  /** Forgets a conversation's per-chat tool switches. Its grants are kept: they are cleared by `clearChatToolSettings`. */
+  clearChatSwitches: (sessionId: string) => void;
+  /** Forgets a conversation's grants and per-chat tool switches, when the conversation is deleted. */
   clearChatToolSettings: (sessionId: string) => void;
 }
 
@@ -255,23 +286,56 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
     return write;
   },
 
-  grantForChat: (sessionId, toolName) => {
-    if (get().hasChatGrant(sessionId, toolName)) return;
-    set((current) => ({
-      chatGrants: {
-        ...current.chatGrants,
-        [sessionId]: [...(current.chatGrants[sessionId] ?? []), toolName],
-      },
-    }));
+  loadGrants: async () => {
+    try {
+      const saved = await listToolGrants();
+      set((current) => ({ chatGrants: withLoadedGrants(current.chatGrants, saved) }));
+    } catch (err) {
+      console.warn("[tools] Saved tool grants unavailable:", err);
+    }
   },
 
-  hasChatGrant: (sessionId, toolName) => (get().chatGrants[sessionId] ?? []).includes(toolName),
+  grantForChat: async (sessionId, toolName, target) => {
+    const key = { sessionId, toolName, target };
+    if (
+      get()
+        .grantsOf(sessionId)
+        .some((grant) => sameGrant(grant, key))
+    )
+      return;
+    const grant: ToolGrant = { ...key, createdAt: Date.now() };
+    set((current) => ({ chatGrants: addGrantTo(current.chatGrants, grant) }));
+    try {
+      await addToolGrant(key);
+    } catch (err) {
+      console.warn("[tools] Could not save a tool grant:", err);
+      toast.error("Could not save the approval", errorMessage(err));
+    }
+  },
+
+  hasGrantFor: (sessionId, toolName, argumentsJson) => {
+    const target = grantTargetOf(toolName, argumentsJson);
+    return get()
+      .grantsOf(sessionId)
+      .some((grant) => grantCovers(grant, toolName, target));
+  },
+
+  grantsOf: (sessionId) => get().chatGrants[sessionId] ?? [],
+
+  revokeGrant: async (sessionId, toolName, target) => {
+    set((current) => ({
+      chatGrants: removeGrantFrom(current.chatGrants, { sessionId, toolName, target }),
+    }));
+    try {
+      await removeToolGrant({ sessionId, toolName, target });
+    } catch (err) {
+      console.warn("[tools] Could not remove a tool grant:", err);
+      toast.error("Could not save the removed approval", errorMessage(err));
+    }
+  },
 
   clearChatGrants: (sessionId) => {
-    set((current) => {
-      const { [sessionId]: _cleared, ...rest } = current.chatGrants;
-      return { chatGrants: rest };
-    });
+    set((current) => ({ chatGrants: removeGrantsOf(current.chatGrants, sessionId) }));
   },
 
   setChatToolEnabled: (sessionId, toolName, enabled) => {
@@ -286,14 +350,24 @@ export const useToolStore = create<ToolStoreState>((set, get) => ({
   isToolEnabledInChat: (sessionId, toolName) =>
     !(get().chatDisabled[sessionId] ?? []).includes(toolName),
 
-  clearChatToolSettings: (sessionId) => {
-    get().clearChatGrants(sessionId);
+  clearChatSwitches: (sessionId) => {
     set((current) => {
       const { [sessionId]: _cleared, ...rest } = current.chatDisabled;
       return { chatDisabled: rest };
     });
   },
+
+  clearChatToolSettings: (sessionId) => {
+    get().clearChatGrants(sessionId);
+    get().clearChatSwitches(sessionId);
+  },
 }));
+
+/** The grants without one conversation's entry. */
+function removeGrantsOf(grants: GrantsBySession, sessionId: string): GrantsBySession {
+  const { [sessionId]: _cleared, ...rest } = grants;
+  return rest;
+}
 
 /** The last search source write. Each new write waits for it, so every write starts from the list the last one saved. */
 let sourceWrites: Promise<void> = Promise.resolve();

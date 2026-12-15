@@ -151,8 +151,9 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - `dispatch_notes` as persistent memory (`6c60cfb`, 2026-12-04; prompt text in `utils/dispatchPrompt.ts`; tested by the user; the effect on long jobs is not measured).
 - Open, not verified (2026-12-07): a small model reliably follows an attached skill (the user tested the budget, chip and settings, not the following). The first request of an existing conversation rebuilds the server's cached prefix once, because the Dispatch prompt text changed.
 - Tools are On in Dispatch by default (Write file starts Off): a tool never set under Dispatch runs without asking, including a new or MCP tool, whatever its chat state (a product choice, 2026-11-16; check it in the app before relying on it).
-- Approval while the window is hidden only notifies ("Dispatch needs your approval"). Clicking the notice does not open the app (no click action, as for the other notices).
-- "Allow for this conversation" grants are in memory only (`toolStore`), so a restart asks again.
+- Approval while the window is hidden, minimized or unfocused shows a toast with Approve and Deny (Windows; 2026-12-16 working tree; not run in the app). The buttons need an installed build for click-back (dev uses the PowerShell app id). Other platforms get a plain notification with no buttons (not compiled). A body click restores the window.
+- "Allow for this conversation" grants are saved in `tool_grants` (2026-12-16 working tree, unit tests only): persistence across a restart, the dialog labels and the revoke list are not run in the app.
+- Dispatch approvals time out after 30 minutes and are denied (`APPROVAL_TIMEOUT_MS`; 2026-12-16 working tree; the real wait is not run in the app). Later questions in the same turn are refused at once.
 - A queue does not survive a restart. At startup every queued, running or needs-you conversation is marked interrupted (`interrupt_unfinished`), and the in-memory queue is gone. They come back through the resume dialog or Continue; a queue from a previous run does not start by itself.
 - The resume offer is decided once per start. If the CLI is missing or a chat reply or turn is busy at that moment, it is not shown again that start, and the conversations stay interrupted (code-read).
 - The desktop notices are sent only while the window is hidden: "Dispatch replied" when a turn ends with an answer, "Dispatch stopped: <reason>" when it fails. A stop sends none (`utils/dispatchTask.ts` `turnNotice`).
@@ -275,7 +276,7 @@ Status labels: **code-verified** = read in the source (committed up to 694a036, 
 - The UI was not rendered by the sync agent. The user tested the approval dialog and the Tools list (reported 2026-11-11) and the image preview on the tool row (reported 2026-11-12). The per-chat tools chip is not confirmed yet (popover, switch, "Tool settings", delete, the off message); the other items are unticked in `manual-checklist.md`.
 - The per-chat tool switches (`chatDisabled`) are in memory only: a restart turns them back on.
 - The allowed folders come from the webview with each call. Rust canonicalises the paths it is given and does not check them against the saved list.
-- Approval is per tool, not per folder: "Allow for this chat" covers the tool for any folder.
+- Grant scope (2026-12-16 working tree): a file tool's grant covers one folder and the folders inside it; `web_fetch` covers one exact host (a subdomain is another host); other tools are granted whole. The approval for a single call is still per call ("Allow once").
 - After a chat holds a tool image, switching to a model without confirmed vision blocks sends until that tool message is deleted.
 - Write file (`write_text_file`, d2e6914, 2026-12-05; the user tested the write and Open file / Show in folder in the app; the rest is unit-tested): Windows reserved names (CON, NUL and so on) are not refused, and their behaviour on Windows was not checked.
 - Not built: reading PDF, Word or audio files. Tool results are text by design; a web page comes back as Markdown (resolved 2026-11-16, below).

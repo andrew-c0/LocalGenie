@@ -15,6 +15,12 @@ export const NUDGE_LIMIT = 3;
 export const FAILURE_LIMIT = 6;
 
 /**
+ * How long a Dispatch approval question waits for an answer before it is denied as "timeout". The turn waits on the
+ * question, and Dispatch runs one turn at a time, so an unanswered question must not hold the queue for ever.
+ */
+export const APPROVAL_TIMEOUT_MS = 30 * 60 * 1000;
+
+/**
  * Summaries in a row, in one turn, that made no new reading progress. Once the turn has this many, research stops: its
  * requests offer no tools and the model writes the result from what it has. A summary that followed new reading
  * does not count, so a turn that keeps reading keeps its tools.

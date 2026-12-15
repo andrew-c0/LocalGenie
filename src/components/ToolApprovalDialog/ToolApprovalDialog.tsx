@@ -11,8 +11,8 @@ import { useChatStore } from "../../stores/chatStore";
 import type { ApprovalDecision } from "../../stores/toolApprovalStore";
 import { useToolApprovalStore } from "../../stores/toolApprovalStore";
 import { useToolStore } from "../../stores/toolStore";
+import { grantLabel, grantTargetOf } from "../../utils/toolGrants";
 import {
-  allowForScopeLabel,
   approvalNote,
   externalToolNote,
   prettyArguments,
@@ -58,6 +58,10 @@ export function ToolApprovalDialog() {
           enabledSources(enabledSearchSources, searchSources),
         );
   const decide = (decision: ApprovalDecision) => resolveApproval(id, decision);
+  // The grant button names what it allows (a host, a folder or the tool). A call that cannot be scoped has no grant button.
+  const grantTarget = grantTargetOf(toolName, args);
+  const grantButtonText =
+    grantTarget === null ? null : grantLabel(toolName, grantTarget, label, inDispatch);
 
   return (
     <Dialog
@@ -91,9 +95,11 @@ export function ToolApprovalDialog() {
             <Button appearance="primary" onClick={() => decide("once")}>
               Allow once
             </Button>
-            <Button appearance="secondary" onClick={() => decide("chat")}>
-              {allowForScopeLabel(inDispatch)}
-            </Button>
+            {grantButtonText !== null && (
+              <Button appearance="secondary" onClick={() => decide("chat")}>
+                {grantButtonText}
+              </Button>
+            )}
           </DialogActions>
         </DialogBody>
       </DialogSurface>

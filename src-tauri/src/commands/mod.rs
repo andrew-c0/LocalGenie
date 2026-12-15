@@ -35,6 +35,7 @@ pub mod server;
 pub mod storage;
 pub mod system;
 pub mod system_usage;
+pub mod tool_grants;
 pub mod tool_server;
 pub mod tools;
 pub mod uninstall_cleanup;

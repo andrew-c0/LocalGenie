@@ -13,6 +13,11 @@ export interface Turn {
   /** The model the turn runs on, set once it is loaded. A step on another model fails the turn. */
   modelId: string | null;
   stopRequested: boolean;
+  /**
+   * True once an approval question of this turn timed out. The turn's later questions are refused at once, so a model
+   * that keeps asking cannot hold the queue for another full timeout.
+   */
+  approvalTimedOut: boolean;
   /** True once the failure was written into the transcript, so it is not written twice. */
   errorShown: boolean;
   /** What the stall guard remembers of this turn's tool calls. */

@@ -1,3 +1,4 @@
+import { useConversationGrants } from "../../../hooks/useConversationGrants";
 import { useToolStore } from "../../../stores/toolStore";
 import {
   conversationToolsLabel,
@@ -7,6 +8,7 @@ import {
 import { countInUse } from "../../../utils/pickList";
 import { toolPickItems } from "../../../utils/toolPickItems";
 import { toolEntriesOf } from "../../../utils/toolsChip";
+import { ToolGrantList } from "../../ChatInput/ToolsChip/ToolGrantList/ToolGrantList";
 import {
   type ToolSwitches,
   ToolsChipPanel,
@@ -27,6 +29,7 @@ export function DispatchToolsChip({ switches }: DispatchToolsChipProps) {
   const dispatchStates = useToolStore((s) => s.dispatchStates);
   const enabledSearchSources = useToolStore((s) => s.enabledSearchSources);
   const searchSources = useToolStore((s) => s.searchSources);
+  const { grants, revoke } = useConversationGrants(switches.sessionId);
 
   if (tools.length === 0) return null;
 
@@ -50,6 +53,7 @@ export function DispatchToolsChip({ switches }: DispatchToolsChipProps) {
       label={conversationToolsLabel(countInUse(items))}
       heading="Tools for this conversation"
       warning={riskWarningText(tools, offered)}
+      details={<ToolGrantList grants={grants} tools={tools} inDispatch onRevoke={revoke} />}
       onToggle={switches.onToggle}
     />
   );

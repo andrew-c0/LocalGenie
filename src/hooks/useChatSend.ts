@@ -66,6 +66,7 @@ export function useChatSend(): ChatSend {
     NO_SWITCHES;
   const setChatToolEnabled = useToolStore((s) => s.setChatToolEnabled);
   const toolSwitches: ToolSwitches = {
+    sessionId: activeSessionId,
     disabled: switchedOff,
     onToggle: (toolName, enabled) => {
       if (activeSessionId) setChatToolEnabled(activeSessionId, toolName, enabled);

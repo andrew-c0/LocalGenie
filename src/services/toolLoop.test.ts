@@ -39,6 +39,13 @@ vi.mock("./toolSettings", () => ({
   saveToolState: () => Promise.resolve(),
 }));
 
+const addToolGrant = vi.fn();
+vi.mock("./toolGrants", () => ({
+  addToolGrant: (grant: unknown) => addToolGrant(grant),
+  listToolGrants: () => Promise.resolve([]),
+  removeToolGrant: () => Promise.resolve(),
+}));
+
 const saveMessage = vi.fn();
 vi.mock("./database", () => ({
   saveMessage: (sessionId: string, message: Message) => saveMessage(sessionId, message),
@@ -121,6 +128,20 @@ const run: ModelRun = {
 
 const okResult: ToolResult = { ok: true, content: "a.txt", truncated: false, durationMs: 5 };
 
+const FETCH_SPEC: ToolSpec = {
+  id: "web_fetch",
+  name: "web_fetch",
+  description: "Fetch a page.",
+  parameters: { type: "object" },
+  risk: "network",
+  source: "native",
+};
+
+/** A `web_fetch` call of one URL. */
+function fetchCall(id: string, url: string): ChatToolCall {
+  return { id, name: "web_fetch", arguments: JSON.stringify({ url }) };
+}
+
 /** A call to `name` with a path argument. */
 function call(id: string, name = "list_directory", path = "C:\\notes"): ChatToolCall {
   return { id, name, arguments: JSON.stringify({ path }) };
@@ -182,6 +203,7 @@ beforeEach(() => {
   beginToolRun(CHAT);
   executeTool.mockResolvedValue(okResult);
   saveMessage.mockResolvedValue(undefined);
+  addToolGrant.mockResolvedValue(undefined);
   loadModelCapabilities.mockResolvedValue([]);
   streamReply.mockImplementation(async (sessionId: string) => {
     const next = replies.shift() ?? { text: "Done." };
@@ -331,8 +353,70 @@ describe("runToolRounds", () => {
     expect(useToolApprovalStore.getState().pending).toEqual([]);
     await expect(finished).resolves.toBeNull();
 
-    expect(useToolStore.getState().hasChatGrant(CHAT, "read_text_file")).toBe(true);
+    expect(useToolStore.getState().grantsOf(CHAT)).toEqual([
+      expect.objectContaining({ toolName: "read_text_file", target: "C:\\notes" }),
+    ]);
+    expect(addToolGrant).toHaveBeenCalledWith({
+      sessionId: CHAT,
+      toolName: "read_text_file",
+      target: "C:\\notes",
+    });
     expect(toolRows().map((row) => row.toolRecord?.approval)).toEqual(["chat", "chat"]);
+  });
+
+  it("a chat grant for a host covers the other pages of that host, and another host asks again", async () => {
+    useToolStore.setState({ tools: [...specs, FETCH_SPEC], states: { web_fetch: "ask" } });
+    seedChat([fetchCall("c1", "https://docs.example.com/a")]);
+    queueReplies(
+      { calls: [fetchCall("c2", "https://docs.example.com/b")] },
+      { calls: [fetchCall("c3", "https://other.example.com/x")] },
+      { text: "Done." },
+    );
+
+    const finished = runToolRounds(CHAT, run);
+    useToolApprovalStore.getState().resolveApproval(await firstPendingApprovalId(), "chat");
+    await vi.waitFor(() => expect(executeTool).toHaveBeenCalledTimes(2));
+
+    useToolApprovalStore.getState().resolveApproval(await firstPendingApprovalId(), "deny");
+    await expect(finished).resolves.toBeNull();
+
+    expect(executeTool).toHaveBeenCalledTimes(2);
+    expect(useToolStore.getState().grantsOf(CHAT)).toEqual([
+      expect.objectContaining({ toolName: "web_fetch", target: "docs.example.com" }),
+    ]);
+    expect(toolRows().map((row) => row.toolRecord?.approval)).toEqual(["chat", "chat", "once"]);
+    expect(toolRows()[2]).toMatchObject({ content: TOOL_TEXT.denied });
+  });
+
+  it("a call that cannot be scoped runs once for the chat and stores no grant", async () => {
+    useToolStore.setState({ tools: [...specs, FETCH_SPEC], states: { web_fetch: "ask" } });
+    seedChat([fetchCall("c1", "not a url")]);
+    queueReplies({ text: "Fetched." });
+
+    const finished = runToolRounds(CHAT, run);
+    useToolApprovalStore.getState().resolveApproval(await firstPendingApprovalId(), "chat");
+
+    await expect(finished).resolves.toBeNull();
+    expect(executeTool).toHaveBeenCalledTimes(1);
+    expect(useToolStore.getState().grantsOf(CHAT)).toEqual([]);
+    expect(addToolGrant).not.toHaveBeenCalled();
+    expect(toolRows()[0]?.toolRecord?.approval).toBe("once");
+  });
+
+  it("a timeout decision ends the call as not run, with the timeout text", async () => {
+    seedChat([call("c1", "read_text_file", "C:\\notes\\a.txt")]);
+    useToolStore.setState({ states: { read_text_file: "ask" } });
+    queueReplies({ text: "I could not read it." });
+
+    const finished = runToolRounds(CHAT, run);
+    useToolApprovalStore.getState().resolveApproval(await firstPendingApprovalId(), "timeout");
+
+    await expect(finished).resolves.toBeNull();
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(toolRows()[0]).toMatchObject({
+      content: TOOL_TEXT.timedOut,
+      toolRecord: { status: "denied" },
+    });
   });
 
   it("answers an off tool with the off text and never runs it", async () => {

@@ -18,6 +18,7 @@ import {
   TRANSCRIBE_AUDIO_TOOL,
   UPSCALE_IMAGE_TOOL,
 } from "./appTools";
+import { APPROVAL_TIMEOUT_MS } from "./dispatchGuards";
 import { offeredToolNames, type ToolState } from "./toolAccess";
 import { toToolDefinitions } from "./toolDefinitions";
 import { isReplyMessage, isToolMessage } from "./toolRecords";
@@ -37,6 +38,7 @@ export const TOOL_TEXT = {
   denied: "The user denied this call.",
   cancelled: "The user stopped this call.",
   off: "This tool is turned off.",
+  timedOut: `Not run: nobody answered the approval request within ${Math.round(APPROVAL_TIMEOUT_MS / 60_000)} minutes, so the user did not allow this call.`,
   noSource: "No search source is turned on, so this tool is not available.",
   skipped: `Skipped: too many tool calls in one step (the limit is ${MAX_CALLS_PER_ROUND}).`,
   noVision:
@@ -158,6 +160,11 @@ export function toolImageRef(attachment: ToolResultAttachment, id: string): Atta
 
 export function deniedOutcome(): ToolOutcome {
   return { status: "denied", content: TOOL_TEXT.denied, approval: "once" };
+}
+
+/** A question no one answered in a Dispatch conversation within the approval timeout. The call does not run. */
+export function timeoutOutcome(): ToolOutcome {
+  return { status: "denied", content: TOOL_TEXT.timedOut, approval: "once" };
 }
 
 export function cancelledOutcome(): ToolOutcome {

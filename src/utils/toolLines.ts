@@ -131,11 +131,6 @@ export function approvalText(approval: ToolApproval, inDispatch = false): string
   }
 }
 
-/** The approval dialog button that allows a tool for the rest of its conversation: a Dispatch conversation or a chat. */
-export function allowForScopeLabel(inDispatch: boolean): string {
-  return inDispatch ? "Allow for this conversation" : "Allow for this chat";
-}
-
 /** The line the approval dialog shows under an MCP tool's call: the server runs it, not the app. */
 export function externalToolNote(serverName: string | undefined): string {
   const server = serverName ? `"${serverName}"` : "you added";

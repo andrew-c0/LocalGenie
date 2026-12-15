@@ -8,6 +8,7 @@ import { SetupStepIndicator } from "../../setup/SetupStepIndicator/SetupStepIndi
 import { useSetupFlow } from "../../setup/useSetupFlow";
 import { ToolApprovalDialog } from "../../ToolApprovalDialog/ToolApprovalDialog";
 import { Breadcrumbs } from "../../ui/Breadcrumbs/Breadcrumbs";
+import { ApprovalToastRuntime } from "../ApprovalToastRuntime/ApprovalToastRuntime";
 import { AppUpdateRuntime } from "../AppUpdateRuntime/AppUpdateRuntime";
 import CloseGuard from "../CloseGuard";
 import DispatchResumeGuard from "../DispatchResumeGuard";
@@ -32,6 +33,7 @@ import "./Layouts.css";
  * `AppUpdateRuntime` does the same for the app's own new version.
  * `McpRuntime` keeps the MCP servers' status events flowing, so the tool list follows a server on any page.
  * `TrayStatusRuntime` keeps the tray tooltip showing background work and notifies when a download ends.
+ * `ApprovalToastRuntime` answers a tool approval when the user clicks a button on its Windows toast.
  * `DispatchResumeGuard` offers once per start to continue the Dispatch conversations that an app close interrupted.
  */
 export function MainLayout() {
@@ -61,6 +63,7 @@ export function MainLayout() {
       <AppUpdateRuntime />
       <McpRuntime />
       <TrayStatusRuntime />
+      <ApprovalToastRuntime />
     </div>
   );
 }

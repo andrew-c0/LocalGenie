@@ -3,7 +3,7 @@ import { useChatStore } from "../../stores/chatStore";
 import { useDispatchMemoryStore } from "../../stores/dispatchMemoryStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useModelStore } from "../../stores/modelStore";
-import { useToolApprovalStore } from "../../stores/toolApprovalStore";
+import { type ApprovalDecision, useToolApprovalStore } from "../../stores/toolApprovalStore";
 import { useToolStore } from "../../stores/toolStore";
 import type {
   ChatSession,
@@ -37,6 +37,7 @@ import { DISPATCH_SKILLS_BLOCK_ID, dispatchSkillsBlock } from "../../utils/dispa
 import type { TurnEnd } from "../../utils/dispatchTask";
 import { READING_HEADING } from "../../utils/readingProgress";
 import type { ToolState } from "../../utils/toolAccess";
+import { TOOL_TEXT } from "../../utils/toolLoop";
 import type { ModelRun, SendFailure } from "../chatRun";
 import type { ChatMessage } from "../geniex";
 import { continueTask, sendMessage, stopTask, turnBlockReason } from "./index";
@@ -128,6 +129,13 @@ vi.mock("../geniex", () => ({
 }));
 
 // The tool itself: the real tool loop runs each call through this executor.
+const addToolGrant = vi.fn();
+vi.mock("../toolGrants", () => ({
+  addToolGrant: (grant: unknown) => addToolGrant(grant),
+  listToolGrants: () => Promise.resolve([]),
+  removeToolGrant: () => Promise.resolve(),
+}));
+
 const executeTool = vi.fn();
 const listTools = vi.fn();
 const listSearchSources = vi.fn();
@@ -163,6 +171,12 @@ vi.mock("../modelLoad", () => ({
 const notifyIfHidden = vi.fn();
 vi.mock("../trayStatus", () => ({
   notifyIfHidden: (title: string, body: string) => notifyIfHidden(title, body),
+}));
+
+const showApprovalToast = vi.fn();
+vi.mock("../approvalToast", () => ({
+  showApprovalToast: (requestId: string, title: string, body: string) =>
+    showApprovalToast(requestId, title, body),
 }));
 
 const READ_SPEC: ToolSpec = {
@@ -1207,7 +1221,7 @@ describe("Request approval in Dispatch", () => {
     return request.id;
   }
 
-  function answer(id: string, decision: "once" | "chat" | "deny"): void {
+  function answer(id: string, decision: ApprovalDecision): void {
     useToolApprovalStore.getState().resolveApproval(id, decision);
   }
 
@@ -1257,8 +1271,8 @@ describe("Request approval in Dispatch", () => {
   it("allow for this conversation skips the second prompt for the same tool", async () => {
     askSetUp();
     script = [
-      reply([call("web_fetch", { url: "https://a" })]),
-      reply([call("web_fetch", { url: "https://b" })]),
+      reply([call("web_fetch", { url: "https://a.example/one" })]),
+      reply([call("web_fetch", { url: "https://a.example/two" })]),
       reply([], "done"),
     ];
     await sendMessage("t1", "fetch both");
@@ -1267,12 +1281,37 @@ describe("Request approval in Dispatch", () => {
     await settle();
 
     expect(executeTool).toHaveBeenCalledTimes(2);
-    expect(useToolStore.getState().hasChatGrant("s1", "web_fetch")).toBe(true);
-    const approvalNotices = notifyIfHidden.mock.calls.filter(
-      ([title]) => title === "Dispatch needs your approval",
-    );
-    expect(approvalNotices).toHaveLength(1);
+    expect(useToolStore.getState().grantsOf("s1")).toEqual([
+      expect.objectContaining({ toolName: "web_fetch", target: "a.example" }),
+    ]);
+    expect(addToolGrant).toHaveBeenCalledWith({
+      sessionId: "s1",
+      toolName: "web_fetch",
+      target: "a.example",
+    });
+    expect(showApprovalToast).toHaveBeenCalledTimes(1);
     expect(toolRowsOf("s1").map((row) => row.toolRecord?.approval)).toEqual(["chat", "chat"]);
+  });
+
+  it("a timed-out question ends the call as not run, and the turn's later questions are refused at once", async () => {
+    askSetUp();
+    script = [
+      reply([call("web_fetch", { url: "https://a.example/one" })]),
+      reply([call("web_fetch", { url: "https://b.example/two" })]),
+      reply([], "carried on"),
+    ];
+    await sendMessage("t1", "fetch both");
+
+    answer(await waitForApproval(), "timeout");
+    await settle();
+
+    expect(useToolApprovalStore.getState().pending).toHaveLength(0);
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(toolRowsOf("s1").map((row) => row.content)).toEqual([
+      TOOL_TEXT.timedOut,
+      TOOL_TEXT.timedOut,
+    ]);
+    expect(savedTask()).toMatchObject({ status: "done", report: "carried on" });
   });
 
   it("stop while waiting cancels the question, ends the call as cancelled and the turn as stopped", async () => {
@@ -1313,17 +1352,19 @@ describe("Request approval in Dispatch", () => {
     expect(savedTask("t2")).toMatchObject({ status: "done", report: "B" });
   });
 
-  it("notifies when the question opens, naming the tool and the conversation", async () => {
+  it("shows a toast when the question opens, naming the tool and the conversation, under the question's id", async () => {
     askSetUp();
     script = [reply([call("web_fetch", { url: "https://a" })]), reply([], "done")];
     await sendMessage("t1", "fetch it");
 
-    answer(await waitForApproval(), "once");
+    const requestId = await waitForApproval();
+    answer(requestId, "once");
     await settle();
 
-    expect(notifyIfHidden).toHaveBeenCalledWith(
+    expect(showApprovalToast).toHaveBeenCalledWith(
+      requestId,
       "Dispatch needs your approval",
-      "Fetched page in Read the notes",
+      "Fetched page in Read the notes. Answer with the buttons, or open the app.",
     );
   });
 
@@ -1333,10 +1374,7 @@ describe("Request approval in Dispatch", () => {
     await sendMessage("t1", "read it");
     await settle();
 
-    expect(notifyIfHidden).not.toHaveBeenCalledWith(
-      "Dispatch needs your approval",
-      expect.anything(),
-    );
+    expect(showApprovalToast).not.toHaveBeenCalled();
     expect(toolRowsOf("s1")[0]?.toolRecord?.approval).toBe("auto");
   });
 });

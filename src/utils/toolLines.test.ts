@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HISTORY_READ_NOTE } from "./searchHistory";
 import {
-  allowForScopeLabel,
   approvalNote,
   approvalText,
   externalToolNote,
@@ -247,13 +246,6 @@ describe("externalToolNote", () => {
 
   it("does not invent a server name when none is known", () => {
     expect(externalToolNote(undefined)).toContain("the external server you added.");
-  });
-});
-
-describe("allowForScopeLabel", () => {
-  it("names the conversation for a Dispatch conversation and the chat otherwise", () => {
-    expect(allowForScopeLabel(true)).toBe("Allow for this conversation");
-    expect(allowForScopeLabel(false)).toBe("Allow for this chat");
   });
 });
 

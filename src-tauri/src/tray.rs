@@ -7,7 +7,7 @@ use tauri_plugin_notification::NotificationExt;
 const EXIT_REQUESTED_EVENT: &str = "exit-requested";
 const OPEN_ITEM_ID: &str = "open";
 const EXIT_ITEM_ID: &str = "exit";
-const MAIN_WINDOW_LABEL: &str = "main";
+pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 /// Tooltip text when the frontend sets none, and the notification title fallback.
 const APP_NAME: &str = "LocalGenie";
 /// Windows cuts tooltips at 127 UTF-16 units; 120 characters keeps a margin.
@@ -114,6 +114,12 @@ pub fn notice_body(body: &str) -> String {
 /// A notification is wanted only when the user cannot see the window: hidden or minimized.
 pub fn should_notify(visible: bool, minimized: bool) -> bool {
     !visible || minimized
+}
+
+/// An approval toast is wanted when the user is not looking at the window: hidden, minimized,
+/// or on screen without focus. A missing window is passed in as hidden.
+pub fn should_show_approval_toast(visible: bool, minimized: bool, focused: bool) -> bool {
+    should_notify(visible, minimized) || !focused
 }
 
 /// Sets the tray icon tooltip. `None` or blank text resets it to "LocalGenie".
@@ -231,5 +237,20 @@ mod tests {
         assert!(should_notify(true, true));
         assert!(should_notify(false, false));
         assert!(should_notify(false, true));
+    }
+
+    #[test]
+    fn approval_toast_when_window_is_hidden_minimized_or_unfocused() {
+        // Hidden or minimized: the user cannot see the window at all.
+        assert!(should_show_approval_toast(false, false, false));
+        assert!(should_show_approval_toast(true, true, false));
+        assert!(should_show_approval_toast(true, true, true));
+        // Visible but another app has focus.
+        assert!(should_show_approval_toast(true, false, false));
+    }
+
+    #[test]
+    fn no_approval_toast_when_window_is_visible_and_focused() {
+        assert!(!should_show_approval_toast(true, false, true));
     }
 }

@@ -11,6 +11,21 @@ export type ToolStatus = "ok" | "error" | "denied" | "cancelled";
 /** How a tool call was approved: `auto` (no prompt), `once` (this call) or `chat` (for this chat). */
 export type ToolApproval = "auto" | "once" | "chat";
 
+/**
+ * A tool a conversation may run without asking again, for one target. The target is a host (`web_fetch`), a folder
+ * (the file tools) or "" for the whole tool. Kept per conversation, in the database, until the conversation goes.
+ */
+export interface ToolGrant {
+  sessionId: string;
+  toolName: string;
+  target: string;
+  /** When the grant was made, in milliseconds since the epoch. */
+  createdAt: number;
+}
+
+/** The three fields that name a grant. Used to add or remove one. */
+export type ToolGrantKey = Pick<ToolGrant, "sessionId" | "toolName" | "target">;
+
 /** The record a `tool` row keeps: the call, its outcome and how it was approved. Stored as JSON. */
 export interface ToolRecord {
   callId: string;
@@ -145,6 +160,15 @@ export interface ChatToolCall {
 export interface ChatToolCallsEvent {
   streamId: string;
   toolCalls: ChatToolCall[];
+}
+
+/** The button a user clicked on an approval toast: "allow" runs the call once, "deny" refuses it. */
+export type ApprovalToastAction = "allow" | "deny";
+
+/** Payload of the `approval-toast-action` event. `requestId` is the id of the tool approval the toast asked about. */
+export interface ApprovalToastEvent {
+  requestId: string;
+  action: ApprovalToastAction;
 }
 
 export interface GenerationStats {

@@ -150,9 +150,11 @@ describe("approvalNotice", () => {
   it("names the tool and the conversation title, cut to 60 characters", () => {
     expect(approvalNotice("Sort my files", "Fetched page")).toEqual({
       title: "Dispatch needs your approval",
-      body: "Fetched page in Sort my files",
+      body: "Fetched page in Sort my files. Answer with the buttons, or open the app.",
     });
-    expect(approvalNotice("x".repeat(80), "Read file").body).toBe(`Read file in ${"x".repeat(60)}`);
+    expect(approvalNotice("x".repeat(80), "Read file").body).toBe(
+      `Read file in ${"x".repeat(60)}. Answer with the buttons, or open the app.`,
+    );
   });
 });
 

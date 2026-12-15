@@ -1,7 +1,10 @@
 import { create } from "zustand";
 
-/** The user's answer to one tool call: run it once, allow the chat, deny it, or stop it (the chat was stopped). */
-export type ApprovalDecision = "once" | "chat" | "deny" | "cancel";
+/**
+ * The answer to one tool call: run it once, allow the chat or conversation, deny it, or stop it (the chat was stopped).
+ * "timeout" is set by the Dispatch runner when no one answered the question in time; the user never picks it.
+ */
+export type ApprovalDecision = "once" | "chat" | "deny" | "cancel" | "timeout";
 
 /** A tool call that waits for the user's answer. */
 export interface ApprovalRequest {

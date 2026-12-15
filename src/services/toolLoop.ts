@@ -10,6 +10,7 @@ import { errorMessage } from "../utils/errorMessage";
 import { isDispatchOnlyTool, SEARCH_HISTORY_TOOL } from "../utils/searchHistory";
 import { toast } from "../utils/toast";
 import { type ToolState, toolAccess } from "../utils/toolAccess";
+import { grantTargetOf } from "../utils/toolGrants";
 import {
   buildToolMessage,
   cancelledOutcome,
@@ -26,6 +27,7 @@ import {
   skippedOutcome,
   splitCalls,
   type ToolOutcome,
+  timeoutOutcome,
   toolCallsRefused,
   toolImageRef,
   toolsAllowedAfter,
@@ -245,7 +247,8 @@ export function chatRunRules(sessionId: string): RunRules {
  * The outcome of one call in a run, the same rule for a chat and a Dispatch conversation. An unknown tool is an
  * error. A tool that is Off or switched off for the run is left out. A tool with no search source is not offered.
  * A tool set to On runs. A tool set to Request approval runs once the session has its grant, and otherwise waits
- * for `rules.ask`. Resolves with the result, or with denied, cancelled or off.
+ * for `rules.ask`. Resolves with the result, or with denied (also a question that timed out), cancelled or off.
+ * A "chat" answer stores a grant for the call's target when it has one; otherwise it runs the call once.
  */
 export async function outcomeForCall(
   rules: RunRules,
@@ -257,7 +260,7 @@ export async function outcomeForCall(
   if (!spec) return unknownToolOutcome(call.name);
 
   const state = rules.stateOf(call.name);
-  const granted = tools.hasChatGrant(rules.sessionId, call.name);
+  const granted = tools.hasGrantFor(rules.sessionId, call.name, call.arguments);
   const access = toolAccess(state, granted);
   if (access === "skip" || !rules.switchedOn(call.name)) return offOutcome();
   if (!isOfferable(spec, tools.enabledSearchSources, tools.searchSources)) {
@@ -276,11 +279,17 @@ export async function outcomeForCall(
       return deniedOutcome();
     case "cancel":
       return cancelledOutcome();
-    case "chat":
-      useToolStore.getState().grantForChat(rules.sessionId, call.name);
-      return run("chat");
+    case "timeout":
+      return timeoutOutcome();
     case "once":
       return run("once");
+    case "chat": {
+      // A call that cannot be scoped (see `grantTargetOf`) is allowed for this call only: no grant is stored.
+      const target = grantTargetOf(call.name, call.arguments);
+      if (target === null) return run("once");
+      void useToolStore.getState().grantForChat(rules.sessionId, call.name, target);
+      return run("chat");
+    }
   }
 }
 
@@ -313,13 +322,17 @@ function runTool(
   return runCall(call, approval, modelId, rules);
 }
 
-/** Asks the user about one call in the approval dialog. The request is for `sessionId`, so Stop can cancel it. */
+/**
+ * Asks the user about one call in the approval dialog. The request is for `sessionId`, so Stop can cancel it. The caller
+ * may give the request's id, so it can answer the request later (a Dispatch timeout does).
+ */
 export function requestToolApproval(
   sessionId: string,
   call: ChatToolCall,
+  id: string = crypto.randomUUID(),
 ): Promise<ApprovalDecision> {
   return useToolApprovalStore.getState().requestApproval({
-    id: crypto.randomUUID(),
+    id,
     sessionId,
     toolName: call.name,
     arguments: call.arguments,
