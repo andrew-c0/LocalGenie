@@ -1,5 +1,5 @@
 import { kindOf, messagesOf, overridesOf, useChatStore } from "../stores/chatStore";
-import { defaultSettings, useModelStore } from "../stores/modelStore";
+import { COMPUTE_TARGETS, defaultSettings, useModelStore } from "../stores/modelStore";
 import type {
   ChatSettings,
   Message,
@@ -102,12 +102,16 @@ export async function resolveModelRun(sessionId: string): Promise<ModelRun> {
 }
 
 /**
- * Records the window a request loads the model with. The server reloads the model when a request's load parameters
- * differ from the loaded ones (a Dispatch window differs from a chat's), so the window the shell shows follows the
- * request. A request without a window leaves it as it is.
+ * Records the window and the compute target a request loads the model with. The server reloads the model when a
+ * request's load parameters differ (a Dispatch window differs from a chat's, and a compute target picked in the
+ * header applies on the next message), so what the shell shows follows the request. A request without a value leaves
+ * it as it is.
  */
 export function noteLoadedWindow(load: ModelLoadParams): void {
-  if (load.nctx !== undefined) useModelStore.getState().setLoadedContext(load.nctx);
+  const store = useModelStore.getState();
+  if (load.nctx !== undefined) store.setLoadedContext(load.nctx);
+  const compute = COMPUTE_TARGETS.find((c) => c === load.compute);
+  if (compute) store.setLoadedCompute(compute);
 }
 
 /**
