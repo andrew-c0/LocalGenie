@@ -95,7 +95,12 @@ Built on `ToolShell` and `ToolComposer`, chat-like, top to bottom:
 - A record's row (a skill, a memory, a schedule) has its Edit and Delete in a three-dots menu; an On/Off switch stays on the row.
 - The row's "…" button is a 32px square (`ItemRowMenu` sets it), also where a row or accordion header gives its buttons a minimum width.
 - Drawers and dialogs start below the title bar, so the window buttons always work (`--title-bar-height`).
+- One dropdown look: `OptionDropdown` (rows through `OptionRowContent`, shared with the searchable and multi-select lists). The header's model triggers look like a dropdown field.
 - Buttons come in one size: no `size="small"` on a text button, chips that toggle included.
+
+## Model selectors (header)
+- Two columns in a popover: the selected model's details on the left (name, quant and size, capability icons in their usual colours, RAM with a bar, "Run on" as joined buttons, the action, Manage models), a fixed-height scrolling list on the right.
+- A click on a row only selects. Load, Reload on <compute> and Unload are the buttons; picking a compute changes nothing until then. Unknown figures are hidden, never guessed.
 
 ## Destructive actions
 - Every delete, remove, clear, reject or reset asks for confirmation (`ConfirmDialog`). The text names what goes, what stays and whether it can be undone.

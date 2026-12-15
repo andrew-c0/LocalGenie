@@ -1,0 +1,43 @@
+/*
+ * The popover body. It is the container for the size query below, so its own width (the trigger's width,
+ * with box-sizing border-box) decides whether the columns sit side by side. The body scrolls rather than
+ * overflowing when the window is short.
+ */
+.model-picker {
+  box-sizing: border-box;
+  container: model-picker / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalM);
+  min-width: 0;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--spacingHorizontalL);
+}
+
+/* Left column about 240px, right column takes the rest. Both may shrink. */
+.model-picker__columns {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: var(--spacingHorizontalL);
+  align-items: start;
+  min-width: 0;
+}
+
+.model-picker__details,
+.model-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  min-width: 0;
+}
+
+/*
+ * Below 36rem the list column would be under 20rem, so the columns stack: the details first, then the list.
+ * 36rem = the 15rem details column + the 1rem gap + the 20rem list column.
+ */
+@container model-picker (width < 36rem) {
+  .model-picker__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

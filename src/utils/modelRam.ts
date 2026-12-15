@@ -22,11 +22,20 @@ export interface RamSnapshot {
   ramByModel: Record<string, StoredRam>;
 }
 
-/** What a model row shows about its RAM. `warning` is the tooltip text, or null when there is none. */
-export interface ModelRamLine {
-  /** For example "RAM ~4.20 GB" or "RAM about 4.20 GB". */
-  label: string;
-  warning: string | null;
+/** The RAM of the model the popover has selected, as the popover shows it. */
+export interface SelectedRam {
+  /** "needed" before the model is loaded, "in use" once it is. */
+  heading: "needed" | "in use";
+  /** The model's RAM with its approximation mark, for example "~4.20 GB" or "about 4.20 GB". */
+  needLabel: string;
+  /** Share of the total RAM already in use (0-100). Includes the model when it is loaded. */
+  usedPercent: number;
+  /** Share of the total RAM this model adds (0-100). Zero when it is loaded: its RAM is in the used share. */
+  modelPercent: number;
+  /** "warning" when the load would leave less than the headroom free; the text says why. */
+  tone: "ok" | "warning";
+  /** One line: the RAM left after loading, the free RAM of a loaded model, or the shortfall. */
+  status: string;
 }
 
 /**
@@ -68,31 +77,69 @@ export function estimatedRamLabel(
   return `Estimated RAM: ${stored.approximate ? "about " : "~"}${size}`;
 }
 
+function clampPercent(value: number): number {
+  return Math.max(0, Math.min(100, value));
+}
+
 /**
- * The RAM line for one model row, or null when there is no stored figure. The need is the stored base
- * plus the stored context share. A model that is already loaded is not checked: its RAM is already
- * out of the free figure, so a second check would count it twice.
+ * The warning for a load that leaves less than the headroom free. The same wording the popover has always
+ * shown, so a model that does not fit reads the same everywhere.
  */
-export function modelRamLine(
+export function ramShortfallText(
+  needBytes: number,
+  memory: RamSnapshot["memory"],
+  headroomPercent: number,
+): string {
+  const keptFree = formatBytes(headroomBytes(memory.totalBytes, headroomPercent));
+  return `Needs ~${formatBytes(needBytes)}, ${formatBytes(memory.availableBytes)} free, ${keptFree} kept free`;
+}
+
+/**
+ * The RAM the popover's details show for the selected model, or null when it cannot be shown: no snapshot yet,
+ * no stored figure, or no total memory to measure against. A loaded model is not checked against the free RAM:
+ * its RAM is already out of the free figure, so a second check would count it twice.
+ */
+export function selectedRamOf(
   snapshot: RamSnapshot | null,
   model: ModelInfo,
   loaded: boolean,
-): ModelRamLine | null {
+): SelectedRam | null {
   if (!snapshot) return null;
   const stored = snapshot.ramByModel[modelSettingsKey(model.name)];
   if (!stored) return null;
 
-  const needBytes = stored.baseBytes + stored.contextBytes;
-  const label = storedRamLabel(stored);
-  if (loaded) return { label, warning: null };
-
   const { memory, headroomPercent } = snapshot;
-  const check = ramCheck(needBytes, memory.availableBytes, memory.totalBytes, headroomPercent);
-  if (check.fits) return { label, warning: null };
+  if (memory.totalBytes <= 0) return null;
 
-  const keptFree = formatBytes(headroomBytes(memory.totalBytes, headroomPercent));
+  const needBytes = stored.baseBytes + stored.contextBytes;
+  const share = (bytes: number) => clampPercent((bytes / memory.totalBytes) * 100);
+  const usedPercent = share(Math.max(0, memory.totalBytes - memory.availableBytes));
+  const needLabel = `${stored.approximate ? "about " : "~"}${formatBytes(needBytes)}`;
+
+  if (loaded) {
+    return {
+      heading: "in use",
+      needLabel,
+      usedPercent,
+      modelPercent: 0,
+      tone: "ok",
+      status: `${formatBytes(memory.availableBytes)} free`,
+    };
+  }
+
+  const modelPercent = Math.min(share(needBytes), clampPercent(100 - usedPercent));
+  const check = ramCheck(needBytes, memory.availableBytes, memory.totalBytes, headroomPercent);
+  const base = { heading: "needed" as const, needLabel, usedPercent, modelPercent };
+  if (check.fits) {
+    return {
+      ...base,
+      tone: "ok",
+      status: `Fits: ${formatBytes(check.freeAfterBytes)} stays free`,
+    };
+  }
   return {
-    label,
-    warning: `Needs ~${formatBytes(needBytes)}, ${formatBytes(memory.availableBytes)} free, ${keptFree} kept free`,
+    ...base,
+    tone: "warning",
+    status: ramShortfallText(needBytes, memory, headroomPercent),
   };
 }

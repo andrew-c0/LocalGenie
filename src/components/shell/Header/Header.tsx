@@ -27,7 +27,8 @@ export default function Header() {
   const activeDownloads = useDownloadStore(
     (s) => s.downloads.filter((d) => isDownloadActive(d.status)).length,
   );
-  const { loading, error, selectModel, changeCompute, unloadAll } = useModelLoader();
+  const { loading, error, selectModel, reloadSelected, changeCompute, unloadAll } =
+    useModelLoader();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
@@ -39,6 +40,7 @@ export default function Header() {
           loading={loading}
           error={error}
           onSelect={selectModel}
+          onReload={reloadSelected}
           onComputeChange={changeCompute}
           onUnload={unloadAll}
         />

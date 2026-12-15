@@ -1,4 +1,5 @@
-import { Dropdown, Field, Option } from "@fluentui/react-components";
+import { OptionDropdown } from "../../ui/OptionDropdown/OptionDropdown";
+import { modelPickerNames } from "./modelPickerNames";
 
 interface Props {
   /** The downloaded models the dropdown lists. */
@@ -10,22 +11,18 @@ interface Props {
 
 /** The model picker. The scan buttons and the model's profile sit in the card below it. */
 export default function ModelPickerRow({ modelNames, displayModel, onSelectModel }: Props) {
+  const options = modelPickerNames(modelNames, displayModel).map((name) => ({
+    value: name,
+    label: name,
+  }));
+
   return (
-    <Field label="Model">
-      <Dropdown
-        className="model-settings__full-width"
-        value={displayModel}
-        selectedOptions={[displayModel]}
-        onOptionSelect={(_, data) => {
-          if (data.optionValue) onSelectModel(data.optionValue);
-        }}
-      >
-        {modelNames.map((name) => (
-          <Option key={name} value={name}>
-            {name}
-          </Option>
-        ))}
-      </Dropdown>
-    </Field>
+    <OptionDropdown
+      label="Model"
+      fullWidth
+      options={options}
+      value={displayModel || null}
+      onChange={onSelectModel}
+    />
   );
 }

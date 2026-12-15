@@ -1,152 +1,150 @@
-import type { RadioGroupOnChangeData } from "@fluentui/react-components";
 import {
-  Button,
-  Caption1,
-  Divider,
-  Field,
   Input,
+  type MenuCheckedValueChangeData,
+  type MenuCheckedValueChangeEvent,
   MenuGroup,
   MenuGroupHeader,
   MenuList,
   MessageBar,
   MessageBarBody,
-  PopoverSurface,
-  Radio,
-  RadioGroup,
-  Select,
-  Spinner,
 } from "@fluentui/react-components";
-import { PlugDisconnectedRegular, SearchRegular } from "@fluentui/react-icons";
+import { SearchRegular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCliLock } from "../../../../hooks/useCliLock";
-import { COMPUTE_TARGETS, type ComputeChoice, useModelStore } from "../../../../stores/modelStore";
-import type { ModelInfo } from "../../../../types";
-import { FAMILY_ALL, familyFilterOptions, matchesFamily } from "../../../../utils/modelFamily";
-import { shortModelKey } from "../../../../utils/modelKey";
-import { modelRamLine } from "../../../../utils/modelRam";
-import { Flex } from "../../../ui/Flex/Flex";
-import { Body, Meta } from "../../../ui/Typography/Typography";
-import { LOADING_UNLOAD } from "../useModelLoader";
-import { CapabilityModelOption } from "./CapabilityModelOption/CapabilityModelOption";
-import type { ModelOptionButtonProps } from "./ModelOptionButton/ModelOptionButton";
-import { useRamSnapshot } from "./useRamSnapshot";
+import { type ComputeChoice, useModelStore } from "../../../../stores/modelStore";
+import {
+  emptyPickerText,
+  groupPickerModels,
+  isModelLoaded,
+  type PickerActionId,
+  pickerActionsOf,
+  selectedModelOf,
+} from "../../../../utils/modelPicker";
+import { selectedRamOf } from "../../../../utils/modelRam";
+import { Meta } from "../../../ui/Typography/Typography";
+import { ModelPickerRow } from "../ModelPicker/ModelPickerRow/ModelPickerRow";
+import { ModelPickerShell } from "../ModelPicker/ModelPickerShell/ModelPickerShell";
+import { SelectedModelPanel } from "./SelectedModelPanel/SelectedModelPanel";
 import "./ModelSelectorPopover.css";
+import { useRamSnapshot } from "./useRamSnapshot";
 
-/**
- * The text of an empty list: no match for the filter, else no models yet. With no CLI the reason bar says why,
- * so no text is given then.
- */
-function emptyListText(query: string, cliLocked: boolean): string | null {
-  if (query) return `No models match "${query}".`;
-  return cliLocked ? null : "No models installed yet.";
-}
-
-/** Label + description for each compute target. */
-const COMPUTE_META: Record<ComputeChoice, { label: string; hint: string }> = {
-  npu: { label: "NPU", hint: "Hexagon HTP — fastest, most efficient" },
-  gpu: { label: "GPU", hint: "Adreno OpenCL path" },
-  cpu: { label: "CPU", hint: "Baseline; slowest but always available" },
-};
+/** The name of the list's single radio group. Picking a row checks it. */
+const MODEL_GROUP = "model";
 
 interface ModelSelectorPopoverProps {
   /** Model name, or a LOADING_* key, while an action is in progress. */
   loading: string | null;
   error: string | null;
+  /** Loads the model with the store's compute target. */
   onSelect: (name: string) => void;
+  /** Reloads the loaded model with the store's compute target. */
+  onReload: (name: string) => void;
+  /** Remembers the compute target for the next Load or Reload. Loads nothing. */
   onComputeChange: (next: ComputeChoice) => void;
   onUnload: () => void;
 }
 
 /**
- * Model switcher shown inside the header's Popover. Actions and their state come from the header
- * (`useModelLoader`); this component handles filtering and layout only.
+ * Model switcher shown inside the header's Popover. The left column is the selected model with its compute target
+ * and actions; the right column lists the models. A click only selects a row. Actions and their state come from the
+ * header (`useModelLoader`); this component holds the selection and the filter and lays them out.
  */
 export default function ModelSelectorPopover({
   loading,
   error,
   onSelect,
+  onReload,
   onComputeChange,
   onUnload,
 }: ModelSelectorPopoverProps) {
   const navigate = useNavigate();
   const models = useModelStore((s) => s.models);
-  // Without the GenieX CLI the models are listed but cannot be loaded: the rows and the compute target are off.
+  // Without the GenieX CLI the models are listed but cannot be loaded.
   const cliLock = useCliLock();
   const serverStatus = useModelStore((s) => s.serverStatus);
   const activeModelId = useModelStore((s) => s.activeModelId);
+  const loadedCompute = useModelStore((s) => s.loadedCompute);
   const selectorOpen = useModelStore((s) => s.selectorOpen);
   const setSelectorOpen = useModelStore((s) => s.setSelectorOpen);
   const compute = useModelStore((s) => s.compute);
 
   const [query, setQuery] = useState("");
-  const [family, setFamily] = useState(FAMILY_ALL);
+  const [pickedName, setPickedName] = useState<string | null>(null);
 
+  // Each opening starts with no filter, and with the active model selected again.
   useEffect(() => {
     if (selectorOpen) {
       setQuery("");
-      setFamily(FAMILY_ALL);
+      setPickedName(null);
     }
   }, [selectorOpen]);
 
-  const modelNames = useMemo(() => models.map((m) => m.name), [models]);
   const ramSnapshot = useRamSnapshot(selectorOpen);
-  const familyOptions = useMemo(() => familyFilterOptions(modelNames), [modelNames]);
-  const activeFamily = familyOptions.some(([id]) => id === family) ? family : FAMILY_ALL;
+  const loadedNames = serverStatus.models;
+  const groups = useMemo(
+    () => groupPickerModels(models, loadedNames, query),
+    [models, loadedNames, query],
+  );
+  const selected = selectedModelOf({
+    models,
+    pickedName,
+    activeName: activeModelId,
+    loadedNames,
+  });
+  const selectedLoaded = selected !== null && isModelLoaded(selected, loadedNames);
+  const busy = loading !== null;
+  const cliLocked = cliLock !== null;
+  const rowsLocked = busy || cliLocked;
+  const hasRows = groups.loaded.length + groups.installed.length > 0;
+  const emptyText = emptyPickerText(query, cliLocked);
 
-  const { loadedModels, readyModels } = useMemo(() => {
-    const loadedNames = new Set(serverStatus.models.map(shortModelKey));
-    const loaded: ModelInfo[] = [];
-    const ready: ModelInfo[] = [];
-    const q = query.trim().toLowerCase();
-    for (const m of models) {
-      const base = m.name.split("/").pop() ?? m.name;
-      if (q && !base.toLowerCase().includes(q)) continue;
-      if (!matchesFamily(m.name, activeFamily)) continue;
-      if (loadedNames.has(shortModelKey(m.name))) loaded.push(m);
-      else ready.push(m);
+  const actions = pickerActionsOf({
+    selected: selected === null ? null : { loaded: selectedLoaded },
+    loadedCompute,
+    compute,
+    anyLoaded: loadedNames.length > 0,
+  });
+  const ram = selected ? selectedRamOf(ramSnapshot, selected, selectedLoaded) : null;
+
+  /** A click or Enter on a row only selects it. */
+  const handlePick = (_: MenuCheckedValueChangeEvent, data: MenuCheckedValueChangeData) => {
+    if (data.name !== MODEL_GROUP) return;
+    const next = data.checkedItems[0];
+    if (next !== undefined) setPickedName(next);
+  };
+
+  const runAction = (id: PickerActionId) => {
+    if (id === "unload") {
+      onUnload();
+    } else if (selected) {
+      if (id === "load") onSelect(selected.name);
+      else onReload(selected.name);
     }
-    return { loadedModels: loaded, readyModels: ready };
-  }, [models, serverStatus.models, query, activeFamily]);
-
-  const hasRows = loadedModels.length > 0 || readyModels.length > 0;
-  const emptyText = emptyListText(query, cliLock !== null);
-
-  // The header shows the first loaded model when none is chosen explicitly; match that here.
-  // The store keeps short names from server status, so compare base names.
-  const activeBase = (activeModelId ?? loadedModels[0]?.name)?.split("/").pop() ?? null;
-
-  const close = () => setSelectorOpen(false);
-
-  const handleComputeSelect = (_: unknown, data: RadioGroupOnChangeData) => {
-    const next = COMPUTE_TARGETS.find((t) => t === data.value);
-    if (next) onComputeChange(next);
   };
 
-  const isLoadedOnServer = (m: ModelInfo) => {
-    const key = shortModelKey(m.name);
-    return serverStatus.models.some((lm) => shortModelKey(lm) === key);
+  const manageModels = () => {
+    setSelectorOpen(false);
+    navigate("/models/local");
   };
 
-  const isSelectionLocked = loading !== null || cliLock !== null;
+  const notices = (
+    <>
+      {error && (
+        <MessageBar intent="error">
+          <MessageBarBody>{error}</MessageBarBody>
+        </MessageBar>
+      )}
+      {cliLock && (
+        <MessageBar intent="warning">
+          <MessageBarBody>{cliLock}</MessageBarBody>
+        </MessageBar>
+      )}
+    </>
+  );
 
-  const optionProps = (m: ModelInfo): ModelOptionButtonProps => {
-    const loadedHere = isLoadedOnServer(m);
-    return {
-      model: m,
-      isActive: activeBase !== null && activeBase === (m.name.split("/").pop() ?? m.name),
-      loadedHere,
-      disabled: isSelectionLocked,
-      onSelect,
-      ram: modelRamLine(ramSnapshot, m, loadedHere),
-    };
-  };
-
-  // Every row goes through the same wrapper, so each row loads its capability icons once, on mount.
-  const renderOption = (m: ModelInfo) => <CapabilityModelOption key={m.name} {...optionProps(m)} />;
-
-  return (
-    <PopoverSurface className="model-selector" aria-label="Switch active model">
+  const list = (
+    <>
       <Input
         autoFocus
         placeholder="Filter installed models..."
@@ -155,118 +153,57 @@ export default function ModelSelectorPopover({
         onChange={(_, data) => setQuery(data.value)}
         contentBefore={<SearchRegular />}
       />
-
-      {familyOptions.length > 2 && (
-        <Field label="Family" orientation="horizontal">
-          <Select
-            size="small"
-            aria-label="Filter models by family"
-            value={activeFamily}
-            onChange={(_, data) => setFamily(data.value)}
-          >
-            {familyOptions.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      )}
-
-      {error && (
-        <MessageBar intent="error">
-          <MessageBarBody>{error}</MessageBarBody>
-        </MessageBar>
-      )}
-
-      {cliLock && (
-        <MessageBar intent="warning">
-          <MessageBarBody>{cliLock}</MessageBarBody>
-        </MessageBar>
-      )}
-
-      <Flex direction="column" align="stretch">
-        <Flex direction="column" gap="xxs" align="stretch">
-          <Flex align="center" justify="between" gap="m">
-            <Body>Run on</Body>
-            <RadioGroup
-              className="model-selector__run-on"
-              layout="horizontal"
-              value={compute}
-              disabled={isSelectionLocked}
-              onChange={handleComputeSelect}
-              aria-label="Compute target"
-            >
-              {COMPUTE_TARGETS.map((t) => (
-                <Radio key={t} value={t} label={COMPUTE_META[t].label} />
-              ))}
-            </RadioGroup>
-          </Flex>
-          <Flex justify="end">
-            <Meta>{COMPUTE_META[compute].hint}</Meta>
-          </Flex>
-        </Flex>
-      </Flex>
-
-      <Flex direction="column" align="stretch" className="model-table">
-        <MenuList className="model-table__list">
-          {hasRows && (
-            // One column heading for the whole list. It lines up with the cells in every group below.
-            <MenuGroupHeader className="model-table__row model-table__heading">
-              <span className="model-table__cell model-table__cell--name">Model</span>
-              <span className="model-table__cell model-table__cell--quant">Quant</span>
-              <span className="model-table__cell model-table__cell--size">Size</span>
-              <span className="model-table__cell model-table__cell--caps">Capabilities</span>
-            </MenuGroupHeader>
-          )}
-
-          {loadedModels.length > 0 && (
+      {/* A fixed height, so the list keeps its size whatever the filter shows. */}
+      <div className="model-selector__scroll">
+        <MenuList
+          className="model-selector__menu"
+          aria-label="Installed models"
+          hasCheckmarks
+          checkedValues={{ [MODEL_GROUP]: selected ? [selected.name] : [] }}
+          onCheckedValueChange={handlePick}
+        >
+          {groups.loaded.length > 0 && (
             <MenuGroup>
-              <MenuGroupHeader>
-                Loaded & Active · {serverStatus.running ? COMPUTE_META[compute].label : "Server"}
-              </MenuGroupHeader>
-              {loadedModels.map(renderOption)}
+              <MenuGroupHeader>Loaded</MenuGroupHeader>
+              {groups.loaded.map((model) => (
+                <ModelPickerRow key={model.name} model={model} disabled={rowsLocked} />
+              ))}
             </MenuGroup>
           )}
-
-          {readyModels.length > 0 && (
+          {groups.installed.length > 0 && (
             <MenuGroup>
-              <MenuGroupHeader>Installed & Ready to Load · {readyModels.length}</MenuGroupHeader>
-              {readyModels.map(renderOption)}
+              <MenuGroupHeader>{`Installed · ${groups.installed.length}`}</MenuGroupHeader>
+              {groups.installed.map((model) => (
+                <ModelPickerRow key={model.name} model={model} disabled={rowsLocked} />
+              ))}
             </MenuGroup>
           )}
         </MenuList>
-      </Flex>
+        {!hasRows && emptyText && <Meta className="model-selector__empty">{emptyText}</Meta>}
+      </div>
+    </>
+  );
 
-      {!hasRows && emptyText && <Caption1>{emptyText}</Caption1>}
-
-      <Divider />
-
-      <Flex justify="between" align="center" gap="s" wrap>
-        <Flex gap="s" wrap>
-          <Button
-            appearance="secondary"
-            onClick={() => {
-              close();
-              navigate("/models/local");
-            }}
-          >
-            Manage Weights & Storage
-          </Button>
-        </Flex>
-        {/* The footer button shows progress for any load or unload, so a load is visible here too. */}
-        {(loading !== null || (serverStatus.running && serverStatus.models.length > 0)) && (
-          <Button
-            appearance="secondary"
-            icon={loading !== null ? <Spinner size="tiny" /> : <PlugDisconnectedRegular />}
-            title={loading !== null ? "Working" : "Unload all models"}
-            disabled={loading !== null}
-            onClick={onUnload}
-          >
-            {loading === LOADING_UNLOAD ? "Unloading…" : loading !== null ? "Loading…" : "Unload"}
-          </Button>
-        )}
-      </Flex>
-    </PopoverSurface>
+  return (
+    <ModelPickerShell
+      label="Switch active model"
+      notices={notices}
+      details={
+        <SelectedModelPanel
+          model={selected}
+          loaded={selectedLoaded}
+          loadedCompute={loadedCompute}
+          compute={compute}
+          ram={ram}
+          actions={actions}
+          busy={busy}
+          cliLocked={cliLocked}
+          onAction={runAction}
+          onComputeChange={onComputeChange}
+          onManageModels={manageModels}
+        />
+      }
+      list={list}
+    />
   );
 }

@@ -5,11 +5,21 @@
   background-color: var(--colorNeutralBackground1);
 }
 
-/* Model trigger may shrink on a narrow window so the status stays on the row. Fluent's Button has
-   no min-width of its own, so a long model name clips instead of pushing the status off. */
+/* The model triggers look like a dropdown field: text at the start, chevron at the end, the darker bottom
+   line. They may shrink on a narrow window, and a long model name is cut so the status stays on the row. */
 .header .header__model {
   min-width: 0;
   overflow: hidden;
+  justify-content: space-between;
+  font-weight: var(--fontWeightRegular);
+  border-bottom-color: var(--colorNeutralStrokeAccessible);
+}
+
+.header__model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Connection status:a square the height of the model dropdown, keeping the tint badge border and background. */

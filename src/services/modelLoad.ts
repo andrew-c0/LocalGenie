@@ -161,6 +161,16 @@ async function loadOnServer(name: string, params: ModelLoadParams, port: number)
   useModelStore.getState().setServerStatus(status);
 }
 
+/** Records the compute target and context window a model was loaded with, for the header and the usage gauges. */
+function recordLoaded(load: ModelLoadParams): ComputeChoice | null {
+  const store = useModelStore.getState();
+  const compute = COMPUTE_TARGETS.find((c) => c === load.compute) ?? null;
+  store.setLoadedCompute(compute);
+  // Without a saved or native value the server applies its default window.
+  store.setLoadedContext(load.nctx ?? DEFAULT_CONTEXT_WINDOW);
+  return compute;
+}
+
 async function reloadNow(name: string, load?: ModelLoadParams): Promise<void> {
   const store = () => useModelStore.getState();
   const port = store().serverPort;
@@ -170,6 +180,7 @@ async function reloadNow(name: string, load?: ModelLoadParams): Promise<void> {
 
   const params = load ?? (await savedLoadParams(name));
   await loadOnServer(name, params, port);
+  recordLoaded(params);
   store().setActiveModel(name);
   const activeId = useChatStore.getState().activeSessionId;
   if (activeId) useChatStore.getState().setSessionModel(activeId, name);
@@ -243,10 +254,7 @@ async function activateNow(name: string, onLoadStart?: () => void): Promise<Acti
   const load = loadParamsFor(name, saved, nativeContext);
   await loadOnServer(name, load, store().serverPort);
 
-  const compute = COMPUTE_TARGETS.find((c) => c === load.compute) ?? null;
-  store().setLoadedCompute(compute);
-  // Without a saved or native value the server applies its default window.
-  store().setLoadedContext(load.nctx ?? DEFAULT_CONTEXT_WINDOW);
+  const compute = recordLoaded(load);
   store().setActiveModel(name);
   return { compute };
 }

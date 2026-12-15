@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTauriEvent } from "../../../hooks";
-import { activateModel, unloadModels } from "../../../services/modelLoad";
+import { activateModel, reloadModel, unloadModels } from "../../../services/modelLoad";
 import { useChatStore } from "../../../stores/chatStore";
 import { type ComputeChoice, useModelStore } from "../../../stores/modelStore";
 import { shortModelKey } from "../../../utils/modelKey";
@@ -66,9 +66,29 @@ export function useModelLoader() {
     }
   };
 
+  /** Reload a model on the compute target the store holds now. The server restarts, so every model unloads first. */
+  const reloadSelected = async (name: string) => {
+    const key = shortModelKey(name);
+    setLoading(name);
+    setError(null);
+    try {
+      await reloadModel(name);
+      setSelectorOpen(false);
+      const loadedAs = useModelStore.getState().loadedCompute;
+      const where = loadedAs ? ` on ${loadedAs.toUpperCase()}` : "";
+      toast.success(`Model reloaded${where}`, key);
+    } catch (err) {
+      if (reportIfToolBusy(err)) return;
+      setError(String(err));
+      toast.error("Model failed to reload", `${key}: ${String(err)}`);
+    } finally {
+      setLoading(null);
+    }
+  };
+
   /**
-   * Switch the compute target. Every model loads on it, and the
-   * change takes effect with the next message, so nothing restarts here.
+   * Remember the compute target. It does not load or restart anything: the next Load or Reload uses it, and the
+   * loaded model keeps its own target until then.
    */
   const changeCompute = (next: ComputeChoice) => {
     if (next === compute) return;
@@ -91,5 +111,5 @@ export function useModelLoader() {
     }
   };
 
-  return { loading, error, selectModel, changeCompute, unloadAll };
+  return { loading, error, selectModel, reloadSelected, changeCompute, unloadAll };
 }

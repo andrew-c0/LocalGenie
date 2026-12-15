@@ -1,6 +1,6 @@
 import { Dropdown, Option } from "@fluentui/react-components";
 import { Flex } from "../Flex/Flex";
-import { Body, Meta } from "../Typography/Typography";
+import { OptionRowContent } from "../OptionDropdown/OptionRowContent";
 import "../OptionDropdown/OptionDropdown.css";
 
 interface MultiSelectOption {
@@ -62,12 +62,7 @@ export function MultiSelectDropdown({
             text={option.label}
             disabled={atLimit && !selected.includes(option.value)}
           >
-            <Flex direction="column" gap="xxs">
-              <Body className="option-dropdown__text">{option.label}</Body>
-              {option.description && (
-                <Meta className="option-dropdown__text">{option.description}</Meta>
-              )}
-            </Flex>
+            <OptionRowContent label={option.label} description={option.description} />
           </Option>
         ))}
       </Dropdown>

@@ -1,16 +1,14 @@
-import { Button, Divider, PopoverSurface } from "@fluentui/react-components";
 import { useNavigate } from "react-router-dom";
 import { routeById } from "../../../../../navigation/routeUtils";
 import type { PlaygroundModelKind } from "../../../../../types";
 import { installedGroups, type ToolModels } from "../../../../../utils/playgroundSelector";
 import type { PlaygroundCatalogs } from "../../../../playground/usePlaygroundCatalogs";
-import { Flex } from "../../../../ui/Flex/Flex";
 import { RetryBlock } from "../../../../ui/RetryBlock/RetryBlock";
 import { SkeletonRows } from "../../../../ui/Skeletons/SkeletonRows";
+import { ModelPickerShell } from "../../ModelPicker/ModelPickerShell/ModelPickerShell";
 import type { PlaygroundSelectorData } from "../usePlaygroundSelectorData";
-import { ComputeRunOnRow } from "./ComputeRunOnRow/ComputeRunOnRow";
 import { InstalledModelsView } from "./InstalledModelsView/InstalledModelsView";
-import "./PlaygroundSelectorContent.css";
+import { PlaygroundSelectedPanel } from "./PlaygroundSelectedPanel/PlaygroundSelectedPanel";
 
 /** The Playground models page, from the route table. */
 const PLAYGROUND_MODELS_PATH = routeById("models-playground")?.path ?? "/models";
@@ -39,15 +37,15 @@ function failuresOf(tools: ToolModels[], catalogs: PlaygroundCatalogs): CatalogF
 
 interface PlaygroundSelectorContentProps {
   data: PlaygroundSelectorData;
-  /** Closes the popover after a model is picked. */
+  /** Closes the popover before the Playground models page opens. */
   onPicked: () => void;
 }
 
 /**
- * The Playground selector's popover: the page's "Run on" rows, then the installed models of the listed
- * tools, then a "More models" link to the Playground models page. A failed catalog shows its retry
- * above the list, and the models that did load stay listed. The empty note only shows when nothing
- * failed and nothing is still loading.
+ * The Playground selector's popover. The left column shows the page's tool and its model, with the tool's "Run on"
+ * rows and "Manage models". The right column lists the installed models of the listed tools. A click on a row
+ * selects that model for its tool, or clears it when it is already selected; the popover stays open so the change
+ * shows. A failed catalog shows its retry above the list, and the models that did load stay listed.
  */
 export function PlaygroundSelectorContent({ data, onPicked }: PlaygroundSelectorContentProps) {
   const { tools, currentTool, catalogs, computeRows, compute } = data;
@@ -59,29 +57,24 @@ export function PlaygroundSelectorContent({ data, onPicked }: PlaygroundSelector
   const isSettled = !isLoading && failures.length === 0;
 
   /** Closes the popover and opens the Playground models page, on the page's tool when there is one. */
-  const openModelsPage = (search: string) => {
+  const openModelsPage = () => {
     onPicked();
+    const search = currentTool ? `?tool=${encodeURIComponent(currentTool.group)}` : "";
     navigate(`${PLAYGROUND_MODELS_PATH}${search}`);
   };
-  const getModels = () =>
-    openModelsPage(currentTool ? `?tool=${encodeURIComponent(currentTool.group)}` : "");
 
-  return (
-    <PopoverSurface className="playground-selector" aria-label="Switch Playground model">
-      {computeRows.length > 0 && (
-        <Flex direction="column" gap="s">
-          {computeRows.map((row) => (
-            <ComputeRunOnRow
-              key={row.label}
-              row={row}
-              error={row.setting === "device" ? compute.error : null}
-              refresh={row.setting === "device" ? compute : undefined}
-            />
-          ))}
-          <Divider />
-        </Flex>
-      )}
+  const details = (
+    <PlaygroundSelectedPanel
+      selected={currentTool?.selected ?? null}
+      onToolPage={currentTool !== null}
+      computeRows={computeRows}
+      compute={compute}
+      onManageModels={openModelsPage}
+    />
+  );
 
+  const list = (
+    <>
       {failures.map((failure) => (
         <RetryBlock
           key={failure.catalog}
@@ -91,24 +84,16 @@ export function PlaygroundSelectorContent({ data, onPicked }: PlaygroundSelector
           onRetry={failure.retry}
         />
       ))}
-
       {isLoading && <SkeletonRows count={3} />}
-
       <InstalledModelsView
         groups={installedGroups(tools)}
         currentTool={currentTool}
         showToolNames={currentTool === null}
         isSettled={isSettled}
-        onPicked={onPicked}
-        onGetModels={getModels}
+        onGetModels={openModelsPage}
       />
-
-      <Divider />
-      <Flex justify="end">
-        <Button appearance="subtle" onClick={() => openModelsPage("")}>
-          More models
-        </Button>
-      </Flex>
-    </PopoverSurface>
+    </>
   );
+
+  return <ModelPickerShell label="Switch Playground model" details={details} list={list} />;
 }

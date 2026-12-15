@@ -1,52 +1,41 @@
-import { Button } from "@fluentui/react-components";
+import { MenuItem } from "@fluentui/react-components";
+import { CheckmarkRegular } from "@fluentui/react-icons";
 import type { SelectorRow } from "../../../../../../utils/playgroundSelector";
 import { toggleToolModel } from "../../../../../playground/playgroundSelection";
-import { Flex } from "../../../../../ui/Flex/Flex";
-import { BodyStrong, Meta } from "../../../../../ui/Typography/Typography";
 import "./InstalledModelRow.css";
 
 interface InstalledModelRowProps {
   row: SelectorRow;
-  /** Closes the popover after the model is picked or cleared. */
-  onPicked: () => void;
 }
 
 /**
- * A downloaded model as a card. Its button picks the model for the tool, or clears it when the tool
- * already uses it (the button then reads Selected and can be clicked again).
+ * A downloaded model as one line: its name, its detail and a check mark when the tool uses it. A click selects the
+ * model for the tool, or clears it when the tool already uses it.
  */
-export function InstalledModelRow({ row, onPicked }: InstalledModelRowProps) {
-  const handleClick = () => {
-    toggleToolModel(row.toolId, row.model.id, row.selected);
-    onPicked();
-  };
+export function InstalledModelRow({ row }: InstalledModelRowProps) {
+  const handleClick = () => toggleToolModel(row.toolId, row.model.id, row.selected);
 
   return (
-    <div
+    <MenuItem
       className={
         row.selected ? "installed-model-row installed-model-row--selected" : "installed-model-row"
       }
+      title={row.selected ? `${row.model.name}: click to clear` : row.model.name}
+      onClick={handleClick}
     >
-      <Flex align="center" justify="between" gap="s">
-        <Flex direction="column" gap="xxs" grow className="installed-model-row__text">
-          <BodyStrong as="span" truncate title={row.model.name}>
-            {row.model.name}
-          </BodyStrong>
-          {row.model.detail && (
-            <Meta as="span" truncate>
-              {row.model.detail}
-            </Meta>
-          )}
-        </Flex>
-        <Button
-          appearance={row.selected ? "secondary" : "primary"}
-          aria-pressed={row.selected}
-          title={row.selected ? "Clear this model" : "Use this model"}
-          onClick={handleClick}
-        >
-          {row.selected ? "Selected" : "Select"}
-        </Button>
-      </Flex>
-    </div>
+      <span className="installed-model-row__content">
+        <span className="installed-model-row__name">{row.model.name}</span>
+        {row.model.detail && (
+          <span className="installed-model-row__detail">{row.model.detail}</span>
+        )}
+        {row.selected && (
+          <CheckmarkRegular
+            className="installed-model-row__check"
+            role="img"
+            aria-label="Selected"
+          />
+        )}
+      </span>
+    </MenuItem>
   );
 }

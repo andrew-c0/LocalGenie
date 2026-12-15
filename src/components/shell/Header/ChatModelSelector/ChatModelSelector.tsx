@@ -7,7 +7,7 @@ import ModelSelectorPopover from "../ModelSelectorPopover/ModelSelectorPopover";
 /** The loader's state and actions the chat selector's popover uses. The header's loader owns them. */
 type ChatModelSelectorProps = Pick<
   ComponentProps<typeof ModelSelectorPopover>,
-  "loading" | "error" | "onSelect" | "onComputeChange" | "onUnload"
+  "loading" | "error" | "onSelect" | "onReload" | "onComputeChange" | "onUnload"
 >;
 
 /**
@@ -18,6 +18,7 @@ export function ChatModelSelector({
   loading,
   error,
   onSelect,
+  onReload,
   onComputeChange,
   onUnload,
 }: ChatModelSelectorProps) {
@@ -37,20 +38,23 @@ export function ChatModelSelector({
     >
       <PopoverTrigger disableButtonEnhancement>
         <Button
-          appearance="secondary"
+          appearance="outline"
           icon={<ChevronDownRegular />}
           iconPosition="after"
           aria-label="Switch active model"
           title="Switch active model"
           className="flex-grow header__model"
         >
-          {activeLabel ? `Active Model: ${activeLabel}` : "Model selector: no model loaded"}
+          <span className="header__model-name">
+            {activeLabel ? `Active Model: ${activeLabel}` : "Model selector: no model loaded"}
+          </span>
         </Button>
       </PopoverTrigger>
       <ModelSelectorPopover
         loading={loading}
         error={error}
         onSelect={onSelect}
+        onReload={onReload}
         onComputeChange={onComputeChange}
         onUnload={onUnload}
       />

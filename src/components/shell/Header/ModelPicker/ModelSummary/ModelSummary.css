@@ -1,0 +1,28 @@
+.model-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacingVerticalXXS);
+  min-width: 0;
+}
+
+/* The name is a medium weight, between the body and the strong text. Scoped so it beats the Typography weight. */
+.model-summary .model-summary__name {
+  min-width: 0;
+  font-weight: var(--fontWeightMedium);
+}
+
+/* One icon is 24px high. The row is always that tall, with or without icons. */
+.model-summary .model-summary__icons {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  margin-top: var(--spacingVerticalXXS);
+}
+
+.model-summary .model-summary__line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

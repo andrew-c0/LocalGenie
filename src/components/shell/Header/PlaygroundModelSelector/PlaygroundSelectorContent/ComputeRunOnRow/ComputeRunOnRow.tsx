@@ -30,7 +30,7 @@ export function ComputeRunOnRow({ row, error, refresh }: ComputeRunOnRowProps) {
 
   return (
     <Flex direction="column" gap="xxs" align="stretch" className="compute-run-on">
-      <Flex align="center" justify="between" gap="m">
+      <Flex align="center" justify="between" gap="m" wrap>
         {row.help ? <HelpLabel label={row.label} help={row.help} /> : <Body>{row.label}</Body>}
         <RadioGroup
           className="compute-run-on__options"

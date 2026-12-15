@@ -1,0 +1,25 @@
+/*
+ * The row's text: the name takes the room and truncates, the size keeps its width at the right end.
+ * The row's own width is set by the list (ModelSelectorPopover.css), so this only lays out the text.
+ */
+.model-picker-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--spacingHorizontalS);
+  width: 100%;
+  min-width: 0;
+}
+
+.model-picker-row__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-picker-row__size {
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  white-space: nowrap;
+}

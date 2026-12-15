@@ -1,4 +1,4 @@
-import { Dropdown, Option, SpinButton } from "@fluentui/react-components";
+import { SpinButton } from "@fluentui/react-components";
 import { useRamEstimateStore } from "../../../stores/ramEstimateStore";
 import type { SettingWarnings } from "../../../utils/modelCapabilities";
 import { estimatedRamLabel, type StoredRam } from "../../../utils/modelRam";
@@ -11,6 +11,7 @@ import {
 } from "../../../utils/modelSettings";
 import { spinNumber } from "../../../utils/spinValue";
 import { useContextMemory } from "../../shell/SystemUsage/useContextMemory";
+import { OptionDropdown } from "../../ui/OptionDropdown/OptionDropdown";
 import { SettingsExpander } from "../../ui/SettingsExpander/SettingsExpander";
 import SettingField from "../SettingField/SettingField";
 import type { ModelSettingsForm } from "../useModelSettingsForm";
@@ -78,20 +79,16 @@ export default function LoadSection({
         info="HTP power and clock management. Burst is the server default and gives the highest speed."
         lockedReason={locks.powerMode}
       >
-        <Dropdown
-          aria-label="Power mode"
+        <OptionDropdown
+          ariaLabel="Power mode"
           disabled={!!locks.powerMode}
-          value={settings.powerMode ? settings.powerMode.replaceAll("_", " ") : "Default (burst)"}
-          selectedOptions={[settings.powerMode ?? ""]}
-          onOptionSelect={(_, data) => changeNow("powerMode", data.optionValue || undefined)}
-        >
-          <Option value="">Default (burst)</Option>
-          {POWER_MODES.map((mode) => (
-            <Option key={mode} value={mode}>
-              {mode.replaceAll("_", " ")}
-            </Option>
-          ))}
-        </Dropdown>
+          options={[
+            { value: "", label: "Default (burst)" },
+            ...POWER_MODES.map((mode) => ({ value: mode, label: mode.replaceAll("_", " ") })),
+          ]}
+          value={settings.powerMode ?? ""}
+          onChange={(mode) => changeNow("powerMode", mode || undefined)}
+        />
       </SettingField>
     </SettingsExpander>
   );

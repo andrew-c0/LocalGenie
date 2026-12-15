@@ -1,4 +1,4 @@
-import { Button, Dropdown, Option, Switch, ToggleButton } from "@fluentui/react-components";
+import { Button, Switch, ToggleButton } from "@fluentui/react-components";
 import { DismissRegular } from "@fluentui/react-icons";
 import { activeFacetCount, useHubBrowseStore } from "../../../../stores/hubBrowseStore";
 import {
@@ -7,6 +7,7 @@ import {
   TASK_GROUPS,
   taskLabel,
 } from "../../../../utils/hubModelInfo";
+import { OptionDropdown } from "../../../ui/OptionDropdown/OptionDropdown";
 import { RetryBlock } from "../../../ui/RetryBlock/RetryBlock";
 import { SkeletonBlock } from "../../../ui/Skeletons/SkeletonBlock";
 import { Meta } from "../../../ui/Typography/Typography";
@@ -35,34 +36,27 @@ export function HubFacetPanel() {
   const count = activeFacetCount(facets);
 
   // Task options come from the static group map; the Hub's catalogue supplies library and licence.
-  const taskOptions = TASK_GROUPS.flatMap((g) => [
-    <Option key={`group-${g.id}`} value={`group-${g.id}`} text={g.label} disabled>
-      {g.label}
-    </Option>,
-    ...PIPELINES_BY_GROUP[g.id].map((id) => (
-      <Option key={id} value={id} text={taskLabel(id)}>
-        {taskLabel(id)}
-      </Option>
-    )),
-  ]);
+  // A group title is a disabled option, so it heads its tasks in the list and cannot be picked.
+  const taskOptions = [
+    { value: "", label: "Any task" },
+    ...TASK_GROUPS.flatMap((g) => [
+      { value: `group-${g.id}`, label: g.label, disabled: true },
+      ...PIPELINES_BY_GROUP[g.id].map((id) => ({ value: id, label: taskLabel(id) })),
+    ]),
+  ];
 
   return (
     <div className="hub-facet-panel">
       <div className="hub-facet-panel__field">
         <Meta>Task</Meta>
-        <Dropdown
-          aria-label="Task"
-          value={facets.task ? taskLabel(facets.task) : "Any task"}
-          selectedOptions={[facets.task ?? ""]}
-          onOptionSelect={(_, data) => {
-            if (!data.optionValue?.startsWith("group-")) setFacet("task", data.optionValue || null);
+        <OptionDropdown
+          ariaLabel="Task"
+          options={taskOptions}
+          value={facets.task ?? ""}
+          onChange={(task) => {
+            if (!task.startsWith("group-")) setFacet("task", task || null);
           }}
-        >
-          <Option value="" text="Any task">
-            Any task
-          </Option>
-          {taskOptions}
-        </Dropdown>
+        />
       </div>
 
       <div className="hub-facet-panel__field">

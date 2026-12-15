@@ -1,4 +1,4 @@
-import { Dropdown, Option, SpinButton } from "@fluentui/react-components";
+import { SpinButton } from "@fluentui/react-components";
 import type { SettingWarnings } from "../../../utils/modelCapabilities";
 import {
   DEFAULT_LOAD_SETTINGS,
@@ -7,6 +7,7 @@ import {
 } from "../../../utils/modelSettings";
 import { spinNumber } from "../../../utils/spinValue";
 import { DraftTextField } from "../../ui/DraftTextField/DraftTextField";
+import { OptionDropdown } from "../../ui/OptionDropdown/OptionDropdown";
 import { SettingsExpander } from "../../ui/SettingsExpander/SettingsExpander";
 import { BodyStrong } from "../../ui/Typography/Typography";
 import SettingField from "../SettingField/SettingField";
@@ -55,20 +56,16 @@ export default function AdvancedSection({ form, reasons, locks, warnings }: Prop
         lockedReason={locks.specType}
         warning={warnings.spec}
       >
-        <Dropdown
-          aria-label="Speculation type"
+        <OptionDropdown
+          ariaLabel="Speculation type"
           disabled={specOff || !!locks.specType}
-          value={settings.specType ? settings.specType : "Off"}
-          selectedOptions={[settings.specType ?? ""]}
-          onOptionSelect={(_, data) => changeNow("specType", data.optionValue || undefined)}
-        >
-          <Option value="">Off</Option>
-          {SPEC_TYPES.map((type) => (
-            <Option key={type} value={type}>
-              {type}
-            </Option>
-          ))}
-        </Dropdown>
+          options={[
+            { value: "", label: "Off" },
+            ...SPEC_TYPES.map((type) => ({ value: type, label: type })),
+          ]}
+          value={settings.specType ?? ""}
+          onChange={(type) => changeNow("specType", type || undefined)}
+        />
       </SettingField>
 
       <SettingField

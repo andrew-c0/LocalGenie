@@ -1,19 +1,45 @@
-/* A downloaded model is a card. Its button on the right picks the model, or clears it when it is selected. */
-.installed-model-row {
+/*
+ * One line per model: the name takes the room and truncates, the detail is cut short after it, and the check mark
+ * sits at the end. The row is scoped so it beats Fluent's own width cap on menu items.
+ */
+.installed-model-row[role="menuitem"] {
   box-sizing: border-box;
+  max-width: none;
   width: 100%;
-  padding: var(--spacingVerticalS) var(--spacingHorizontalL);
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: var(--borderRadiusXLarge);
-  background: var(--colorNeutralBackground1);
-  color: var(--colorNeutralForeground1);
-}
-
-/* The model the tool uses is marked by a brand outline. */
-.installed-model-row--selected {
-  border-color: var(--colorBrandStroke1);
-}
-
-.installed-model-row__text {
   min-width: 0;
+}
+
+.installed-model-row__content {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  width: 100%;
+  min-width: 0;
+}
+
+.installed-model-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.installed-model-row__detail {
+  flex: 0 1 50%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.installed-model-row__check {
+  flex: 0 0 auto;
+  color: var(--colorBrandForeground1);
+}
+
+.installed-model-row--selected .installed-model-row__name {
+  color: var(--colorBrandForeground1);
 }

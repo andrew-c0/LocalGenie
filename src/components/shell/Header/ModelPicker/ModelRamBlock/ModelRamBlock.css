@@ -1,0 +1,52 @@
+.model-ram {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+  min-width: 0;
+}
+
+.model-ram__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacingHorizontalS);
+  min-width: 0;
+}
+
+/* The bar: the RAM already used, then this model's share, on a track. The widths are set inline from the data. */
+.model-ram__bar {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--borderRadiusCircular);
+  background-color: var(--colorNeutralBackground5);
+}
+
+.model-ram__used {
+  display: block;
+  height: 100%;
+  background-color: var(--colorNeutralStroke1);
+}
+
+.model-ram__model {
+  display: block;
+  height: 100%;
+  background-color: var(--colorBrandBackground);
+}
+
+.model-ram__model--warning {
+  background-color: var(--colorPaletteDarkOrangeBackground2);
+}
+
+/* The status line is a flex line, so the warning glyph sits on the text baseline. Scoped to beat Typography's inline text. */
+.model-ram .model-ram__status {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalXS);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.model-ram .model-ram__status--warning {
+  color: var(--colorPaletteDarkOrangeForeground1);
+}

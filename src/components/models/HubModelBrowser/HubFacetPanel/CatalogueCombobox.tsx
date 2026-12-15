@@ -1,5 +1,6 @@
 import { Combobox, Option } from "@fluentui/react-components";
 import { useState } from "react";
+import { OptionRowContent } from "../../../ui/OptionDropdown/OptionRowContent";
 
 interface CatalogueOption {
   value: string;
@@ -27,6 +28,8 @@ export function CatalogueCombobox({ label, options, value, onSelect }: Props) {
     <Combobox
       aria-label={label}
       placeholder={`Any ${label.toLowerCase()}`}
+      appearance="outline"
+      size="medium"
       clearable
       value={query ?? selectedLabel}
       selectedOptions={value ? [value] : []}
@@ -39,7 +42,7 @@ export function CatalogueCombobox({ label, options, value, onSelect }: Props) {
     >
       {shown.map((o) => (
         <Option key={o.value} value={o.value} text={o.label}>
-          {o.label}
+          <OptionRowContent label={o.label} />
         </Option>
       ))}
     </Combobox>

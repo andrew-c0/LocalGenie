@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ModelInfo } from "../types";
 import {
   estimatedRamLabel,
-  modelRamLine,
   type RamSnapshot,
   type StoredRam,
+  selectedRamOf,
   storedRamLabel,
   storedRamOfRow,
 } from "./modelRam";
@@ -34,43 +34,66 @@ function snapshot(
   };
 }
 
-describe("modelRamLine", () => {
-  it("is null without a snapshot or stored RAM for the model", () => {
-    expect(modelRamLine(null, model, false)).toBeNull();
-    expect(modelRamLine(snapshot(10 * GB, {}), model, false)).toBeNull();
+describe("selectedRamOf", () => {
+  it("is null without a snapshot, stored RAM for the model, or a total memory", () => {
+    expect(selectedRamOf(null, model, false)).toBeNull();
+    expect(selectedRamOf(snapshot(10 * GB, {}), model, false)).toBeNull();
+    const noTotal = { ...snapshot(10 * GB), memory: { totalBytes: 0, availableBytes: 0 } };
+    expect(selectedRamOf(noTotal, model, false)).toBeNull();
   });
 
-  it("adds the base and the context share, with a tilde when it is measured", () => {
-    const line = modelRamLine(snapshot(10 * GB), model, false);
-    expect(line?.label).toBe("RAM ~4.00 GB");
-    expect(line?.warning).toBeNull();
-  });
-
-  it("finds the model by its settings key, ignoring a precision suffix", () => {
-    const withSuffix: ModelInfo = { ...model, name: "org/model:W4A16" };
-    expect(modelRamLine(snapshot(10 * GB), withSuffix, false)?.label).toBe("RAM ~4.00 GB");
+  it("says needed, with a tilde when the figure is measured", () => {
+    const ram = selectedRamOf(snapshot(10 * GB), model, false);
+    expect(ram?.heading).toBe("needed");
+    expect(ram?.needLabel).toBe("~4.00 GB");
   });
 
   it("says about when the figure is approximate", () => {
     const ram = { [model.name]: stored({ approximate: true }) };
-    expect(modelRamLine(snapshot(10 * GB, ram), model, false)?.label).toBe("RAM about 4.00 GB");
+    expect(selectedRamOf(snapshot(10 * GB, ram), model, false)?.needLabel).toBe("about 4.00 GB");
   });
 
-  it("has no warning when the load keeps the headroom free", () => {
+  it("finds the model by its settings key, ignoring a precision suffix", () => {
+    const withSuffix: ModelInfo = { ...model, name: "org/model:W4A16" };
+    expect(selectedRamOf(snapshot(10 * GB), withSuffix, false)?.needLabel).toBe("~4.00 GB");
+  });
+
+  it("states what stays free when the load keeps the headroom", () => {
     // 10 GB free minus 4 GB leaves 6 GB, more than 1.6 GB kept free.
-    expect(modelRamLine(snapshot(10 * GB), model, false)?.warning).toBeNull();
+    const ram = selectedRamOf(snapshot(10 * GB), model, false);
+    expect(ram?.tone).toBe("ok");
+    expect(ram?.status).toBe("Fits: 6.00 GB stays free");
   });
 
   it("warns with the need, the free RAM and the kept-free RAM when it does not fit", () => {
     // 5 GB free minus 4 GB leaves 1 GB, less than the 1.6 GB kept free.
-    const line = modelRamLine(snapshot(5 * GB), model, false);
-    expect(line?.warning).toBe("Needs ~4.00 GB, 5.00 GB free, 1.60 GB kept free");
+    const ram = selectedRamOf(snapshot(5 * GB), model, false);
+    expect(ram?.tone).toBe("warning");
+    expect(ram?.status).toBe("Needs ~4.00 GB, 5.00 GB free, 1.60 GB kept free");
   });
 
-  it("does not check a model that is already loaded", () => {
-    const line = modelRamLine(snapshot(5 * GB), model, true);
-    expect(line?.label).toBe("RAM ~4.00 GB");
-    expect(line?.warning).toBeNull();
+  it("does not check a model that is already loaded, and shows the free RAM", () => {
+    const ram = selectedRamOf(snapshot(5 * GB), model, true);
+    expect(ram?.heading).toBe("in use");
+    expect(ram?.tone).toBe("ok");
+    expect(ram?.status).toBe("5.00 GB free");
+  });
+
+  it("measures the bar: the used share, and the model's share only when it is not loaded", () => {
+    // 16 GB total, 10 GB free: 6 GB used (37.5%). The model needs 4 GB (25%).
+    const notLoaded = selectedRamOf(snapshot(10 * GB), model, false);
+    expect(notLoaded?.usedPercent).toBeCloseTo(37.5);
+    expect(notLoaded?.modelPercent).toBeCloseTo(25);
+
+    const loaded = selectedRamOf(snapshot(10 * GB), model, true);
+    expect(loaded?.modelPercent).toBe(0);
+  });
+
+  it("keeps the model's share inside the bar when the model is bigger than the free RAM", () => {
+    // 16 GB total, 2 GB free: 14 GB used (87.5%), so only 12.5% is left for the 4 GB model.
+    const ram = selectedRamOf(snapshot(2 * GB), model, false);
+    expect(ram?.usedPercent).toBeCloseTo(87.5);
+    expect(ram?.modelPercent).toBeCloseTo(12.5);
   });
 });
 

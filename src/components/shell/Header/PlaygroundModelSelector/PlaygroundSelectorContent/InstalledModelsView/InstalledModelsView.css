@@ -1,0 +1,18 @@
+/* A fixed height, so the list keeps its size whatever it shows, and scrolls inside it. */
+.installed-models {
+  display: flex;
+  flex-direction: column;
+  height: 17.5rem;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.installed-models > * {
+  min-width: 0;
+}
+
+/* The menu takes the list's width. Scoped so it beats Fluent's own sizing of the menu. */
+.installed-models [role="menu"] {
+  width: 100%;
+  min-width: 0;
+}

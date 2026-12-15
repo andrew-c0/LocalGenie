@@ -30,14 +30,14 @@ export function PlaygroundModelSelector() {
       >
         <PopoverTrigger disableButtonEnhancement>
           <Button
-            appearance="secondary"
+            appearance="outline"
             icon={<ChevronDownRegular />}
             iconPosition="after"
             aria-label="Switch Playground model"
             title="Switch Playground model"
             className="flex-grow header__model"
           >
-            {selectorLabelOf(selector.currentTool)}
+            <span className="header__model-name">{selectorLabelOf(selector.currentTool)}</span>
           </Button>
         </PopoverTrigger>
         <PlaygroundSelectorContent data={selector} onPicked={() => setOpen(false)} />
