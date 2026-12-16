@@ -1,10 +1,6 @@
-import { Button } from "@fluentui/react-components";
-import { WarningRegular } from "@fluentui/react-icons";
-import { useNavigate } from "react-router-dom";
-import { useRuntimeLocks } from "../../../hooks/useRuntimeLocks";
-import { type CatalogSection, runtimeNeedOf } from "../../../utils/playgroundModelsCatalog";
-import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
+import type { CatalogSection } from "../../../utils/playgroundModelsCatalog";
 import { SettingsSection } from "../../ui/SettingsSection/SettingsSection";
+import { PlaygroundRuntimeNote } from "../PlaygroundRuntimeNote/PlaygroundRuntimeNote";
 import { PlaygroundCatalogRow } from "./PlaygroundCatalogRow/PlaygroundCatalogRow";
 
 interface PlaygroundCatalogSectionProps {
@@ -26,22 +22,9 @@ export function PlaygroundCatalogSection({
   deletingModelId,
   onDelete,
 }: PlaygroundCatalogSectionProps) {
-  const navigate = useNavigate();
-  const lockedReason = useRuntimeLocks()(runtimeNeedOf(section.group));
-
   return (
     <SettingsSection title={section.label}>
-      {lockedReason && (
-        <SettingsRowCard
-          title="Runtime needed to run these models"
-          description={lockedReason}
-          icon={<WarningRegular />}
-        >
-          <Button appearance="secondary" onClick={() => navigate("/settings/runtimes")}>
-            Open Runtimes
-          </Button>
-        </SettingsRowCard>
-      )}
+      <PlaygroundRuntimeNote group={section.group} />
       {section.rows.map((row) => (
         <PlaygroundCatalogRow
           key={row.id}

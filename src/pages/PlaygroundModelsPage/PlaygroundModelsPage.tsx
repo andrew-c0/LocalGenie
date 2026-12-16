@@ -1,6 +1,7 @@
 import { SearchBox } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { PlaygroundHubList } from "../../components/models/PlaygroundHubList/PlaygroundHubList";
 import { PlaygroundCatalogSection } from "../../components/models/PlaygroundModelsCatalog/PlaygroundCatalogSection";
 import { usePlaygroundModelsCatalog } from "../../components/models/PlaygroundModelsCatalog/usePlaygroundModelsCatalog";
 import { ChipRow } from "../../components/ui/ChipRow/ChipRow";
@@ -8,6 +9,10 @@ import { ConfirmDialog } from "../../components/ui/ConfirmDialog/ConfirmDialog";
 import { Flex } from "../../components/ui/Flex/Flex";
 import { PageHeader } from "../../components/ui/PageHeader/PageHeader";
 import { RetryBlock } from "../../components/ui/RetryBlock/RetryBlock";
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from "../../components/ui/SegmentedControl/SegmentedControl";
 import { SkeletonRows } from "../../components/ui/Skeletons/SkeletonRows";
 import { StateBlock } from "../../components/ui/StateBlock/StateBlock";
 import { routeById } from "../../navigation/routeUtils";
@@ -21,21 +26,34 @@ import {
   type ToolFilter,
   toolFilterOf,
 } from "../../utils/playgroundModelsCatalog";
+import {
+  type PlaygroundModelsSource,
+  playgroundSourceOf,
+  playgroundViewParams,
+} from "../../utils/playgroundModelsView";
 import { deleteModelTitle } from "../../utils/playgroundText";
 import "./PlaygroundModelsPage.css";
 
+const SOURCE_OPTIONS: SegmentedOption<PlaygroundModelsSource>[] = [
+  { value: "recommended", label: "Recommended" },
+  { value: "huggingface", label: "Hugging Face" },
+];
+
 /**
- * Playground models (`/models/playground`): every curated Playground model with its state, installed or
- * not, grouped by tool. Download and delete happen here; the Playground selector only lists the installed
- * ones. `?tool=<group>` opens the page on one tool.
+ * Playground models (`/models/playground`), in two views kept in the URL. Recommended (the default): the curated
+ * models with their installed state, grouped by tool, with download and delete; the name box filters them.
+ * Hugging Face (`?source=huggingface`): the Hugging Face models of the tool, with the Hugging Face tab's search.
+ * `?tool=<group>` picks the tool in either view, and both keep each other when changed.
  */
 export default function PlaygroundModelsPage() {
   const route = routeById("models-playground");
   const [params, setParams] = useSearchParams();
+  const source = playgroundSourceOf(params.get("source"));
   const tool = toolFilterOf(params.get("tool"));
   const [installed, setInstalled] = useState<InstalledFilter>("all");
   const [query, setQuery] = useState("");
   const catalog = usePlaygroundModelsCatalog();
+  const isHub = source === "huggingface";
 
   const sections = useMemo(
     () => catalogSectionsOf(filterCatalogRows(catalog.rows, { tool, installed, query })),
@@ -46,12 +64,25 @@ export default function PlaygroundModelsPage() {
   const isSettled = !catalog.isLoading && catalog.failures.length === 0;
 
   const chooseTool = (value: ToolFilter) =>
-    setParams(value === "all" ? {} : { tool: value }, { replace: true });
+    setParams(playgroundViewParams(params, { tool: value }), { replace: true });
+  const chooseSource = (value: PlaygroundModelsSource) =>
+    setParams(playgroundViewParams(params, { source: value }), { replace: true });
 
   return (
     <div className="playground-models-page__page">
       <div className="playground-models-page__inner">
-        <PageHeader title={route?.title} subtitle={route?.description} />
+        <PageHeader
+          title={route?.title}
+          subtitle={route?.description}
+          actions={
+            <SegmentedControl
+              aria-label="Show the models from"
+              options={SOURCE_OPTIONS}
+              value={source}
+              onChange={chooseSource}
+            />
+          }
+        />
 
         <Flex direction="column" gap="s">
           <ChipRow
@@ -60,54 +91,64 @@ export default function PlaygroundModelsPage() {
             onChange={chooseTool}
             ariaLabel="Playground tool"
           />
-          <ChipRow
-            options={INSTALLED_FILTER_OPTIONS}
-            value={installed}
-            onChange={setInstalled}
-            ariaLabel="Installed state"
-          />
-          <div className="playground-models-page__toolbar">
-            <SearchBox
-              className="playground-models-page__search"
-              placeholder="Filter by model name"
-              aria-label="Filter Playground models by name"
-              value={query}
-              onChange={(_, data) => setQuery(data.value)}
-            />
-          </div>
+          {!isHub && (
+            <>
+              <ChipRow
+                options={INSTALLED_FILTER_OPTIONS}
+                value={installed}
+                onChange={setInstalled}
+                ariaLabel="Installed state"
+              />
+              <div className="playground-models-page__toolbar">
+                <SearchBox
+                  className="playground-models-page__search"
+                  placeholder="Filter by model name"
+                  aria-label="Filter Playground models by name"
+                  value={query}
+                  onChange={(_, data) => setQuery(data.value)}
+                />
+              </div>
+            </>
+          )}
         </Flex>
 
-        {catalog.failures.map((failure) => (
-          <RetryBlock
-            key={failure.kind}
-            compact
-            error={failure.message}
-            subject="the Playground"
-            onRetry={failure.retry}
-          />
-        ))}
+        {isHub ? (
+          <PlaygroundHubList tool={tool} />
+        ) : (
+          <>
+            {catalog.failures.map((failure) => (
+              <RetryBlock
+                key={failure.kind}
+                compact
+                error={failure.message}
+                subject="the Playground"
+                onRetry={failure.retry}
+              />
+            ))}
 
-        {catalog.isLoading && <SkeletonRows count={4} variant="row" />}
+            {catalog.isLoading && <SkeletonRows count={4} variant="row" />}
 
-        {sections.map((section) => (
-          <PlaygroundCatalogSection
-            key={section.group}
-            section={section}
-            isAnyDownloading={catalog.isAnyDownloading}
-            deletingModelId={catalog.deletingModelId}
-            onDelete={catalog.requestDelete}
-          />
-        ))}
+            {sections.map((section) => (
+              <PlaygroundCatalogSection
+                key={section.group}
+                section={section}
+                isAnyDownloading={catalog.isAnyDownloading}
+                deletingModelId={catalog.deletingModelId}
+                onDelete={catalog.requestDelete}
+              />
+            ))}
 
-        {isSettled && sections.length === 0 && (
-          <StateBlock
-            icon="🔍"
-            message={
-              isFiltered
-                ? "No Playground models match these filters."
-                : "No Playground models are listed."
-            }
-          />
+            {isSettled && sections.length === 0 && (
+              <StateBlock
+                icon="🔍"
+                message={
+                  isFiltered
+                    ? "No Playground models match these filters."
+                    : "No Playground models are listed."
+                }
+              />
+            )}
+          </>
         )}
 
         {catalog.pendingModel && (

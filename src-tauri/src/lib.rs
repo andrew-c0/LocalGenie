@@ -231,6 +231,7 @@ pub fn run() {
             playground::upscale_commands::playground_upscale_image,
             // Playground OCR (vision-language models through the GenieX server)
             playground::ocr_commands::playground_ocr_models,
+            playground::ocr_commands::playground_ocr_add_hub_model,
             playground::ocr_commands::playground_download_ocr_model,
             playground::ocr_commands::playground_delete_ocr_model,
             playground::ocr_commands::playground_ocr_run,

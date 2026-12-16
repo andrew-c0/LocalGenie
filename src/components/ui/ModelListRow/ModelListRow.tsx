@@ -26,7 +26,11 @@ interface ModelListRowProps {
  */
 export function ModelListRow({ model, onOpen, primary, menu }: ModelListRowProps) {
   return (
-    <div className="model-list-row">
+    <div
+      className={
+        model.unavailable ? "model-list-row model-list-row--unavailable" : "model-list-row"
+      }
+    >
       <div className="model-list-row__main">
         <button type="button" className="model-list-row__open" onClick={onOpen}>
           <BodyStrong as="span" truncate title={model.name} className="model-list-row__name">

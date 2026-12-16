@@ -645,10 +645,17 @@ export interface OcrModeOption {
   label: string;
 }
 
-/** An OCR model the Playground can download and run on the GenieX server, from `playground_ocr_models`. */
+/**
+ * An OCR model the Playground can download and run on the GenieX server, from `playground_ocr_models`.
+ * A Hugging Face model added for OCR has the id `hub:<owner/name>`; `repo` is its Hugging Face repo.
+ */
 export interface OcrModel {
   id: string;
   name: string;
+  /** The Hugging Face repo the model's files come from. */
+  repo: string;
+  /** True for a curated model the app has run and checked; false for one added from Hugging Face. */
+  tested: boolean;
   description: string;
   /** What the model suits, e.g. "Documents and tables". */
   bestFor: string;

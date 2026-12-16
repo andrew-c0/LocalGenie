@@ -61,11 +61,20 @@ describe("breadcrumbsFor", () => {
     });
   });
 
-  it("gives the Playground model page under the Playground models page only", () => {
+  it("gives the Playground model pages under the Playground models page only", () => {
     expect(childrenOf("models-playground").map((route) => route.id)).toEqual([
       "models-playground-detail",
+      "models-playground-hub-ocr",
     ]);
     expect(routeById("models-playground-detail")?.path).toBe("/models/playground/:group/:modelId");
+    expect(routeById("models-playground-hub-ocr")?.path).toBe("/models/playground/ocr/hub/:repoId");
+  });
+
+  it("gives the crumbs of a Hugging Face OCR model under the Playground models page", () => {
+    const crumbs = breadcrumbsFor("/models/playground/ocr/hub/owner%2Focr-model");
+    expect(crumbs.map((crumb) => crumb.label)).toEqual(
+      expect.arrayContaining(["Playground models", "owner/ocr-model"]),
+    );
   });
 
   it("gives no crumbs for a path the table does not know", () => {
@@ -515,5 +524,22 @@ describe("Inference & Sampling subpages", () => {
     for (const path of ["/settings/inference/all", "/settings/inference/dispatch"]) {
       expect(sectionOf(path).id).toBe("settings");
     }
+  });
+});
+
+describe("breadcrumbsFor a Hugging Face OCR model", () => {
+  it("links the Playground crumb back to the Hugging Face view on the OCR tool", () => {
+    expect(breadcrumbsFor("/models/playground/ocr/hub/org%2Focr-model")).toEqual([
+      { label: "Models", to: "/models" },
+      { label: "Playground models", to: "/models/playground?source=huggingface&tool=ocr" },
+      { label: "org/ocr-model", to: "/models/playground/ocr/hub/org%2Focr-model" },
+    ]);
+  });
+
+  it("leaves the Playground crumb plain for a curated model", () => {
+    expect(breadcrumbsFor("/models/playground/ocr/glm-ocr")[1]).toEqual({
+      label: "Playground models",
+      to: "/models/playground",
+    });
   });
 });

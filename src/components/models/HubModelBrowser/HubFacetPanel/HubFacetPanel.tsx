@@ -1,6 +1,6 @@
 import { Button, Switch, ToggleButton } from "@fluentui/react-components";
 import { DismissRegular } from "@fluentui/react-icons";
-import { activeFacetCount, useHubBrowseStore } from "../../../../stores/hubBrowseStore";
+import { activeFacetCount, type HubBrowseStore } from "../../../../stores/hubBrowseStore";
 import {
   BASE_RELATIONS,
   PIPELINES_BY_GROUP,
@@ -26,11 +26,16 @@ function parseBillions(text: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
+interface HubFacetPanelProps {
+  /** The browse state the filters write to. */
+  useBrowse: HubBrowseStore;
+}
+
 /** The facet filters of the Hugging Face browser: task, size, library, licence, model tree and quantisation. */
-export function HubFacetPanel() {
-  const facets = useHubBrowseStore((s) => s.facets);
-  const setFacet = useHubBrowseStore((s) => s.setFacet);
-  const clearFacets = useHubBrowseStore((s) => s.clearFacets);
+export function HubFacetPanel({ useBrowse }: HubFacetPanelProps) {
+  const facets = useBrowse((s) => s.facets);
+  const setFacet = useBrowse((s) => s.setFacet);
+  const clearFacets = useBrowse((s) => s.clearFacets);
   const tags = useHubTags();
   const catalogue = tags.data;
   const count = activeFacetCount(facets);

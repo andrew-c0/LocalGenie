@@ -9,6 +9,8 @@ export interface SegmentedOption<T extends string> {
   icon?: ReactNode;
   /** The tooltip of the button, for a longer name than the label. */
   title?: string;
+  /** This choice is not available. The arrow keys skip it. */
+  disabled?: boolean;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -31,13 +33,14 @@ export function SegmentedControl<T extends string>({
   disabled = false,
 }: SegmentedControlProps<T>) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const enabled = options.map((option) => !disabled && !option.disabled);
   const tabStop = tabStopIndex(
     options.map((option) => option.value),
     value,
   );
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const next = nextSegmentIndex(index, event.key, options.length);
+    const next = nextSegmentIndex(index, event.key, enabled);
     if (next === null) return;
     event.preventDefault();
     buttons.current[next]?.focus();
@@ -63,7 +66,7 @@ export function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={selected}
             tabIndex={index === tabStop ? 0 : -1}
-            disabled={disabled}
+            disabled={!enabled[index]}
             title={option.title}
             className="segmented-control__option"
             onClick={() => {

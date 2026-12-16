@@ -26,7 +26,12 @@ import { useModelCapabilityBadges } from "../../../hooks/useModelCapabilityBadge
 import { useSystemMemory } from "../../../hooks/useSystemMemory";
 import * as db from "../../../services/database";
 import * as geniex from "../../../services/geniex";
-import { estimateModelBytes, precisionInfo, ramFitForBytes } from "../../../services/hubApi";
+import {
+  estimateModelBytes,
+  type HubFileEntry,
+  precisionInfo,
+  ramFitForBytes,
+} from "../../../services/hubApi";
 import type { GGUFGroup } from "../../../services/hubModels";
 import { isDownloadActive, useDownloadStore } from "../../../stores/downloadStore";
 import { useModelStore } from "../../../stores/modelStore";
@@ -40,6 +45,12 @@ import { stripFrontMatter } from "../../../utils/modelCard";
 import { removeInstalledCopy } from "../../../utils/modelRemoval";
 import { fitCell, hubSpecCells, installedSpecCells } from "../../../utils/modelSpecs";
 import { useDownloadedPrecisions, useHubModelData, useStoredModelRow } from "../useHubModelDetail";
+import { useOcrHubDetail } from "./useOcrHubDetail";
+
+/** The names of a repo's top-level files, or null while the file list is not read. */
+function fileNamesOf(entries: HubFileEntry[] | null): string[] | null {
+  return entries ? entries.filter((f) => f.type === "file").map((f) => f.path) : null;
+}
 
 /** The README panel's body: the installed model's stored card, or the Hub README with its own loading and retry. */
 function readmeBody(
@@ -72,9 +83,11 @@ function readmeBody(
 interface Props {
   /** Viewing a locally installed model (DB-backed). The route decides: `/models/local/:repoId` is true. */
   isLocal: boolean;
+  /** The OCR context: a Hugging Face repo opened from the Playground models page. Downloads list it for OCR first. */
+  ocr?: boolean;
 }
 
-export default function HubModelDetail({ isLocal }: Props) {
+export default function HubModelDetail({ isLocal, ocr = false }: Props) {
   const { repoId = "" } = useParams<{ repoId: string }>();
   const navigate = useNavigate();
   const setSelectorOpen = useModelStore((s) => s.setSelectorOpen);
@@ -82,6 +95,10 @@ export default function HubModelDetail({ isLocal }: Props) {
     repoId,
     isLocal,
   );
+  const ocrHub = useOcrHubDetail(repoId, {
+    gated: Boolean(model?.gated),
+    filenames: fileNamesOf(files.data),
+  });
   const downloadedPrecisions = useDownloadedPrecisions(repoId);
   const storedRow = useStoredModelRow(repoId, isLocal);
   // Confirmed capabilities come from the stored scan, which only an installed model has.
@@ -201,15 +218,15 @@ export default function HubModelDetail({ isLocal }: Props) {
     : hubSpecCells(model, remoteFacets, groupPrecisions);
 
   const handleDownload = (group: GGUFGroup) => {
-    useDownloadStore.getState().enqueue({
-      repoId,
-      main: group.main,
-      sidecars: group.sidecars,
-      facets: remoteFacets,
-    });
+    const variant = { repoId, main: group.main, sidecars: group.sidecars, facets: remoteFacets };
+    if (ocr) ocrHub.downloadVariant(variant);
+    else useDownloadStore.getState().enqueue(variant);
   };
 
-  const busy = isDownloading;
+  const busy = isDownloading || ocrHub.adding;
+  const loadAction = ocr
+    ? ocrHub.loadAction
+    : { label: "Load & Chat", onClick: () => setSelectorOpen(true) };
   const deleteCopy = removeInstalledCopy(confirmDelete ?? model.id);
   const menu: ItemRowMenuItem[] = [
     {
@@ -258,10 +275,17 @@ export default function HubModelDetail({ isLocal }: Props) {
         />
       ) : (
         <>
-          {model.gated && (
+          {model.gated && !ocr && (
             <SettingsRowCard
               title="Gated repo"
               description="Access must be requested on Hugging Face."
+              icon={<WarningRegular />}
+            />
+          )}
+          {ocr && ocrHub.reason && (
+            <SettingsRowCard
+              title="Not available for OCR"
+              description={ocrHub.reason}
               icon={<WarningRegular />}
             />
           )}
@@ -280,9 +304,9 @@ export default function HubModelDetail({ isLocal }: Props) {
               }
               activeFilename={activeFilename}
               busy={busy}
-              cliLock={cliLock}
+              blockedReason={cliLock ?? (ocr ? ocrHub.reason : null)}
               onDownload={handleDownload}
-              onLoad={() => setSelectorOpen(true)}
+              loadAction={loadAction}
             />
           )}
         </>

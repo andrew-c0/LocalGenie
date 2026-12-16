@@ -11,6 +11,20 @@
   gap: var(--spacingVerticalL);
 }
 
+/*
+ * The model pages' accordions (Specifications, Files, Model card) have no leading icon. The expander keeps an icon
+ * slot for the Settings rows, which would indent these titles and bodies by the slot's width and gap. Here the slot
+ * is dropped, so their text starts at the card padding, like the plain cards above. Scoped to this page shell, so the
+ * Settings expanders keep their slot.
+ */
+.model-detail__inner .settings-expander {
+  --settings-expander-indent: var(--settings-expander-padding-x);
+}
+
+.model-detail__inner .settings-expander__icon {
+  display: none;
+}
+
 /* On a very wide window the content stops at 80% of the width and is centred. */
 @media (min-width: 1600px) {
   .model-detail__inner {

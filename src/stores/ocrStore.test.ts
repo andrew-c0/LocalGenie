@@ -14,6 +14,8 @@ const job = (jobId: string): OcrJob => ({
 const model = (id: string, downloaded = false): OcrModel => ({
   id,
   name: id,
+  repo: "",
+  tested: true,
   description: "",
   bestFor: "",
   license: "Apache-2.0",

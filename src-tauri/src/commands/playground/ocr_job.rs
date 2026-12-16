@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 
 use super::input_image;
-use super::ocr_catalog::{OcrMode, OcrRecipe};
+use super::ocr_catalog::{OcrMode, ResolvedOcr};
 use super::ocr_request::{self, BodyParts, Compute, VisionCompute};
 use super::JobStatus;
 
@@ -36,7 +36,7 @@ pub(super) struct OcrDoneEvent {
 pub(super) struct OcrJob {
     pub job_id: String,
     pub base_url: String,
-    pub recipe: &'static OcrRecipe,
+    pub model: ResolvedOcr,
     pub mode: OcrMode,
     pub prompt: &'static str,
     /// The checked picture.
@@ -145,7 +145,7 @@ async fn request_text(client: &reqwest::Client, job: &OcrJob) -> Outcome {
     match send_request(client, job).await {
         Ok(reply) => Outcome::Text(ocr_request::finish_text(
             job.mode,
-            job.recipe.table_format,
+            job.model.table_format,
             &reply,
         )),
         Err(message) => Outcome::Failed(message),
@@ -159,13 +159,16 @@ async fn send_request(client: &reqwest::Client, job: &OcrJob) -> Result<String, 
     let image_url = input_image::data_url(job.image.mime, &bytes);
     drop(bytes);
     let body = ocr_request::build_body(BodyParts {
-        model: job.recipe.repo,
+        model: job.model.repo.as_str(),
         prompt: job.prompt,
         image_url: &image_url,
-        max_tokens: job.recipe.max_tokens,
-        context_tokens: job.recipe.context_tokens,
+        max_tokens: job.model.max_tokens,
+        context_tokens: job.model.context_tokens,
         compute: job.compute,
-        vision_compute: ocr_request::vision_compute_for(job.recipe, job.vision_compute),
+        vision_compute: ocr_request::vision_compute_for(
+            job.model.vision_cpu_only,
+            job.vision_compute,
+        ),
     });
     let url = format!("{}/v1/chat/completions", job.base_url);
     let response = client

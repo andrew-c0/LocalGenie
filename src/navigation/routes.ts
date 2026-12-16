@@ -57,6 +57,11 @@ export interface RouteMeta {
    * opaque id: the page names the item with `useBreadcrumbLabel` once it loads, so the id never shows.
    */
   titleCrumb?: boolean;
+  /**
+   * The query string the parent crumb links to, for a page opened from a list that keeps its view in the URL
+   * (a Hugging Face OCR model opens back on the Hugging Face view of the Playground models page).
+   */
+  parentQuery?: string;
   /** Sub-pages of this route. A section's children are the cards on its landing. */
   children?: RouteMeta[];
 }
@@ -100,7 +105,8 @@ const MODELS_ROUTE: RouteMeta = {
       path: "/models/playground",
       title: "Playground models",
       icon: createElement(BeakerRegular),
-      description: "Image, speech and OCR models for the Playground: installed and recommended.",
+      description:
+        "Image, speech and OCR models for the Playground: the recommended ones, or Hugging Face models for OCR.",
       children: [
         {
           id: "models-playground-detail",
@@ -110,6 +116,14 @@ const MODELS_ROUTE: RouteMeta = {
           description: "One Playground model: its files, starting settings and model card.",
           // The page names the crumb with the model's name once the catalog has loaded.
           titleCrumb: true,
+        },
+        {
+          id: "models-playground-hub-ocr",
+          path: "/models/playground/ocr/hub/:repoId",
+          title: "Model",
+          icon: createElement(CloudArrowDownRegular),
+          description: "One Hugging Face model for OCR: its files, its support and its model card.",
+          parentQuery: "?source=huggingface&tool=ocr",
         },
       ],
     },

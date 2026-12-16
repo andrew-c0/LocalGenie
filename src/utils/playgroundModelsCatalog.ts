@@ -7,6 +7,7 @@ import type {
 } from "../types";
 import { formatBytes } from "./format";
 import { isImageToImageModel } from "./imageToImage";
+import { isHubOcrId } from "./ocrHub";
 import { SD_CPP_RUNTIME_ID } from "./playground";
 import {
   collectInstalledPlaygroundModels,
@@ -57,6 +58,8 @@ export interface CatalogModelRow {
   languagesLabel: string;
   /** The "best for" line, or "" when the catalog has none. */
   bestFor: string;
+  /** The Hugging Face repo of an OCR model added from Hugging Face, which opens its own page; null otherwise. */
+  hubRepo: string | null;
 }
 
 function imageRows(models: ImageModel[]): CatalogModelRow[] {
@@ -72,6 +75,7 @@ function imageRows(models: ImageModel[]): CatalogModelRow[] {
     licenseUrl: model.licenseUrl,
     languagesLabel: "",
     bestFor: "",
+    hubRepo: null,
   }));
 }
 
@@ -88,6 +92,7 @@ function upscaleRows(models: UpscaleModel[]): CatalogModelRow[] {
     licenseUrl: model.licenseUrl,
     languagesLabel: "",
     bestFor: model.bestFor,
+    hubRepo: null,
   }));
 }
 
@@ -104,6 +109,7 @@ function speechRows(models: SpeechModel[]): CatalogModelRow[] {
     licenseUrl: model.licenseUrl,
     languagesLabel: model.languages.join(", "),
     bestFor: "",
+    hubRepo: null,
   }));
 }
 
@@ -120,6 +126,7 @@ function ocrRows(models: OcrModel[]): CatalogModelRow[] {
     licenseUrl: model.licenseUrl,
     languagesLabel: "",
     bestFor: model.bestFor,
+    hubRepo: isHubOcrId(model.id) ? model.repo : null,
   }));
 }
 
@@ -173,6 +180,14 @@ export function catalogSectionsOf(rows: CatalogModelRow[]): CatalogSection[] {
       .filter((row) => row.group === group)
       .sort((a, b) => Number(b.installed) - Number(a.installed)),
   })).filter((section) => section.rows.length > 0);
+}
+
+/** The tools that have Hugging Face models on the Playground models page. Only OCR has them so far. */
+const HUB_TOOLS: readonly ToolFilter[] = ["all", "ocr"];
+
+/** Whether the Hugging Face view has models to list for this tool filter: All tools and OCR. */
+export function hasHubModelsFor(tool: ToolFilter): boolean {
+  return HUB_TOOLS.includes(tool);
 }
 
 /** The tool a `?tool=` value names, or "all" when it names none. */

@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use super::ocr_catalog::{OcrMode, OcrRecipe, TableFormat};
+use super::ocr_catalog::{OcrMode, TableFormat};
 use super::ocr_table;
 use crate::commands::chat_helpers::{apply_load_params, strip_think, ModelLoadParams};
 use crate::commands::constants::DEFAULT_PORT;
@@ -143,8 +143,8 @@ pub(super) fn reply_text(body: &serde_json::Value) -> Result<String, String> {
 /// The vision device a request sends. A model whose picture encoder gives garbage on the NPU
 /// (`vision_cpu_only`, DeepSeek-OCR with GenieX 0.12.0) always runs it on the CPU; the others use
 /// the webview's choice.
-pub(super) fn vision_compute_for(recipe: &OcrRecipe, requested: VisionCompute) -> VisionCompute {
-    if recipe.vision_cpu_only {
+pub(super) fn vision_compute_for(vision_cpu_only: bool, requested: VisionCompute) -> VisionCompute {
+    if vision_cpu_only {
         VisionCompute::Cpu
     } else {
         requested
@@ -422,7 +422,7 @@ mod tests {
     #[test]
     fn deepseek_ocr_encodes_the_picture_on_the_cpu_whatever_the_webview_asks() {
         for recipe in RECIPES {
-            let requested = vision_compute_for(recipe, VisionCompute::Npu);
+            let requested = vision_compute_for(recipe.vision_cpu_only, VisionCompute::Npu);
             let expected = if recipe.id == "deepseek-ocr" {
                 VisionCompute::Cpu
             } else {
@@ -431,13 +431,16 @@ mod tests {
             assert_eq!(requested, expected, "{}", recipe.id);
         }
         assert_eq!(
-            vision_compute_for(find_recipe("deepseek-ocr").expect("d"), VisionCompute::Cpu),
+            vision_compute_for(
+                find_recipe("deepseek-ocr").expect("d").vision_cpu_only,
+                VisionCompute::Cpu
+            ),
             VisionCompute::Cpu
         );
 
         let deepseek = find_recipe("deepseek-ocr").expect("deepseek");
         let body = build_body(BodyParts {
-            vision_compute: vision_compute_for(deepseek, VisionCompute::Npu),
+            vision_compute: vision_compute_for(deepseek.vision_cpu_only, VisionCompute::Npu),
             compute: Compute::Npu,
             ..parts_of("deepseek-ocr")
         });
@@ -446,7 +449,7 @@ mod tests {
 
         let dots = build_body(BodyParts {
             vision_compute: vision_compute_for(
-                find_recipe("dots-ocr").expect("dots"),
+                find_recipe("dots-ocr").expect("dots").vision_cpu_only,
                 VisionCompute::Npu,
             ),
             ..parts_of("dots-ocr")

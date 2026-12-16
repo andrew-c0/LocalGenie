@@ -10,13 +10,11 @@ import {
 } from "../../../../../utils/modelPicker";
 import type { SelectedRam } from "../../../../../utils/modelRam";
 import { Flex } from "../../../../ui/Flex/Flex";
-import {
-  SegmentedControl,
-  type SegmentedOption,
-} from "../../../../ui/SegmentedControl/SegmentedControl";
-import { Body, Meta } from "../../../../ui/Typography/Typography";
+import type { SegmentedOption } from "../../../../ui/SegmentedControl/SegmentedControl";
+import { Meta } from "../../../../ui/Typography/Typography";
 import { ModelRamBlock } from "../../ModelPicker/ModelRamBlock/ModelRamBlock";
 import { ModelSummary } from "../../ModelPicker/ModelSummary/ModelSummary";
+import { RunOnRow } from "../../ModelPicker/RunOnRow/RunOnRow";
 
 const COMPUTE_OPTIONS: SegmentedOption<ComputeChoice>[] = COMPUTE_TARGETS.map((target) => ({
   value: target,
@@ -94,21 +92,15 @@ export function SelectedModelPanel({
 
       {ram && <ModelRamBlock ram={ram} />}
 
-      <Flex direction="column" gap="xxs" align="stretch">
-        <Flex align="center" justify="between" gap="s" wrap>
-          <Body>Run on</Body>
-          <SegmentedControl
-            options={COMPUTE_OPTIONS}
-            value={compute}
-            onChange={onComputeChange}
-            disabled={controlsLocked}
-            aria-label="Compute target"
-          />
-        </Flex>
-        <Flex justify="end">
-          <Meta>{COMPUTE_CHOICE_META[compute].hint}</Meta>
-        </Flex>
-      </Flex>
+      <RunOnRow
+        label="Run on"
+        ariaLabel="Compute target"
+        options={COMPUTE_OPTIONS}
+        value={compute}
+        onChange={onComputeChange}
+        disabled={controlsLocked}
+        hint={COMPUTE_CHOICE_META[compute].hint}
+      />
 
       <Flex direction="column" gap="s" align="stretch">
         {actions.map((action) => {

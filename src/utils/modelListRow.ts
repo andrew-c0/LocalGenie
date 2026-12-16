@@ -47,6 +47,8 @@ export interface ModelListRowData {
   /** The facts joined on one line, in order. Empty when there are none. */
   facts: string;
   states: ModelRowState[];
+  /** The model cannot be used here (its reason is first in the facts). The row is greyed out. */
+  unavailable?: boolean;
 }
 
 /** The RAM verdict a row can show: a fit level with its words, or only the words (a stored estimate). */

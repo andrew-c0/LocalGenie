@@ -4,11 +4,13 @@
   gap: var(--spacingVerticalM);
 }
 
-/* The toolbar: the search fills the row; the buttons and the sort keep their own width. */
+/* The toolbar: the search fills the row; the buttons and the sort keep their own width. Without a search
+   box the sort and Filters sit at the end of the row. */
 .hub-model-browser__toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--spacingHorizontalS);
 }
 

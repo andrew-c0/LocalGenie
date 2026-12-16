@@ -58,6 +58,8 @@ export interface HubModel {
   cardData?: HubCardData;
   /** Derived repos by kind. Only with `expand[]=childrenModelCount`. */
   childrenModelCount?: { adapter?: number; merge?: number; quantized?: number; finetune?: number };
+  /** The repo's files (top level and in folders). Only with `expand[]=siblings` in the list query. */
+  siblings?: { rfilename: string }[];
 }
 
 /** Parameter-count bounds in billions. An unset bound is open-ended. */
@@ -81,6 +83,8 @@ export interface HubQuery {
   limit?: number;
   /** Cursor from a previous response's `Link` header for pagination. */
   cursor?: string;
+  /** Also list each repo's files (`siblings`). Only the pages that check files ask for it. */
+  siblings?: boolean;
 }
 
 export interface HubPage {
@@ -89,8 +93,11 @@ export interface HubPage {
   nextCursor: string | null;
 }
 
+/** The card fields every list query expands. With `expand[]` the Hub returns only the expanded fields. */
+const LIST_EXPAND = ["downloads", "likes", "tags", "lastModified", "gated", "safetensors", "gguf"];
+
 /** Build query string for GET /api/models. */
-function buildQuery(q: HubQuery): string {
+export function buildHubQuery(q: HubQuery): string {
   const params = new URLSearchParams();
   if (q.search) params.set("search", q.search);
   if (q.author) params.set("author", q.author);
@@ -99,19 +106,9 @@ function buildQuery(q: HubQuery): string {
   for (const tag of q.tags ?? []) params.append("filter", tag);
   const range = numParamsValue(q.numParams);
   if (range) params.set("num_parameters", range);
-  // With `expand[]` the Hub returns only the expanded fields, so the card fields are listed too:
-  // counts and tags, plus the sizes and GGUF metadata for the card facets.
-  for (const field of [
-    "downloads",
-    "likes",
-    "tags",
-    "lastModified",
-    "gated",
-    "safetensors",
-    "gguf",
-  ]) {
-    params.append("expand[]", field);
-  }
+  // The card fields are listed too: counts and tags, plus the sizes and GGUF metadata for the card facets.
+  const fields = q.siblings ? [...LIST_EXPAND, "siblings"] : LIST_EXPAND;
+  for (const field of fields) params.append("expand[]", field);
   params.set("limit", String(q.limit ?? 30));
   if (q.cursor) params.set("cursor", q.cursor);
   return params.toString();
@@ -138,7 +135,7 @@ function parseCursor(linkHeader: string | null): string | null {
  * Retries once after a short backoff on 429 (HF rate limiting).
  */
 export async function listHubModels(query: HubQuery): Promise<HubPage> {
-  const url = `${HUB_BASE}/api/models?${buildQuery(query)}`;
+  const url = `${HUB_BASE}/api/models?${buildHubQuery(query)}`;
   let res = await hubFetch(url, JSON_HEADERS);
   if (res.status === 429) {
     await new Promise((r) => setTimeout(r, 1500));

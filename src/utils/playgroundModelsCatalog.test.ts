@@ -9,6 +9,7 @@ import {
   catalogSectionsOf,
   curatedCountOf,
   filterCatalogRows,
+  hasHubModelsFor,
   playgroundModelsFactOf,
   runtimeNeedOf,
   toolFilterOf,
@@ -64,6 +65,8 @@ const speech = (overrides: Partial<SpeechModel> = {}): SpeechModel => ({
 });
 
 const ocr = (overrides: Partial<OcrModel> = {}): OcrModel => ({
+  repo: "",
+  tested: true,
   id: "qwen-vl",
   name: "Qwen VL",
   description: "",
@@ -156,6 +159,7 @@ describe("filterCatalogRows", () => {
     licenseUrl: "",
     languagesLabel: "",
     bestFor: "",
+    hubRepo: null,
     ...overrides,
   });
   const rows = [
@@ -211,6 +215,7 @@ describe("catalogSectionsOf", () => {
       licenseUrl: "",
       languagesLabel: "",
       bestFor: "",
+      hubRepo: null,
     }) satisfies CatalogModelRow;
 
   it("orders the sections by tool and leaves out empty tools", () => {
@@ -296,5 +301,28 @@ describe("runtimeNeedOf", () => {
     expect(runtimeNeedOf("tts")).toBe(SHERPA_RUNTIME_ID);
     expect(runtimeNeedOf("audioToAudio")).toBe(SHERPA_RUNTIME_ID);
     expect(runtimeNeedOf("ocr")).toBe("cli");
+  });
+});
+
+describe("hasHubModelsFor", () => {
+  it("has Hugging Face models for All tools and OCR only", () => {
+    expect(hasHubModelsFor("all")).toBe(true);
+    expect(hasHubModelsFor("ocr")).toBe(true);
+    expect(hasHubModelsFor("imageGeneration")).toBe(false);
+    expect(hasHubModelsFor("stt")).toBe(false);
+  });
+});
+
+describe("buildCatalogRows for Hugging Face OCR models", () => {
+  it("opens a Hugging Face model's repo and leaves a curated model without one", () => {
+    const rows = buildCatalogRows(
+      catalogs({
+        ocr: [
+          ocr({ id: "glm-ocr", repo: "org/curated", tested: true }),
+          ocr({ id: "hub:owner/ocr-model", repo: "owner/ocr-model", tested: false }),
+        ],
+      }),
+    );
+    expect(rows.map((r) => r.hubRepo)).toEqual([null, "owner/ocr-model"]);
   });
 });

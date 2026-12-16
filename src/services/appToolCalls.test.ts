@@ -92,6 +92,8 @@ function speech(kind: SpeechModel["kind"]): SpeechModel {
 
 function ocrModel(downloaded: boolean): OcrModel {
   return {
+    repo: "",
+    tested: true,
     id: "org/ocr",
     name: "OCR",
     description: "",

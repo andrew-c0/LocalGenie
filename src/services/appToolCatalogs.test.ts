@@ -53,6 +53,8 @@ function speechModel(): SpeechModel {
 
 function ocrModel(): OcrModel {
   return {
+    repo: "",
+    tested: true,
     id: "org/ocr",
     name: "OCR",
     description: "",

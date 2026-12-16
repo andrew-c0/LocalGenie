@@ -21,6 +21,7 @@ import {
 } from "../../../utils/networkError";
 import { refreshAfterRuntimeChange, refreshModelList } from "../../../utils/runtimeUsage";
 import { toast } from "../../../utils/toast";
+import { refreshOcrCatalog } from "../../playground/refreshOcrCatalog";
 
 const hfFileUrl = (repoId: string, filename: string) =>
   `https://huggingface.co/${repoId}/resolve/main/${filename}`;
@@ -183,8 +184,8 @@ function entryOf(id: string): DownloadItem | undefined {
 }
 
 /**
- * After a successful import: refresh the CLI model list and persist the metadata the model
- * card shows. Both are best-effort.
+ * After a successful import: refresh the CLI model list, the OCR catalog and persist the metadata the model
+ * card shows. All are best-effort.
  */
 export async function refreshAfterImport(repoId: string): Promise<void> {
   // Metadata first: the model list refresh triggers the chat context bar, which reads this row.
@@ -203,6 +204,8 @@ export async function refreshAfterImport(repoId: string): Promise<void> {
     // metadata is a nice-to-have
   }
   await refreshModelList();
+  // A Hugging Face model can be one the OCR tab lists, so its list is read again too.
+  await refreshOcrCatalog();
 }
 
 /**

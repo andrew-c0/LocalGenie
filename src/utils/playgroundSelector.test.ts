@@ -46,6 +46,8 @@ const upscale = (overrides: Partial<UpscaleModel> = {}): UpscaleModel => ({
 });
 
 const ocr = (overrides: Partial<OcrModel> = {}): OcrModel => ({
+  repo: "",
+  tested: true,
   id: "qwen-vl",
   name: "Qwen VL",
   description: "",

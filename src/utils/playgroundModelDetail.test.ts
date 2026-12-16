@@ -69,6 +69,8 @@ const speech = (overrides: Partial<SpeechModel> = {}): SpeechModel => ({
 });
 
 const ocr = (overrides: Partial<OcrModel> = {}): OcrModel => ({
+  repo: "",
+  tested: true,
   id: "docs-ocr",
   name: "Docs OCR",
   description: "Reads pages",

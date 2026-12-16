@@ -21,6 +21,7 @@ mod model_links;
 mod ocr_catalog;
 pub(crate) mod ocr_commands;
 mod ocr_download;
+mod ocr_hub;
 mod ocr_job;
 mod ocr_request;
 mod ocr_table;

@@ -1,35 +1,43 @@
 //! The Playground's OCR commands: the model list, model download and delete, the OCR job and saving
 //! its text. OCR models are GenieX models (llama.cpp vision-language models), so they are imported
-//! into GenieX, show in the Models tab, and run through the GenieX server.
+//! into GenieX, show in the Models tab, and run through the GenieX server. The Hugging Face models a
+//! user adds are remembered by `ocr_hub`.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use sea_orm::DatabaseConnection;
 use tauri::{AppHandle, State};
 
 use super::model_delete::ModelDeletion;
 use super::model_download;
-use super::ocr_catalog::{self, OcrModel, OcrRecipe};
+use super::ocr_catalog::{self, OcrModel, ResolvedOcr};
 use super::ocr_download::OcrDownload;
+use super::ocr_hub;
 use super::ocr_job::{OcrJob, OcrJobs};
 use super::ocr_request::{self, OcrRequest};
 use super::{input_image, paths};
 use crate::commands::download::{download_dir, DownloadRegistry};
 use crate::commands::{benchmark_runs, database, models, server, AppState};
 
-/// The repos GenieX has. Read from `geniex list`; when that fails, from the stored model rows.
-async fn installed_repos(db: &DatabaseConnection) -> HashSet<String> {
+/// What GenieX has, by repo, with each size in bytes. Read from `geniex list`; when that fails, from
+/// the stored model rows, with every size 0.
+async fn installed_models(db: &DatabaseConnection) -> HashMap<String, u64> {
     match models::installed_model_sizes().await {
-        Ok(sizes) => sizes.into_keys().collect(),
+        Ok(sizes) => sizes,
         Err(e) => {
             eprintln!("Could not list GenieX models, using the stored rows: {e}");
-            let mut found = HashSet::new();
-            for recipe in ocr_catalog::RECIPES {
-                if database::has_downloaded_model(db, recipe.repo)
+            let mut repos: Vec<String> = ocr_catalog::RECIPES
+                .iter()
+                .map(|recipe| recipe.repo.to_string())
+                .collect();
+            repos.extend(ocr_hub::list(db).await.unwrap_or_default());
+            let mut found = HashMap::new();
+            for repo in repos {
+                if database::has_downloaded_model(db, &repo)
                     .await
                     .unwrap_or(false)
                 {
-                    found.insert(recipe.repo.to_string());
+                    found.insert(repo, 0);
                 }
             }
             found
@@ -37,16 +45,30 @@ async fn installed_repos(db: &DatabaseConnection) -> HashSet<String> {
     }
 }
 
-/// The curated OCR models, with whether GenieX has each one.
+/// The OCR models: the curated ones, then the Hub models GenieX has, each with whether GenieX has it.
 #[tauri::command]
 pub async fn playground_ocr_models(
     db: State<'_, DatabaseConnection>,
 ) -> Result<Vec<OcrModel>, String> {
-    let installed = installed_repos(&db).await;
-    Ok(ocr_catalog::RECIPES
+    let installed = installed_models(&db).await;
+    let remembered = ocr_hub::list(&db).await?;
+    let mut listed: Vec<OcrModel> = ocr_catalog::RECIPES
         .iter()
-        .map(|recipe| ocr_catalog::describe(recipe, installed.contains(recipe.repo)))
-        .collect())
+        .map(|recipe| ocr_catalog::describe(recipe, installed.contains_key(recipe.repo)))
+        .collect();
+    listed.extend(ocr_hub::listed_entries(&remembered, &installed));
+    Ok(listed)
+}
+
+/// Remember a Hugging Face repo as an OCR model. The Models tab downloads and imports its files, and
+/// then it lists here and runs. A curated model's repo is accepted and stores nothing. Adding a repo
+/// that is already remembered is not an error.
+#[tauri::command]
+pub async fn playground_ocr_add_hub_model(
+    db: State<'_, DatabaseConnection>,
+    repo: String,
+) -> Result<(), String> {
+    ocr_hub::add(&db, &repo).await
 }
 
 /// Download an OCR model's files and import them into GenieX. Progress arrives as
@@ -77,8 +99,8 @@ pub async fn playground_download_ocr_model(
     model_download::report_outcome(&app, recipe.id, outcome)
 }
 
-/// Remove an OCR model from GenieX and forget its stored row. Refused while the model downloads or
-/// an OCR job runs. Returns the bytes freed.
+/// Remove an OCR model from GenieX and forget its stored row, and for a Hub model its remembered row.
+/// Refused while the model downloads or an OCR job runs. Returns the bytes freed.
 #[tauri::command]
 pub async fn playground_delete_ocr_model(
     registry: State<'_, DownloadRegistry>,
@@ -86,54 +108,55 @@ pub async fn playground_delete_ocr_model(
     db: State<'_, DatabaseConnection>,
     model_id: String,
 ) -> Result<ModelDeletion, String> {
-    let recipe = ocr_catalog::find_recipe(&model_id)?;
+    let model = ocr_hub::resolve(&db, &model_id).await?;
     if jobs.is_running()? {
         return Err("An OCR job is running. Wait for it to finish, then delete the model.".into());
     }
     // Registering the download id refuses a download of this model until the delete ends.
-    let download_id = model_download::download_id(recipe.id);
+    let download_id = model_download::download_id(&model.id);
     registry.register(&download_id).map_err(|_| {
         format!(
             "{} is downloading. Cancel the download before deleting it.",
-            recipe.name
+            model.name
         )
     })?;
-    let outcome = delete_model(&db, recipe).await;
+    let outcome = delete_model(&db, &model).await;
     registry.release(&download_id);
     outcome
 }
 
 async fn delete_model(
     db: &DatabaseConnection,
-    recipe: &OcrRecipe,
+    model: &ResolvedOcr,
 ) -> Result<ModelDeletion, String> {
     let sizes = models::installed_model_sizes().await.ok();
     // When the list is unavailable, try the removal anyway.
     let installed = sizes
         .as_ref()
-        .is_none_or(|sizes| sizes.contains_key(recipe.repo));
+        .is_none_or(|sizes| sizes.contains_key(&model.repo));
     let mut freed_bytes = sizes
         .as_ref()
-        .and_then(|sizes| sizes.get(recipe.repo))
+        .and_then(|sizes| sizes.get(&model.repo))
         .copied()
         .unwrap_or(0);
     if installed {
-        models::remove_model(recipe.repo.to_string()).await?;
+        models::remove_model(model.repo.clone()).await?;
     }
-    database::forget_downloaded_model(db, recipe.repo).await?;
-    freed_bytes += remove_leftovers(recipe).await;
+    database::forget_downloaded_model(db, &model.repo).await?;
+    ocr_hub::forget(db, &model.repo).await?;
+    freed_bytes += remove_leftovers(model).await;
     Ok(ModelDeletion { freed_bytes })
 }
 
-/// Remove files of `recipe` an unfinished or failed download left in Downloads, and the folder when
+/// Remove files of `model` an unfinished or failed download left in Downloads, and the folder when
 /// nothing else is in it. Returns the bytes removed.
-async fn remove_leftovers(recipe: &OcrRecipe) -> u64 {
-    let Some(folder) = download_dir().map(|dir| dir.join(recipe.folder())) else {
+async fn remove_leftovers(model: &ResolvedOcr) -> u64 {
+    let Some(folder) = download_dir().map(|dir| dir.join(model.folder())) else {
         return 0;
     };
     let mut freed = 0;
-    for file in recipe.files_in_order() {
-        for name in [file.name.to_string(), format!("{}.part", file.name)] {
+    for file in &model.file_names {
+        for name in [file.clone(), format!("{file}.part")] {
             let path = folder.join(name);
             let bytes = tokio::fs::metadata(&path)
                 .await
@@ -161,15 +184,15 @@ pub async fn playground_ocr_run(
     request: OcrRequest,
 ) -> Result<(), String> {
     paths::validate_job_id(&request.job_id)?;
-    let recipe = ocr_catalog::find_recipe(&request.model_id)?;
-    let prompt = recipe.mode(request.mode)?.prompt;
+    let model = ocr_hub::resolve(&db, &request.model_id).await?;
+    let prompt = model.mode(request.mode)?.prompt;
     let image = input_image::validate_input_image(&request.image_path)?;
     let (width, height) = input_image::image_dimensions(&image.path)?;
     ocr_request::check_image_size(width, height)?;
-    if !installed_repos(&db).await.contains(recipe.repo) {
+    if !installed_models(&db).await.contains_key(&model.repo) {
         return Err(format!(
             "{} is not downloaded yet. Download it first.",
-            recipe.name
+            model.name
         ));
     }
     let base_url = ocr_request::base_url(request.port);
@@ -182,7 +205,7 @@ pub async fn playground_ocr_run(
         OcrJob {
             job_id: request.job_id,
             base_url,
-            recipe,
+            model,
             mode: request.mode,
             prompt,
             image,

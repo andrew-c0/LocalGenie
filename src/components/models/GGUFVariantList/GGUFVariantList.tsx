@@ -26,10 +26,17 @@ interface GGUFVariantListProps {
   activeFilename: string | null;
   /** True while this repo has a download in progress. */
   busy: boolean;
-  /** Why download and load are off (the GenieX CLI is missing), or null. Shown as the button's tooltip. */
-  cliLock: string | null;
+  /** Why download and load are off (the GenieX CLI is missing, or the repo cannot run here), or null. Shown as the button's tooltip. */
+  blockedReason: string | null;
   onDownload: (group: GGUFGroup) => void;
-  onLoad: () => void;
+  /** The action of a downloaded variant: its label and what it does. */
+  loadAction: GGUFLoadAction;
+}
+
+/** The action of a downloaded variant, e.g. Load & Chat, or Use for OCR on a Hugging Face repo. */
+export interface GGUFLoadAction {
+  label: string;
+  onClick: () => void;
 }
 
 /**
@@ -80,13 +87,13 @@ function variantActionOf({
   downloading,
   downloaded,
   blockedReason,
-  onLoad,
+  loadAction,
   onDownload,
 }: {
   downloading: boolean;
   downloaded: boolean;
   blockedReason: string | null;
-  onLoad: () => void;
+  loadAction: GGUFLoadAction;
   onDownload: () => void;
 }): ModelPrimaryActionProps {
   if (downloading) {
@@ -98,7 +105,12 @@ function variantActionOf({
     };
   }
   if (downloaded) {
-    return { label: "Load & Chat", icon: <ChatRegular />, onClick: onLoad, blockedReason };
+    return {
+      label: loadAction.label,
+      icon: <ChatRegular />,
+      onClick: loadAction.onClick,
+      blockedReason,
+    };
   }
   return { label: "Download", icon: <ArrowDownloadRegular />, onClick: onDownload, blockedReason };
 }
@@ -113,9 +125,9 @@ export function GGUFVariantList({
   fitFor,
   activeFilename,
   busy,
-  cliLock,
+  blockedReason,
   onDownload,
-  onLoad,
+  loadAction,
 }: GGUFVariantListProps) {
   const [chosenFile, setChosenFile] = useState<string | null>(null);
   const selected = groups.find((g) => g.main.filename === chosenFile) ?? groups[0];
@@ -128,7 +140,7 @@ export function GGUFVariantList({
     variantOptionOf(group, downloadedPrecisions, fitFor(group)),
   );
   // Download imports into GenieX and Load runs on it, so both wait for the CLI and for a running download.
-  const blockedReason = cliLock ?? (busy ? "A download for this model is running" : null);
+  const actionBlock = blockedReason ?? (busy ? "A download for this model is running" : null);
 
   return (
     <SettingsRowCard title="Quantisation" block>
@@ -147,8 +159,8 @@ export function GGUFVariantList({
           {...variantActionOf({
             downloading,
             downloaded,
-            blockedReason,
-            onLoad,
+            blockedReason: actionBlock,
+            loadAction,
             onDownload: () => onDownload(selected),
           })}
         />

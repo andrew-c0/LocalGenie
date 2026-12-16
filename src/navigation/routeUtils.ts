@@ -93,10 +93,14 @@ function paramsForPath(params: Params): Record<string, string | null> {
 export function breadcrumbsFor(pathname: string): Crumb[] {
   const found = matchRoute(ROUTES, pathname);
   if (!found) return [];
-  return found.chain.map((route) => ({
+  const crumbs = found.chain.map((route) => ({
     label: labelOf(route, found.params),
     to: generatePath(route.path, paramsForPath(found.params)),
   }));
+  const current = found.chain[found.chain.length - 1];
+  const parent = crumbs.length >= 2 ? crumbs[crumbs.length - 2] : undefined;
+  if (current?.parentQuery && parent) parent.to += current.parentQuery;
+  return crumbs;
 }
 
 /** The sub-pages of a route: the cards on its landing. Empty for an unknown id or a route with none. */

@@ -23,6 +23,7 @@
 .playground-models-page__toolbar {
   display: flex;
   align-items: center;
+  gap: var(--spacingHorizontalS);
 }
 
 /* The search box fills the toolbar; scoped so it wins over Fluent's fixed SearchBox width. */

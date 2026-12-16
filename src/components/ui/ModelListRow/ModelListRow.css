@@ -21,6 +21,11 @@
   background: var(--colorNeutralBackground1Hover);
 }
 
+/* A model that cannot be used here (an OCR repo with no projector, or gated) is greyed out as a whole. */
+.model-list-row.model-list-row--unavailable {
+  opacity: 0.55;
+}
+
 /* The name, facts and capability icons take the free width; the states, action and menu keep their own. */
 .model-list-row__main {
   display: flex;

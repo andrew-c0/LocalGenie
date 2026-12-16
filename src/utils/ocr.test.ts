@@ -16,6 +16,8 @@ import {
 } from "./ocr";
 
 const model = (overrides: Partial<OcrModel> = {}): OcrModel => ({
+  repo: "",
+  tested: true,
   id: "m",
   name: "M",
   description: "",

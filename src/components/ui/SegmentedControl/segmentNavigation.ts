@@ -5,21 +5,38 @@
 
 /**
  * The index the focus moves to for a key, or null for a key that does not move it. Left and Up go back,
- * Right and Down go on; both wrap at the ends. Home and End go to the first and last button.
+ * Right and Down go on; both wrap at the ends and skip disabled buttons. Home and End go to the first and
+ * last enabled button. `enabled` has one flag per button.
  */
-export function nextSegmentIndex(current: number, key: string, count: number): number | null {
+export function nextSegmentIndex(
+  current: number,
+  key: string,
+  enabled: readonly boolean[],
+): number | null {
+  const count = enabled.length;
   if (count <= 0) return null;
+  const step = (direction: 1 | -1): number | null => {
+    for (let offset = 1; offset <= count; offset++) {
+      const candidate = (((current + direction * offset) % count) + count) % count;
+      if (enabled[candidate]) return candidate;
+    }
+    return null;
+  };
   switch (key) {
     case "ArrowRight":
     case "ArrowDown":
-      return (current + 1) % count;
+      return step(1);
     case "ArrowLeft":
     case "ArrowUp":
-      return (((current - 1) % count) + count) % count;
-    case "Home":
-      return 0;
-    case "End":
-      return count - 1;
+      return step(-1);
+    case "Home": {
+      const first = enabled.indexOf(true);
+      return first === -1 ? null : first;
+    }
+    case "End": {
+      const last = enabled.lastIndexOf(true);
+      return last === -1 ? null : last;
+    }
     default:
       return null;
   }

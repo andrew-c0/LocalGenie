@@ -64,6 +64,8 @@ const OCR_PORT = 18182;
 
 function ocrModel(overrides: Partial<OcrModel> = {}): OcrModel {
   return {
+    repo: "",
+    tested: true,
     id: "org/ocr",
     name: "Small OCR",
     description: "",

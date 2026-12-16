@@ -7,12 +7,10 @@ import {
 } from "@fluentui/react-icons";
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useSystemMemory } from "../../../hooks/useSystemMemory";
 import type { HubModel, HubSort } from "../../../services/hubApi";
-import { activeFacetCount, useHubBrowseStore } from "../../../stores/hubBrowseStore";
-import { useModelStore } from "../../../stores/modelStore";
+import { activeFacetCount, type HubBrowseStore } from "../../../stores/hubBrowseStore";
 import { baseModelOf } from "../../../utils/hubModelInfo";
-import { hubRowData, isLoadedModel, isSameModel } from "../../../utils/modelListRow";
+import type { ModelListRowData } from "../../../utils/modelListRow";
 import { Flex } from "../../ui/Flex/Flex";
 import { ModelListRow } from "../../ui/ModelListRow/ModelListRow";
 import { OptionDropdown } from "../../ui/OptionDropdown/OptionDropdown";
@@ -21,6 +19,7 @@ import { SkeletonRows } from "../../ui/Skeletons/SkeletonRows";
 import { StateBlock } from "../../ui/StateBlock/StateBlock";
 import { openHubModelPage } from "../openHubModelPage";
 import { HubFacetPanel } from "./HubFacetPanel/HubFacetPanel";
+import { useHubModelRows } from "./useHubModelRows";
 import "./HubModelBrowser.css";
 
 const SORT_OPTIONS: { value: HubSort; label: string }[] = [
@@ -32,46 +31,57 @@ const SORT_OPTIONS: { value: HubSort; label: string }[] = [
 ];
 
 interface Props {
-  /** The Hub ids with a download running. */
-  downloading: Set<string>;
+  /** The browse state this list reads. Each page has its own instance, so its search and cache stay apart. */
+  useBrowse: HubBrowseStore;
+  /** The address of a repo's detail page, from its id. */
+  detailPathOf: (repoId: string) => string;
+  /** Adds the page's own state to a row, such as the OCR page greying a repo it cannot run. */
+  decorateRow?: (model: HubModel, row: ModelListRowData) => ModelListRowData;
+  /** Keeps only the models the page lists, such as the repos another list already shows. */
+  isShown?: (model: HubModel) => boolean;
+  /** Shows the search box. Off when the page's own search box drives this list. */
+  showSearch?: boolean;
   /** A search to run when the page opens, from the Installed page's "Search Hugging Face" row. */
   initialSearch: string | null;
 }
 
 /** Hugging Face browse: a search, sorting, facet filters and cursor pagination, as a column of model rows. */
-export default function HubModelBrowser({ downloading, initialSearch }: Props) {
-  const s = useHubBrowseStore();
+export default function HubModelBrowser({
+  useBrowse,
+  detailPathOf,
+  decorateRow,
+  isShown,
+  showSearch = true,
+  initialSearch,
+}: Props) {
+  const s = useBrowse();
   const navigate = useNavigate();
   const { models, isLoading, error, refresh } = s;
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // Read once here for every row; the RAM fit of each model is derived from it.
-  const systemMemory = useSystemMemory();
-  const installedModels = useModelStore((st) => st.models);
-  const loadedNames = useModelStore((st) => st.serverStatus.models);
+  const rowData = useHubModelRows();
 
   // A search handed over from another page runs once, with its text in the search box.
   useEffect(() => {
     if (!initialSearch) return;
-    const browse = useHubBrowseStore.getState();
+    const browse = useBrowse.getState();
     browse.setSearch(initialSearch);
     void browse.refresh();
-  }, [initialSearch]);
+  }, [initialSearch, useBrowse]);
 
   useEffect(() => {
     if (!initialSearch && models.length === 0 && !isLoading && !error) void refresh();
   }, [initialSearch, models.length, isLoading, error, refresh]);
 
-  /** A model's row: installed on this device, downloading, or loaded on the server. */
-  const rowOf = (model: HubModel) =>
-    hubRowData(model, systemMemory, {
-      installed: installedModels.some((local) => isSameModel(local.name, model.id)),
-      downloading: downloading.has(model.id),
-      loaded: isLoadedModel(loadedNames, model.id),
-    });
+  /** A model's row: the shared Hub row, with the page's own decoration. */
+  const rowOf = (model: HubModel) => {
+    const row = rowData(model);
+    return decorateRow ? decorateRow(model, row) : row;
+  };
 
   const activeFilterCount = activeFacetCount(s.facets);
-  // "Base models only" is applied to the loaded page: the Hub has no filter for it.
-  const shown = s.facets.baseOnly ? s.models.filter((m) => baseModelOf(m.tags) === null) : s.models;
+  // The page's list filter and "Base models only" are applied to the loaded page: the Hub has no filter for them.
+  const listed = isShown ? s.models.filter(isShown) : s.models;
+  const shown = s.facets.baseOnly ? listed.filter((m) => baseModelOf(m.tags) === null) : listed;
 
   /** The list area: a skeleton while loading, the retry for a failed first load, a text, or the rows. */
   const resultsView = (): ReactNode => {
@@ -97,7 +107,7 @@ export default function HubModelBrowser({ downloading, initialSearch }: Props) {
           <ModelListRow
             key={m._id}
             model={rowOf(m)}
-            onOpen={() => navigate(`/models/huggingface/${encodeURIComponent(m.id)}`)}
+            onOpen={() => navigate(detailPathOf(m.id))}
             menu={[
               {
                 label: "Open on Hugging Face",
@@ -115,19 +125,23 @@ export default function HubModelBrowser({ downloading, initialSearch }: Props) {
   return (
     <div className="hub-model-browser__root">
       <div className="hub-model-browser__toolbar">
-        <SearchBox
-          className="hub-model-browser__search"
-          placeholder="Search all Hugging Face models…"
-          aria-label="Search Hugging Face models"
-          value={s.search}
-          onChange={(_, data) => s.setSearch(data.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void s.refresh();
-          }}
-        />
-        <Button appearance="primary" onClick={() => void s.refresh()}>
-          {s.isLoading ? <Spinner size="tiny" /> : "Search"}
-        </Button>
+        {showSearch && (
+          <>
+            <SearchBox
+              className="hub-model-browser__search"
+              placeholder="Search all Hugging Face models…"
+              aria-label="Search Hugging Face models"
+              value={s.search}
+              onChange={(_, data) => s.setSearch(data.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void s.refresh();
+              }}
+            />
+            <Button appearance="primary" onClick={() => void s.refresh()}>
+              {s.isLoading ? <Spinner size="tiny" /> : "Search"}
+            </Button>
+          </>
+        )}
         <div className="hub-model-browser__sort">
           <OptionDropdown
             ariaLabel="Sort models"
@@ -164,7 +178,7 @@ export default function HubModelBrowser({ downloading, initialSearch }: Props) {
               title="Show only models with GGUF weights (runnable by GenieX)"
             />
           </Flex>
-          <HubFacetPanel />
+          <HubFacetPanel useBrowse={useBrowse} />
         </div>
       )}
 

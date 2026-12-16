@@ -5,6 +5,7 @@ import { usePlaygroundDownload } from "../../../../hooks/usePlaygroundDownload";
 import { deleteBlockedReason, downloadBlockedReason } from "../../../../utils/modelActions";
 import { playgroundRowData } from "../../../../utils/modelListRow";
 import { downloadButtonLabelOf } from "../../../../utils/modelRecommendations";
+import { ocrHubPathOf } from "../../../../utils/ocrHub";
 import { playgroundModelPathOf } from "../../../../utils/playgroundModelDetail";
 import type { CatalogModelRow } from "../../../../utils/playgroundModelsCatalog";
 import { downloadCatalogModel } from "../../../playground/playgroundSelection";
@@ -34,7 +35,9 @@ export function PlaygroundCatalogRow({
   const navigate = useNavigate();
   const download = usePlaygroundDownload(row.id);
   const isDownloading = download?.status === "downloading";
-  const detailPath = playgroundModelPathOf(row.group, row.id);
+  // An OCR model added from Hugging Face opens the Hugging Face repo's page; the others open the curated page.
+  const detailPath =
+    row.hubRepo === null ? playgroundModelPathOf(row.group, row.id) : ocrHubPathOf(row.hubRepo);
   // OCR models are downloaded and deleted through the GenieX CLI; the other tools' files need no CLI.
   const cliLock = useCliLock();
   const ocrLock = row.catalog === "ocr" ? cliLock : null;

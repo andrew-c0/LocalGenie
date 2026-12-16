@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::model_links::ModelLinks;
 
-const HF_PAGE_PREFIX: &str = "https://huggingface.co/";
+pub(super) const HF_PAGE_PREFIX: &str = "https://huggingface.co/";
 
 /// What an OCR run reads the picture as. The values are the ids the webview sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,7 +90,7 @@ impl OcrRecipe {
 
     /// The download folder under Downloads: `owner/name` becomes `owner--name`, as in the Models tab.
     pub(super) fn folder(&self) -> String {
-        self.repo.replace('/', "--")
+        folder_name(self.repo)
     }
 
     /// The files in download order: projector first, then the model.
@@ -105,20 +105,78 @@ impl OcrRecipe {
             self.repo, file.name
         )
     }
+}
+
+/// The download folder of a repo under Downloads: `owner/name` becomes `owner--name`.
+pub(super) fn folder_name(repo: &str) -> String {
+    repo.replace('/', "--")
+}
+
+/// The recipe of `mode` among `modes`, or an error naming the modes of model `name`.
+pub(super) fn find_mode(
+    modes: &'static [ModeRecipe],
+    name: &str,
+    mode: OcrMode,
+) -> Result<&'static ModeRecipe, String> {
+    modes
+        .iter()
+        .find(|recipe| recipe.mode == mode)
+        .ok_or_else(|| {
+            let labels: Vec<&str> = modes.iter().map(|recipe| recipe.label).collect();
+            format!(
+                "{name} does not support that mode. Use {}.",
+                labels.join(" or ")
+            )
+        })
+}
+
+/// An OCR model as a run or a delete uses it. It owns its strings, so a curated recipe and a Hugging
+/// Face repo the user added (see `ocr_hub`) take the same path.
+#[derive(Debug)]
+pub(super) struct ResolvedOcr {
+    /// The id the webview uses: the recipe's id, or `hub:<repo>` for a Hub model.
+    pub id: String,
+    pub name: String,
+    /// The Hugging Face repo. It is also the name the model has in GenieX.
+    pub repo: String,
+    /// The files a download writes, projector first. Empty for a Hub model, whose files the Models tab
+    /// downloads.
+    pub file_names: Vec<String>,
+    pub modes: &'static [ModeRecipe],
+    pub max_tokens: u32,
+    pub context_tokens: u32,
+    pub table_format: TableFormat,
+    pub vision_cpu_only: bool,
+}
+
+impl ResolvedOcr {
+    /// The resolved form of a curated recipe.
+    pub(super) fn curated(recipe: &'static OcrRecipe) -> Self {
+        Self {
+            id: recipe.id.to_string(),
+            name: recipe.name.to_string(),
+            repo: recipe.repo.to_string(),
+            file_names: recipe
+                .files_in_order()
+                .iter()
+                .map(|file| file.name.to_string())
+                .collect(),
+            modes: recipe.modes,
+            max_tokens: recipe.max_tokens,
+            context_tokens: recipe.context_tokens,
+            table_format: recipe.table_format,
+            vision_cpu_only: recipe.vision_cpu_only,
+        }
+    }
 
     /// The recipe of `mode`, or an error naming the modes this model has.
-    pub(super) fn mode(&self, mode: OcrMode) -> Result<&ModeRecipe, String> {
-        self.modes
-            .iter()
-            .find(|recipe| recipe.mode == mode)
-            .ok_or_else(|| {
-                let labels: Vec<&str> = self.modes.iter().map(|recipe| recipe.label).collect();
-                format!(
-                    "{} does not support that mode. Use {}.",
-                    self.name,
-                    labels.join(" or ")
-                )
-            })
+    pub(super) fn mode(&self, mode: OcrMode) -> Result<&'static ModeRecipe, String> {
+        find_mode(self.modes, &self.name, mode)
+    }
+
+    /// The download folder under Downloads.
+    pub(super) fn folder(&self) -> String {
+        folder_name(&self.repo)
     }
 }
 
@@ -385,12 +443,35 @@ pub struct OcrModeInfo {
     pub label: &'static str,
 }
 
+/// The links of an OCR model. Owned, so a Hub model can point at its own repo. The JSON is the same as
+/// `ModelLinks`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OcrLinks {
+    pub card_repo: Option<String>,
+    pub source_url: String,
+    pub docs_url: Option<String>,
+}
+
+impl From<ModelLinks> for OcrLinks {
+    fn from(links: ModelLinks) -> Self {
+        Self {
+            card_repo: links.card_repo.map(str::to_string),
+            source_url: links.source_url.to_string(),
+            docs_url: links.docs_url.map(str::to_string),
+        }
+    }
+}
+
 /// An OCR model as `playground_ocr_models` returns it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OcrModel {
-    pub id: &'static str,
-    pub name: &'static str,
+    /// The recipe's id for a curated model, or `hub:<repo>` for a Hub model.
+    pub id: String,
+    pub name: String,
+    /// The Hugging Face repo the model is downloaded from.
+    pub repo: String,
     pub description: &'static str,
     pub best_for: &'static str,
     pub license: &'static str,
@@ -398,31 +479,39 @@ pub struct OcrModel {
     pub size_bytes: u64,
     /// True when GenieX has the model.
     pub downloaded: bool,
+    /// True for a curated model, which LocalGenie has tested. A Hub model is not.
+    pub tested: bool,
     pub modes: Vec<OcrModeInfo>,
-    pub links: ModelLinks,
+    pub links: OcrLinks,
 }
 
 /// Describe `recipe` for the webview. `downloaded` is whether GenieX has it.
 pub(super) fn describe(recipe: &OcrRecipe, downloaded: bool) -> OcrModel {
     OcrModel {
-        id: recipe.id,
-        name: recipe.name,
+        id: recipe.id.to_string(),
+        name: recipe.name.to_string(),
+        repo: recipe.repo.to_string(),
         description: recipe.description,
         best_for: recipe.best_for,
         license: recipe.license,
         license_url: recipe.license_url(),
         size_bytes: recipe.size_bytes(),
         downloaded,
-        links: recipe.links,
-        modes: recipe
-            .modes
-            .iter()
-            .map(|mode| OcrModeInfo {
-                id: mode.mode,
-                label: mode.label,
-            })
-            .collect(),
+        tested: true,
+        links: recipe.links.into(),
+        modes: mode_infos(recipe.modes),
     }
+}
+
+/// The modes as the webview lists them.
+pub(super) fn mode_infos(modes: &[ModeRecipe]) -> Vec<OcrModeInfo> {
+    modes
+        .iter()
+        .map(|mode| OcrModeInfo {
+            id: mode.mode,
+            label: mode.label,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -584,29 +673,46 @@ mod tests {
     #[test]
     fn every_model_reads_text_and_the_table_modes_are_as_listed() {
         for recipe in RECIPES {
-            assert!(recipe.mode(OcrMode::Text).is_ok(), "{}", recipe.id);
+            assert!(
+                find_mode(recipe.modes, recipe.name, OcrMode::Text).is_ok(),
+                "{}",
+                recipe.id
+            );
         }
         let paddle = find_recipe("paddleocr-vl-1-6").expect("paddle");
         assert_eq!(
-            paddle.mode(OcrMode::Table).expect("table").prompt,
+            find_mode(paddle.modes, paddle.name, OcrMode::Table)
+                .expect("table")
+                .prompt,
             "Table Recognition:"
         );
-        assert_eq!(paddle.mode(OcrMode::Text).expect("text").prompt, "OCR:");
+        assert_eq!(
+            find_mode(paddle.modes, paddle.name, OcrMode::Text)
+                .expect("text")
+                .prompt,
+            "OCR:"
+        );
         let glm = find_recipe("glm-ocr").expect("glm");
         assert_eq!(
-            glm.mode(OcrMode::Text).expect("text").prompt,
+            find_mode(glm.modes, glm.name, OcrMode::Text)
+                .expect("text")
+                .prompt,
             "Text Recognition:"
         );
         assert_eq!(
-            glm.mode(OcrMode::Table).expect("table").prompt,
+            find_mode(glm.modes, glm.name, OcrMode::Table)
+                .expect("table")
+                .prompt,
             "Table Recognition:"
         );
         let mini = find_recipe("minicpm-ocr-1-0").expect("mini");
         assert_eq!(
-            mini.mode(OcrMode::Text).expect("text").prompt,
+            find_mode(mini.modes, mini.name, OcrMode::Text)
+                .expect("text")
+                .prompt,
             "Read all text in this image."
         );
-        let error = mini.mode(OcrMode::Table).expect_err("no table");
+        let error = find_mode(mini.modes, mini.name, OcrMode::Table).expect_err("no table");
         assert!(
             error.contains("MiniCPM-OCR 1.0") && error.contains("Text"),
             "{error}"
@@ -617,28 +723,36 @@ mod tests {
     fn the_new_models_have_the_sourced_prompts_and_modes() {
         let qwen = find_recipe("qwen3-vl-2b-instruct").expect("qwen");
         assert_eq!(
-            qwen.mode(OcrMode::Text).expect("text").prompt,
+            find_mode(qwen.modes, qwen.name, OcrMode::Text)
+                .expect("text")
+                .prompt,
             "Read all the text in this image."
         );
         assert_eq!(
-            qwen.mode(OcrMode::Table).expect("table").prompt,
+            find_mode(qwen.modes, qwen.name, OcrMode::Table)
+                .expect("table")
+                .prompt,
             "Extract the table in this image as a Markdown table."
         );
 
         let dots = find_recipe("dots-ocr").expect("dots");
         assert_eq!(dots.modes.len(), 1, "the repo has no live table prompt");
         assert_eq!(
-            dots.mode(OcrMode::Text).expect("text").prompt,
+            find_mode(dots.modes, dots.name, OcrMode::Text)
+                .expect("text")
+                .prompt,
             "Extract the text content from this image."
         );
-        assert!(dots.mode(OcrMode::Table).is_err());
+        assert!(find_mode(dots.modes, dots.name, OcrMode::Table).is_err());
 
         let deepseek = find_recipe("deepseek-ocr").expect("deepseek");
         assert_eq!(
-            deepseek.mode(OcrMode::Text).expect("text").prompt,
+            find_mode(deepseek.modes, deepseek.name, OcrMode::Text)
+                .expect("text")
+                .prompt,
             "Free OCR. "
         );
-        let document = deepseek.mode(OcrMode::Table).expect("document");
+        let document = find_mode(deepseek.modes, deepseek.name, OcrMode::Table).expect("document");
         assert_eq!(document.label, "Document");
         assert_eq!(
             document.prompt,
@@ -840,9 +954,59 @@ mod tests {
     fn the_listing_carries_the_links() {
         let recipe = find_recipe("paddleocr-vl-1-6").expect("paddle");
         let model = describe(recipe, true);
-        assert_eq!(model.links, recipe.links);
+        assert_eq!(model.links, OcrLinks::from(recipe.links));
         let json = serde_json::to_value(&model).expect("json");
         assert_eq!(json["links"]["cardRepo"], "PaddlePaddle/PaddleOCR-VL-1.6");
         assert!(json["links"]["docsUrl"].is_null());
+    }
+
+    #[test]
+    fn a_curated_model_lists_its_repo_and_is_tested() {
+        let model = describe(find_recipe("glm-ocr").expect("glm"), true);
+        assert_eq!(model.id, "glm-ocr");
+        assert_eq!(model.repo, "ggml-org/GLM-OCR-GGUF");
+        assert!(model.tested);
+        let json = serde_json::to_value(&model).expect("json");
+        assert_eq!(json["repo"], "ggml-org/GLM-OCR-GGUF");
+        assert_eq!(json["tested"], true);
+    }
+
+    #[test]
+    fn the_resolved_curated_model_carries_the_recipe() {
+        let recipe = find_recipe("paddleocr-vl-1-6").expect("paddle");
+        let resolved = ResolvedOcr::curated(recipe);
+        assert_eq!(resolved.id, "paddleocr-vl-1-6");
+        assert_eq!(resolved.repo, recipe.repo);
+        assert_eq!(resolved.folder(), recipe.folder());
+        assert_eq!(
+            resolved.file_names,
+            [
+                "PaddleOCR-VL-1.6-GGUF-mmproj.gguf",
+                "PaddleOCR-VL-1.6-GGUF.gguf"
+            ]
+        );
+        assert_eq!(resolved.max_tokens, 4096);
+        assert_eq!(resolved.context_tokens, 8192);
+        assert_eq!(resolved.table_format, TableFormat::PaddleTags);
+        assert!(!resolved.vision_cpu_only);
+        assert_eq!(
+            resolved.mode(OcrMode::Table).expect("table").prompt,
+            "Table Recognition:"
+        );
+    }
+
+    #[test]
+    fn a_resolved_model_refuses_a_mode_it_does_not_have() {
+        let mini = ResolvedOcr::curated(find_recipe("minicpm-ocr-1-0").expect("mini"));
+        let error = mini.mode(OcrMode::Table).expect_err("no table");
+        assert!(
+            error.starts_with("MiniCPM-OCR 1.0 does not support that mode"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_repo_folder_replaces_the_slash() {
+        assert_eq!(folder_name("owner/name.v2"), "owner--name.v2");
     }
 }

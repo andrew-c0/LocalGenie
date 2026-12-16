@@ -103,6 +103,8 @@ describe("voiceChoices", () => {
 describe("ocrModelChoices", () => {
   function ocrModel(overrides: Partial<OcrModel>): OcrModel {
     return {
+      repo: "",
+      tested: true,
       id: "org/ocr",
       name: "OCR",
       description: "",

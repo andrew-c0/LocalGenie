@@ -154,6 +154,14 @@ export async function downloadOcrModel(modelId: string): Promise<void> {
   return invoke("playground_download_ocr_model", { modelId });
 }
 
+/**
+ * List a Hugging Face repo among the OCR models, so the GenieX server can run it. Its files are not
+ * downloaded here: the download runs through the normal Hugging Face pipeline. Resolves when it is listed.
+ */
+export async function addOcrHubModel(repo: string): Promise<void> {
+  return invoke("playground_ocr_add_hub_model", { repo });
+}
+
 /** Delete an OCR model's files. Rejects while it downloads or a job runs. */
 export async function deleteOcrModel(modelId: string): Promise<PlaygroundDeleteResult> {
   return invoke("playground_delete_ocr_model", { modelId });
