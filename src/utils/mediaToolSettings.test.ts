@@ -194,8 +194,6 @@ describe("the steps and largest picture choices", () => {
       { value: String(512 * 512), label: "512 × 512" },
       { value: String(768 * 768), label: "768 × 768" },
       { value: String(1024 * 1024), label: "1024 × 1024" },
-      { value: String(1536 * 1536), label: "1536 × 1536" },
-      { value: String(2048 * 2048), label: "2048 × 2048" },
     ]);
   });
 

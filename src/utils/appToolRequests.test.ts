@@ -185,6 +185,28 @@ describe("buildEditToolRequest", () => {
     expect(set.steps).toBe(4);
     expect(unset.steps).toBe(20);
   });
+
+  it("keeps an edit within the picture limit when the model's native size is 2048, with no Settings limit", () => {
+    const large = {
+      ...imageModel("init"),
+      defaults: { width: 2048, height: 2048, steps: 20, cfgScale: 7 },
+    };
+    const request = editRequestOf("j", large, EDIT, SOURCE, DEVICE_AUTO);
+    expect([request.width, request.height]).toEqual([1456, 720]);
+    expect(request.width * request.height).toBeLessThanOrEqual(1024 * 1024);
+  });
+
+  it("reports no reduction for an edit whose size is kept as the Playground made it", () => {
+    const planned = buildEditToolRequest(
+      "j",
+      imageModel("init"),
+      EDIT,
+      SOURCE,
+      DEVICE_AUTO,
+      NO_PICTURE_LIMITS,
+    );
+    expect(planned.reduction).toBeNull();
+  });
 });
 
 describe("buildImageToolRequest size limit and steps", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ImageForm, ImageModel, PlaygroundDevice, PlaygroundDownloadProgress } from "../types";
+import { IMAGE_MAX_AREA } from "./imageSizeBounds";
 import {
   applyModelDefaults,
   autoComputeLabel,
@@ -415,6 +416,62 @@ describe("form helpers", () => {
       { ...DEFAULT_IMAGE_FORM, cfgScale: 7 },
     );
     expect(request.cfgScale).toBe(1);
+  });
+});
+
+describe("picture limit", () => {
+  const SIZE_OVER_LIMIT = { ...DEFAULT_IMAGE_FORM, width: 2048, height: 2048 };
+
+  it("sends a size over 1024 x 1024 in area reduced with its shape, never the size asked for", () => {
+    const request = buildImageRequest("img-7", model(), SIZE_OVER_LIMIT);
+    expect([request.width, request.height]).toEqual([1024, 1024]);
+    expect(request.width * request.height).toBeLessThanOrEqual(IMAGE_MAX_AREA);
+  });
+
+  it("keeps a wide size with its area under the limit as typed, such as 1536 x 640", () => {
+    const request = buildImageRequest("img-8", model(), {
+      ...DEFAULT_IMAGE_FORM,
+      width: 1536,
+      height: 640,
+    });
+    expect([request.width, request.height]).toEqual([1536, 640]);
+  });
+
+  it("keeps an edit's size in multiples of 16 when it is reduced", () => {
+    const request = buildImageRequest(
+      "img-9",
+      model(),
+      { ...DEFAULT_IMAGE_FORM, width: 1536, height: 1024 },
+      16,
+    );
+    expect([request.width, request.height]).toEqual([1248, 832]);
+    expect(request.width % 16).toBe(0);
+    expect(request.height % 16).toBe(0);
+  });
+
+  it("starts a model's default size over the limit at the largest size allowed", () => {
+    const form = applyModelDefaults(DEFAULT_IMAGE_FORM, {
+      width: 2048,
+      height: 2048,
+      steps: 4,
+      cfgScale: 1,
+    });
+    expect([form.width, form.height]).toEqual([1024, 1024]);
+  });
+
+  it("offers no preset above the limit, and not a model's native size above it either", () => {
+    const presets = sizePresetOptions({ width: 1536, height: 1536 });
+    expect(presets.map((preset) => preset.label)).toEqual([
+      "512 x 512",
+      "512 x 768",
+      "768 x 512",
+      "768 x 768",
+    ]);
+    expect(
+      sizePresetOptions({ width: 1024, height: 1024 }).every(
+        (preset) => preset.width * preset.height <= IMAGE_MAX_AREA,
+      ),
+    ).toBe(true);
   });
 });
 

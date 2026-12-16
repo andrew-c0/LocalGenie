@@ -72,7 +72,7 @@ describe("the result the model reads", () => {
     );
   });
 
-  it("says a picture was reduced to the limit set in Settings, with the size asked for", () => {
+  it("says a picture was reduced to the limit, with the size asked for", () => {
     const reduction = {
       requested: { width: 2048, height: 2048 },
       limit: { width: 1024, height: 1024 },
@@ -80,7 +80,7 @@ describe("the result the model reads", () => {
     expect(
       imageResultText({ width: 1024, height: 1024 }, "Z-Image", "C:/out/a.png", reduction),
     ).toBe(
-      "Generated a 1024×1024 image with Z-Image (the requested 2048×2048 was above the 1024×1024 limit set in Settings), saved as C:/out/a.png.",
+      "Generated a 1024×1024 image with Z-Image (the requested 2048×2048 was above the 1024×1024 limit), saved as C:/out/a.png.",
     );
   });
 
@@ -90,7 +90,7 @@ describe("the result the model reads", () => {
       limit: { width: 512, height: 512 },
     };
     expect(editResultText("cat.png", { width: 352, height: 176 }, "C:/out/e.png", reduction)).toBe(
-      "Edited cat.png into a 352×176 image (the requested 720×368 was above the 512×512 limit set in Settings), saved as C:/out/e.png.",
+      "Edited cat.png into a 352×176 image (the requested 720×368 was above the 512×512 limit), saved as C:/out/e.png.",
     );
   });
 

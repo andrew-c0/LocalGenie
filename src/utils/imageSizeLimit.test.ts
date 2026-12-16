@@ -1,11 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { areaOf, capPictureSize, isOverLimit, pictureLimitOf } from "./imageSizeLimit";
+import { IMAGE_MAX_AREA } from "./imageSizeBounds";
+import {
+  areaOf,
+  capPictureSize,
+  isOverLimit,
+  pictureLimitOf,
+  withinPictureLimit,
+} from "./imageSizeLimit";
 
 const USUAL = { width: 1024, height: 1024 };
 
 describe("pictureLimitOf", () => {
   it("is the model's usual size when Settings gives none", () => {
     expect(pictureLimitOf(USUAL, null)).toEqual({ area: 1024 * 1024, size: USUAL });
+  });
+
+  it("is the picture limit, not the usual size, when the usual size is above it", () => {
+    expect(pictureLimitOf({ width: 2048, height: 2048 }, null)).toEqual({
+      area: IMAGE_MAX_AREA,
+      size: { width: 1024, height: 1024 },
+    });
+  });
+
+  it("never gives a Settings pixel count above the picture limit", () => {
+    expect(pictureLimitOf(USUAL, 1536 * 1536).area).toBe(IMAGE_MAX_AREA);
+    expect(pictureLimitOf(USUAL, 2048 * 2048).size).toEqual({ width: 1024, height: 1024 });
   });
 
   it("is a square of the chosen side when Settings gives a pixel count", () => {
@@ -85,5 +104,44 @@ describe("isOverLimit", () => {
     const limit = pictureLimitOf(USUAL, null);
     expect(isOverLimit({ width: 1024, height: 1024 }, limit)).toBe(false);
     expect(isOverLimit({ width: 1032, height: 1024 }, limit)).toBe(true);
+  });
+});
+
+describe("withinPictureLimit", () => {
+  it("keeps a picture at or under 1024 x 1024 in area, whatever its shape", () => {
+    expect(withinPictureLimit({ width: 1536, height: 640 })).toEqual({ width: 1536, height: 640 });
+    expect(withinPictureLimit({ width: 1024, height: 1024 })).toEqual({
+      width: 1024,
+      height: 1024,
+    });
+  });
+
+  it("reduces a 2048 x 2048 size to 1024 x 1024", () => {
+    expect(withinPictureLimit({ width: 2048, height: 2048 })).toEqual({
+      width: 1024,
+      height: 1024,
+    });
+  });
+
+  it("reduces 1536 x 1024 with its shape, rounding down so it never goes back over the limit", () => {
+    const capped = withinPictureLimit({ width: 1536, height: 1024 });
+    expect(capped).toEqual({ width: 1248, height: 832 });
+    expect(areaOf(capped)).toBeLessThanOrEqual(IMAGE_MAX_AREA);
+  });
+
+  it("keeps the area inside the limit for many sizes, and steps a reduced size in the step given", () => {
+    for (const step of [8, 16]) {
+      for (const width of [64, 200, 640, 1000, 1536, 2048]) {
+        for (const height of [64, 304, 776, 1024, 2048]) {
+          const capped = withinPictureLimit({ width, height }, step);
+          expect(areaOf(capped)).toBeLessThanOrEqual(IMAGE_MAX_AREA);
+          expect(capped.width).toBeLessThanOrEqual(2048);
+          if (areaOf({ width, height }) > IMAGE_MAX_AREA) {
+            expect(capped.width % step).toBe(0);
+            expect(capped.height % step).toBe(0);
+          }
+        }
+      }
+    }
   });
 });

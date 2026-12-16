@@ -100,6 +100,26 @@ describe("editSizeFor", () => {
   it("falls back to the native size for a picture with no size", () => {
     expect(editSizeFor({ width: 0, height: 0 }, native)).toEqual(native);
   });
+
+  it("takes a native size above the picture limit down to 1024 x 1024 in area", () => {
+    expect(editSizeFor({ width: 1000, height: 1000 }, { width: 2048, height: 2048 })).toEqual({
+      width: 1024,
+      height: 1024,
+    });
+  });
+
+  it("keeps a size from a wide picture within the picture limit after rounding to 16", () => {
+    for (const source of [
+      { width: 1920, height: 1080 },
+      { width: 3000, height: 1000 },
+      { width: 1000, height: 3000 },
+    ]) {
+      const size = editSizeFor(source, { width: 2048, height: 2048 });
+      expect(size.width % 16).toBe(0);
+      expect(size.height % 16).toBe(0);
+      expect(size.width * size.height).toBeLessThanOrEqual(1024 * 1024);
+    }
+  });
 });
 
 describe("formWithInputSize", () => {

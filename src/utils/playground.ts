@@ -12,6 +12,8 @@ import type {
   PlaygroundModelKind,
 } from "../types";
 import { formatBytes } from "./format";
+import { IMAGE_MAX_AREA, IMAGE_SIZE_MAX, IMAGE_SIZE_MIN, IMAGE_SIZE_STEP } from "./imageSizeBounds";
+import { areaOf, withinPictureLimit } from "./imageSizeLimit";
 import { SERVICE_NAMES } from "./networkError";
 import {
   AUTO_COMPUTE_LABEL,
@@ -31,12 +33,7 @@ export const SD_CPP_RUNTIME_ID = "sd-cpp";
 /** The name stable-diffusion.cpp goes by in messages. */
 export const SD_CPP_NAME = "stable-diffusion.cpp";
 
-/** Width and height must be multiples of this, within the min and max. */
-export const IMAGE_SIZE_STEP = 8;
-export const IMAGE_SIZE_MIN = 64;
-export const IMAGE_SIZE_MAX = 2048;
-
-/** Quick sizes offered beside the Width and Height fields. The selected model's default is added too. */
+/** Quick sizes offered beside the Width and Height fields, each within the picture limit. The model's default is added too. */
 const IMAGE_SIZE_PRESETS: readonly ImageSize[] = [
   { width: 512, height: 512 },
   { width: 512, height: 768 },
@@ -81,12 +78,16 @@ export function keepInstalledSelection(
   return models.some((model) => model.id === selectedId && model.downloaded) ? selectedId : null;
 }
 
-/** The form with a model's size, steps and CFG scale. The prompt and seed are kept. */
+/**
+ * The form with a model's size, steps and CFG scale. The prompt and seed are kept. The model's size is kept within the
+ * picture limit, so a model whose default is larger starts at the largest size allowed.
+ */
 export function applyModelDefaults(form: ImageForm, defaults: ImageModelDefaults): ImageForm {
+  const size = withinPictureLimit({ width: defaults.width, height: defaults.height });
   return {
     ...form,
-    width: defaults.width,
-    height: defaults.height,
+    width: size.width,
+    height: size.height,
     steps: defaults.steps,
     cfgScale: defaults.cfgScale,
   };
@@ -146,15 +147,21 @@ export interface SizePresetOption extends ImageSize {
   label: string;
 }
 
+/** True when a size has no more pixels than the picture limit allows. */
+function withinArea(size: ImageSize): boolean {
+  return areaOf(size) <= IMAGE_MAX_AREA;
+}
+
 /**
- * The preset buttons: the fixed presets, plus the model's native size when it is not one of them.
- * The native size is labelled as the model default.
+ * The preset buttons: the fixed presets, plus the model's native size when it is not one of them. Presets above the
+ * picture limit are left out, the model's native size too. The native size is labelled as the model default.
  */
 export function sizePresetOptions(nativeSize: ImageSize | null): SizePresetOption[] {
   const nativeIsPreset =
     nativeSize !== null && IMAGE_SIZE_PRESETS.some((preset) => sameSize(preset, nativeSize));
+  const fixed = IMAGE_SIZE_PRESETS.filter(withinArea);
   const sizes =
-    nativeSize && !nativeIsPreset ? [...IMAGE_SIZE_PRESETS, nativeSize] : [...IMAGE_SIZE_PRESETS];
+    nativeSize && !nativeIsPreset && withinArea(nativeSize) ? [...fixed, nativeSize] : fixed;
 
   return sizes.map((size) => {
     const isNative = nativeSize !== null && sameSize(size, nativeSize);
@@ -186,22 +193,25 @@ export function imageFormControls(model: ImageModel | null): ImageFormControls {
 /**
  * The request for `playground_generate_image`. The prompts are trimmed; a negative prompt is left
  * out for a model that ignores it. A CFG scale the model fixes is replaced by its default. The
- * device is left out for auto.
+ * device is left out for auto. The size is kept within the picture limit, in multiples of `step`
+ * (8 for text to image, 16 for edit models), so a size typed over the limit never reaches the job.
  */
 export function buildImageRequest(
   jobId: string,
   model: ImageModel,
   form: ImageForm,
+  step: number = IMAGE_SIZE_STEP,
 ): ImageGenerateRequest {
   const negativePrompt = form.negativePrompt.trim();
+  const size = withinPictureLimit({ width: form.width, height: form.height }, step);
   return {
     jobId,
     modelId: model.id,
     prompt: form.prompt.trim(),
     negativePrompt:
       model.supportsNegativePrompt && negativePrompt !== "" ? negativePrompt : undefined,
-    width: form.width,
-    height: form.height,
+    width: size.width,
+    height: size.height,
     steps: form.steps,
     cfgScale: model.cfgAdjustable ? form.cfgScale : model.defaults.cfgScale,
     seed: form.randomSeed ? -1 : form.seed,

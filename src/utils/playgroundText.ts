@@ -1,4 +1,5 @@
 import type { ImagePhase, PlaygroundDeviceKind } from "../types";
+import { IMAGE_MAX_SIDE } from "./imageSizeBounds";
 
 /** Copy for the Playground text-to-image form, kept in one place so wording changes stay in one file. */
 
@@ -53,6 +54,9 @@ export const NEGATIVE_PROMPT_HELP =
 export const NEGATIVE_PROMPT_HINT = "Optional. What the image should leave out.";
 
 export const NO_NEGATIVE_PROMPT_REASON = "This model does not use a negative prompt.";
+
+/** The one-line disclaimer under the size choices, in the size editor and under Settings > Tools' largest picture. */
+export const PICTURE_LIMIT_NOTE = `Limited to ${IMAGE_MAX_SIDE} x ${IMAGE_MAX_SIDE} for now. Larger pictures have not finished in testing.`;
 
 export const SIZE_HINT_WITHOUT_MODEL =
   "Models work best near their native size. Other sizes are allowed but may look worse and are slower.";

@@ -5,6 +5,8 @@ import type {
   ImageModel,
   ImageSize,
 } from "../types";
+import { IMAGE_MAX_AREA, IMAGE_SIZE_MAX, IMAGE_SIZE_MIN } from "./imageSizeBounds";
+import { areaOf, withinPictureLimit } from "./imageSizeLimit";
 import {
   INPUT_BADGE_EDIT,
   INPUT_BADGE_REDRAW,
@@ -12,13 +14,7 @@ import {
   PROMPT_LABEL_INIT,
   PROMPT_LABEL_REFERENCE,
 } from "./imageToImageText";
-import {
-  buildImageRequest,
-  IMAGE_SIZE_MAX,
-  IMAGE_SIZE_MIN,
-  imageJobBlockedReason,
-  type RuntimeStatus,
-} from "./playground";
+import { buildImageRequest, imageJobBlockedReason, type RuntimeStatus } from "./playground";
 
 /** Edit models take sizes that are multiples of this, so the size from an input picture uses it. */
 export const EDIT_SIZE_STEP = 16;
@@ -64,20 +60,22 @@ function snapToStep(value: number, step: number): number {
 
 /**
  * The size an edit starts at: the input picture's shape, with about the pixel count of the model's
- * native size. A very long picture is scaled down as a whole so the shape holds. Each side is a
- * multiple of 16 and stays inside the size limits.
+ * native size (never more than the picture limit). A very long picture is scaled down as a whole so
+ * the shape holds. Each side is a multiple of 16, stays inside the size limits, and the result stays
+ * within the picture limit even after the rounding to 16.
  */
 export function editSizeFor(source: ImageSize, native: ImageSize): ImageSize {
-  if (source.width <= 0 || source.height <= 0) return { ...native };
+  if (source.width <= 0 || source.height <= 0) return withinPictureLimit(native, EDIT_SIZE_STEP);
   const aspect = source.width / source.height;
-  const area = native.width * native.height;
+  const area = Math.min(areaOf(native), IMAGE_MAX_AREA);
   const width = Math.sqrt(area * aspect);
   const height = Math.sqrt(area / aspect);
   const fit = Math.min(1, IMAGE_SIZE_MAX / Math.max(width, height));
-  return {
+  const snapped = {
     width: snapToStep(width * fit, EDIT_SIZE_STEP),
     height: snapToStep(height * fit, EDIT_SIZE_STEP),
   };
+  return withinPictureLimit(snapped, EDIT_SIZE_STEP);
 }
 
 /** The form with its size taken from the input picture. The form is returned as it is until the picture's size is known. */
@@ -100,7 +98,7 @@ export function buildEditRequest(
   inputPath: string,
   strength: number,
 ): ImageGenerateRequest {
-  const request = { ...buildImageRequest(jobId, model, form), inputPath };
+  const request = { ...buildImageRequest(jobId, model, form, EDIT_SIZE_STEP), inputPath };
   if (model.imageInput !== "init") return request;
   return { ...request, strength: clampStrength(strength) };
 }

@@ -1,5 +1,6 @@
 import type { OcrMode, ToolSpec } from "../types";
 import { ASK_MAX_OPTIONS, ASK_MIN_OPTIONS, ASK_USER } from "./askUser";
+import { IMAGE_MAX_SIDE } from "./imageSizeBounds";
 
 /**
  * The tools the app itself provides. They join the registry list from the backend and are run in the app: the
@@ -66,15 +67,13 @@ export const GENERATE_IMAGE_SPEC: ToolSpec = {
         type: "integer",
         minimum: 64,
         maximum: 2048,
-        description:
-          "Width in pixels, a multiple of 8. Leave out to use the model's default size. A picture larger than the limit set in the app's settings is drawn smaller, with the same shape.",
+        description: `Width in pixels, a multiple of 8. Leave out to use the model's default size. A picture over ${IMAGE_MAX_SIDE} × ${IMAGE_MAX_SIDE} pixels in all, or over the limit set in the app's settings, is drawn smaller, with the same shape.`,
       },
       height: {
         type: "integer",
         minimum: 64,
         maximum: 2048,
-        description:
-          "Height in pixels, a multiple of 8. Leave out to use the model's default size. A picture larger than the limit set in the app's settings is drawn smaller, with the same shape.",
+        description: `Height in pixels, a multiple of 8. Leave out to use the model's default size. A picture over ${IMAGE_MAX_SIDE} × ${IMAGE_MAX_SIDE} pixels in all, or over the limit set in the app's settings, is drawn smaller, with the same shape.`,
       },
     },
     required: ["prompt"],

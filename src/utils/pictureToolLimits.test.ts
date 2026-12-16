@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseMaxPixels, parseSteps } from "./pictureToolLimits";
+import { IMAGE_MAX_AREA, IMAGE_MAX_SIDE } from "./imageSizeBounds";
+import { LARGEST_PICTURE_SIDES, parseMaxPixels, parseSteps } from "./pictureToolLimits";
 
 describe("parseSteps", () => {
   it("reads a whole step count from 1 to 50", () => {
@@ -17,9 +18,19 @@ describe("parseSteps", () => {
 
 describe("parseMaxPixels", () => {
   it("reads each largest picture Settings offers, as its pixel count", () => {
-    for (const side of [512, 768, 1024, 1536, 2048]) {
+    for (const side of [512, 768, 1024]) {
       expect(parseMaxPixels(side * side)).toBe(side * side);
     }
+  });
+
+  it("offers no size above the picture limit, and its largest side is the limit's side", () => {
+    expect(LARGEST_PICTURE_SIDES).toEqual([512, 768, 1024]);
+    expect(Math.max(...LARGEST_PICTURE_SIDES)).toBe(IMAGE_MAX_SIDE);
+  });
+
+  it("reads a saved pixel count above the picture limit (an old 1536 or 2048 square) as the limit", () => {
+    expect(parseMaxPixels(1536 * 1536)).toBe(IMAGE_MAX_AREA);
+    expect(parseMaxPixels(2048 * 2048)).toBe(IMAGE_MAX_AREA);
   });
 
   it("reads any other value, a side instead of a pixel count, or a text, as null", () => {

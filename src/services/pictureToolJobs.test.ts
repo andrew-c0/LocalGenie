@@ -187,7 +187,7 @@ describe("runEditTool", () => {
       expect.objectContaining({ width: 352, height: 176, steps: 4 }),
     );
     expect(result.content).toBe(
-      "Edited cat.png into a 352×176 image (the requested 720×368 was above the 256×256 limit set in Settings), saved as C:/out/result.png.",
+      "Edited cat.png into a 352×176 image (the requested 720×368 was above the 256×256 limit), saved as C:/out/result.png.",
     );
   });
 

@@ -1,9 +1,16 @@
 import type { ImageSize } from "../types";
-import { IMAGE_SIZE_MAX, IMAGE_SIZE_MIN, IMAGE_SIZE_STEP } from "./playground";
+import {
+  IMAGE_MAX_AREA,
+  IMAGE_MAX_SIDE,
+  IMAGE_SIZE_MAX,
+  IMAGE_SIZE_MIN,
+  IMAGE_SIZE_STEP,
+} from "./imageSizeBounds";
 
 /**
  * The largest picture a picture tool draws, as a pixel count. The default is the model's usual size; Settings > Tools
- * may set a square size instead. A picture over the limit is drawn smaller, with its shape kept.
+ * may set a square size instead. Every choice is capped to IMAGE_MAX_AREA. A picture over the limit is drawn smaller,
+ * with its shape kept.
  */
 export interface PictureLimit {
   area: number;
@@ -24,15 +31,29 @@ export function areaOf(size: ImageSize): number {
 
 /**
  * The limit for a model: its usual size when Settings gives none, else the pixel count Settings gives (a square
- * size's pixels, so its side is exact).
+ * size's pixels, so its side is exact). Never above IMAGE_MAX_AREA, whatever the usual size or the setting.
  */
 export function pictureLimitOf(usual: ImageSize, maxPixels: number | null): PictureLimit {
-  const usualSize = { width: usual.width, height: usual.height };
-  if (maxPixels === null || maxPixels === areaOf(usual)) {
-    return { area: areaOf(usual), size: usualSize };
+  const area = Math.min(maxPixels ?? areaOf(usual), IMAGE_MAX_AREA);
+  if (area === areaOf(usual)) {
+    return { area, size: { width: usual.width, height: usual.height } };
   }
-  const side = Math.round(Math.sqrt(maxPixels));
-  return { area: maxPixels, size: { width: side, height: side } };
+  const side = Math.round(Math.sqrt(area));
+  return { area, size: { width: side, height: side } };
+}
+
+/** The Playground's own limit: IMAGE_MAX_AREA, as a square. Every text to image and image to image job keeps to it. */
+const PLAYGROUND_LIMIT: PictureLimit = {
+  area: IMAGE_MAX_AREA,
+  size: { width: IMAGE_MAX_SIDE, height: IMAGE_MAX_SIDE },
+};
+
+/**
+ * A Playground size kept within IMAGE_MAX_AREA: a size at or under it is unchanged, a larger one is reduced with its
+ * shape kept, each side rounded down to `step`. Used wherever a size is chosen or sent to a job.
+ */
+export function withinPictureLimit(size: ImageSize, step: number = IMAGE_SIZE_STEP): ImageSize {
+  return capPictureSize(size, PLAYGROUND_LIMIT, step);
 }
 
 /** True when a size has more pixels than the limit allows. */

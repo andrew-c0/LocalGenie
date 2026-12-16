@@ -15,6 +15,7 @@ import {
   savedStepsFromSlider,
   stepsSliderValue,
 } from "../../../../utils/mediaToolSettings";
+import { PICTURE_LIMIT_NOTE } from "../../../../utils/playgroundText";
 import { CompactSlider } from "../../../ui/CompactSlider/CompactSlider";
 import { OptionDropdown } from "../../../ui/OptionDropdown/OptionDropdown";
 import { SettingsRowCard } from "../../../ui/SettingsRowCard/SettingsRowCard";
@@ -87,6 +88,8 @@ export function PictureLimitRows({ tool, model }: PictureLimitRowsProps) {
       <SettingsRowCard
         title="Largest picture"
         help="Bigger pictures take much longer on the CPU. The model's requested shape is kept."
+        message={PICTURE_LIMIT_NOTE}
+        messageTone="neutral"
       >
         <OptionDropdown
           ariaLabel="Largest picture"

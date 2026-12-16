@@ -12,13 +12,7 @@ import type {
 } from "../types";
 import type { EditImageArgs, GenerateImageArgs } from "./appToolArgs";
 import { requestedSizeFor } from "./appToolArgs";
-import {
-  areaOf,
-  capPictureSize,
-  isOverLimit,
-  pictureLimitOf,
-  type SizeReduction,
-} from "./imageSizeLimit";
+import { capPictureSize, isOverLimit, pictureLimitOf, type SizeReduction } from "./imageSizeLimit";
 import { clampStrength, DEFAULT_STRENGTH, EDIT_SIZE_STEP, editSizeFor } from "./imageToImage";
 import { defaultOcrMode } from "./ocr";
 import type { PictureToolLimits } from "./pictureToolLimits";
@@ -36,7 +30,8 @@ export interface PlannedImageRequest {
 
 /**
  * The image job a `generate_image` call starts. The size is the requested one, reduced to the largest picture the
- * settings allow. Steps come from the settings when set, else the model's default; CFG from the model's defaults; the
+ * settings allow (the model's usual size when they set none), and never above the picture limit. Steps come from the
+ * settings when set, else the model's default; CFG from the model's defaults; the
  * seed is random. The form's compute choice is sent unless it is auto. A negative prompt is sent only to a model that
  * takes one.
  */
@@ -70,10 +65,10 @@ export function buildImageToolRequest(
 
 /**
  * The image job an `edit_image` call starts: the text to image request for the picture's size (the Playground's
- * image to image size, from the input picture's own size and the model's native size, capped to the largest picture
- * the settings allow), with the input picture. The strength is sent only to a re-draw (`init`) model, clamped to the
- * Playground's range; an edit model ignores it. The reduction is reported when the settings' limit is below the
- * model's usual size.
+ * image to image size, from the input picture's own size and the model's native size, within the picture limit), with
+ * the input picture. The largest picture the settings allow is applied on top, and the Playground's picture limit always
+ * is. The strength is sent only to a re-draw (`init`) model, clamped to the Playground's range; an edit model ignores
+ * it. The reduction is reported when the size is cut by the settings' limit.
  */
 export function buildEditToolRequest(
   jobId: string,
@@ -84,9 +79,9 @@ export function buildEditToolRequest(
   limits: PictureToolLimits,
 ): PlannedImageRequest {
   const usual = editSizeFor(source, model.defaults);
-  const limit = pictureLimitOf(model.defaults, limits.maxPixels);
-  // With no Settings limit the Playground's own image to image size is kept as it is.
-  const size = limits.maxPixels === null ? usual : capPictureSize(usual, limit, EDIT_SIZE_STEP);
+  // The edit's own size is the limit's base, so with no Settings limit it is kept as the Playground made it.
+  const limit = pictureLimitOf(usual, limits.maxPixels);
+  const size = capPictureSize(usual, limit, EDIT_SIZE_STEP);
   const planned = buildImageToolRequest(
     jobId,
     model,
@@ -99,11 +94,8 @@ export function buildEditToolRequest(
   if (model.imageInput === "init") {
     request.strength = clampStrength(args.strength ?? DEFAULT_STRENGTH);
   }
-  const belowUsual = limit.area < areaOf(model.defaults);
-  return {
-    request,
-    reduction: belowUsual ? { requested: usual, limit: limit.size } : null,
-  };
+  const reduction = isOverLimit(usual, limit) ? { requested: usual, limit: limit.size } : null;
+  return { request, reduction };
 }
 
 /** The speech job a `speak_text` call starts, with the voice and speed the settings give. */
