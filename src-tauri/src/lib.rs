@@ -120,6 +120,8 @@ pub fn run() {
         .manage(playground::PlaygroundJobs::default())
         .manage(playground::SpeechJobs::default())
         .manage(playground::OcrJobs::default())
+        .manage(playground::SpeechReleaseCache::default())
+        .manage(playground::UpscaleHubCache::default())
         .manage(commands::benchmark_runner::BenchmarkRunState::default())
         .invoke_handler(tauri::generate_handler![
             // Model management
@@ -216,6 +218,8 @@ pub fn run() {
             playground::playground_add_image_hub_model,
             // Playground speech (sherpa-onnx speech to text and text to speech)
             playground::speech_commands::playground_speech_models,
+            playground::speech_commands::playground_speech_hub_releases,
+            playground::speech_commands::playground_add_speech_hub_model,
             playground::speech_commands::playground_download_speech_model,
             playground::speech_commands::playground_delete_speech_model,
             playground::speech_commands::playground_transcribe,
@@ -227,6 +231,8 @@ pub fn run() {
             // Playground audio to audio (sherpa-onnx denoise and source separation, shares the speech job slot)
             playground::audio_commands::playground_enhance_audio,
             playground::upscale_commands::playground_upscale_models,
+            playground::upscale_commands::playground_upscale_hub_models,
+            playground::upscale_commands::playground_add_upscale_hub_model,
             playground::upscale_commands::playground_download_upscale_model,
             playground::upscale_commands::playground_delete_upscale_model,
             playground::upscale_commands::playground_upscale_image,

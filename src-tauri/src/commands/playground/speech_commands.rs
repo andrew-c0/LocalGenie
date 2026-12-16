@@ -2,7 +2,7 @@
 //! text and text to speech jobs, and the microphone recordings and speech files the webview reads
 //! back. Each command checks its input and hands the work to the module that owns it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use sea_orm::DatabaseConnection;
@@ -16,6 +16,9 @@ use super::speech_args::{self, SynthesizeRequest, TranscribeRequest, VoiceChoice
 use super::speech_catalog::{self, Engine, SpeechKind, SpeechModel};
 use super::speech_delete;
 use super::speech_download;
+use super::speech_hub;
+use super::speech_hub_classify::HubKind;
+use super::speech_hub_release::{self, AssetSource, SpeechRelease, SpeechReleaseCache};
 use super::speech_job::{self, SpeechJob, SpeechJobs};
 use super::{app_data_dir, file_timestamp, music_dir};
 use crate::commands::attachments;
@@ -25,13 +28,49 @@ use crate::commands::runtimes::sherpa_cli;
 /// Largest WAV `playground_read_audio` returns, in bytes. The data URL is about a third longer.
 const MAX_AUDIO_READ_BYTES: u64 = 200 * 1024 * 1024;
 
-/// Every speech model (speech to text and text to speech), with its download state and voices.
+/// Every speech model (speech to text and text to speech): the curated ones, then the Hub models the
+/// user added, each with its download state and voices.
 #[tauri::command]
-pub fn playground_speech_models(app: AppHandle) -> Result<Vec<SpeechModel>, String> {
+pub async fn playground_speech_models(
+    app: AppHandle,
+    db: State<'_, DatabaseConnection>,
+) -> Result<Vec<SpeechModel>, String> {
     let models_root = paths::models_root(&app_data_dir(&app)?);
-    Ok(speech_catalog::all_recipes()
+    Ok(speech_hub::all_recipes(&db)
+        .await?
+        .iter()
         .map(|recipe| speech_catalog::describe(recipe, &models_root))
         .collect())
+}
+
+/// The models the sherpa-onnx releases offer for `kind` (`stt`, `tts`, or `audio` for both audio
+/// releases), every asset with whether it can run. Cached for an hour per release; `refresh` reads
+/// GitHub again. Fails when GitHub cannot be reached, is rate limited, or does not answer in time.
+#[tauri::command]
+pub async fn playground_speech_hub_releases(
+    cache: State<'_, SpeechReleaseCache>,
+    kind: HubKind,
+    refresh: bool,
+) -> Result<Vec<SpeechRelease>, String> {
+    let source = if refresh {
+        AssetSource::GitHub
+    } else {
+        AssetSource::Cache
+    };
+    speech_hub_release::list(&cache, kind, source).await
+}
+
+/// Remember a release asset as a Playground model and return its model id. `assetName` must be an asset
+/// of `kind` (`stt`, `tts` or `audio`) that the Playground can run, and `sizeBytes` its size. An asset
+/// already remembered, or a curated one, returns its id. Nothing is downloaded here.
+#[tauri::command]
+pub async fn playground_add_speech_hub_model(
+    db: State<'_, DatabaseConnection>,
+    asset_name: String,
+    size_bytes: u64,
+    kind: HubKind,
+) -> Result<String, String> {
+    speech_hub::add(&db, &asset_name, size_bytes, kind).await
 }
 
 /// Download and unpack a speech model. Progress arrives as `playground-download-progress` and the
@@ -41,34 +80,36 @@ pub fn playground_speech_models(app: AppHandle) -> Result<Vec<SpeechModel>, Stri
 pub async fn playground_download_speech_model(
     app: AppHandle,
     registry: State<'_, DownloadRegistry>,
+    db: State<'_, DatabaseConnection>,
     model_id: String,
 ) -> Result<(), String> {
-    let recipe = speech_catalog::find_recipe(&model_id)?;
+    let recipe = speech_hub::resolve(&db, &model_id).await?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
-    let download_id = model_download::download_id(recipe.id);
+    let download_id = model_download::download_id(&recipe.id);
     let cancel = registry.register(&download_id)?;
     let outcome = speech_download::download_speech_model(
         &app,
         registry.client(),
         &models_root,
-        recipe,
+        &recipe,
         &cancel,
     )
     .await;
     registry.release(&download_id);
-    model_download::report_outcome(&app, recipe.id, outcome)
+    model_download::report_outcome(&app, &recipe.id, outcome)
 }
 
-/// Delete a speech model's files. Refused while the model downloads or a speech job runs. Returns
-/// the bytes freed.
+/// Delete a speech model's files. Refused while the model downloads or a speech job runs. A Hub model
+/// is also forgotten, once its files are gone. Returns the bytes freed.
 #[tauri::command]
 pub async fn playground_delete_speech_model(
     app: AppHandle,
     registry: State<'_, DownloadRegistry>,
     jobs: State<'_, SpeechJobs>,
+    db: State<'_, DatabaseConnection>,
     model_id: String,
 ) -> Result<ModelDeletion, String> {
-    let recipe = speech_catalog::find_recipe(&model_id)?;
+    let recipe = speech_hub::resolve(&db, &model_id).await?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
     if jobs.is_running()? {
         return Err(
@@ -76,16 +117,31 @@ pub async fn playground_delete_speech_model(
         );
     }
     // Registering the download id refuses a download of this model until the delete ends.
-    let download_id = model_download::download_id(recipe.id);
+    let download_id = model_download::download_id(&recipe.id);
     registry.register(&download_id).map_err(|_| {
         format!(
             "{} is downloading. Cancel the download before deleting it.",
             recipe.name
         )
     })?;
-    let outcome = speech_delete::delete_speech_model_files(&models_root, recipe).await;
+    let outcome = delete_speech_files(&db, &models_root, &recipe).await;
     registry.release(&download_id);
     outcome
+}
+
+/// Deletes the model's files, then forgets a Hub model's row. The row stays when the files cannot be
+/// deleted, so the model is still listed for another try.
+async fn delete_speech_files(
+    db: &DatabaseConnection,
+    models_root: &Path,
+    recipe: &speech_catalog::SpeechRecipe,
+) -> Result<ModelDeletion, String> {
+    let others = speech_hub::all_recipes(db).await?;
+    let deletion = speech_delete::delete_speech_model_files(models_root, recipe, others).await?;
+    if recipe.is_hub() {
+        speech_hub::forget(db, recipe.asset_name()).await?;
+    }
+    Ok(deletion)
 }
 
 /// Start a speech to text job in the background and return. Progress arrives as
@@ -100,20 +156,18 @@ pub async fn playground_transcribe(
     request: TranscribeRequest,
 ) -> Result<(), String> {
     paths::validate_job_id(&request.job_id)?;
-    let recipe = speech_catalog::find_recipe(&request.model_id)?;
-    let Engine::Stt(engine) = recipe.engine else {
+    let recipe = speech_hub::resolve(&db, &request.model_id).await?;
+    let Engine::Stt(engine) = &recipe.engine else {
         return Err(format!("{} is not a speech to text model.", recipe.name));
     };
     let models_root = paths::models_root(&app_data_dir(&app)?);
-    speech_catalog::require_downloaded(recipe, &models_root)?;
+    speech_catalog::require_downloaded(&recipe, &models_root)?;
+    let model_dir = speech_catalog::model_dir(&models_root, &recipe);
+    let engine = engine.resolve(&model_dir)?;
     let audio = speech_args::checked_audio_input(&request.audio_path)?;
     let programs = sherpa_cli::sherpa_programs(&db).await?;
 
-    let args = speech_args::transcribe_args(
-        engine,
-        &speech_catalog::model_dir(&models_root, recipe),
-        &audio,
-    );
+    let args = speech_args::transcribe_args(engine, &model_dir, &audio);
     jobs.start(
         &app,
         SpeechJob {
@@ -141,10 +195,10 @@ pub async fn playground_synthesize(
     request: SynthesizeRequest,
 ) -> Result<(), String> {
     paths::validate_job_id(&request.job_id)?;
-    let recipe = speech_catalog::find_recipe(&request.model_id)?;
-    let Engine::Tts(engine) = recipe.engine else {
+    let recipe = speech_hub::resolve(&db, &request.model_id).await?;
+    if !matches!(recipe.engine, Engine::Tts(_)) {
         return Err(format!("{} is not a text to speech model.", recipe.name));
-    };
+    }
     // A cloning model takes its voice from the reference recording and ignores voice and speed; the
     // other models ignore the recording.
     let reference = if recipe.needs_reference() {
@@ -167,7 +221,7 @@ pub async fn playground_synthesize(
     };
     let text = speech_args::checked_text(&request.text)?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
-    speech_catalog::require_downloaded(recipe, &models_root)?;
+    speech_catalog::require_downloaded(&recipe, &models_root)?;
     let programs = sherpa_cli::sherpa_programs(&db).await?;
 
     let output_folder = paths::speech_output_folder(&music_dir(&app)?);
@@ -185,9 +239,13 @@ pub async fn playground_synthesize(
         (None, Some((voice_id, speed))) => VoiceChoice::Speaker { voice_id, speed },
         (None, None) => return Err("No voice was chosen.".to_string()),
     };
+    let model_dir = speech_catalog::model_dir(&models_root, &recipe);
+    let Engine::Tts(engine) = recipe.engine.resolve(&model_dir)? else {
+        return Err(format!("{} is not a text to speech model.", recipe.name));
+    };
     let args = speech_args::synthesize_args(
         engine,
-        &speech_catalog::model_dir(&models_root, recipe),
+        &model_dir,
         &speech_catalog::repo_dir(&models_root),
         &text,
         voice,
@@ -280,4 +338,46 @@ fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_cache_dir()
         .map_err(|e| format!("app cache folder unavailable: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::database::{init_database, test_support::TempDb};
+    use crate::commands::playground::test_support::Scratch;
+
+    #[tokio::test]
+    async fn deleting_a_hub_model_removes_its_files_and_forgets_its_row() {
+        let tmp = TempDb::new("speech-hub-delete");
+        let db = init_database(&tmp.url()).await.expect("migrations apply");
+        let scratch = Scratch::new("speech-hub-delete");
+        let root = scratch.path().join("playground-models");
+        let asset = "sherpa-onnx-whisper-tiny.tar.bz2";
+        speech_hub::add(&db, asset, 42, HubKind::Stt)
+            .await
+            .expect("added");
+        let recipe = speech_hub::resolve(&db, "hub:sherpa-onnx-whisper-tiny")
+            .await
+            .expect("recipe");
+
+        let folder = speech_catalog::model_dir(&root, &recipe);
+        std::fs::create_dir_all(&folder).expect("folder");
+        std::fs::write(folder.join("tiny-encoder.int8.onnx"), b"0123").expect("encoder");
+        let archive = speech_catalog::download_target(&root, &recipe);
+        std::fs::create_dir_all(archive.parent().expect("repo folder")).expect("repo");
+        std::fs::write(&archive, b"0123456789").expect("archive");
+
+        let deletion = delete_speech_files(&db, &root, &recipe)
+            .await
+            .expect("deleted");
+        assert!(deletion.freed_bytes > 0);
+        assert!(!folder.exists(), "the model folder is removed");
+        assert!(!archive.exists(), "the archive is removed");
+        assert!(
+            speech_hub::resolve(&db, "hub:sherpa-onnx-whisper-tiny")
+                .await
+                .is_err(),
+            "the row is forgotten"
+        );
+    }
 }

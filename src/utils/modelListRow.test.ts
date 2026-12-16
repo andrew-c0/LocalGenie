@@ -164,6 +164,8 @@ describe("playgroundRowData", () => {
     group: "tts",
     catalog: "speech",
     hubRepo: null,
+    releaseAsset: null,
+    upscaleFile: null,
     description: "A voice",
     installed: true,
     sizeLabel: "120 MB",

@@ -89,6 +89,8 @@ function speech(kind: SpeechModel["kind"]): SpeechModel {
     downloaded: false,
     voices: [],
     needsReference: false,
+    tested: true,
+    assetName: "",
   };
 }
 

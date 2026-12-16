@@ -22,7 +22,7 @@ use crate::commands::runtimes::archive::extract_tar_bz2;
 /// One release asset of a model: where it comes from, and where it is saved.
 struct Asset {
     url: String,
-    file_name: &'static str,
+    file_name: String,
     target: PathBuf,
 }
 
@@ -46,7 +46,7 @@ pub(super) async fn download_speech_model(
     if missing.main {
         let main = Asset {
             url: speech_catalog::download_url(recipe),
-            file_name: recipe.asset_name(),
+            file_name: recipe.asset_name().to_string(),
             target: speech_catalog::download_target(models_root, recipe),
         };
         if matches!(
@@ -56,14 +56,14 @@ pub(super) async fn download_speech_model(
             return Ok(DownloadEnd::Cancelled);
         }
         position += 1;
-        if let Delivery::Archive { .. } = recipe.delivery {
+        if let Delivery::Archive { .. } = &recipe.delivery {
             unpack_model(&main.target, &folder).await?;
         }
     }
     if let Some(companion) = recipe.companion().filter(|_| missing.companion) {
         let asset = Asset {
             url: speech_catalog::companion_url(companion),
-            file_name: companion.file_name,
+            file_name: companion.file_name.to_string(),
             target: folder.join(companion.file_name),
         };
         if matches!(
@@ -93,9 +93,10 @@ pub(super) async fn download_speech_model(
         }
     }
     if !speech_catalog::is_downloaded(recipe, models_root) {
+        let missing = speech_catalog::missing_entries(recipe, models_root).join(", ");
         let _ = tokio::fs::remove_dir_all(&folder).await;
         return Err(format!(
-            "{} did not unpack the files the model needs.",
+            "{} did not unpack the files the model needs (missing {missing}).",
             recipe.asset_name()
         ));
     }
@@ -135,7 +136,7 @@ async fn fetch_shared_file(
     }
     let asset = Asset {
         url: speech_catalog::companion_url(shared),
-        file_name: shared.file_name,
+        file_name: shared.file_name.to_string(),
         target,
     };
     fetch_asset(app, client, recipe, &asset, cancel, position).await
@@ -217,7 +218,7 @@ async fn fetch_asset(
     let on_progress = |progress: TransferProgress| {
         emit_progress(
             app,
-            &progress_event(recipe, asset.file_name, position, progress),
+            &progress_event(recipe, &asset.file_name, position, progress),
         );
     };
     let finished =
@@ -225,7 +226,7 @@ async fn fetch_asset(
             Transfer::Cancelled => return Ok(DownloadEnd::Cancelled),
             Transfer::Finished(progress) => progress,
         };
-    finish_transfer(&partial, &asset.target, asset.file_name, finished).await?;
+    finish_transfer(&partial, &asset.target, &asset.file_name, finished).await?;
     Ok(DownloadEnd::Finished)
 }
 

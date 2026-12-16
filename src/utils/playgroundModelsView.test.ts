@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { playgroundSourceOf, playgroundViewParams } from "./playgroundModelsView";
+import {
+  hubSourceLabelOf,
+  playgroundSourceOf,
+  playgroundSubtitleOf,
+  playgroundViewParams,
+} from "./playgroundModelsView";
 
 describe("playgroundSourceOf", () => {
   it("reads huggingface as the Hugging Face view", () => {
@@ -45,5 +50,25 @@ describe("playgroundViewParams", () => {
     const current = new URLSearchParams("tool=ocr");
     playgroundViewParams(current, { source: "huggingface" });
     expect(current.toString()).toBe("tool=ocr");
+  });
+});
+
+describe("hubSourceLabelOf", () => {
+  it("names the speech tabs' second view GitHub and the other tabs' Hugging Face", () => {
+    expect(hubSourceLabelOf("stt")).toBe("GitHub");
+    expect(hubSourceLabelOf("tts")).toBe("GitHub");
+    expect(hubSourceLabelOf("audioToAudio")).toBe("GitHub");
+    expect(hubSourceLabelOf("ocr")).toBe("Hugging Face");
+    expect(hubSourceLabelOf("imageGeneration")).toBe("Hugging Face");
+    expect(hubSourceLabelOf("all")).toBe("Hugging Face");
+  });
+});
+
+describe("playgroundSubtitleOf", () => {
+  it("keeps the route's description off the speech tabs, which name no Hugging Face", () => {
+    const route = "Hugging Face models for OCR and the image tools.";
+    expect(playgroundSubtitleOf("tts", route)).not.toMatch(/Hugging Face/);
+    expect(playgroundSubtitleOf("stt", route)).not.toMatch(/Hugging Face/);
+    expect(playgroundSubtitleOf("ocr", route)).toBe(route);
   });
 });

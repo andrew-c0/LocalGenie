@@ -106,7 +106,7 @@ const MODELS_ROUTE: RouteMeta = {
       title: "Playground models",
       icon: createElement(BeakerRegular),
       description:
-        "Image, speech and OCR models for the Playground: the recommended ones, or Hugging Face models for OCR and the image tools.",
+        "Image, speech and OCR models for the Playground: the recommended ones, or Hugging Face models for OCR and the image tools, and the speech models of the sherpa-onnx releases.",
       children: [
         {
           id: "models-playground-detail",
@@ -142,6 +142,47 @@ const MODELS_ROUTE: RouteMeta = {
           description:
             "One Hugging Face model for image to image: its files, its support and its model card.",
           parentQuery: "?source=huggingface&tool=imageToImage",
+        },
+        {
+          id: "models-playground-hub-speech",
+          path: "/models/playground/stt/hub/:assetName",
+          title: "Model",
+          icon: createElement(CloudArrowDownRegular),
+          description:
+            "One speech to text model from the sherpa-onnx releases: its files, its engine and its release page.",
+          // The page names the crumb with the model's name once the release list has loaded.
+          titleCrumb: true,
+          parentQuery: "?source=huggingface&tool=stt",
+        },
+        {
+          id: "models-playground-hub-text-to-speech",
+          path: "/models/playground/tts/hub/:assetName",
+          title: "Model",
+          icon: createElement(CloudArrowDownRegular),
+          description:
+            "One text to speech model from the sherpa-onnx releases: its files, its engine and its release page.",
+          titleCrumb: true,
+          parentQuery: "?source=huggingface&tool=tts",
+        },
+        {
+          id: "models-playground-hub-audio-to-audio",
+          path: "/models/playground/audioToAudio/hub/:assetName",
+          title: "Model",
+          icon: createElement(CloudArrowDownRegular),
+          description:
+            "One clean up or split model from the sherpa-onnx releases: its files, its engine and its release page.",
+          titleCrumb: true,
+          parentQuery: "?source=huggingface&tool=audioToAudio",
+        },
+        {
+          id: "models-playground-hub-upscale",
+          path: "/models/playground/upscale/hub/:fileName",
+          title: "Model",
+          icon: createElement(CloudArrowDownRegular),
+          description:
+            "One upscaling model from the Hugging Face repo: its files, its scale and its model card.",
+          titleCrumb: true,
+          parentQuery: "?source=huggingface&tool=upscale",
         },
       ],
     },

@@ -40,6 +40,9 @@ pub(super) const CLI_CONFIG_SET_TIMEOUT_SECS: u64 = 10;
 /// Timeout for GitHub API calls, in seconds.
 pub(super) const GITHUB_TIMEOUT_SECS: u64 = 10;
 
+/// Timeout for each Hugging Face listing request (a repo's file tree and its README), in seconds.
+pub(super) const HUGGING_FACE_TIMEOUT_SECS: u64 = 10;
+
 /// How long a fetched runtime release stays cached, in seconds. Keeps GitHub's unauthenticated
 /// rate limit (60 requests an hour) out of reach of the Settings page.
 pub(super) const RUNTIME_RELEASE_CACHE_SECS: u64 = 3600;

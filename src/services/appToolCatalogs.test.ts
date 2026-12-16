@@ -50,6 +50,8 @@ function speechModel(): SpeechModel {
     downloaded: true,
     voices: [],
     needsReference: false,
+    tested: true,
+    assetName: "",
   };
 }
 

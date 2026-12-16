@@ -35,12 +35,17 @@ mod speech_catalog;
 pub(crate) mod speech_commands;
 mod speech_delete;
 mod speech_download;
+mod speech_hub;
+mod speech_hub_classify;
+mod speech_hub_release;
 mod speech_job;
 mod speech_output;
 mod upscale_args;
 mod upscale_catalog;
 pub(crate) mod upscale_commands;
 mod upscale_files;
+mod upscale_hub;
+mod upscale_hub_browse;
 mod wav;
 
 use std::path::{Path, PathBuf};
@@ -61,7 +66,9 @@ use image_job::ImageJob;
 pub use image_job::PlaygroundJobs;
 use model_delete::ModelDeletion;
 pub use ocr_job::OcrJobs;
+pub use speech_hub_release::SpeechReleaseCache;
 pub use speech_job::SpeechJobs;
+pub use upscale_hub_browse::UpscaleHubCache;
 
 /// Largest image `playground_read_image` returns, in bytes.
 const MAX_IMAGE_BYTES: u64 = 20 * 1024 * 1024;

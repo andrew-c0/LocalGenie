@@ -37,6 +37,8 @@ const upscale = (overrides: Partial<UpscaleModel>): UpscaleModel => ({
   sizeBytes: 2_000,
   downloaded: true,
   bestFor: "",
+  tested: true,
+  fileName: "model.gguf",
   ...overrides,
 });
 
@@ -53,6 +55,8 @@ const speech = (overrides: Partial<SpeechModel>): SpeechModel => ({
   downloaded: true,
   voices: [],
   needsReference: false,
+  tested: true,
+  assetName: "",
   ...overrides,
 });
 

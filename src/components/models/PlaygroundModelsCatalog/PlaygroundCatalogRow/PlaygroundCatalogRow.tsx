@@ -13,6 +13,17 @@ import type { ItemRowMenuItem } from "../../../ui/ItemRowMenu/ItemRowMenu";
 import { ModelListRow } from "../../../ui/ModelListRow/ModelListRow";
 import type { ModelPrimaryActionProps } from "../../../ui/ModelPrimaryAction/ModelPrimaryAction";
 
+/**
+ * The page a row opens. A speech model added from the releases, an upscaling model added from Hugging Face, or an
+ * image or OCR model added from Hugging Face has its own page in its tool; a curated model has its own page.
+ */
+function detailPathOf(row: CatalogModelRow): string {
+  if (row.releaseAsset !== null) return hubPlaygroundPathOf(row.group, row.releaseAsset);
+  if (row.upscaleFile !== null) return hubPlaygroundPathOf(row.group, row.upscaleFile);
+  if (row.hubRepo !== null) return hubPlaygroundPathOf(row.group, row.hubRepo);
+  return playgroundModelPathOf(row.group, row.id);
+}
+
 interface PlaygroundCatalogRowProps {
   row: CatalogModelRow;
   /** This model's delete is running. Delete is off meanwhile. */
@@ -35,11 +46,7 @@ export function PlaygroundCatalogRow({
   const navigate = useNavigate();
   const download = usePlaygroundDownload(row.id);
   const isDownloading = download?.status === "downloading";
-  // A model added from Hugging Face opens its repo's page in its tool; the curated ones open their own page.
-  const detailPath =
-    row.hubRepo === null
-      ? playgroundModelPathOf(row.group, row.id)
-      : hubPlaygroundPathOf(row.group, row.hubRepo);
+  const detailPath = detailPathOf(row);
   // OCR models are downloaded and deleted through the GenieX CLI; the other tools' files need no CLI.
   const cliLock = useCliLock();
   const ocrLock = row.catalog === "ocr" ? cliLock : null;

@@ -12,7 +12,7 @@ import { type HubTool, NEEDS_ACCESS_REASON, withSupportReason } from "./playgrou
  */
 
 /** The image tools whose Hugging Face view lists GGUF repos. */
-export type ImageHubGroup = Exclude<HubTool, "ocr">;
+export type ImageHubGroup = Extract<HubTool, "imageGeneration" | "imageToImage">;
 
 /** The Hugging Face pipeline each image tool lists. */
 const IMAGE_HUB_PIPELINE: Record<ImageHubGroup, string> = {

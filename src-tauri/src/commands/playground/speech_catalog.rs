@@ -7,6 +7,7 @@
 //! `<models root>/k2-fsa--sherpa-onnx/<model id>/`. The one file models share is the English lexicon
 //! that Piper, Matcha and Kitten read; it is kept once in `<models root>/k2-fsa--sherpa-onnx/`.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -16,12 +17,21 @@ use super::catalog::APACHE_LICENSE_URL;
 use super::model_links::ModelLinks;
 use crate::commands::download::validate_file_name;
 
+/// The id prefix of a Hub speech model: `hub:<asset name without .tar.bz2>`. Its folder is the part
+/// after the prefix. Curated ids never start with it.
+pub(super) const HUB_ID_PREFIX: &str = "hub:";
+
 /// The folder under the models root that holds every speech model and its files.
 const REPO_DIR: &str = "k2-fsa--sherpa-onnx";
 /// Where the release assets are downloaded from. Only the tags in `ALLOWED_RELEASES` are allowed.
 const RELEASE_PREFIX: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/";
-const SPEECH_RECOGNITION_TAG: &str = "asr-models";
-const SPEECH_SYNTHESIS_TAG: &str = "tts-models";
+/// The sherpa-onnx repo, as `owner/name`, and the page of its speech recognition release.
+pub(super) const SHERPA_REPO: &str = "k2-fsa/sherpa-onnx";
+pub(super) const SPEECH_RECOGNITION_PAGE: &str =
+    "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models";
+pub(super) const SPEECH_RECOGNITION_TAG: &str = "asr-models";
+/// The release tag of the sherpa-onnx text to speech models.
+pub(super) const SPEECH_SYNTHESIS_TAG: &str = "tts-models";
 const MIT_LICENSE_URL_WHISPER: &str = "https://github.com/openai/whisper/blob/main/LICENSE";
 const POCKET_TTS_LICENSE_URL: &str = "https://github.com/kyutai-labs/pocket-tts";
 const MIT_LICENSE_URL_MOONSHINE: &str =
@@ -177,32 +187,37 @@ pub enum SpeechKind {
 }
 
 /// A speech to text model and the sherpa-onnx flags that load it.
-#[derive(Debug, Clone, Copy)]
+///
+/// The file names are either exact names (a curated model) or glob patterns with `*` (a Hub model,
+/// whose file names differ per release asset). A pattern is matched against the unpacked folder by
+/// `resolve`, which returns the engine with the names it found. `Cow` holds a static curated name or
+/// an owned resolved one.
+#[derive(Debug, Clone)]
 pub(super) enum SttEngine {
     /// Whisper: an encoder and a decoder, each a file in the model folder.
     Whisper {
-        encoder: &'static str,
-        decoder: &'static str,
-        tokens: &'static str,
+        encoder: Cow<'static, str>,
+        decoder: Cow<'static, str>,
+        tokens: Cow<'static, str>,
     },
     /// Moonshine: an encoder and one merged decoder.
     Moonshine {
-        encoder: &'static str,
-        merged_decoder: &'static str,
-        tokens: &'static str,
+        encoder: Cow<'static, str>,
+        merged_decoder: Cow<'static, str>,
+        tokens: Cow<'static, str>,
     },
     /// SenseVoice: one model file and the tokens. The arguments set the language and inverse text
     /// normalisation.
     SenseVoice {
-        model: &'static str,
-        tokens: &'static str,
+        model: Cow<'static, str>,
+        tokens: Cow<'static, str>,
     },
     /// A NeMo transducer such as Parakeet: an encoder, a decoder, a joiner and the tokens.
     NemoTransducer {
-        encoder: &'static str,
-        decoder: &'static str,
-        joiner: &'static str,
-        tokens: &'static str,
+        encoder: Cow<'static, str>,
+        decoder: Cow<'static, str>,
+        joiner: Cow<'static, str>,
+        tokens: Cow<'static, str>,
     },
 }
 
@@ -216,7 +231,7 @@ pub(super) struct Companion {
 }
 
 /// The vocoder a Matcha model is run with, from the `vocoder-models` release.
-const VOCOS_22KHZ: Companion = Companion {
+pub(super) const VOCOS_22KHZ: Companion = Companion {
     release_tag: VOCODER_TAG,
     file_name: "vocos-22khz-univ.onnx",
     size_bytes: 53_884_024,
@@ -224,72 +239,72 @@ const VOCOS_22KHZ: Companion = Companion {
 
 /// The English lexicon a Kitten model is run with, from the `tts-models` release. sherpa-onnx 2.x
 /// reads it in place of the espeak-ng data the Kitten archive used to need.
-const LEXICON_EN_US: Companion = Companion {
+pub(super) const LEXICON_EN_US: Companion = Companion {
     release_tag: SPEECH_SYNTHESIS_TAG,
     file_name: "lexicon-en-us.txt",
     size_bytes: 6_305_773,
 };
 
 /// A text to speech model and the sherpa-onnx flags that load it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) enum TtsEngine {
     /// Piper, run as VITS: the model, the tokens and the shared lexicon. The speakers are chosen by
     /// id, and the speed is the inverse of the length scale.
     Vits {
-        model: &'static str,
-        tokens: &'static str,
+        model: Cow<'static, str>,
+        tokens: Cow<'static, str>,
         lexicon: Companion,
     },
     /// Matcha: an acoustic model, a vocoder that is a separate download, the tokens and the shared
     /// lexicon.
     Matcha {
-        acoustic_model: &'static str,
+        acoustic_model: Cow<'static, str>,
         vocoder: Companion,
-        tokens: &'static str,
+        tokens: Cow<'static, str>,
         lexicon: Companion,
     },
     /// Kitten: the model, the voice table, the tokens and the lexicon, which is a separate download.
     /// The speakers are chosen by id.
     Kitten {
-        model: &'static str,
-        voices: &'static str,
-        tokens: &'static str,
+        model: Cow<'static, str>,
+        voices: Cow<'static, str>,
+        tokens: Cow<'static, str>,
         lexicon: Companion,
     },
     /// Kokoro: the model, the voice table, the tokens, a lexicon and a dictionary folder.
     Kokoro {
-        model: &'static str,
-        voices: &'static str,
-        tokens: &'static str,
-        lexicon: &'static str,
-        dict_dir: &'static str,
+        model: Cow<'static, str>,
+        voices: Cow<'static, str>,
+        tokens: Cow<'static, str>,
+        lexicon: Cow<'static, str>,
+        dict_dir: Cow<'static, str>,
     },
     /// Supertonic: seven model files and the voice styles, with a language code the arguments pass.
     /// The speakers are chosen by id.
     Supertonic {
-        duration_predictor: &'static str,
-        text_encoder: &'static str,
-        vector_estimator: &'static str,
-        vocoder: &'static str,
-        tts_json: &'static str,
-        unicode_indexer: &'static str,
-        voice_style: &'static str,
+        duration_predictor: Cow<'static, str>,
+        text_encoder: Cow<'static, str>,
+        vector_estimator: Cow<'static, str>,
+        vocoder: Cow<'static, str>,
+        tts_json: Cow<'static, str>,
+        unicode_indexer: Cow<'static, str>,
+        voice_style: Cow<'static, str>,
         language: &'static str,
     },
     /// Pocket TTS: voice cloning from a reference recording, with no built-in voices.
     PocketTts {
-        lm_flow: &'static str,
-        lm_main: &'static str,
-        encoder: &'static str,
-        decoder: &'static str,
-        text_conditioner: &'static str,
-        vocab_json: &'static str,
-        token_scores_json: &'static str,
+        lm_flow: Cow<'static, str>,
+        lm_main: Cow<'static, str>,
+        encoder: Cow<'static, str>,
+        decoder: Cow<'static, str>,
+        text_conditioner: Cow<'static, str>,
+        vocab_json: Cow<'static, str>,
+        token_scores_json: Cow<'static, str>,
     },
 }
 
 /// The engine of a model, which also says its kind.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) enum Engine {
     Stt(SttEngine),
     Tts(TtsEngine),
@@ -319,81 +334,12 @@ impl Engine {
     }
 
     /// The files and folders the engine reads, relative to the model folder. A model is downloaded
-    /// when all of them are on disk and its shared lexicon, if any, is too.
-    pub(super) fn entries(&self) -> Vec<&'static str> {
-        match *self {
-            Engine::Stt(SttEngine::Whisper {
-                encoder,
-                decoder,
-                tokens,
-            }) => vec![encoder, decoder, tokens],
-            Engine::Stt(SttEngine::Moonshine {
-                encoder,
-                merged_decoder,
-                tokens,
-            }) => vec![encoder, merged_decoder, tokens],
-            Engine::Stt(SttEngine::SenseVoice { model, tokens }) => vec![model, tokens],
-            Engine::Stt(SttEngine::NemoTransducer {
-                encoder,
-                decoder,
-                joiner,
-                tokens,
-            }) => vec![encoder, decoder, joiner, tokens],
-            Engine::Tts(TtsEngine::Kokoro {
-                model,
-                voices,
-                tokens,
-                lexicon,
-                dict_dir,
-            }) => vec![model, voices, tokens, lexicon, dict_dir],
-            Engine::Tts(TtsEngine::Supertonic {
-                duration_predictor,
-                text_encoder,
-                vector_estimator,
-                vocoder,
-                tts_json,
-                unicode_indexer,
-                voice_style,
-                ..
-            }) => vec![
-                duration_predictor,
-                text_encoder,
-                vector_estimator,
-                vocoder,
-                tts_json,
-                unicode_indexer,
-                voice_style,
-            ],
-            Engine::Tts(TtsEngine::PocketTts {
-                lm_flow,
-                lm_main,
-                encoder,
-                decoder,
-                text_conditioner,
-                vocab_json,
-                token_scores_json,
-            }) => vec![
-                lm_flow,
-                lm_main,
-                encoder,
-                decoder,
-                text_conditioner,
-                vocab_json,
-                token_scores_json,
-            ],
-            Engine::Tts(TtsEngine::Vits { model, tokens, .. }) => vec![model, tokens],
-            Engine::Tts(TtsEngine::Matcha {
-                acoustic_model,
-                vocoder,
-                tokens,
-                ..
-            }) => vec![acoustic_model, vocoder.file_name, tokens],
-            Engine::Tts(TtsEngine::Kitten {
-                model,
-                voices,
-                tokens,
-                ..
-            }) => vec![model, voices, tokens],
+    /// when all of them are on disk and its shared lexicon, if any, is too. A Hub model's speech to
+    /// text names are patterns until `SttEngine::resolve` finds its files.
+    pub(super) fn entries(&self) -> Vec<&str> {
+        match self {
+            Engine::Stt(engine) => engine.file_names(),
+            Engine::Tts(engine) => engine.file_names(),
             Engine::Denoise(engine) => vec![engine.model_file()],
             Engine::Separate(engine) => engine.model_files().to_vec(),
         }
@@ -402,7 +348,7 @@ impl Engine {
     /// The voice a speaker entry of this model stands for, or None when the model has no speakers.
     /// A Kokoro entry is a speaker code such as `af_heart`, and a Kitten entry a code such as
     /// `expr-voice-2-f`. A Supertonic, Piper (VITS) or Matcha entry is the voice's name.
-    fn speaker_voice(self, id: u32, code: &str) -> Option<SpeechVoice> {
+    fn speaker_voice(&self, id: u32, code: &str) -> Option<SpeechVoice> {
         match self {
             Engine::Tts(TtsEngine::Kokoro { .. }) => kokoro_voice(id, code),
             Engine::Tts(TtsEngine::Kitten { .. }) => kitten_voice(id, code),
@@ -418,21 +364,265 @@ impl Engine {
     }
 }
 
-/// What a model is downloaded as. An archive is unpacked into the model's folder; a single file is
-/// saved straight into it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Delivery {
-    /// A `.tar.bz2` release asset, saved in the repo folder and unpacked into the model's folder.
-    Archive { archive_name: &'static str },
-    /// One release asset, saved under its own name in the model's folder.
-    SingleFile { file_name: &'static str },
+impl SttEngine {
+    /// The file names the engine reads: exact names for a curated model, patterns for a Hub model.
+    pub(super) fn file_names(&self) -> Vec<&str> {
+        match self {
+            SttEngine::Whisper {
+                encoder,
+                decoder,
+                tokens,
+            } => vec![encoder.as_ref(), decoder.as_ref(), tokens.as_ref()],
+            SttEngine::Moonshine {
+                encoder,
+                merged_decoder,
+                tokens,
+            } => vec![encoder.as_ref(), merged_decoder.as_ref(), tokens.as_ref()],
+            SttEngine::SenseVoice { model, tokens } => vec![model.as_ref(), tokens.as_ref()],
+            SttEngine::NemoTransducer {
+                encoder,
+                decoder,
+                joiner,
+                tokens,
+            } => vec![
+                encoder.as_ref(),
+                decoder.as_ref(),
+                joiner.as_ref(),
+                tokens.as_ref(),
+            ],
+        }
+    }
 }
 
-/// One curated speech model.
-#[derive(Debug, Clone, Copy)]
+impl SttEngine {
+    /// The engine with its files named as they are in `folder`: a pattern becomes the file it matches
+    /// (an int8 file preferred), and an exact name must be there. Fails with the role of a missing
+    /// file.
+    pub(super) fn resolve(&self, folder: &Path) -> Result<SttEngine, String> {
+        Ok(match self {
+            SttEngine::Whisper {
+                encoder,
+                decoder,
+                tokens,
+            } => SttEngine::Whisper {
+                encoder: resolve_file(folder, "encoder", encoder)?,
+                decoder: resolve_file(folder, "decoder", decoder)?,
+                tokens: resolve_file(folder, "tokens", tokens)?,
+            },
+            SttEngine::Moonshine {
+                encoder,
+                merged_decoder,
+                tokens,
+            } => SttEngine::Moonshine {
+                encoder: resolve_file(folder, "encoder", encoder)?,
+                merged_decoder: resolve_file(folder, "merged decoder", merged_decoder)?,
+                tokens: resolve_file(folder, "tokens", tokens)?,
+            },
+            SttEngine::SenseVoice { model, tokens } => SttEngine::SenseVoice {
+                model: resolve_file(folder, "model", model)?,
+                tokens: resolve_file(folder, "tokens", tokens)?,
+            },
+            SttEngine::NemoTransducer {
+                encoder,
+                decoder,
+                joiner,
+                tokens,
+            } => SttEngine::NemoTransducer {
+                encoder: resolve_file(folder, "encoder", encoder)?,
+                decoder: resolve_file(folder, "decoder", decoder)?,
+                joiner: resolve_file(folder, "joiner", joiner)?,
+                tokens: resolve_file(folder, "tokens", tokens)?,
+            },
+        })
+    }
+}
+
+impl TtsEngine {
+    /// The files and folders the engine reads, relative to the model folder.
+    fn file_names(&self) -> Vec<&str> {
+        match self {
+            TtsEngine::Kokoro {
+                model,
+                voices,
+                tokens,
+                lexicon,
+                dict_dir,
+            } => vec![
+                model.as_ref(),
+                voices.as_ref(),
+                tokens.as_ref(),
+                lexicon.as_ref(),
+                dict_dir.as_ref(),
+            ],
+            TtsEngine::Supertonic {
+                duration_predictor,
+                text_encoder,
+                vector_estimator,
+                vocoder,
+                tts_json,
+                unicode_indexer,
+                voice_style,
+                ..
+            } => vec![
+                duration_predictor.as_ref(),
+                text_encoder.as_ref(),
+                vector_estimator.as_ref(),
+                vocoder.as_ref(),
+                tts_json.as_ref(),
+                unicode_indexer.as_ref(),
+                voice_style.as_ref(),
+            ],
+            TtsEngine::PocketTts {
+                lm_flow,
+                lm_main,
+                encoder,
+                decoder,
+                text_conditioner,
+                vocab_json,
+                token_scores_json,
+            } => vec![
+                lm_flow.as_ref(),
+                lm_main.as_ref(),
+                encoder.as_ref(),
+                decoder.as_ref(),
+                text_conditioner.as_ref(),
+                vocab_json.as_ref(),
+                token_scores_json.as_ref(),
+            ],
+            TtsEngine::Vits { model, tokens, .. } => vec![model.as_ref(), tokens.as_ref()],
+            TtsEngine::Matcha {
+                acoustic_model,
+                vocoder,
+                tokens,
+                ..
+            } => vec![acoustic_model.as_ref(), vocoder.file_name, tokens.as_ref()],
+            TtsEngine::Kitten {
+                model,
+                voices,
+                tokens,
+                ..
+            } => vec![model.as_ref(), voices.as_ref(), tokens.as_ref()],
+        }
+    }
+
+    /// The engine with its files named as they are in `folder`, as `SttEngine::resolve` does: a
+    /// pattern becomes the file it matches, and an exact name must be there.
+    pub(super) fn resolve(&self, folder: &Path) -> Result<TtsEngine, String> {
+        let resolve_entry = |role: &str, entry: &str| resolve_file(folder, role, entry);
+        Ok(match self {
+            TtsEngine::Vits {
+                model,
+                tokens,
+                lexicon,
+            } => TtsEngine::Vits {
+                model: resolve_entry("model", model)?,
+                tokens: resolve_entry("tokens", tokens)?,
+                lexicon: *lexicon,
+            },
+            TtsEngine::Matcha {
+                acoustic_model,
+                vocoder,
+                tokens,
+                lexicon,
+            } => TtsEngine::Matcha {
+                acoustic_model: resolve_entry("acoustic model", acoustic_model)?,
+                vocoder: *vocoder,
+                tokens: resolve_entry("tokens", tokens)?,
+                lexicon: *lexicon,
+            },
+            TtsEngine::Kitten {
+                model,
+                voices,
+                tokens,
+                lexicon,
+            } => TtsEngine::Kitten {
+                model: resolve_entry("model", model)?,
+                voices: resolve_entry("voices", voices)?,
+                tokens: resolve_entry("tokens", tokens)?,
+                lexicon: *lexicon,
+            },
+            TtsEngine::Kokoro {
+                model,
+                voices,
+                tokens,
+                lexicon,
+                dict_dir,
+            } => TtsEngine::Kokoro {
+                model: resolve_entry("model", model)?,
+                voices: resolve_entry("voices", voices)?,
+                tokens: resolve_entry("tokens", tokens)?,
+                lexicon: resolve_entry("lexicon", lexicon)?,
+                dict_dir: resolve_entry("dictionary folder", dict_dir)?,
+            },
+            TtsEngine::Supertonic {
+                duration_predictor,
+                text_encoder,
+                vector_estimator,
+                vocoder,
+                tts_json,
+                unicode_indexer,
+                voice_style,
+                language,
+            } => TtsEngine::Supertonic {
+                duration_predictor: resolve_entry("duration predictor", duration_predictor)?,
+                text_encoder: resolve_entry("text encoder", text_encoder)?,
+                vector_estimator: resolve_entry("vector estimator", vector_estimator)?,
+                vocoder: resolve_entry("vocoder", vocoder)?,
+                tts_json: resolve_entry("tts.json", tts_json)?,
+                unicode_indexer: resolve_entry("unicode indexer", unicode_indexer)?,
+                voice_style: resolve_entry("voice style", voice_style)?,
+                language,
+            },
+            TtsEngine::PocketTts {
+                lm_flow,
+                lm_main,
+                encoder,
+                decoder,
+                text_conditioner,
+                vocab_json,
+                token_scores_json,
+            } => TtsEngine::PocketTts {
+                lm_flow: resolve_entry("language model flow", lm_flow)?,
+                lm_main: resolve_entry("language model", lm_main)?,
+                encoder: resolve_entry("encoder", encoder)?,
+                decoder: resolve_entry("decoder", decoder)?,
+                text_conditioner: resolve_entry("text conditioner", text_conditioner)?,
+                vocab_json: resolve_entry("vocabulary", vocab_json)?,
+                token_scores_json: resolve_entry("token scores", token_scores_json)?,
+            },
+        })
+    }
+}
+
+impl Engine {
+    /// The engine with its file names found in `folder`. A curated model names exact files, which
+    /// resolve to themselves; a Hub model's patterns become the files they match.
+    pub(super) fn resolve(&self, folder: &Path) -> Result<Engine, String> {
+        Ok(match self {
+            Engine::Stt(engine) => Engine::Stt(engine.resolve(folder)?),
+            Engine::Tts(engine) => Engine::Tts(engine.resolve(folder)?),
+            Engine::Denoise(engine) => Engine::Denoise(engine.resolve(folder)?),
+            Engine::Separate(engine) => Engine::Separate(engine.resolve(folder)?),
+        })
+    }
+}
+
+/// What a model is downloaded as. An archive is unpacked into the model's folder; a single file is
+/// saved straight into it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Delivery {
+    /// A `.tar.bz2` release asset, saved in the repo folder and unpacked into the model's folder.
+    Archive { archive_name: Cow<'static, str> },
+    /// One release asset, saved under its own name in the model's folder.
+    SingleFile { file_name: Cow<'static, str> },
+}
+
+/// One speech model: a curated recipe, or a Hub model built from a release asset (see
+/// `speech_hub`). `id` and `name` are owned for a Hub model.
+#[derive(Debug, Clone)]
 pub(super) struct SpeechRecipe {
-    pub id: &'static str,
-    pub name: &'static str,
+    pub id: Cow<'static, str>,
+    pub name: Cow<'static, str>,
     pub description: &'static str,
     pub license: &'static str,
     pub license_url: &'static str,
@@ -451,21 +641,21 @@ pub(super) struct SpeechRecipe {
 }
 
 const WHISPER_TINY_EN: SpeechRecipe = SpeechRecipe {
-    id: "whisper-tiny-en",
-    name: "Whisper tiny (English)",
+    id: Cow::Borrowed("whisper-tiny-en"),
+    name: Cow::Borrowed("Whisper tiny (English)"),
     description: "OpenAI's smallest Whisper model, English only. Quick on the CPU, but the least accurate of the Whisper sizes.",
     license: "MIT",
     license_url: MIT_LICENSE_URL_WHISPER,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-whisper-tiny.en.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-whisper-tiny.en.tar.bz2"),
     },
     release_tag: SPEECH_RECOGNITION_TAG,
     size_bytes: 118_071_777,
     languages: &["en"],
     engine: Engine::Stt(SttEngine::Whisper {
-        encoder: "tiny.en-encoder.int8.onnx",
-        decoder: "tiny.en-decoder.int8.onnx",
-        tokens: "tiny.en-tokens.txt",
+        encoder: Cow::Borrowed("tiny.en-encoder.int8.onnx"),
+        decoder: Cow::Borrowed("tiny.en-decoder.int8.onnx"),
+        tokens: Cow::Borrowed("tiny.en-tokens.txt"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -476,22 +666,22 @@ const WHISPER_TINY_EN: SpeechRecipe = SpeechRecipe {
 };
 
 const MOONSHINE_BASE_EN: SpeechRecipe = SpeechRecipe {
-    id: "moonshine-base-en",
-    name: "Moonshine base (English)",
+    id: Cow::Borrowed("moonshine-base-en"),
+    name: Cow::Borrowed("Moonshine base (English)"),
     description:
         "Moonshine's base model, English only. Compact, and quick on the CPU for short clips.",
     license: "MIT",
     license_url: MIT_LICENSE_URL_MOONSHINE,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2"),
     },
     release_tag: SPEECH_RECOGNITION_TAG,
     size_bytes: 111_266_225,
     languages: &["en"],
     engine: Engine::Stt(SttEngine::Moonshine {
-        encoder: "encoder_model.ort",
-        merged_decoder: "decoder_model_merged.ort",
-        tokens: "tokens.txt",
+        encoder: Cow::Borrowed("encoder_model.ort"),
+        merged_decoder: Cow::Borrowed("decoder_model_merged.ort"),
+        tokens: Cow::Borrowed("tokens.txt"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -502,21 +692,21 @@ const MOONSHINE_BASE_EN: SpeechRecipe = SpeechRecipe {
 };
 
 const MOONSHINE_TINY_EN: SpeechRecipe = SpeechRecipe {
-    id: "moonshine-tiny-en",
-    name: "Moonshine tiny (English)",
+    id: Cow::Borrowed("moonshine-tiny-en"),
+    name: Cow::Borrowed("Moonshine tiny (English)"),
     description: "Fast, Moonshine's tiny English model for quick transcripts of short clips on the CPU. English only, about 30 MB download.",
     license: "MIT",
     license_url: MIT_LICENSE_URL_MOONSHINE,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2"),
     },
     release_tag: SPEECH_RECOGNITION_TAG,
     size_bytes: 29_858_559,
     languages: &["en"],
     engine: Engine::Stt(SttEngine::Moonshine {
-        encoder: "encoder_model.ort",
-        merged_decoder: "decoder_model_merged.ort",
-        tokens: "tokens.txt",
+        encoder: Cow::Borrowed("encoder_model.ort"),
+        merged_decoder: Cow::Borrowed("decoder_model_merged.ort"),
+        tokens: Cow::Borrowed("tokens.txt"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -527,21 +717,21 @@ const MOONSHINE_TINY_EN: SpeechRecipe = SpeechRecipe {
 };
 
 const WHISPER_BASE_EN: SpeechRecipe = SpeechRecipe {
-    id: "whisper-base-en",
-    name: "Whisper base (English)",
+    id: Cow::Borrowed("whisper-base-en"),
+    name: Cow::Borrowed("Whisper base (English)"),
     description: "Balanced, OpenAI's base Whisper model for English dictation and clear recordings. English only, about 209 MB download.",
     license: "MIT",
     license_url: MIT_LICENSE_URL_WHISPER,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-whisper-base.en.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-whisper-base.en.tar.bz2"),
     },
     release_tag: SPEECH_RECOGNITION_TAG,
     size_bytes: 208_576_005,
     languages: &["en"],
     engine: Engine::Stt(SttEngine::Whisper {
-        encoder: "base.en-encoder.int8.onnx",
-        decoder: "base.en-decoder.int8.onnx",
-        tokens: "base.en-tokens.txt",
+        encoder: Cow::Borrowed("base.en-encoder.int8.onnx"),
+        decoder: Cow::Borrowed("base.en-decoder.int8.onnx"),
+        tokens: Cow::Borrowed("base.en-tokens.txt"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -552,21 +742,21 @@ const WHISPER_BASE_EN: SpeechRecipe = SpeechRecipe {
 };
 
 const WHISPER_BASE_MULTI: SpeechRecipe = SpeechRecipe {
-    id: "whisper-base",
-    name: "Whisper base (multilingual)",
+    id: Cow::Borrowed("whisper-base"),
+    name: Cow::Borrowed("Whisper base (multilingual)"),
     description: "Balanced, OpenAI's multilingual base Whisper model. It detects the language and transcribes about 99 of them. About 208 MB download.",
     license: "MIT",
     license_url: MIT_LICENSE_URL_WHISPER,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-whisper-base.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-whisper-base.tar.bz2"),
     },
     release_tag: SPEECH_RECOGNITION_TAG,
     size_bytes: 207_557_382,
     languages: &["multi"],
     engine: Engine::Stt(SttEngine::Whisper {
-        encoder: "base-encoder.int8.onnx",
-        decoder: "base-decoder.int8.onnx",
-        tokens: "base-tokens.txt",
+        encoder: Cow::Borrowed("base-encoder.int8.onnx"),
+        decoder: Cow::Borrowed("base-decoder.int8.onnx"),
+        tokens: Cow::Borrowed("base-tokens.txt"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -577,21 +767,21 @@ const WHISPER_BASE_MULTI: SpeechRecipe = SpeechRecipe {
 };
 
 const WHISPER_SMALL_EN: SpeechRecipe = SpeechRecipe {
-    id: "whisper-small-en",
-    name: "Whisper small (English)",
+    id: Cow::Borrowed("whisper-small-en"),
+    name: Cow::Borrowed("Whisper small (English)"),
     description: "Balanced, OpenAI's small Whisper model for English. More accurate than base, but slower on the CPU. English only, about 636 MB download.",
     license: "MIT",
     license_url: MIT_LICENSE_URL_WHISPER,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-whisper-small.en.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-whisper-small.en.tar.bz2"),
     },
     release_tag: SPEECH_RECOGNITION_TAG,
     size_bytes: 635_693_775,
     languages: &["en"],
     engine: Engine::Stt(SttEngine::Whisper {
-        encoder: "small.en-encoder.int8.onnx",
-        decoder: "small.en-decoder.int8.onnx",
-        tokens: "small.en-tokens.txt",
+        encoder: Cow::Borrowed("small.en-encoder.int8.onnx"),
+        decoder: Cow::Borrowed("small.en-decoder.int8.onnx"),
+        tokens: Cow::Borrowed("small.en-tokens.txt"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -602,21 +792,21 @@ const WHISPER_SMALL_EN: SpeechRecipe = SpeechRecipe {
 };
 
 const WHISPER_TURBO: SpeechRecipe = SpeechRecipe {
-    id: "whisper-turbo",
-    name: "Whisper large-v3 turbo (multilingual)",
+    id: Cow::Borrowed("whisper-turbo"),
+    name: Cow::Borrowed("Whisper large-v3 turbo (multilingual)"),
     description: "Best quality, OpenAI's large-v3 turbo Whisper model, the most accurate Whisper model here. It detects the language and transcribes about 99 of them. About 564 MB download.",
     license: "MIT",
     license_url: MIT_LICENSE_URL_WHISPER,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-whisper-turbo.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-whisper-turbo.tar.bz2"),
     },
     release_tag: SPEECH_RECOGNITION_TAG,
     size_bytes: 563_790_207,
     languages: &["multi"],
     engine: Engine::Stt(SttEngine::Whisper {
-        encoder: "turbo-encoder.int8.onnx",
-        decoder: "turbo-decoder.int8.onnx",
-        tokens: "turbo-tokens.txt",
+        encoder: Cow::Borrowed("turbo-encoder.int8.onnx"),
+        decoder: Cow::Borrowed("turbo-decoder.int8.onnx"),
+        tokens: Cow::Borrowed("turbo-tokens.txt"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -627,20 +817,20 @@ const WHISPER_TURBO: SpeechRecipe = SpeechRecipe {
 };
 
 const SENSE_VOICE_INT8: SpeechRecipe = SpeechRecipe {
-    id: "sense-voice-int8",
-    name: "SenseVoice (int8)",
+    id: Cow::Borrowed("sense-voice-int8"),
+    name: Cow::Borrowed("SenseVoice (int8)"),
     description: "Alibaba's speech to text model for Chinese, English, Japanese, Korean and Cantonese. It detects the language, and adds punctuation and inverse text normalisation.",
     license: "FunASR Model Open Source License 1.1",
     license_url: FUNASR_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2"),
     },
     release_tag: SPEECH_RECOGNITION_TAG,
     size_bytes: 165_783_878,
     languages: &["zh", "en", "ja", "ko", "yue"],
     engine: Engine::Stt(SttEngine::SenseVoice {
-        model: "model.int8.onnx",
-        tokens: "tokens.txt",
+        model: Cow::Borrowed("model.int8.onnx"),
+        tokens: Cow::Borrowed("tokens.txt"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -651,13 +841,13 @@ const SENSE_VOICE_INT8: SpeechRecipe = SpeechRecipe {
 };
 
 const PARAKEET_TDT_V3_INT8: SpeechRecipe = SpeechRecipe {
-    id: "parakeet-tdt-v3-int8",
-    name: "Parakeet TDT 0.6B v3 (int8)",
+    id: Cow::Borrowed("parakeet-tdt-v3-int8"),
+    name: Cow::Borrowed("Parakeet TDT 0.6B v3 (int8)"),
     description: "NVIDIA's speech to text model for 25 European languages, including English. It has no language setting. A large download.",
     license: "CC-BY-4.0",
     license_url: CC_BY_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"),
     },
     release_tag: SPEECH_RECOGNITION_TAG,
     size_bytes: 487_211_443,
@@ -666,10 +856,10 @@ const PARAKEET_TDT_V3_INT8: SpeechRecipe = SpeechRecipe {
         "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
     ],
     engine: Engine::Stt(SttEngine::NemoTransducer {
-        encoder: "encoder.int8.onnx",
-        decoder: "decoder.int8.onnx",
-        joiner: "joiner.int8.onnx",
-        tokens: "tokens.txt",
+        encoder: Cow::Borrowed("encoder.int8.onnx"),
+        decoder: Cow::Borrowed("decoder.int8.onnx"),
+        joiner: Cow::Borrowed("joiner.int8.onnx"),
+        tokens: Cow::Borrowed("tokens.txt"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -680,25 +870,25 @@ const PARAKEET_TDT_V3_INT8: SpeechRecipe = SpeechRecipe {
 };
 
 const SUPERTONIC_3_INT8: SpeechRecipe = SpeechRecipe {
-    id: "supertonic-3-int8",
-    name: "Supertonic 3 (int8, English)",
+    id: Cow::Borrowed("supertonic-3-int8"),
+    name: Cow::Borrowed("Supertonic 3 (int8, English)"),
     description: "Supertone's text to speech model. It speaks 31 languages; the app offers English for now. Ten voices, speed from 0.5x to 2x.",
     license: "BigScience OpenRAIL-M",
     license_url: OPENRAIL_M_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"),
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
     size_bytes: 128_774_318,
     languages: &["en"],
     engine: Engine::Tts(TtsEngine::Supertonic {
-        duration_predictor: "duration_predictor.int8.onnx",
-        text_encoder: "text_encoder.int8.onnx",
-        vector_estimator: "vector_estimator.int8.onnx",
-        vocoder: "vocoder.int8.onnx",
-        tts_json: "tts.json",
-        unicode_indexer: "unicode_indexer.bin",
-        voice_style: "voice.bin",
+        duration_predictor: Cow::Borrowed("duration_predictor.int8.onnx"),
+        text_encoder: Cow::Borrowed("text_encoder.int8.onnx"),
+        vector_estimator: Cow::Borrowed("vector_estimator.int8.onnx"),
+        vocoder: Cow::Borrowed("vocoder.int8.onnx"),
+        tts_json: Cow::Borrowed("tts.json"),
+        unicode_indexer: Cow::Borrowed("unicode_indexer.bin"),
+        voice_style: Cow::Borrowed("voice.bin"),
         language: "en",
     }),
     speakers: SUPERTONIC_SPEAKERS,
@@ -710,23 +900,23 @@ const SUPERTONIC_3_INT8: SpeechRecipe = SpeechRecipe {
 };
 
 const KOKORO_MULTI_V1: SpeechRecipe = SpeechRecipe {
-    id: "kokoro-int8-multi-v1",
-    name: "Kokoro v1.0 (int8)",
+    id: Cow::Borrowed("kokoro-int8-multi-v1"),
+    name: Cow::Borrowed("Kokoro v1.0 (int8)"),
     description: "A small text to speech model with 28 English voices, American and British. Speed from 0.5x to 2x.",
     license: "Apache-2.0",
     license_url: APACHE_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "kokoro-int8-multi-lang-v1_0.tar.bz2",
+        archive_name: Cow::Borrowed("kokoro-int8-multi-lang-v1_0.tar.bz2"),
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
     size_bytes: 132_353_410,
     languages: &["en-US", "en-GB"],
     engine: Engine::Tts(TtsEngine::Kokoro {
-        model: "model.int8.onnx",
-        voices: "voices.bin",
-        tokens: "tokens.txt",
-        lexicon: "lexicon-us-en.txt",
-        dict_dir: "dict",
+        model: Cow::Borrowed("model.int8.onnx"),
+        voices: Cow::Borrowed("voices.bin"),
+        tokens: Cow::Borrowed("tokens.txt"),
+        lexicon: Cow::Borrowed("lexicon-us-en.txt"),
+        dict_dir: Cow::Borrowed("dict"),
     }),
     speakers: KOKORO_SPEAKERS,
     links: ModelLinks {
@@ -737,25 +927,25 @@ const KOKORO_MULTI_V1: SpeechRecipe = SpeechRecipe {
 };
 
 const POCKET_TTS_INT8: SpeechRecipe = SpeechRecipe {
-    id: "pocket-tts-int8",
-    name: "Pocket TTS (voice cloning)",
+    id: Cow::Borrowed("pocket-tts-int8"),
+    name: Cow::Borrowed("Pocket TTS (voice cloning)"),
     description: "Clones a voice from a short reference recording and reads the text in it. English only, no built-in voices, and the speed cannot be changed.",
     license: "Non-commercial (Kyutai Pocket TTS, ONNX export)",
     license_url: POCKET_TTS_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2"),
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
     size_bytes: 98_337_865,
     languages: &["en"],
     engine: Engine::Tts(TtsEngine::PocketTts {
-        lm_flow: "lm_flow.int8.onnx",
-        lm_main: "lm_main.int8.onnx",
-        encoder: "encoder.onnx",
-        decoder: "decoder.int8.onnx",
-        text_conditioner: "text_conditioner.onnx",
-        vocab_json: "vocab.json",
-        token_scores_json: "token_scores.json",
+        lm_flow: Cow::Borrowed("lm_flow.int8.onnx"),
+        lm_main: Cow::Borrowed("lm_main.int8.onnx"),
+        encoder: Cow::Borrowed("encoder.onnx"),
+        decoder: Cow::Borrowed("decoder.int8.onnx"),
+        text_conditioner: Cow::Borrowed("text_conditioner.onnx"),
+        vocab_json: Cow::Borrowed("vocab.json"),
+        token_scores_json: Cow::Borrowed("token_scores.json"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -766,21 +956,21 @@ const POCKET_TTS_INT8: SpeechRecipe = SpeechRecipe {
 };
 
 const KITTEN_NANO_V02_FP16: SpeechRecipe = SpeechRecipe {
-    id: "kitten-nano-en-v0-2-fp16",
-    name: "Kitten nano 0.2 (fp16, English)",
+    id: Cow::Borrowed("kitten-nano-en-v0-2-fp16"),
+    name: Cow::Borrowed("Kitten nano 0.2 (fp16, English)"),
     description: "Fast, a tiny English text to speech model with eight voices, four male and four female. English only, about 33 MB download.",
     license: "Apache-2.0",
     license_url: KITTEN_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "kitten-nano-en-v0_2-fp16.tar.bz2",
+        archive_name: Cow::Borrowed("kitten-nano-en-v0_2-fp16.tar.bz2"),
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
     size_bytes: 26_586_708,
     languages: &["en"],
     engine: Engine::Tts(TtsEngine::Kitten {
-        model: "model.fp16.onnx",
-        voices: "voices.bin",
-        tokens: "tokens.txt",
+        model: Cow::Borrowed("model.fp16.onnx"),
+        voices: Cow::Borrowed("voices.bin"),
+        tokens: Cow::Borrowed("tokens.txt"),
         lexicon: LEXICON_EN_US,
     }),
     speakers: KITTEN_NANO_V02_SPEAKERS,
@@ -792,20 +982,20 @@ const KITTEN_NANO_V02_FP16: SpeechRecipe = SpeechRecipe {
 };
 
 const PIPER_LESSAC_MEDIUM: SpeechRecipe = SpeechRecipe {
-    id: "piper-lessac-medium",
-    name: "Piper Lessac medium (US English)",
+    id: Cow::Borrowed("piper-lessac-medium"),
+    name: Cow::Borrowed("Piper Lessac medium (US English)"),
     description: "Fast, a single US English voice from Piper, for quick read-aloud. English only, about 74 MB download.",
     license: "Unclear: Blizzard 2013 Lessac research licence",
     license_url: BLIZZARD_LESSAC_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "vits-piper-en_US-lessac-medium.tar.bz2",
+        archive_name: Cow::Borrowed("vits-piper-en_US-lessac-medium.tar.bz2"),
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
     size_bytes: 67_230_653,
     languages: &["en-US"],
     engine: Engine::Tts(TtsEngine::Vits {
-        model: "en_US-lessac-medium.onnx",
-        tokens: "tokens.txt",
+        model: Cow::Borrowed("en_US-lessac-medium.onnx"),
+        tokens: Cow::Borrowed("tokens.txt"),
         lexicon: LEXICON_EN_US,
     }),
     speakers: &[(0, "Lessac")],
@@ -817,20 +1007,20 @@ const PIPER_LESSAC_MEDIUM: SpeechRecipe = SpeechRecipe {
 };
 
 const PIPER_GLADOS: SpeechRecipe = SpeechRecipe {
-    id: "piper-glados",
-    name: "Piper GLaDOS (English)",
+    id: Cow::Borrowed("piper-glados"),
+    name: Cow::Borrowed("Piper GLaDOS (English)"),
     description: "Fast, Piper's GLaDOS voice, a single English voice in the style of the Portal character. English only, about 74 MB download.",
     license: "Unclear: the GLaDOS project has no licence file and says the voice belongs to Valve",
     license_url: GLADOS_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "vits-piper-en_US-glados.tar.bz2",
+        archive_name: Cow::Borrowed("vits-piper-en_US-glados.tar.bz2"),
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
     size_bytes: 67_208_137,
     languages: &["en-US"],
     engine: Engine::Tts(TtsEngine::Vits {
-        model: "en_US-glados.onnx",
-        tokens: "tokens.txt",
+        model: Cow::Borrowed("en_US-glados.onnx"),
+        tokens: Cow::Borrowed("tokens.txt"),
         lexicon: LEXICON_EN_US,
     }),
     speakers: &[(0, "GLaDOS")],
@@ -842,21 +1032,21 @@ const PIPER_GLADOS: SpeechRecipe = SpeechRecipe {
 };
 
 const MATCHA_LJSPEECH: SpeechRecipe = SpeechRecipe {
-    id: "matcha-ljspeech",
-    name: "Matcha LJSpeech (US English)",
+    id: Cow::Borrowed("matcha-ljspeech"),
+    name: Cow::Borrowed("Matcha LJSpeech (US English)"),
     description: "Balanced, a single female US English voice from Matcha. It also needs a 54 MB vocoder and a 6 MB lexicon, so the whole download is about 137 MB. English only.",
     license: "Unclear: the sherpa-onnx docs do not state the licence of these weights",
     license_url: MATCHA_DOCS_URL,
     delivery: Delivery::Archive {
-        archive_name: "matcha-icefall-en_US-ljspeech.tar.bz2",
+        archive_name: Cow::Borrowed("matcha-icefall-en_US-ljspeech.tar.bz2"),
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
     size_bytes: 76_764_067,
     languages: &["en-US"],
     engine: Engine::Tts(TtsEngine::Matcha {
-        acoustic_model: "model-steps-3.onnx",
+        acoustic_model: Cow::Borrowed("model-steps-3.onnx"),
         vocoder: VOCOS_22KHZ,
-        tokens: "tokens.txt",
+        tokens: Cow::Borrowed("tokens.txt"),
         lexicon: LEXICON_EN_US,
     }),
     speakers: &[(0, "LJSpeech")],
@@ -868,20 +1058,20 @@ const MATCHA_LJSPEECH: SpeechRecipe = SpeechRecipe {
 };
 
 const PIPER_LIBRITTS_R_MEDIUM: SpeechRecipe = SpeechRecipe {
-    id: "piper-libritts-r-medium",
-    name: "Piper LibriTTS-R medium (US English)",
+    id: Cow::Borrowed("piper-libritts-r-medium"),
+    name: Cow::Borrowed("Piper LibriTTS-R medium (US English)"),
     description: "Balanced, Piper's LibriTTS-R model with 904 speakers, of which the first 40 are offered. English only, about 88 MB download.",
     license: "CC-BY-4.0",
     license_url: CC_BY_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "vits-piper-en_US-libritts_r-medium.tar.bz2",
+        archive_name: Cow::Borrowed("vits-piper-en_US-libritts_r-medium.tar.bz2"),
     },
     release_tag: SPEECH_SYNTHESIS_TAG,
     size_bytes: 82_038_311,
     languages: &["en-US"],
     engine: Engine::Tts(TtsEngine::Vits {
-        model: "en_US-libritts_r-medium.onnx",
-        tokens: "tokens.txt",
+        model: Cow::Borrowed("en_US-libritts_r-medium.onnx"),
+        tokens: Cow::Borrowed("tokens.txt"),
         lexicon: LEXICON_EN_US,
     }),
     speakers: LIBRITTS_SPEAKERS,
@@ -951,9 +1141,9 @@ pub struct SpeechVoice {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpeechModel {
-    pub id: &'static str,
+    pub id: String,
     pub kind: SpeechKind,
-    pub name: &'static str,
+    pub name: String,
     pub description: &'static str,
     pub license: &'static str,
     pub license_url: &'static str,
@@ -965,9 +1155,26 @@ pub struct SpeechModel {
     /// True for a voice cloning model: a synthesis needs a reference recording, and `voices` is empty.
     pub needs_reference: bool,
     pub links: ModelLinks,
+    /// False for a Hub model, which is not tested in LocalGenie.
+    pub tested: bool,
+    /// The release asset the model is downloaded from.
+    pub asset_name: String,
 }
 
 impl SpeechRecipe {
+    /// True for a Hub model: a release asset the user added, which is not tested in LocalGenie.
+    pub(super) fn is_hub(&self) -> bool {
+        self.id.starts_with(HUB_ID_PREFIX)
+    }
+
+    /// The name of the model's folder under the repo folder. A Hub id is `hub:<asset stem>`, and its
+    /// folder is the stem, since a colon is not allowed in a Windows folder name.
+    pub(super) fn folder_name(&self) -> &str {
+        self.id
+            .strip_prefix(HUB_ID_PREFIX)
+            .unwrap_or_else(|| self.id.as_ref())
+    }
+
     /// True when the model clones the voice of a reference recording instead of offering voices.
     pub(super) fn needs_reference(&self) -> bool {
         matches!(self.engine, Engine::Tts(TtsEngine::PocketTts { .. }))
@@ -1002,18 +1209,34 @@ impl SpeechRecipe {
     }
 
     /// The release asset's file name, which is also the name it is saved under.
-    pub(super) fn asset_name(&self) -> &'static str {
-        match self.delivery {
-            Delivery::Archive { archive_name } => archive_name,
-            Delivery::SingleFile { file_name } => file_name,
+    pub(super) fn asset_name(&self) -> &str {
+        match &self.delivery {
+            Delivery::Archive { archive_name } => archive_name.as_ref(),
+            Delivery::SingleFile { file_name } => file_name.as_ref(),
         }
     }
 
-    /// The voices a text to speech model offers. Empty for speech to text.
+    /// True when the model is tested in LocalGenie. A Hub model is not.
+    pub(super) fn tested(&self) -> bool {
+        !self.is_hub()
+    }
+
+    /// The voices a text to speech model offers. Empty for speech to text. A Hub model's speakers
+    /// are named as the recipe gives them, since its speaker names are not read from the files.
     pub(super) fn voices(&self) -> Vec<SpeechVoice> {
         self.speakers
             .iter()
-            .filter_map(|(id, code)| self.engine.speaker_voice(*id, code))
+            .filter_map(|(id, code)| {
+                if self.is_hub() {
+                    Some(SpeechVoice {
+                        id: *id,
+                        name: (*code).to_string(),
+                        label: (*code).to_string(),
+                    })
+                } else {
+                    self.engine.speaker_voice(*id, code)
+                }
+            })
             .collect()
     }
 
@@ -1061,7 +1284,7 @@ fn kitten_voice(id: u32, code: &str) -> Option<SpeechVoice> {
 }
 
 /// The first letter in upper case, the rest as they are.
-fn capitalise(word: &str) -> String {
+pub(super) fn capitalise(word: &str) -> String {
     let mut chars = word.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),
@@ -1072,9 +1295,11 @@ fn capitalise(word: &str) -> String {
 /// The listing entry for `recipe`, checking its files under `models_root`.
 pub(super) fn describe(recipe: &SpeechRecipe, models_root: &Path) -> SpeechModel {
     SpeechModel {
-        id: recipe.id,
+        id: recipe.id.to_string(),
         kind: recipe.kind(),
-        name: recipe.name,
+        name: recipe.name.to_string(),
+        tested: recipe.tested(),
+        asset_name: recipe.asset_name().to_string(),
         description: recipe.description,
         license: recipe.license,
         license_url: recipe.license_url,
@@ -1096,19 +1321,95 @@ pub(super) fn is_downloaded(recipe: &SpeechRecipe, models_root: &Path) -> bool {
             .is_none_or(|lexicon| shared_file_path(models_root, lexicon).exists())
 }
 
-/// True when every entry in the model folder is on disk, the companion file included.
+/// True when every entry in the model folder is on disk, the companion file included. A pattern
+/// entry (a Hub model's) is on disk when a file matches it.
 fn folder_entries_on_disk(recipe: &SpeechRecipe, models_root: &Path) -> bool {
     let folder = model_dir(models_root, recipe);
     recipe
         .engine
         .entries()
+        .into_iter()
+        .all(|entry| find_entry(&folder, entry).is_some())
+}
+
+/// The file or folder an entry names in `folder`, or None when none is there. An exact name is found
+/// by its name. A pattern (it has a `*`) is matched against the file names in the folder: an int8
+/// file is preferred, then the first by name.
+pub(super) fn find_entry(folder: &Path, entry: &str) -> Option<String> {
+    if !entry.contains('*') {
+        return folder.join(entry).exists().then(|| entry.to_string());
+    }
+    let mut matches: Vec<String> = std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .filter(|item| item.path().is_file())
+        .map(|item| item.file_name().to_string_lossy().into_owned())
+        .filter(|name| glob_match(entry, name))
+        .collect();
+    matches.sort();
+    let preferred = matches
         .iter()
-        .all(|entry| folder.join(entry).exists())
+        .position(|name| name.contains("int8"))
+        .unwrap_or(0);
+    matches.into_iter().nth(preferred)
+}
+
+/// True when `name` matches `pattern`, where each `*` stands for any run of characters, none
+/// included. A pattern without `*` must equal the name.
+fn glob_match(pattern: &str, name: &str) -> bool {
+    let parts: Vec<&str> = pattern.split('*').collect();
+    if parts.len() == 1 {
+        return pattern == name;
+    }
+    let first = parts[0];
+    let last = parts[parts.len() - 1];
+    let Some(mut body) = name
+        .strip_prefix(first)
+        .and_then(|tail| tail.strip_suffix(last))
+    else {
+        return false;
+    };
+    for middle in &parts[1..parts.len() - 1] {
+        match body.find(*middle) {
+            Some(at) => body = &body[at + middle.len()..],
+            None => return false,
+        }
+    }
+    true
+}
+
+/// The file an engine entry resolves to in `folder`. An exact name is kept as it is: a curated model's
+/// files are checked before a job runs, and a download checks its own. A pattern becomes the file it
+/// matches, and fails with the role of the missing file, so a run says which file the model lacks.
+pub(super) fn resolve_file(
+    folder: &Path,
+    role: &str,
+    entry: &str,
+) -> Result<Cow<'static, str>, String> {
+    if !entry.contains('*') {
+        return Ok(Cow::Owned(entry.to_string()));
+    }
+    find_entry(folder, entry)
+        .map(Cow::Owned)
+        .ok_or_else(|| format!("The model has no {role} file ({entry})."))
 }
 
 /// Where a file shared by several models is kept: `<repo folder>/<file name>`.
 pub(super) fn shared_file_path(models_root: &Path, shared: Companion) -> PathBuf {
     repo_dir(models_root).join(shared.file_name)
+}
+
+/// The entries of the model folder that are not on disk, as they are named in the recipe. A download
+/// reports them when an archive did not unpack the files the model needs.
+pub(super) fn missing_entries(recipe: &SpeechRecipe, models_root: &Path) -> Vec<String> {
+    let folder = model_dir(models_root, recipe);
+    recipe
+        .engine
+        .entries()
+        .into_iter()
+        .filter(|entry| find_entry(&folder, entry).is_none())
+        .map(str::to_string)
+        .collect()
 }
 
 /// True when the files of the model's main release asset are on disk: every entry except the
@@ -1119,9 +1420,23 @@ pub(super) fn main_files_on_disk(recipe: &SpeechRecipe, models_root: &Path) -> b
     recipe
         .engine
         .entries()
-        .iter()
-        .filter(|entry| Some(**entry) != companion_file)
-        .all(|entry| folder.join(entry).exists())
+        .into_iter()
+        .filter(|entry| Some(*entry) != companion_file)
+        .all(|entry| find_entry(&folder, entry).is_some())
+}
+
+/// The page of a sherpa-onnx release tag, which is where a Hub model's link goes.
+pub(super) fn release_page(tag: &str) -> &'static str {
+    match tag {
+        SPEECH_SYNTHESIS_TAG => "https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models",
+        audio_catalog::SPEECH_ENHANCEMENT_TAG => {
+            "https://github.com/k2-fsa/sherpa-onnx/releases/tag/speech-enhancement-models"
+        }
+        audio_catalog::SOURCE_SEPARATION_TAG => {
+            "https://github.com/k2-fsa/sherpa-onnx/releases/tag/source-separation-models"
+        }
+        _ => SPEECH_RECOGNITION_PAGE,
+    }
 }
 
 /// The folder the archives and the unpacked models are kept in: `<models root>/k2-fsa--sherpa-onnx`.
@@ -1129,17 +1444,19 @@ pub(super) fn repo_dir(models_root: &Path) -> PathBuf {
     models_root.join(REPO_DIR)
 }
 
-/// The folder one model unpacks to: `<repo folder>/<model id>`.
+/// The folder one model unpacks to: `<repo folder>/<model folder name>`.
 pub(super) fn model_dir(models_root: &Path, recipe: &SpeechRecipe) -> PathBuf {
-    repo_dir(models_root).join(recipe.id)
+    repo_dir(models_root).join(recipe.folder_name())
 }
 
 /// Where the download is saved while it is fetched: the archive in the repo folder, or the single
 /// file in the model's folder.
 pub(super) fn download_target(models_root: &Path, recipe: &SpeechRecipe) -> PathBuf {
-    match recipe.delivery {
-        Delivery::Archive { archive_name } => repo_dir(models_root).join(archive_name),
-        Delivery::SingleFile { file_name } => model_dir(models_root, recipe).join(file_name),
+    match &recipe.delivery {
+        Delivery::Archive { archive_name } => repo_dir(models_root).join(archive_name.as_ref()),
+        Delivery::SingleFile { file_name } => {
+            model_dir(models_root, recipe).join(file_name.as_ref())
+        }
     }
 }
 
@@ -1186,10 +1503,13 @@ mod tests {
     #[test]
     fn ids_are_unique_and_findable() {
         let recipes: Vec<&SpeechRecipe> = all_recipes().collect();
-        let ids: HashSet<&str> = recipes.iter().map(|recipe| recipe.id).collect();
+        let ids: HashSet<&str> = recipes.iter().map(|recipe| recipe.id.as_ref()).collect();
         assert_eq!(ids.len(), recipes.len());
         for recipe in recipes {
-            assert_eq!(find_recipe(recipe.id).map(|r| r.id), Ok(recipe.id));
+            assert_eq!(
+                find_recipe(&recipe.id).map(|r| r.id.clone()),
+                Ok(recipe.id.clone())
+            );
         }
         assert!(find_recipe("../etc").is_err());
     }
@@ -1337,7 +1657,7 @@ mod tests {
         assert_eq!(
             SUPERTONIC_3_INT8.delivery,
             Delivery::Archive {
-                archive_name: "sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
+                archive_name: Cow::Borrowed("sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2")
             }
         );
     }
@@ -1383,8 +1703,8 @@ mod tests {
     #[test]
     fn archive_names_are_unique_so_no_two_models_share_a_download() {
         let names: HashSet<&str> = all_recipes()
-            .filter_map(|recipe| match recipe.delivery {
-                Delivery::Archive { archive_name } => Some(archive_name),
+            .filter_map(|recipe| match &recipe.delivery {
+                Delivery::Archive { archive_name } => Some(archive_name.as_ref()),
                 Delivery::SingleFile { .. } => None,
             })
             .collect();
@@ -1475,7 +1795,7 @@ mod tests {
         assert_eq!(
             PARAKEET_TDT_V3_INT8.delivery,
             Delivery::Archive {
-                archive_name: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
+                archive_name: Cow::Borrowed("sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2")
             }
         );
         assert_eq!(PARAKEET_TDT_V3_INT8.release_tag, SPEECH_RECOGNITION_TAG);
@@ -1492,7 +1812,9 @@ mod tests {
         assert_eq!(
             SENSE_VOICE_INT8.delivery,
             Delivery::Archive {
-                archive_name: "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2"
+                archive_name: Cow::Borrowed(
+                    "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2"
+                )
             }
         );
         assert_eq!(SENSE_VOICE_INT8.release_tag, SPEECH_RECOGNITION_TAG);
@@ -1883,7 +2205,7 @@ mod tests {
     #[test]
     fn every_speech_and_audio_recipe_links_to_its_source_and_docs() {
         for recipe in all_recipes() {
-            super::super::model_links::assert_well_formed(recipe.id, &recipe.links);
+            super::super::model_links::assert_well_formed(&recipe.id, &recipe.links);
         }
     }
 

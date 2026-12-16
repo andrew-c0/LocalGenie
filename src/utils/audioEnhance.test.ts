@@ -15,6 +15,8 @@ const gtcrn: SpeechModel = {
   downloaded: true,
   voices: [],
   needsReference: false,
+  tested: true,
+  assetName: "",
 };
 
 describe("isEnhanceKind", () => {

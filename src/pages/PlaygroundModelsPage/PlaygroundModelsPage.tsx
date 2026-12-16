@@ -29,17 +29,22 @@ import {
   toolFilterOf,
 } from "../../utils/playgroundModelsCatalog";
 import {
+  hubSourceLabelOf,
   type PlaygroundModelsSource,
   playgroundSourceOf,
+  playgroundSubtitleOf,
   playgroundViewParams,
 } from "../../utils/playgroundModelsView";
 import { deleteModelTitle } from "../../utils/playgroundText";
 import "./PlaygroundModelsPage.css";
 
-const SOURCE_OPTIONS: SegmentedOption<PlaygroundModelsSource>[] = [
-  { value: "recommended", label: "Recommended" },
-  { value: "huggingface", label: "Hugging Face" },
-];
+/** The two views. The second is named for where its models come from on the shown tab. */
+function sourceOptionsOf(tool: ToolFilter): SegmentedOption<PlaygroundModelsSource>[] {
+  return [
+    { value: "recommended", label: "Recommended" },
+    { value: "huggingface", label: hubSourceLabelOf(tool) },
+  ];
+}
 
 /**
  * Playground models (`/models/playground`), in two views kept in the URL. Recommended (the default): the curated
@@ -59,6 +64,7 @@ export default function PlaygroundModelsPage() {
   // The Hugging Face view has no "All tools": without a tool in the URL, it shows the first hub tool with results.
   const hubTool = useHubToolFilter(tool);
   const shownTool = isHub ? hubTool : tool;
+  const sourceOptions = sourceOptionsOf(shownTool);
 
   const sections = useMemo(
     () => catalogSectionsOf(filterCatalogRows(catalog.rows, { tool, installed, query })),
@@ -78,11 +84,11 @@ export default function PlaygroundModelsPage() {
       <div className="playground-models-page__inner">
         <PageHeader
           title={route?.title}
-          subtitle={route?.description}
+          subtitle={playgroundSubtitleOf(shownTool, route?.description ?? "")}
           actions={
             <SegmentedControl
               aria-label="Show the models from"
-              options={SOURCE_OPTIONS}
+              options={sourceOptions}
               value={source}
               onChange={chooseSource}
             />

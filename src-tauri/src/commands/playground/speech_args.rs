@@ -157,22 +157,22 @@ pub(super) fn transcribe_args(engine: SttEngine, model_dir: &Path, audio: &Path)
             decoder,
             tokens,
         } => vec![
-            format!("--whisper-encoder={}", file(encoder)),
-            format!("--whisper-decoder={}", file(decoder)),
-            format!("--tokens={}", file(tokens)),
+            format!("--whisper-encoder={}", file(&encoder)),
+            format!("--whisper-decoder={}", file(&decoder)),
+            format!("--tokens={}", file(&tokens)),
         ],
         SttEngine::Moonshine {
             encoder,
             merged_decoder,
             tokens,
         } => vec![
-            format!("--moonshine-encoder={}", file(encoder)),
-            format!("--moonshine-merged-decoder={}", file(merged_decoder)),
-            format!("--tokens={}", file(tokens)),
+            format!("--moonshine-encoder={}", file(&encoder)),
+            format!("--moonshine-merged-decoder={}", file(&merged_decoder)),
+            format!("--tokens={}", file(&tokens)),
         ],
         SttEngine::SenseVoice { model, tokens } => vec![
-            format!("--sense-voice-model={}", file(model)),
-            format!("--tokens={}", file(tokens)),
+            format!("--sense-voice-model={}", file(&model)),
+            format!("--tokens={}", file(&tokens)),
             format!("--sense-voice-language={SENSE_VOICE_LANGUAGE}"),
             "--sense-voice-use-itn=1".to_string(),
         ],
@@ -182,10 +182,10 @@ pub(super) fn transcribe_args(engine: SttEngine, model_dir: &Path, audio: &Path)
             joiner,
             tokens,
         } => vec![
-            format!("--encoder={}", file(encoder)),
-            format!("--decoder={}", file(decoder)),
-            format!("--joiner={}", file(joiner)),
-            format!("--tokens={}", file(tokens)),
+            format!("--encoder={}", file(&encoder)),
+            format!("--decoder={}", file(&decoder)),
+            format!("--joiner={}", file(&joiner)),
+            format!("--tokens={}", file(&tokens)),
             format!("--model-type={NEMO_TRANSDUCER_MODEL_TYPE}"),
         ],
     };
@@ -213,24 +213,24 @@ pub(super) fn synthesize_args(
     voice: VoiceChoice<'_>,
     output: &Path,
 ) -> Result<Vec<String>, String> {
-    match (engine, voice) {
+    match (&engine, voice) {
         (TtsEngine::Kokoro { .. }, VoiceChoice::Speaker { voice_id, speed }) => Ok(kokoro_args(
-            engine, model_dir, text, voice_id, speed, output,
+            &engine, model_dir, text, voice_id, speed, output,
         )),
         (TtsEngine::Supertonic { .. }, VoiceChoice::Speaker { voice_id, speed }) => Ok(
-            supertonic_args(engine, model_dir, text, voice_id, speed, output),
+            supertonic_args(&engine, model_dir, text, voice_id, speed, output),
         ),
         (TtsEngine::Vits { .. }, VoiceChoice::Speaker { voice_id, speed }) => Ok(vits_args(
-            engine, model_dir, shared_dir, text, voice_id, speed, output,
+            &engine, model_dir, shared_dir, text, voice_id, speed, output,
         )),
         (TtsEngine::Kitten { .. }, VoiceChoice::Speaker { voice_id, speed }) => Ok(kitten_args(
-            engine, model_dir, shared_dir, text, voice_id, speed, output,
+            &engine, model_dir, shared_dir, text, voice_id, speed, output,
         )),
         (TtsEngine::Matcha { .. }, VoiceChoice::Speaker { speed, .. }) => Ok(matcha_args(
-            engine, model_dir, shared_dir, text, speed, output,
+            &engine, model_dir, shared_dir, text, speed, output,
         )),
         (TtsEngine::PocketTts { .. }, VoiceChoice::Reference(reference)) => {
-            Ok(pocket_args(engine, model_dir, text, reference, output))
+            Ok(pocket_args(&engine, model_dir, text, reference, output))
         }
         _ => Err("The voice choice does not fit this text to speech model.".to_string()),
     }
@@ -249,7 +249,7 @@ fn shared_file(shared_dir: &Path, lexicon: Companion) -> String {
 
 /// The VITS argument list, for the Piper voices: one speaker, the length scale and the shared lexicon.
 fn vits_args(
-    engine: TtsEngine,
+    engine: &TtsEngine,
     model_dir: &Path,
     shared_dir: &Path,
     text: &str,
@@ -269,7 +269,7 @@ fn vits_args(
     vec![
         format!("--vits-model={}", file(model)),
         format!("--vits-tokens={}", file(tokens)),
-        format!("--vits-lexicon={}", shared_file(shared_dir, lexicon)),
+        format!("--vits-lexicon={}", shared_file(shared_dir, *lexicon)),
         format!("--num-threads={NUM_THREADS}"),
         format!("--sid={voice_id}"),
         format!("--vits-length-scale={}", length_scale(speed)),
@@ -281,7 +281,7 @@ fn vits_args(
 /// The Matcha argument list: the acoustic model, the vocoder that is its own file, the tokens, the
 /// shared lexicon and the length scale. Matcha has one voice, so no speaker id is passed.
 fn matcha_args(
-    engine: TtsEngine,
+    engine: &TtsEngine,
     model_dir: &Path,
     shared_dir: &Path,
     text: &str,
@@ -302,7 +302,7 @@ fn matcha_args(
         format!("--matcha-acoustic-model={}", file(acoustic_model)),
         format!("--matcha-vocoder={}", file(vocoder.file_name)),
         format!("--matcha-tokens={}", file(tokens)),
-        format!("--matcha-lexicon={}", shared_file(shared_dir, lexicon)),
+        format!("--matcha-lexicon={}", shared_file(shared_dir, *lexicon)),
         format!("--num-threads={NUM_THREADS}"),
         format!("--matcha-length-scale={}", length_scale(speed)),
         format!("--output-filename={}", output.display()),
@@ -314,7 +314,7 @@ fn matcha_args(
 /// file, with one speaker and the length scale. sherpa-onnx 2.x ignores the espeak-ng data folder
 /// the older Kitten archive shipped, so it is not passed.
 fn kitten_args(
-    engine: TtsEngine,
+    engine: &TtsEngine,
     model_dir: &Path,
     shared_dir: &Path,
     text: &str,
@@ -336,7 +336,7 @@ fn kitten_args(
         format!("--kitten-model={}", file(model)),
         format!("--kitten-voices={}", file(voices)),
         format!("--kitten-tokens={}", file(tokens)),
-        format!("--kitten-lexicon={}", shared_file(shared_dir, lexicon)),
+        format!("--kitten-lexicon={}", shared_file(shared_dir, *lexicon)),
         format!("--num-threads={NUM_THREADS}"),
         format!("--sid={voice_id}"),
         format!("--kitten-length-scale={}", length_scale(speed)),
@@ -347,7 +347,7 @@ fn kitten_args(
 
 /// The Pocket TTS argument list: the voice comes from `reference`, with no speaker id or speed.
 fn pocket_args(
-    engine: TtsEngine,
+    engine: &TtsEngine,
     model_dir: &Path,
     text: &str,
     reference: &Path,
@@ -383,7 +383,7 @@ fn pocket_args(
 
 /// The Kokoro argument list: one speaker and a speed.
 fn kokoro_args(
-    engine: TtsEngine,
+    engine: &TtsEngine,
     model_dir: &Path,
     text: &str,
     voice_id: u32,
@@ -418,7 +418,7 @@ fn kokoro_args(
 /// The Supertonic argument list: one speaker, the language and a speed. Each of the seven model files
 /// has its own flag.
 fn supertonic_args(
-    engine: TtsEngine,
+    engine: &TtsEngine,
     model_dir: &Path,
     text: &str,
     voice_id: u32,
@@ -478,8 +478,8 @@ mod tests {
     const MODEL_DIR: &str = r"C:\Users\me\AppData\Roaming\LocalGenie\playground-models\k2-fsa--sherpa-onnx\whisper-tiny-en";
 
     fn stt_engine(id: &str) -> SttEngine {
-        match find_recipe(id).expect("recipe").engine {
-            Engine::Stt(engine) => engine,
+        match &find_recipe(id).expect("recipe").engine {
+            Engine::Stt(engine) => engine.clone(),
             _ => panic!("{id} is not speech to text"),
         }
     }
@@ -488,7 +488,7 @@ mod tests {
     const SHARED: &str = r"C:\models\k2-fsa--sherpa-onnx";
 
     fn tts_engine(id: &str) -> TtsEngine {
-        match find_recipe(id).expect("recipe").engine {
+        match find_recipe(id).expect("recipe").engine.clone() {
             Engine::Tts(engine) => engine,
             _ => panic!("{id} is not text to speech"),
         }

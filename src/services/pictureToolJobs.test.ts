@@ -99,6 +99,8 @@ function upscaleModel(overrides: Partial<UpscaleModel> = {}): UpscaleModel {
     sizeBytes: 1,
     downloaded: true,
     bestFor: "",
+    tested: true,
+    fileName: "model.gguf",
     ...overrides,
   };
 }

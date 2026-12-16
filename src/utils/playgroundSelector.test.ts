@@ -44,6 +44,8 @@ const upscale = (overrides: Partial<UpscaleModel> = {}): UpscaleModel => ({
   sizeBytes: MB,
   downloaded: false,
   bestFor: "Photos",
+  tested: true,
+  fileName: "realesrgan.gguf",
   ...overrides,
 });
 
@@ -76,6 +78,8 @@ const speech = (overrides: Partial<SpeechModel> = {}): SpeechModel => ({
   downloaded: false,
   voices: [],
   needsReference: false,
+  tested: true,
+  assetName: "",
   ...overrides,
 });
 
@@ -335,5 +339,43 @@ describe("selectorLabelOf", () => {
 
   it("is Select a model on the landing, where no tool is chosen", () => {
     expect(selectorLabelOf(null)).toBe("Select a model");
+  });
+});
+
+describe("speech models from the sherpa-onnx releases in the selector", () => {
+  it("offers an added speech model only once it is downloaded", () => {
+    const added = (id: string, downloaded: boolean) =>
+      speech({ id, kind: "stt", tested: false, assetName: `${id}.tar.bz2`, downloaded });
+    const tools = buildToolModels(
+      input({
+        speech: [
+          speech({ id: "stt-curated", kind: "stt" }),
+          added("hub:idle", false),
+          added("hub:done", true),
+        ],
+      }),
+      titleOf,
+    );
+    const audio = toolOf(tools, "playground-audio");
+    expect(audio.models?.map((m) => m.id)).toEqual(["stt-curated", "hub:done"]);
+  });
+});
+
+describe("upscaling models added from Hugging Face in the selector", () => {
+  it("offers an added upscaling model only once it is downloaded", () => {
+    const tools = buildToolModels(
+      input({
+        upscale: [
+          upscale({ id: "curated", tested: true }),
+          upscale({ id: "hub:idle.gguf", tested: false, fileName: "idle.gguf" }),
+          upscale({ id: "hub:done.gguf", tested: false, fileName: "done.gguf", downloaded: true }),
+        ],
+      }),
+      titleOf,
+    );
+    expect(toolOf(tools, "playground-image-upscaling").models?.map((m) => m.id)).toEqual([
+      "curated",
+      "hub:done.gguf",
+    ]);
   });
 });

@@ -1,6 +1,9 @@
-//! The Playground's image upscaling commands: the model list, model download and delete, and the
-//! upscaling job. A job runs through the image job slot and reports on the image events, so it
-//! shares cancel (`playground_cancel_image`) and the one-image-at-a-time rule with generation.
+//! The Playground's image upscaling commands: the model list, the Hugging Face upscalers that can be added,
+//! model download and delete, and the upscaling job. A job runs through the image job slot and reports on
+//! the image events, so it shares cancel (`playground_cancel_image`) and the one-image-at-a-time rule with
+//! generation.
+
+use std::path::Path;
 
 use sea_orm::DatabaseConnection;
 use tauri::{AppHandle, State};
@@ -12,17 +15,48 @@ use super::paths;
 use super::upscale_args::{self, UpscaleRequest};
 use super::upscale_catalog::{self, UpscaleModel};
 use super::upscale_files;
+use super::upscale_hub::{self, Upscaler};
+use super::upscale_hub_browse::{self, UpscaleHubCache, UpscaleHubModel};
 use super::{app_data_dir, devices, file_timestamp, input_image, installed_program, pictures_dir};
 use crate::commands::download::DownloadRegistry;
 
-/// The curated upscaling models, with the state of their files.
+/// The upscaling models: the curated ones, then the Hugging Face upscalers the user added, each with the
+/// state of its file.
 #[tauri::command]
-pub fn playground_upscale_models(app: AppHandle) -> Result<Vec<UpscaleModel>, String> {
+pub async fn playground_upscale_models(
+    app: AppHandle,
+    db: State<'_, DatabaseConnection>,
+) -> Result<Vec<UpscaleModel>, String> {
     let models_root = paths::models_root(&app_data_dir(&app)?);
-    Ok(upscale_catalog::RECIPES
+    let mut models: Vec<UpscaleModel> = upscale_catalog::RECIPES
         .iter()
         .map(|recipe| upscale_catalog::describe(recipe, &models_root))
-        .collect())
+        .collect();
+    models.extend(upscale_hub::list_models(&db, &models_root).await?);
+    Ok(models)
+}
+
+/// The GGUF upscalers of the Hugging Face repo that can be added, with their size, scale and licence. Cached
+/// for an hour; `refresh` reads the Hub again. Fails when the Hub cannot be reached, is rate limited, or does
+/// not answer in time.
+#[tauri::command]
+pub async fn playground_upscale_hub_models(
+    cache: State<'_, UpscaleHubCache>,
+    refresh: bool,
+) -> Result<Vec<UpscaleHubModel>, String> {
+    upscale_hub_browse::list(&cache, refresh).await
+}
+
+/// Remember a GGUF file of the Hugging Face upscaler repo as a Playground upscaler and return its id
+/// (`hub:<file name>`). `fileName` must be one GGUF file at the top of the repo, and only a 4x one is
+/// accepted. Nothing is downloaded here.
+#[tauri::command]
+pub async fn playground_add_upscale_hub_model(
+    db: State<'_, DatabaseConnection>,
+    file_name: String,
+    size_bytes: u64,
+) -> Result<String, String> {
+    upscale_hub::add(&db, &file_name, size_bytes).await
 }
 
 /// Download an upscaler's file. Progress arrives as `playground-download-progress` and the end as
@@ -32,49 +66,64 @@ pub fn playground_upscale_models(app: AppHandle) -> Result<Vec<UpscaleModel>, St
 pub async fn playground_download_upscale_model(
     app: AppHandle,
     registry: State<'_, DownloadRegistry>,
+    db: State<'_, DatabaseConnection>,
     model_id: String,
 ) -> Result<(), String> {
-    let recipe = upscale_catalog::find_recipe(&model_id)?;
+    let upscaler = upscale_hub::resolve(&db, &model_id).await?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
-    let download_id = model_download::download_id(recipe.id);
+    let id = upscaler.id();
+    let download_id = model_download::download_id(&id);
     let cancel = registry.register(&download_id)?;
     let outcome = upscale_files::download_upscale_model(
         &app,
         registry.client(),
         &models_root,
-        recipe,
+        &upscaler,
         &cancel,
     )
     .await;
     registry.release(&download_id);
-    model_download::report_outcome(&app, recipe.id, outcome)
+    model_download::report_outcome(&app, &id, outcome)
 }
 
-/// Delete an upscaler's file. Refused while the model downloads or an image job runs. Returns the
-/// bytes freed.
+/// Delete an upscaler's file. A Hub upscaler is also forgotten. Refused while the model downloads or an
+/// image job runs. Returns the bytes freed.
 #[tauri::command]
 pub async fn playground_delete_upscale_model(
     app: AppHandle,
     registry: State<'_, DownloadRegistry>,
     jobs: State<'_, PlaygroundJobs>,
+    db: State<'_, DatabaseConnection>,
     model_id: String,
 ) -> Result<ModelDeletion, String> {
-    let recipe = upscale_catalog::find_recipe(&model_id)?;
+    let upscaler = upscale_hub::resolve(&db, &model_id).await?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
     if jobs.is_running()? {
         return Err("An image is being made. Wait for it to finish, then delete the model.".into());
     }
     // Registering the download id refuses a download of this model until the delete ends.
-    let download_id = model_download::download_id(recipe.id);
+    let download_id = model_download::download_id(&upscaler.id());
     registry.register(&download_id).map_err(|_| {
         format!(
             "{} is downloading. Cancel the download before deleting it.",
-            recipe.name
+            upscaler.name()
         )
     })?;
-    let outcome = upscale_files::delete_upscale_model_files(&models_root, recipe).await;
+    let outcome = delete_upscaler(&db, &models_root, &upscaler).await;
     registry.release(&download_id);
     outcome
+}
+
+/// Delete an upscaler's file, then forget its Hub row. The row stays when the file cannot be deleted, so
+/// the upscaler is still listed for another try.
+async fn delete_upscaler(
+    db: &DatabaseConnection,
+    models_root: &Path,
+    upscaler: &Upscaler,
+) -> Result<ModelDeletion, String> {
+    let deletion = upscale_files::delete_upscale_model_files(models_root, upscaler).await?;
+    upscale_hub::forget(db, upscaler).await?;
+    Ok(deletion)
 }
 
 /// Start one upscaling job in the background and return. Progress arrives as
@@ -90,15 +139,15 @@ pub async fn playground_upscale_image(
     request: UpscaleRequest,
 ) -> Result<(), String> {
     paths::validate_job_id(&request.job_id)?;
-    let recipe = upscale_catalog::find_recipe(&request.model_id)?;
+    let upscaler = upscale_hub::resolve(&db, &request.model_id).await?;
     let input = input_image::validate_input_image(&request.input_path)?;
     let (width, height) = input_image::image_dimensions(&input.path)?;
     upscale_args::check_input_size(width, height)?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
-    if !upscale_catalog::is_downloaded(recipe, &models_root) {
+    if !upscaler.is_downloaded(&models_root) {
         return Err(format!(
             "{} is not downloaded yet. Download it first.",
-            recipe.name
+            upscaler.name()
         ));
     }
     let program = installed_program(&db).await?;
@@ -112,7 +161,7 @@ pub async fn playground_upscale_image(
     let stem = paths::upscaled_stem(&input.path, &file_timestamp());
     let output = paths::free_output_path(&output_folder, &stem)?;
     let args = upscale_args::upscale_args(
-        &upscale_catalog::local_path(&models_root, recipe),
+        &upscaler.local_path(&models_root),
         &input.path,
         &output,
         backend.as_deref(),

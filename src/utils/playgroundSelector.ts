@@ -16,6 +16,8 @@ import { recommendationDetail } from "./modelRecommendations";
 import { OCR_BEST_FOR_LABEL } from "./ocrText";
 import { type PlaygroundLocalGroup, speechGroupOf } from "./playgroundLocalModels";
 import { type SpeechSelection, speechModelsOfKind } from "./speech";
+import { isSelectableSpeechModel } from "./speechHub";
+import { isSelectableUpscaleModel } from "./upscaleHub";
 import { UPSCALE_BEST_FOR_LABEL } from "./upscaleText";
 
 /** The five Playground tools, by route id, in sidebar order. The Audio tool covers speech to text, text to speech and clean up or split. */
@@ -102,8 +104,9 @@ function imageEntries(models: ImageModel[], withInputKind: boolean): SelectorMod
   }));
 }
 
+/** The upscaling models the selector offers. An added model shows only once it is downloaded. */
 function upscaleEntries(models: UpscaleModel[]): SelectorModel[] {
-  return models.map((model) => ({
+  return models.filter(isSelectableUpscaleModel).map((model) => ({
     id: model.id,
     name: model.name,
     detail: recommendationDetail([
@@ -126,13 +129,16 @@ function ocrEntries(models: OcrModel[]): SelectorModel[] {
   }));
 }
 
+/** The speech models of a kind the selector offers. An added model shows only once it is downloaded. */
 function speechEntries(models: SpeechModel[], kind: SpeechKind): SelectorModel[] {
-  return speechModelsOfKind(models, kind).map((model) => ({
-    id: model.id,
-    name: model.name,
-    detail: speechDetail(model),
-    downloaded: model.downloaded,
-  }));
+  return speechModelsOfKind(models, kind)
+    .filter(isSelectableSpeechModel)
+    .map((model) => ({
+      id: model.id,
+      name: model.name,
+      detail: speechDetail(model),
+      downloaded: model.downloaded,
+    }));
 }
 
 /** The listed model with this id, or null when the id is not in the list. */

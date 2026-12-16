@@ -63,6 +63,8 @@ function speechModel(overrides: Partial<SpeechModel>): SpeechModel {
     downloaded: true,
     voices: [],
     needsReference: false,
+    tested: true,
+    assetName: "",
     ...overrides,
   };
 }
@@ -180,6 +182,8 @@ function upscaleModel(overrides: Partial<UpscaleModel>): UpscaleModel {
     sizeBytes: 1,
     downloaded: true,
     bestFor: "",
+    tested: true,
+    fileName: "model.gguf",
     ...overrides,
   };
 }

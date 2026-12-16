@@ -3,10 +3,19 @@ import { recommendationDetail } from "./modelRecommendations";
 import type { ToolFilter } from "./playgroundModelsCatalog";
 
 /**
- * The Playground tools whose models can come from Hugging Face: the two image tools and OCR. The Hugging Face view
- * of the Playground models page lists their repos; every other tool shows "not available yet".
+ * The Playground tools whose models come from a hub: the two image tools, OCR and upscaling (Hugging Face repos), and
+ * the three speech tools (the sherpa-onnx GitHub releases). The Hugging Face view of the Playground models page lists
+ * them; every other tool shows "not available yet".
  */
-export const HUB_TOOLS = ["imageGeneration", "imageToImage", "ocr"] as const;
+export const HUB_TOOLS = [
+  "imageGeneration",
+  "imageToImage",
+  "ocr",
+  "stt",
+  "tts",
+  "audioToAudio",
+  "upscale",
+] as const;
 
 export type HubTool = (typeof HUB_TOOLS)[number];
 
@@ -28,6 +37,11 @@ export function hubToolOf(
 ): ToolFilter {
   if (requested !== "all") return requested;
   return HUB_TOOLS.find((tool) => resultCounts[tool] > 0) ?? HUB_TOOLS[0];
+}
+
+/** The Hugging Face view of the Playground models page on a tool's tab (its URL, kept in the page's params). */
+export function hubViewPathOf(tool: ToolFilter): string {
+  return `/models/playground?source=huggingface&tool=${tool}`;
 }
 
 /**

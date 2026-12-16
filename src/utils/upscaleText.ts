@@ -99,3 +99,6 @@ export const UPSCALE_RESULT_COPY: ResultCopy = {
     afterAlt: UPSCALE_OUTPUT_ALT,
   },
 };
+
+/** The message shown when the Hugging Face repo's upscaling models cannot be read. */
+export const UPSCALE_HUB_LOAD_ERROR = "Could not read the upscaling models from Hugging Face.";

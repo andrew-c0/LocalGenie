@@ -16,6 +16,8 @@ const model = (id: string, overrides: Partial<SpeechModel> = {}): SpeechModel =>
   downloaded: false,
   voices: [],
   needsReference: false,
+  tested: true,
+  assetName: "",
   ...overrides,
 });
 

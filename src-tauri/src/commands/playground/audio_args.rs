@@ -73,14 +73,14 @@ mod tests {
         r"C:\Users\me\AppData\Roaming\LocalGenie\playground-models\k2-fsa--sherpa-onnx\dpdfnet4";
 
     fn denoise_engine(id: &str) -> DenoiseEngine {
-        match find_recipe(id).expect("recipe").engine {
+        match find_recipe(id).expect("recipe").engine.clone() {
             Engine::Denoise(engine) => engine,
             _ => panic!("{id} is not a denoiser"),
         }
     }
 
     fn separate_engine(id: &str) -> SeparateEngine {
-        match find_recipe(id).expect("recipe").engine {
+        match find_recipe(id).expect("recipe").engine.clone() {
             Engine::Separate(engine) => engine,
             _ => panic!("{id} is not a separator"),
         }

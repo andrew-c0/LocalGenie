@@ -30,9 +30,10 @@ pub(super) fn enhance_job(
     timestamp: &str,
 ) -> Result<SpeechJob, String> {
     let model_dir = speech_catalog::model_dir(models_root, recipe);
+    let engine = recipe.engine.resolve(&model_dir)?;
     let slug = paths::slug_from_file_stem(&input);
     let stem = |prefix: &str| format!("{prefix}-{slug}-{timestamp}");
-    let (program, args, outputs) = match recipe.engine {
+    let (program, args, outputs) = match engine {
         Engine::Denoise(engine) => {
             let clean = paths::free_path(folder, &stem("clean"), WAV_EXTENSION)?;
             let args = denoise_args(engine, &model_dir, &input, &clean);

@@ -229,6 +229,8 @@ describe("image upscaling", () => {
     sizeBytes: 1,
     downloaded,
     bestFor: "",
+    tested: true,
+    fileName: "model.gguf",
   });
 
   beforeEach(() => {

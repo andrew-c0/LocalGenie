@@ -10,7 +10,7 @@ use super::model_links::ModelLinks;
 use crate::commands::download::validate_file_name;
 
 /// The folder under the models root that holds the upscaler files.
-const UPSCALERS_DIR: &str = "upscalers";
+pub(super) const UPSCALERS_DIR: &str = "upscalers";
 /// Where the model files are downloaded from: `https://github.com/<owner>/<repo>/releases/download/<tag>/<file>`.
 const GITHUB_PREFIX: &str = "https://github.com/";
 /// The repositories the upscaler files may come from.
@@ -139,39 +139,49 @@ pub(super) fn find_recipe(id: &str) -> Result<&'static UpscaleRecipe, String> {
         .ok_or_else(|| format!("Unknown upscaling model: {id}"))
 }
 
-/// An upscaler as the Playground lists it, with the state of its file on disk.
+/// An upscaler as the Playground lists it, with the state of its file on disk. `tested` is true for
+/// a curated model; a Hub upscaler is untested and its words come from the Hub.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpscaleModel {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub description: &'static str,
-    pub license: &'static str,
-    pub license_url: &'static str,
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub license: String,
+    pub license_url: String,
     pub size_bytes: u64,
     pub downloaded: bool,
-    pub best_for: &'static str,
-    pub links: ModelLinks,
+    pub best_for: String,
+    pub links: ModelLinks<String>,
+    pub file_name: String,
+    pub tested: bool,
 }
 
 /// The listing entry for `recipe`, checking its file under `models_root`.
 pub(super) fn describe(recipe: &'static UpscaleRecipe, models_root: &Path) -> UpscaleModel {
     UpscaleModel {
-        id: recipe.id,
-        name: recipe.name,
-        description: recipe.description,
-        license: recipe.license,
-        license_url: recipe.license_url,
+        id: recipe.id.to_string(),
+        name: recipe.name.to_string(),
+        description: recipe.description.to_string(),
+        license: recipe.license.to_string(),
+        license_url: recipe.license_url.to_string(),
         size_bytes: recipe.size_bytes,
         downloaded: is_downloaded(recipe, models_root),
-        best_for: recipe.best_for,
-        links: recipe.links,
+        best_for: recipe.best_for.to_string(),
+        links: recipe.links.into(),
+        file_name: recipe.file_name().to_string(),
+        tested: true,
     }
 }
 
 /// Where the model file is stored: `<models root>/upscalers/<file name>`.
 pub(super) fn local_path(models_root: &Path, recipe: &UpscaleRecipe) -> PathBuf {
-    models_root.join(UPSCALERS_DIR).join(recipe.file_name())
+    file_path(models_root, recipe.file_name())
+}
+
+/// The path of the upscaler file `file_name` under `models_root`.
+pub(super) fn file_path(models_root: &Path, file_name: &str) -> PathBuf {
+    models_root.join(UPSCALERS_DIR).join(file_name)
 }
 
 /// True when the model file is on disk.
@@ -319,7 +329,9 @@ mod tests {
         }
         assert_eq!(json["sizeBytes"], 17_938_799u64);
         assert_eq!(json["downloaded"], false);
-        assert_eq!(json.as_object().expect("object").len(), 9);
+        assert_eq!(json["fileName"], "RealESRGAN_x4plus_anime_6B.pth");
+        assert_eq!(json["tested"], true);
+        assert_eq!(json.as_object().expect("object").len(), 11);
     }
 
     #[test]
@@ -339,7 +351,7 @@ mod tests {
         let scratch = Scratch::new("upscale-links");
         let recipe = find_recipe("realesrgan-x4plus").expect("x4plus");
         let listed = describe(recipe, scratch.path());
-        assert_eq!(listed.links, recipe.links);
+        assert_eq!(listed.links, ModelLinks::<String>::from(recipe.links));
         let json = serde_json::to_value(&listed).expect("json");
         assert_eq!(json["links"]["sourceUrl"], recipe.links.source_url);
         assert!(json["links"]["cardRepo"].is_null());

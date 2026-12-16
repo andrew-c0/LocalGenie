@@ -28,6 +28,8 @@ const model = (overrides: Partial<UpscaleModel> = {}): UpscaleModel => ({
   sizeBytes: 1,
   downloaded: true,
   bestFor: "Illustrations and anime",
+  tested: true,
+  fileName: "realesrgan.gguf",
   ...overrides,
 });
 

@@ -1,4 +1,4 @@
-//! Downloads and deletes an upscaler's `.pth` file. Progress goes out as the same
+//! Downloads and deletes an upscaler's file, curated or added from the Hub. Progress goes out as the same
 //! `playground-download-progress` events the image models use. The file is written to `<name>.part`
 //! and renamed once the transfer is complete, so a cancelled download resumes on the next attempt.
 
@@ -10,25 +10,26 @@ use tauri::AppHandle;
 use super::model_delete::{partial_path, ModelDeletion};
 use super::model_download::{emit_progress, DownloadEnd, DownloadProgressEvent};
 use super::paths;
-use super::upscale_catalog::{self, UpscaleRecipe};
+use super::upscale_hub::Upscaler;
 use crate::commands::download::{finish_transfer, stream_to_partial, Transfer, TransferProgress};
 
-/// Download `recipe` into `models_root`. Does nothing when the file is already on disk. Stops at
-/// once when `cancel` is set, and then returns `Cancelled`.
+/// Download `upscaler` into `models_root`. Does nothing when the file is already on disk. Stops at once
+/// when `cancel` is set, and then returns `Cancelled`.
 pub(super) async fn download_upscale_model(
     app: &AppHandle,
     client: &reqwest::Client,
     models_root: &Path,
-    recipe: &UpscaleRecipe,
+    upscaler: &Upscaler,
     cancel: &AtomicBool,
 ) -> Result<DownloadEnd, String> {
-    if upscale_catalog::is_downloaded(recipe, models_root) {
+    if upscaler.is_downloaded(models_root) {
         return Ok(DownloadEnd::Finished);
     }
-    if !upscale_catalog::is_allowed_upscale_url(recipe.url) {
-        return Err(format!("{} is not an allowed download.", recipe.url));
+    let url = upscaler.url();
+    if !upscaler.is_allowed_download() {
+        return Err(format!("{url} is not an allowed download."));
     }
-    let target = upscale_catalog::local_path(models_root, recipe);
+    let target = upscaler.local_path(models_root);
     let target_dir = target.parent().unwrap_or(models_root);
     tokio::fs::create_dir_all(target_dir)
         .await
@@ -36,22 +37,22 @@ pub(super) async fn download_upscale_model(
 
     let partial = partial_path(&target);
     let on_progress = |progress: TransferProgress| {
-        emit_progress(app, &progress_event(recipe, progress));
+        emit_progress(app, &progress_event(upscaler, progress));
     };
     let finished =
-        match stream_to_partial(client, recipe.url, &partial, Some(cancel), on_progress).await? {
+        match stream_to_partial(client, &url, &partial, Some(cancel), on_progress).await? {
             Transfer::Cancelled => return Ok(DownloadEnd::Cancelled),
             Transfer::Finished(progress) => progress,
         };
-    finish_transfer(&partial, &target, recipe.file_name(), finished).await?;
+    finish_transfer(&partial, &target, upscaler.file_name(), finished).await?;
     Ok(DownloadEnd::Finished)
 }
 
 /// The progress event for the download. An upscaler is one file, so its position is 0 of 1.
-fn progress_event(recipe: &UpscaleRecipe, progress: TransferProgress) -> DownloadProgressEvent {
+fn progress_event(upscaler: &Upscaler, progress: TransferProgress) -> DownloadProgressEvent {
     DownloadProgressEvent {
-        model_id: recipe.id.to_string(),
-        file_name: recipe.file_name().to_string(),
+        model_id: upscaler.id(),
+        file_name: upscaler.file_name().to_string(),
         file_index: 0,
         file_count: 1,
         received: progress.received,
@@ -59,13 +60,14 @@ fn progress_event(recipe: &UpscaleRecipe, progress: TransferProgress) -> Downloa
     }
 }
 
-/// Delete the model file and its partial download. Returns the bytes freed. Nothing is deleted
-/// when a path is outside `models_root`, including through a symbolic link.
+/// Delete the model file and its partial download. Returns the bytes freed. Nothing is deleted when a
+/// path is outside `models_root`, including through a symbolic link.
 pub(super) async fn delete_upscale_model_files(
     models_root: &Path,
-    recipe: &UpscaleRecipe,
+    upscaler: &Upscaler,
 ) -> Result<ModelDeletion, String> {
-    let file = upscale_catalog::local_path(models_root, recipe);
+    let file = upscaler.local_path(models_root);
+    let folder = file.parent().map(Path::to_path_buf);
     let mut to_delete = Vec::new();
     for path in [partial_path(&file), file] {
         if path.is_file() {
@@ -81,7 +83,7 @@ pub(super) async fn delete_upscale_model_files(
             .await
             .map_err(|e| format!("Failed to delete {}: {e}", path.display()))?;
     }
-    if let Some(folder) = upscale_catalog::local_path(models_root, recipe).parent() {
+    if let Some(folder) = folder {
         // Only removes the folder when it is empty now.
         let _ = tokio::fs::remove_dir(folder).await;
     }
@@ -93,16 +95,23 @@ pub(super) async fn delete_upscale_model_files(
 #[cfg(test)]
 mod tests {
     use super::super::test_support::{try_file_link, Scratch};
+    use super::super::upscale_catalog;
     use super::*;
 
-    fn nomos() -> &'static UpscaleRecipe {
-        upscale_catalog::find_recipe("nomos2-hq-mosr-x4").expect("nomos")
+    fn nomos() -> Upscaler {
+        Upscaler::Curated(upscale_catalog::find_recipe("nomos2-hq-mosr-x4").expect("nomos"))
+    }
+
+    fn hub(file_name: &str) -> Upscaler {
+        Upscaler::Hub {
+            file_name: file_name.to_string(),
+        }
     }
 
     #[test]
     fn progress_is_for_the_file_as_one_of_one() {
         let event = progress_event(
-            nomos(),
+            &nomos(),
             TransferProgress {
                 received: 10,
                 total: None,
@@ -113,6 +122,21 @@ mod tests {
         assert_eq!(event.file_name, "4xNomos2_hq_mosr.pth");
         assert_eq!((event.file_index, event.file_count), (0, 1));
         assert_eq!(event.total, 0, "an unknown length is 0");
+    }
+
+    #[test]
+    fn a_hub_upscaler_reports_its_hub_id_and_file() {
+        let event = progress_event(
+            &hub("4xLSDIRplusC.gguf"),
+            TransferProgress {
+                received: 4,
+                total: Some(8),
+                speed_bps: 0,
+            },
+        );
+        assert_eq!(event.model_id, "hub:4xLSDIRplusC.gguf");
+        assert_eq!(event.file_name, "4xLSDIRplusC.gguf");
+        assert_eq!(event.total, 8);
     }
 
     #[tokio::test]
@@ -162,12 +186,13 @@ mod tests {
     async fn deleting_removes_the_file_its_partial_and_the_empty_folder() {
         let scratch = Scratch::new("upscale-delete");
         let root = scratch.path().join("playground-models");
-        let file = upscale_catalog::local_path(&root, nomos());
+        let upscaler = nomos();
+        let file = upscaler.local_path(&root);
         std::fs::create_dir_all(file.parent().expect("parent")).expect("folder");
         std::fs::write(&file, b"0123456789").expect("file");
         std::fs::write(partial_path(&file), b"xxxxx").expect("partial");
 
-        let deletion = delete_upscale_model_files(&root, nomos())
+        let deletion = delete_upscale_model_files(&root, &upscaler)
             .await
             .expect("delete");
 
@@ -178,29 +203,51 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn deleting_keeps_the_other_model_and_its_folder() {
-        let scratch = Scratch::new("upscale-delete-other");
+    async fn deleting_a_hub_upscaler_removes_its_gguf_file() {
+        let scratch = Scratch::new("upscale-delete-hub");
         let root = scratch.path().join("playground-models");
-        let other = upscale_catalog::find_recipe("realesrgan-x4plus-anime-6b").expect("anime");
-        for recipe in [nomos(), other] {
-            let file = upscale_catalog::local_path(&root, recipe);
-            std::fs::create_dir_all(file.parent().expect("parent")).expect("folder");
-            std::fs::write(&file, b"01").expect("file");
-        }
+        let upscaler = hub("4xLSDIRplusC.gguf");
+        let file = upscaler.local_path(&root);
+        std::fs::create_dir_all(file.parent().expect("parent")).expect("folder");
+        std::fs::write(&file, b"gguf").expect("file");
 
-        delete_upscale_model_files(&root, nomos())
+        let deletion = delete_upscale_model_files(&root, &upscaler)
             .await
             .expect("delete");
 
-        assert!(upscale_catalog::is_downloaded(other, &root));
-        assert!(!upscale_catalog::is_downloaded(nomos(), &root));
+        assert_eq!(deletion.freed_bytes, 4);
+        assert!(!upscaler.is_downloaded(&root));
+    }
+
+    #[tokio::test]
+    async fn deleting_keeps_the_other_model_and_its_folder() {
+        let scratch = Scratch::new("upscale-delete-other");
+        let root = scratch.path().join("playground-models");
+        let other = Upscaler::Curated(
+            upscale_catalog::find_recipe("realesrgan-x4plus-anime-6b").expect("anime"),
+        );
+        for upscaler in [nomos(), other] {
+            let file = upscaler.local_path(&root);
+            std::fs::create_dir_all(file.parent().expect("parent")).expect("folder");
+            std::fs::write(&file, b"01").expect("file");
+        }
+        let other = Upscaler::Curated(
+            upscale_catalog::find_recipe("realesrgan-x4plus-anime-6b").expect("anime"),
+        );
+
+        delete_upscale_model_files(&root, &nomos())
+            .await
+            .expect("delete");
+
+        assert!(other.is_downloaded(&root));
+        assert!(!nomos().is_downloaded(&root));
     }
 
     #[tokio::test]
     async fn deleting_a_model_with_nothing_on_disk_frees_nothing() {
         let scratch = Scratch::new("upscale-delete-none");
         let root = scratch.path().join("playground-models");
-        let deletion = delete_upscale_model_files(&root, nomos())
+        let deletion = delete_upscale_model_files(&root, &nomos())
             .await
             .expect("delete");
         assert_eq!(deletion, ModelDeletion { freed_bytes: 0 });
@@ -210,7 +257,8 @@ mod tests {
     async fn a_link_out_of_the_models_folder_stops_the_delete() {
         let scratch = Scratch::new("upscale-delete-escape");
         let root = scratch.path().join("playground-models");
-        let file = upscale_catalog::local_path(&root, nomos());
+        let upscaler = nomos();
+        let file = upscaler.local_path(&root);
         std::fs::create_dir_all(file.parent().expect("parent")).expect("folder");
         let outside = scratch.path().join("outside.pth");
         std::fs::write(&outside, b"keep me").expect("outside");
@@ -218,7 +266,7 @@ mod tests {
             return;
         }
 
-        assert!(delete_upscale_model_files(&root, nomos()).await.is_err());
+        assert!(delete_upscale_model_files(&root, &upscaler).await.is_err());
         assert!(outside.is_file());
     }
 }

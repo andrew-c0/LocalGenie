@@ -11,6 +11,7 @@ use super::audio_job;
 use super::paths;
 use super::speech_args;
 use super::speech_catalog::{self, SpeechKind};
+use super::speech_hub;
 use super::speech_job::SpeechJobs;
 use crate::commands::runtimes::sherpa_cli;
 
@@ -26,12 +27,12 @@ pub async fn playground_enhance_audio(
     request: EnhanceRequest,
 ) -> Result<(), String> {
     paths::validate_job_id(&request.job_id)?;
-    let recipe = speech_catalog::find_recipe(&request.model_id)?;
+    let recipe = speech_hub::resolve(&db, &request.model_id).await?;
     if !matches!(recipe.kind(), SpeechKind::Denoise | SpeechKind::Separate) {
         return Err(format!("{} is not an audio to audio model.", recipe.name));
     }
     let models_root = paths::models_root(&super::app_data_dir(&app)?);
-    speech_catalog::require_downloaded(recipe, &models_root)?;
+    speech_catalog::require_downloaded(&recipe, &models_root)?;
     let input = speech_args::checked_audio_input(&request.audio_path)?;
     let programs = sherpa_cli::sherpa_programs(&db).await?;
 
@@ -41,7 +42,7 @@ pub async fn playground_enhance_audio(
         .map_err(|e| format!("Failed to create {}: {e}", output_folder.display()))?;
     let job = audio_job::enhance_job(
         &request.job_id,
-        recipe,
+        &recipe,
         &models_root,
         programs,
         input,

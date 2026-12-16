@@ -20,6 +20,8 @@ import {
 } from "./playgroundLocalModels";
 import type { RuntimeNeed } from "./runtimeGuards";
 import { SHERPA_RUNTIME_ID } from "./speech";
+import { isHubSpeechModel, isListedSpeechModel } from "./speechHub";
+import { isHubUpscaleModel, isListedUpscaleModel, isSelectableUpscaleModel } from "./upscaleHub";
 
 /** The tool filter of the Playground models page: every tool, or one group. */
 export type ToolFilter = "all" | PlaygroundLocalGroup;
@@ -59,8 +61,12 @@ export interface CatalogModelRow {
   languagesLabel: string;
   /** The "best for" line, or "" when the catalog has none. */
   bestFor: string;
-  /** The Hugging Face repo of an OCR model added from Hugging Face, which opens its own page; null otherwise. */
+  /** The Hugging Face repo of an OCR or image model added from Hugging Face, which opens its own page; null otherwise. */
   hubRepo: string | null;
+  /** The release asset of a speech model added from the sherpa-onnx releases, which opens its own page; null otherwise. */
+  releaseAsset: string | null;
+  /** The file name of an upscaling model added from Hugging Face, which opens its own page; null otherwise. */
+  upscaleFile: string | null;
 }
 
 /**
@@ -87,41 +93,62 @@ function imageRows(models: ImageModel[], downloadingIds: ReadonlySet<string>): C
       languagesLabel: "",
       bestFor: "",
       hubRepo: isHubImageModel(model) ? model.repo : null,
+      releaseAsset: null,
+      upscaleFile: null,
     }));
 }
 
-function upscaleRows(models: UpscaleModel[]): CatalogModelRow[] {
-  return models.map((model) => ({
-    id: model.id,
-    name: model.name,
-    group: "upscale",
-    catalog: "upscale",
-    description: model.description,
-    installed: model.downloaded,
-    sizeLabel: formatBytes(model.sizeBytes),
-    license: model.license,
-    licenseUrl: model.licenseUrl,
-    languagesLabel: "",
-    bestFor: model.bestFor,
-    hubRepo: null,
-  }));
+/**
+ * The upscaling models the Recommended view lists. An upscaling model added from Hugging Face is listed only while it
+ * is downloaded or downloading; the rest of the added ones stay in the Hugging Face view.
+ */
+function upscaleRows(
+  models: UpscaleModel[],
+  downloadingIds: ReadonlySet<string>,
+): CatalogModelRow[] {
+  return models
+    .filter((model) => isListedUpscaleModel(model, downloadingIds))
+    .map((model) => ({
+      id: model.id,
+      name: model.name,
+      group: "upscale",
+      catalog: "upscale",
+      description: model.description,
+      installed: model.downloaded,
+      sizeLabel: formatBytes(model.sizeBytes),
+      license: model.license,
+      licenseUrl: model.licenseUrl,
+      languagesLabel: "",
+      bestFor: model.bestFor,
+      hubRepo: null,
+      releaseAsset: null,
+      upscaleFile: isHubUpscaleModel(model) ? model.fileName : null,
+    }));
 }
 
-function speechRows(models: SpeechModel[]): CatalogModelRow[] {
-  return models.map((model) => ({
-    id: model.id,
-    name: model.name,
-    group: speechGroupOf(model.kind),
-    catalog: "speech",
-    description: model.description,
-    installed: model.downloaded,
-    sizeLabel: formatBytes(model.sizeBytes),
-    license: model.license,
-    licenseUrl: model.licenseUrl,
-    languagesLabel: model.languages.join(", "),
-    bestFor: "",
-    hubRepo: null,
-  }));
+/**
+ * The speech models the Recommended view lists. An added speech model is listed only while it is downloaded or
+ * downloading; the rest of the added ones stay in the Hugging Face view.
+ */
+function speechRows(models: SpeechModel[], downloadingIds: ReadonlySet<string>): CatalogModelRow[] {
+  return models
+    .filter((model) => isListedSpeechModel(model, downloadingIds))
+    .map((model) => ({
+      id: model.id,
+      name: model.name,
+      group: speechGroupOf(model.kind),
+      catalog: "speech",
+      description: model.description,
+      installed: model.downloaded,
+      sizeLabel: formatBytes(model.sizeBytes),
+      license: model.license,
+      licenseUrl: model.licenseUrl,
+      languagesLabel: model.languages.join(", "),
+      bestFor: "",
+      hubRepo: null,
+      releaseAsset: isHubSpeechModel(model) ? model.assetName : null,
+      upscaleFile: null,
+    }));
 }
 
 function ocrRows(models: OcrModel[]): CatalogModelRow[] {
@@ -138,6 +165,8 @@ function ocrRows(models: OcrModel[]): CatalogModelRow[] {
     languagesLabel: "",
     bestFor: model.bestFor,
     hubRepo: isHubOcrId(model.id) ? model.repo : null,
+    releaseAsset: null,
+    upscaleFile: null,
   }));
 }
 
@@ -152,8 +181,8 @@ export function buildCatalogRows(
 ): CatalogModelRow[] {
   return [
     ...imageRows(catalogs.image ?? [], downloadingIds),
-    ...upscaleRows(catalogs.upscale ?? []),
-    ...speechRows(catalogs.speech ?? []),
+    ...upscaleRows(catalogs.upscale ?? [], downloadingIds),
+    ...speechRows(catalogs.speech ?? [], downloadingIds),
     ...ocrRows(catalogs.ocr ?? []),
   ];
 }
@@ -208,7 +237,11 @@ export function curatedCountOf(catalogs: PlaygroundCatalogs): number | null {
   if (!image || !upscale || !speech || !ocr) return null;
   // An added image model that is not downloaded is not listed on the page, so it is not counted either.
   const listedImage = image.filter((model) => !isHubImageModel(model) || model.downloaded);
-  return listedImage.length + upscale.length + speech.length + ocr.length;
+  // An added speech model that is not downloaded is not listed on the page, so it is not counted either.
+  const listedSpeech = speech.filter((model) => !isHubSpeechModel(model) || model.downloaded);
+  // Likewise an added upscaling model.
+  const listedUpscale = upscale.filter(isSelectableUpscaleModel);
+  return listedImage.length + listedUpscale.length + listedSpeech.length + ocr.length;
 }
 
 /**

@@ -2,8 +2,11 @@
 //! sherpa-onnx runtime as the speech models and sit in the same model list, under the same
 //! `k2-fsa--sherpa-onnx` folder. Each one is a single `.onnx` file or the `.tar.bz2` of a folder.
 
+use std::borrow::Cow;
+use std::path::Path;
+
 use super::model_links::ModelLinks;
-use super::speech_catalog::{Delivery, Engine, SpeechRecipe};
+use super::speech_catalog::{resolve_file, Delivery, Engine, SpeechRecipe};
 
 /// Release tag of the single-file speech enhancement models.
 pub(super) const SPEECH_ENHANCEMENT_TAG: &str = "speech-enhancement-models";
@@ -14,59 +17,77 @@ const DPDFNET_LICENSE_URL: &str = "https://github.com/ceva-ip/DPDFNet/blob/main/
 const SPLEETER_LICENSE_URL: &str = "https://github.com/deezer/spleeter/blob/master/LICENSE";
 
 /// A denoiser and the sherpa-onnx flag that loads it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) enum DenoiseEngine {
     /// GTCRN: one model file.
-    Gtcrn { model: &'static str },
+    Gtcrn { model: Cow<'static, str> },
     /// DPDFNet: one model file.
-    DpdfNet { model: &'static str },
+    DpdfNet { model: Cow<'static, str> },
 }
 
 impl DenoiseEngine {
     /// The model file, relative to the model folder.
-    pub(super) fn model_file(self) -> &'static str {
+    pub(super) fn model_file(&self) -> &str {
         match self {
-            DenoiseEngine::Gtcrn { model } | DenoiseEngine::DpdfNet { model } => model,
+            DenoiseEngine::Gtcrn { model } | DenoiseEngine::DpdfNet { model } => model.as_ref(),
         }
+    }
+
+    /// The engine with its model file found in `folder` (see `Engine::resolve`).
+    pub(super) fn resolve(&self, folder: &Path) -> Result<DenoiseEngine, String> {
+        let model = resolve_file(folder, "model", self.model_file())?;
+        Ok(match self {
+            DenoiseEngine::Gtcrn { .. } => DenoiseEngine::Gtcrn { model },
+            DenoiseEngine::DpdfNet { .. } => DenoiseEngine::DpdfNet { model },
+        })
     }
 }
 
 /// A source separator and the sherpa-onnx flags that load it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) enum SeparateEngine {
     /// Spleeter: a vocals model and an accompaniment model.
     Spleeter {
-        vocals: &'static str,
-        accompaniment: &'static str,
+        vocals: Cow<'static, str>,
+        accompaniment: Cow<'static, str>,
     },
 }
 
 impl SeparateEngine {
     /// The model files, relative to the model folder: vocals first, then accompaniment.
-    pub(super) fn model_files(self) -> [&'static str; 2] {
+    pub(super) fn model_files(&self) -> [&str; 2] {
         match self {
             SeparateEngine::Spleeter {
                 vocals,
                 accompaniment,
-            } => [vocals, accompaniment],
+            } => [vocals.as_ref(), accompaniment.as_ref()],
         }
+    }
+
+    /// The engine with its model files found in `folder` (see `Engine::resolve`).
+    pub(super) fn resolve(&self, folder: &Path) -> Result<SeparateEngine, String> {
+        let [vocals, accompaniment] = self.model_files();
+        Ok(SeparateEngine::Spleeter {
+            vocals: resolve_file(folder, "vocals", vocals)?,
+            accompaniment: resolve_file(folder, "accompaniment", accompaniment)?,
+        })
     }
 }
 
 const GTCRN_SIMPLE: SpeechRecipe = SpeechRecipe {
-    id: "gtcrn-simple",
-    name: "GTCRN simple (denoise)",
+    id: Cow::Borrowed("gtcrn-simple"),
+    name: Cow::Borrowed("GTCRN simple (denoise)"),
     description: "A tiny speech denoiser, 0.5 MB, quick on the CPU. Output is 16 kHz mono.",
     license: "MIT",
     license_url: GTCRN_LICENSE_URL,
     delivery: Delivery::SingleFile {
-        file_name: "gtcrn_simple.onnx",
+        file_name: Cow::Borrowed("gtcrn_simple.onnx"),
     },
     release_tag: SPEECH_ENHANCEMENT_TAG,
     size_bytes: 535_638,
     languages: &["any"],
     engine: Engine::Denoise(DenoiseEngine::Gtcrn {
-        model: "gtcrn_simple.onnx",
+        model: Cow::Borrowed("gtcrn_simple.onnx"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -77,19 +98,19 @@ const GTCRN_SIMPLE: SpeechRecipe = SpeechRecipe {
 };
 
 const DPDFNET4: SpeechRecipe = SpeechRecipe {
-    id: "dpdfnet4",
-    name: "DPDFNet4 (denoise)",
+    id: Cow::Borrowed("dpdfnet4"),
+    name: Cow::Borrowed("DPDFNet4 (denoise)"),
     description: "A larger speech denoiser than GTCRN, 11.7 MB. Output is 16 kHz mono.",
     license: "Apache-2.0",
     license_url: DPDFNET_LICENSE_URL,
     delivery: Delivery::SingleFile {
-        file_name: "dpdfnet4.onnx",
+        file_name: Cow::Borrowed("dpdfnet4.onnx"),
     },
     release_tag: SPEECH_ENHANCEMENT_TAG,
     size_bytes: 11_707_436,
     languages: &["any"],
     engine: Engine::Denoise(DenoiseEngine::DpdfNet {
-        model: "dpdfnet4.onnx",
+        model: Cow::Borrowed("dpdfnet4.onnx"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -100,19 +121,19 @@ const DPDFNET4: SpeechRecipe = SpeechRecipe {
 };
 
 const DPDFNET8: SpeechRecipe = SpeechRecipe {
-    id: "dpdfnet8",
-    name: "DPDFNet8 (denoise)",
+    id: Cow::Borrowed("dpdfnet8"),
+    name: Cow::Borrowed("DPDFNet8 (denoise)"),
     description: "The best quality of the 16 kHz DPDFNet denoisers, 14.6 MB. Larger and slower than DPDFNet4. Output is 16 kHz mono.",
     license: "Apache-2.0",
     license_url: DPDFNET_LICENSE_URL,
     delivery: Delivery::SingleFile {
-        file_name: "dpdfnet8.onnx",
+        file_name: Cow::Borrowed("dpdfnet8.onnx"),
     },
     release_tag: SPEECH_ENHANCEMENT_TAG,
     size_bytes: 14_623_619,
     languages: &["any"],
     engine: Engine::Denoise(DenoiseEngine::DpdfNet {
-        model: "dpdfnet8.onnx",
+        model: Cow::Borrowed("dpdfnet8.onnx"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -123,19 +144,19 @@ const DPDFNET8: SpeechRecipe = SpeechRecipe {
 };
 
 const DPDFNET2_48KHZ_HR: SpeechRecipe = SpeechRecipe {
-    id: "dpdfnet2-48khz-hr",
-    name: "DPDFNet2 48 kHz (denoise)",
+    id: Cow::Borrowed("dpdfnet2-48khz-hr"),
+    name: Cow::Borrowed("DPDFNet2 48 kHz (denoise)"),
     description: "A DPDFNet denoiser for 48 kHz audio, 10.6 MB. A 16 kHz input is resampled up, and the output is 48 kHz mono.",
     license: "Apache-2.0",
     license_url: DPDFNET_LICENSE_URL,
     delivery: Delivery::SingleFile {
-        file_name: "dpdfnet2_48khz_hr.onnx",
+        file_name: Cow::Borrowed("dpdfnet2_48khz_hr.onnx"),
     },
     release_tag: SPEECH_ENHANCEMENT_TAG,
     size_bytes: 10_596_848,
     languages: &["any"],
     engine: Engine::Denoise(DenoiseEngine::DpdfNet {
-        model: "dpdfnet2_48khz_hr.onnx",
+        model: Cow::Borrowed("dpdfnet2_48khz_hr.onnx"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -146,19 +167,19 @@ const DPDFNET2_48KHZ_HR: SpeechRecipe = SpeechRecipe {
 };
 
 const DPDFNET_BASELINE: SpeechRecipe = SpeechRecipe {
-    id: "dpdfnet-baseline",
-    name: "DPDFNet baseline (denoise)",
+    id: Cow::Borrowed("dpdfnet-baseline"),
+    name: Cow::Borrowed("DPDFNet baseline (denoise)"),
     description: "Fast, the smallest DPDFNet denoiser, 8.8 MB. Output is 16 kHz mono.",
     license: "Apache-2.0",
     license_url: DPDFNET_LICENSE_URL,
     delivery: Delivery::SingleFile {
-        file_name: "dpdfnet_baseline.onnx",
+        file_name: Cow::Borrowed("dpdfnet_baseline.onnx"),
     },
     release_tag: SPEECH_ENHANCEMENT_TAG,
     size_bytes: 8_791_035,
     languages: &["any"],
     engine: Engine::Denoise(DenoiseEngine::DpdfNet {
-        model: "dpdfnet_baseline.onnx",
+        model: Cow::Borrowed("dpdfnet_baseline.onnx"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -169,19 +190,19 @@ const DPDFNET_BASELINE: SpeechRecipe = SpeechRecipe {
 };
 
 const DPDFNET2: SpeechRecipe = SpeechRecipe {
-    id: "dpdfnet2",
-    name: "DPDFNet2 (denoise)",
+    id: Cow::Borrowed("dpdfnet2"),
+    name: Cow::Borrowed("DPDFNet2 (denoise)"),
     description: "Fast, a DPDFNet denoiser for real-time use, 10.2 MB. Output is 16 kHz mono.",
     license: "Apache-2.0",
     license_url: DPDFNET_LICENSE_URL,
     delivery: Delivery::SingleFile {
-        file_name: "dpdfnet2.onnx",
+        file_name: Cow::Borrowed("dpdfnet2.onnx"),
     },
     release_tag: SPEECH_ENHANCEMENT_TAG,
     size_bytes: 10_249_356,
     languages: &["any"],
     engine: Engine::Denoise(DenoiseEngine::DpdfNet {
-        model: "dpdfnet2.onnx",
+        model: Cow::Borrowed("dpdfnet2.onnx"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -192,20 +213,20 @@ const DPDFNET2: SpeechRecipe = SpeechRecipe {
 };
 
 const SPLEETER_2STEMS_INT8: SpeechRecipe = SpeechRecipe {
-    id: "spleeter-2stems-int8",
-    name: "Spleeter 2 stems (int8)",
+    id: Cow::Borrowed("spleeter-2stems-int8"),
+    name: Cow::Borrowed("Spleeter 2 stems (int8)"),
     description: "Splits a mix into voice, and music and other sounds. Output has the input's sample rate and channels. Pretrained weights: licence not verified.",
     license: "MIT (code only)",
     license_url: SPLEETER_LICENSE_URL,
     delivery: Delivery::Archive {
-        archive_name: "sherpa-onnx-spleeter-2stems-int8.tar.bz2",
+        archive_name: Cow::Borrowed("sherpa-onnx-spleeter-2stems-int8.tar.bz2"),
     },
     release_tag: SOURCE_SEPARATION_TAG,
     size_bytes: 48_623_481,
     languages: &[],
     engine: Engine::Separate(SeparateEngine::Spleeter {
-        vocals: "vocals.int8.onnx",
-        accompaniment: "accompaniment.int8.onnx",
+        vocals: Cow::Borrowed("vocals.int8.onnx"),
+        accompaniment: Cow::Borrowed("accompaniment.int8.onnx"),
     }),
     speakers: &[],
     links: ModelLinks {
@@ -312,11 +333,11 @@ mod tests {
             &DPDFNET8,
             &DPDFNET2_48KHZ_HR,
         ] {
-            let Delivery::SingleFile { file_name } = recipe.delivery else {
+            let Delivery::SingleFile { file_name } = &recipe.delivery else {
                 panic!("{} should be a single file", recipe.id);
             };
             assert_eq!(recipe.asset_name(), file_name);
-            assert_eq!(recipe.engine.entries(), vec![file_name]);
+            assert_eq!(recipe.engine.entries(), vec![file_name.as_ref()]);
             assert!(file_name.ends_with(".onnx"), "{file_name}");
         }
     }
@@ -334,7 +355,7 @@ mod tests {
         assert_eq!(
             SPLEETER_2STEMS_INT8.delivery,
             Delivery::Archive {
-                archive_name: "sherpa-onnx-spleeter-2stems-int8.tar.bz2"
+                archive_name: Cow::Borrowed("sherpa-onnx-spleeter-2stems-int8.tar.bz2")
             }
         );
     }

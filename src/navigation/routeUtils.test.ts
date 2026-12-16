@@ -67,8 +67,21 @@ describe("breadcrumbsFor", () => {
       "models-playground-hub-ocr",
       "models-playground-hub-text-to-image",
       "models-playground-hub-image-to-image",
+      "models-playground-hub-speech",
+      "models-playground-hub-text-to-speech",
+      "models-playground-hub-audio-to-audio",
+      "models-playground-hub-upscale",
     ]);
     expect(routeById("models-playground-detail")?.path).toBe("/models/playground/:group/:modelId");
+    expect(routeById("models-playground-hub-speech")?.path).toBe(
+      "/models/playground/stt/hub/:assetName",
+    );
+    expect(routeById("models-playground-hub-text-to-speech")?.path).toBe(
+      "/models/playground/tts/hub/:assetName",
+    );
+    expect(routeById("models-playground-hub-audio-to-audio")?.path).toBe(
+      "/models/playground/audioToAudio/hub/:assetName",
+    );
     expect(routeById("models-playground-hub-ocr")?.path).toBe("/models/playground/ocr/hub/:repoId");
     expect(routeById("models-playground-hub-text-to-image")?.path).toBe(
       "/models/playground/imageGeneration/hub/:repoId",
@@ -95,6 +108,15 @@ describe("breadcrumbsFor", () => {
       "/models/playground?source=huggingface&tool=imageToImage",
     );
     expect(textToImage.map((crumb) => crumb.label)).toContain("owner/sdxl-model");
+  });
+
+  it("takes a speech model from the releases back to the speech tab of the Hugging Face view", () => {
+    const crumbs = breadcrumbsFor("/models/playground/stt/hub/sherpa-onnx-whisper-tiny.en.tar.bz2");
+    expect(crumbs.map((crumb) => crumb.to)).toContain(
+      "/models/playground?source=huggingface&tool=stt",
+    );
+    // The page names this crumb with the model's name once its release list has loaded.
+    expect(crumbs.map((crumb) => crumb.label)).toContain("Model");
   });
 
   it("gives no crumbs for a path the table does not know", () => {

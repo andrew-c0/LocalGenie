@@ -8,28 +8,42 @@ import {
   withSupportReason,
 } from "./playgroundHub";
 
-const NONE = { imageGeneration: 0, imageToImage: 0, ocr: 0 };
+const NONE = {
+  imageGeneration: 0,
+  imageToImage: 0,
+  ocr: 0,
+  stt: 0,
+  tts: 0,
+  audioToAudio: 0,
+  upscale: 0,
+};
 
 describe("isHubTool", () => {
-  it("is true for the image tools and OCR only", () => {
+  it("is true for the image tools, OCR and the speech tools", () => {
     expect(isHubTool("imageGeneration")).toBe(true);
     expect(isHubTool("imageToImage")).toBe(true);
     expect(isHubTool("ocr")).toBe(true);
+    expect(isHubTool("stt")).toBe(true);
+    expect(isHubTool("tts")).toBe(true);
+    expect(isHubTool("audioToAudio")).toBe(true);
+  });
+
+  it("is false for the other tools", () => {
     expect(isHubTool("all")).toBe(false);
-    expect(isHubTool("upscale")).toBe(false);
-    expect(isHubTool("stt")).toBe(false);
+    expect(isHubTool("upscale")).toBe(true);
   });
 });
 
 describe("hubToolOf", () => {
   it("keeps the tool the URL names", () => {
-    expect(hubToolOf("ocr", { imageGeneration: 3, imageToImage: 0, ocr: 0 })).toBe("ocr");
+    expect(hubToolOf("ocr", { ...NONE, imageGeneration: 3 })).toBe("ocr");
     expect(hubToolOf("stt", NONE)).toBe("stt");
   });
 
   it("takes the first hub tool with results when the URL names none", () => {
-    expect(hubToolOf("all", { imageGeneration: 0, imageToImage: 2, ocr: 5 })).toBe("imageToImage");
-    expect(hubToolOf("all", { imageGeneration: 0, imageToImage: 0, ocr: 5 })).toBe("ocr");
+    expect(hubToolOf("all", { ...NONE, imageToImage: 2, ocr: 5 })).toBe("imageToImage");
+    expect(hubToolOf("all", { ...NONE, ocr: 5 })).toBe("ocr");
+    expect(hubToolOf("all", { ...NONE, stt: 4 })).toBe("stt");
   });
 
   it("takes text to image when no hub tool has results yet", () => {

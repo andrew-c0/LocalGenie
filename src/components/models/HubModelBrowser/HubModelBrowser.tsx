@@ -1,11 +1,11 @@
-import { Button, SearchBox, Spinner, Switch } from "@fluentui/react-components";
+import { Button, Switch } from "@fluentui/react-components";
 import {
   ArrowSortRegular,
   ChevronDownRegular,
   ChevronRightRegular,
   OpenRegular,
 } from "@fluentui/react-icons";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { HubModel, HubSort } from "../../../services/hubApi";
 import { activeFacetCount, type HubBrowseStore } from "../../../stores/hubBrowseStore";
@@ -13,10 +13,9 @@ import { baseModelOf } from "../../../utils/hubModelInfo";
 import type { ModelListRowData } from "../../../utils/modelListRow";
 import { Flex } from "../../ui/Flex/Flex";
 import { ModelListRow } from "../../ui/ModelListRow/ModelListRow";
-import { OptionDropdown } from "../../ui/OptionDropdown/OptionDropdown";
-import { RetryBlock } from "../../ui/RetryBlock/RetryBlock";
-import { SkeletonRows } from "../../ui/Skeletons/SkeletonRows";
-import { StateBlock } from "../../ui/StateBlock/StateBlock";
+import { ModelBrowseLoadMore } from "../ModelBrowse/ModelBrowseLoadMore/ModelBrowseLoadMore";
+import { ModelBrowseResults } from "../ModelBrowse/ModelBrowseResults/ModelBrowseResults";
+import { ModelBrowseToolbar } from "../ModelBrowse/ModelBrowseToolbar/ModelBrowseToolbar";
 import { openHubModelPage } from "../openHubModelPage";
 import { HubFacetPanel } from "./HubFacetPanel/HubFacetPanel";
 import { useHubModelRows } from "./useHubModelRows";
@@ -83,73 +82,23 @@ export default function HubModelBrowser({
   const listed = isShown ? s.models.filter(isShown) : s.models;
   const shown = s.facets.baseOnly ? listed.filter((m) => baseModelOf(m.tags) === null) : listed;
 
-  /** The list area: a skeleton while loading, the retry for a failed first load, a text, or the rows. */
-  const resultsView = (): ReactNode => {
-    if (s.isLoading) return <SkeletonRows count={8} variant="row" />;
-    // A failed first load shows only the retry, not the "no models" text.
-    if (s.error && shown.length === 0) {
-      return <RetryBlock error={s.error} subject="Hugging Face" onRetry={() => void s.refresh()} />;
-    }
-    if (shown.length === 0) {
-      return <StateBlock icon="🔍" message="No models match the current filters." />;
-    }
-    return (
-      <Flex direction="column" gap="s">
-        {s.error && (
-          <RetryBlock
-            compact
-            error={s.error}
-            subject="Hugging Face"
-            onRetry={() => void s.refresh()}
-          />
-        )}
-        {shown.map((m) => (
-          <ModelListRow
-            key={m._id}
-            model={rowOf(m)}
-            onOpen={() => navigate(detailPathOf(m.id))}
-            menu={[
-              {
-                label: "Open on Hugging Face",
-                icon: <OpenRegular />,
-                onClick: () => openHubModelPage(m.id),
-              },
-            ]}
-          />
-        ))}
-        {s.isFetchingMore && <SkeletonRows count={3} variant="row" />}
-      </Flex>
-    );
-  };
-
   return (
     <div className="hub-model-browser__root">
-      <div className="hub-model-browser__toolbar">
-        {showSearch && (
-          <>
-            <SearchBox
-              className="hub-model-browser__search"
-              placeholder="Search all Hugging Face models…"
-              aria-label="Search Hugging Face models"
-              value={s.search}
-              onChange={(_, data) => s.setSearch(data.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void s.refresh();
-              }}
-            />
-            <Button appearance="primary" onClick={() => void s.refresh()}>
-              {s.isLoading ? <Spinner size="tiny" /> : "Search"}
-            </Button>
-          </>
-        )}
-        <div className="hub-model-browser__sort">
-          <OptionDropdown
-            ariaLabel="Sort models"
-            options={SORT_OPTIONS}
-            value={s.sort}
-            onChange={s.setSort}
-          />
-        </div>
+      <ModelBrowseToolbar
+        search={
+          showSearch
+            ? {
+                value: s.search,
+                placeholder: "Search all Hugging Face models…",
+                label: "Search Hugging Face models",
+                onChange: s.setSearch,
+                onSearch: () => void s.refresh(),
+                busy: s.isLoading,
+              }
+            : undefined
+        }
+        sort={{ value: s.sort, options: SORT_OPTIONS, onChange: s.setSort }}
+      >
         <Button
           appearance="secondary"
           icon={filtersOpen ? <ChevronDownRegular /> : <ChevronRightRegular />}
@@ -158,7 +107,7 @@ export default function HubModelBrowser({
         >
           Filters{activeFilterCount > 0 ? ` (${activeFilterCount} active)` : ""}
         </Button>
-      </div>
+      </ModelBrowseToolbar>
 
       {filtersOpen && (
         <div className="hub-model-browser__filters">
@@ -182,28 +131,38 @@ export default function HubModelBrowser({
         </div>
       )}
 
-      {resultsView()}
+      <ModelBrowseResults
+        items={shown}
+        rowKey={(m) => m._id}
+        renderRow={(m) => (
+          <ModelListRow
+            model={rowOf(m)}
+            onOpen={() => navigate(detailPathOf(m.id))}
+            menu={[
+              {
+                label: "Open on Hugging Face",
+                icon: <OpenRegular />,
+                onClick: () => openHubModelPage(m.id),
+              },
+            ]}
+          />
+        )}
+        isLoading={s.isLoading}
+        error={s.error}
+        subject="Hugging Face"
+        onRetry={() => void s.refresh()}
+        emptyMessage="No models match the current filters."
+        isFetchingMore={s.isFetchingMore}
+      />
 
-      {s.nextCursor && !s.isLoading && (
-        <div className="hub-model-browser__center">
-          {s.loadMoreError ? (
-            <RetryBlock
-              compact
-              error={s.loadMoreError}
-              subject="Hugging Face"
-              onRetry={() => void s.fetchMore()}
-            />
-          ) : (
-            <Button
-              appearance="secondary"
-              disabled={s.isFetchingMore}
-              onClick={() => void s.fetchMore()}
-            >
-              {s.isFetchingMore ? <Spinner size="tiny" /> : "Load more"}
-            </Button>
-          )}
-        </div>
-      )}
+      <ModelBrowseLoadMore
+        hasMore={Boolean(s.nextCursor) && !s.isLoading}
+        isBusy={s.isFetchingMore}
+        error={s.loadMoreError}
+        subject="Hugging Face"
+        onLoadMore={() => void s.fetchMore()}
+        onRetry={() => void s.fetchMore()}
+      />
     </div>
   );
 }

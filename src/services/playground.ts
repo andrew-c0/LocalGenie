@@ -8,9 +8,14 @@ import type {
   PlaygroundDeleteResult,
   PlaygroundDevice,
   SpeechEnhanceRequest,
+  SpeechHubKind,
+  SpeechHubModelRequest,
+  SpeechHubRelease,
   SpeechModel,
   SpeechSynthesizeRequest,
   SpeechTranscribeRequest,
+  UpscaleHubModel,
+  UpscaleHubModelRequest,
   UpscaleModel,
   UpscaleRequest,
 } from "../types";
@@ -78,6 +83,25 @@ export async function listUpscaleModels(): Promise<UpscaleModel[]> {
   return invoke("playground_upscale_models");
 }
 
+/**
+ * The upscaling model files of the Hugging Face repo. `refresh` asks Hugging Face again instead of the copy the
+ * backend keeps. Rejects when the repo cannot be read (offline, or Hugging Face is unreachable).
+ */
+export async function listUpscaleHubModels(refresh: boolean): Promise<UpscaleHubModel[]> {
+  return invoke("playground_upscale_hub_models", { refresh });
+}
+
+/**
+ * List a repo file among the upscaling models, so it can be downloaded. Its file is not downloaded here: the
+ * download runs through `downloadUpscaleModel`. Resolves to the model id.
+ */
+export async function addUpscaleHubModel(request: UpscaleHubModelRequest): Promise<string> {
+  return invoke("playground_add_upscale_hub_model", {
+    fileName: request.fileName,
+    sizeBytes: request.sizeBytes,
+  });
+}
+
 /** Download an upscaling model. Progress and the end arrive as the `playground-download-*` events. Resolves when the download has finished. */
 export async function downloadUpscaleModel(modelId: string): Promise<void> {
   return invoke("playground_download_upscale_model", { modelId });
@@ -111,6 +135,29 @@ export async function revealImage(path: string): Promise<void> {
 /** Every speech model (speech to text and text to speech) with its download state and voices. */
 export async function listSpeechModels(): Promise<SpeechModel[]> {
   return invoke("playground_speech_models");
+}
+
+/**
+ * The speech model assets of one sherpa-onnx GitHub release (`kind` picks it). `refresh` asks GitHub again instead of
+ * the copy the backend keeps. Rejects when the release cannot be read (offline, or GitHub is unreachable).
+ */
+export async function listSpeechHubReleases(
+  kind: SpeechHubKind,
+  refresh: boolean,
+): Promise<SpeechHubRelease[]> {
+  return invoke("playground_speech_hub_releases", { kind, refresh });
+}
+
+/**
+ * List a release asset among the speech models, so it can be downloaded. Its files are not downloaded here: the
+ * download runs through `downloadSpeechModel`. Resolves to the model id, `hub:<asset>`.
+ */
+export async function addSpeechHubModel(request: SpeechHubModelRequest): Promise<string> {
+  return invoke("playground_add_speech_hub_model", {
+    assetName: request.assetName,
+    sizeBytes: request.sizeBytes,
+    kind: request.kind,
+  });
 }
 
 /** Download every file of a speech model. Resolves when the download has finished. */

@@ -50,6 +50,8 @@ function speechModel(overrides: Partial<SpeechModel>): SpeechModel {
     downloaded: true,
     voices: [],
     needsReference: false,
+    tested: true,
+    assetName: "",
     ...overrides,
   };
 }
@@ -162,6 +164,8 @@ describe("upscaleModelChoices", () => {
         sizeBytes: 1,
         downloaded: true,
         bestFor: "",
+        tested: true,
+        fileName: "model.gguf",
       },
       {
         id: "org/b",
@@ -173,6 +177,8 @@ describe("upscaleModelChoices", () => {
         sizeBytes: 1,
         downloaded: false,
         bestFor: "",
+        tested: true,
+        fileName: "model.gguf",
       },
     ];
     expect(upscaleModelChoices(models)).toEqual([{ value: "org/a", label: "A" }]);

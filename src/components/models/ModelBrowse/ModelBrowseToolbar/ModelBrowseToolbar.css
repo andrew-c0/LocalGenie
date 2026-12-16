@@ -1,0 +1,24 @@
+/* The toolbar: the search fills the row; the buttons and the sort keep their own width. Without a search
+   box the sort and any buttons sit at the end of the row. */
+.model-browse-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacingHorizontalS);
+}
+
+/* The search box fills the space left after the buttons, on the same row. Fluent's SearchBox sets
+   max-width: 468px on its root, so this selector is more specific to override it. */
+.model-browse-toolbar .model-browse-toolbar__search {
+  flex: 1 1 0;
+  width: auto;
+  max-width: none;
+  min-width: 240px;
+}
+
+/* The sort dropdown has a fixed width on the toolbar; scoped so it wins over the dropdown's own width. */
+.model-browse-toolbar__sort .fui-Dropdown {
+  width: 200px;
+  min-width: 200px;
+}

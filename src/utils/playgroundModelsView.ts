@@ -1,4 +1,5 @@
 import type { ToolFilter } from "./playgroundModelsCatalog";
+import { isSpeechHubTool, SPEECH_TOOLS_SUBTITLE } from "./speechHub";
 
 /**
  * The view of the Playground models page: the curated models with their installed state, or the Hugging Face
@@ -29,4 +30,17 @@ export function playgroundViewParams(
     else next.set("source", change.source);
   }
   return next;
+}
+
+/**
+ * The name of the second view, the one not in Recommended: GitHub for the speech tabs, whose models come from the
+ * sherpa-onnx releases, and Hugging Face for the others. The URL keeps `huggingface` either way.
+ */
+export function hubSourceLabelOf(tool: ToolFilter): string {
+  return isSpeechHubTool(tool) ? "GitHub" : "Hugging Face";
+}
+
+/** The page's subtitle: the route's own on the other tabs, and one that names no Hugging Face on the speech tabs. */
+export function playgroundSubtitleOf(tool: ToolFilter, routeDescription: string): string {
+  return isSpeechHubTool(tool) ? SPEECH_TOOLS_SUBTITLE : routeDescription;
 }

@@ -46,6 +46,8 @@ const upscale = (overrides: Partial<UpscaleModel> = {}): UpscaleModel => ({
   sizeBytes: MB,
   downloaded: false,
   bestFor: "Photos",
+  tested: true,
+  fileName: "realesrgan.gguf",
   ...overrides,
 });
 
@@ -62,6 +64,8 @@ const speech = (overrides: Partial<SpeechModel> = {}): SpeechModel => ({
   downloaded: false,
   voices: [],
   needsReference: false,
+  tested: true,
+  assetName: "",
   ...overrides,
 });
 
@@ -163,6 +167,8 @@ describe("filterCatalogRows", () => {
     languagesLabel: "",
     bestFor: "",
     hubRepo: null,
+    releaseAsset: null,
+    upscaleFile: null,
     ...overrides,
   });
   const rows = [
@@ -219,6 +225,8 @@ describe("catalogSectionsOf", () => {
       languagesLabel: "",
       bestFor: "",
       hubRepo: null,
+      releaseAsset: null,
+      upscaleFile: null,
     }) satisfies CatalogModelRow;
 
   it("orders the sections by tool and leaves out empty tools", () => {
@@ -376,5 +384,92 @@ describe("buildCatalogRows for Hugging Face OCR models", () => {
       }),
     );
     expect(rows.map((r) => r.hubRepo)).toEqual([null, "owner/ocr-model"]);
+  });
+});
+
+describe("buildCatalogRows for speech models from the sherpa-onnx releases", () => {
+  const hubSpeech = (overrides: Partial<SpeechModel>) =>
+    speech({
+      id: "hub:sherpa-a.tar.bz2",
+      tested: false,
+      assetName: "sherpa-a.tar.bz2",
+      ...overrides,
+    });
+
+  it("lists an added speech model only while it is downloaded or downloading", () => {
+    const rows = buildCatalogRows(
+      catalogs({
+        speech: [
+          speech({ id: "curated" }),
+          hubSpeech({ id: "hub:idle.tar.bz2", assetName: "idle.tar.bz2" }),
+          hubSpeech({ id: "hub:done.tar.bz2", assetName: "done.tar.bz2", downloaded: true }),
+          hubSpeech({ id: "hub:busy.tar.bz2", assetName: "busy.tar.bz2" }),
+        ],
+      }),
+      new Set(["hub:busy.tar.bz2"]),
+    );
+    expect(rows.map((r) => r.id)).toEqual(["curated", "hub:done.tar.bz2", "hub:busy.tar.bz2"]);
+  });
+
+  it("opens an added speech model's release asset and leaves a curated model without one", () => {
+    const rows = buildCatalogRows(
+      catalogs({ speech: [speech({ id: "curated" }), hubSpeech({ downloaded: true })] }),
+    );
+    expect(rows.map((r) => r.releaseAsset)).toEqual([null, "sherpa-a.tar.bz2"]);
+    expect(rows.map((r) => r.hubRepo)).toEqual([null, null]);
+  });
+
+  it("counts an added speech model in the curated total only once it is downloaded", () => {
+    const counted = catalogs({
+      speech: [
+        speech({ id: "curated" }),
+        hubSpeech({ id: "hub:idle.tar.bz2", assetName: "idle.tar.bz2" }),
+        hubSpeech({ id: "hub:done.tar.bz2", assetName: "done.tar.bz2", downloaded: true }),
+      ],
+    });
+    expect(curatedCountOf(counted)).toBe(2);
+  });
+});
+
+describe("buildCatalogRows for upscaling models added from Hugging Face", () => {
+  const hubUpscale = (overrides: Partial<UpscaleModel>) =>
+    upscale({ id: "hub:idle.gguf", tested: false, fileName: "idle.gguf", ...overrides });
+
+  it("lists an added upscaling model only while it is downloaded or downloading", () => {
+    const rows = buildCatalogRows(
+      catalogs({
+        upscale: [
+          upscale({ id: "curated" }),
+          hubUpscale({ id: "hub:idle.gguf", fileName: "idle.gguf" }),
+          hubUpscale({ id: "hub:done.gguf", fileName: "done.gguf", downloaded: true }),
+          hubUpscale({ id: "hub:busy.gguf", fileName: "busy.gguf" }),
+        ],
+      }),
+      new Set(["hub:busy.gguf"]),
+    );
+    expect(rows.map((r) => r.id)).toEqual(["curated", "hub:done.gguf", "hub:busy.gguf"]);
+  });
+
+  it("opens an added upscaling model's file and leaves a curated model without one", () => {
+    const rows = buildCatalogRows(
+      catalogs({
+        upscale: [
+          upscale({ id: "curated" }),
+          hubUpscale({ fileName: "done.gguf", downloaded: true }),
+        ],
+      }),
+    );
+    expect(rows.map((r) => r.upscaleFile)).toEqual([null, "done.gguf"]);
+  });
+
+  it("counts an added upscaling model in the curated total only once it is downloaded", () => {
+    const counted = catalogs({
+      upscale: [
+        upscale({ id: "curated" }),
+        hubUpscale({ id: "hub:idle.gguf", fileName: "idle.gguf" }),
+        hubUpscale({ id: "hub:done.gguf", fileName: "done.gguf", downloaded: true }),
+      ],
+    });
+    expect(curatedCountOf(counted)).toBe(2);
   });
 });

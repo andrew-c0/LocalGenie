@@ -38,6 +38,8 @@ const upscaleModel = (id: string): UpscaleModel => ({
   sizeBytes: 1,
   downloaded: true,
   bestFor: "",
+  tested: true,
+  fileName: "model.gguf",
 });
 
 const speechModel = (id: string, kind: SpeechModel["kind"]): SpeechModel => ({
@@ -53,6 +55,8 @@ const speechModel = (id: string, kind: SpeechModel["kind"]): SpeechModel => ({
   downloaded: true,
   voices: [],
   needsReference: false,
+  tested: true,
+  assetName: "",
 });
 
 beforeEach(() => {
