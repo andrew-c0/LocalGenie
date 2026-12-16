@@ -65,9 +65,17 @@ describe("breadcrumbsFor", () => {
     expect(childrenOf("models-playground").map((route) => route.id)).toEqual([
       "models-playground-detail",
       "models-playground-hub-ocr",
+      "models-playground-hub-text-to-image",
+      "models-playground-hub-image-to-image",
     ]);
     expect(routeById("models-playground-detail")?.path).toBe("/models/playground/:group/:modelId");
     expect(routeById("models-playground-hub-ocr")?.path).toBe("/models/playground/ocr/hub/:repoId");
+    expect(routeById("models-playground-hub-text-to-image")?.path).toBe(
+      "/models/playground/imageGeneration/hub/:repoId",
+    );
+    expect(routeById("models-playground-hub-image-to-image")?.path).toBe(
+      "/models/playground/imageToImage/hub/:repoId",
+    );
   });
 
   it("gives the crumbs of a Hugging Face OCR model under the Playground models page", () => {
@@ -75,6 +83,18 @@ describe("breadcrumbsFor", () => {
     expect(crumbs.map((crumb) => crumb.label)).toEqual(
       expect.arrayContaining(["Playground models", "owner/ocr-model"]),
     );
+  });
+
+  it("takes each image tool's Hugging Face model back to that tool's tab", () => {
+    const textToImage = breadcrumbsFor("/models/playground/imageGeneration/hub/owner%2Fsdxl-model");
+    const imageToImage = breadcrumbsFor("/models/playground/imageToImage/hub/owner%2Fedit-model");
+    expect(textToImage.map((crumb) => crumb.to)).toContain(
+      "/models/playground?source=huggingface&tool=imageGeneration",
+    );
+    expect(imageToImage.map((crumb) => crumb.to)).toContain(
+      "/models/playground?source=huggingface&tool=imageToImage",
+    );
+    expect(textToImage.map((crumb) => crumb.label)).toContain("owner/sdxl-model");
   });
 
   it("gives no crumbs for a path the table does not know", () => {

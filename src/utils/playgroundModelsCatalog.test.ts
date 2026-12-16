@@ -9,7 +9,6 @@ import {
   catalogSectionsOf,
   curatedCountOf,
   filterCatalogRows,
-  hasHubModelsFor,
   playgroundModelsFactOf,
   runtimeNeedOf,
   toolFilterOf,
@@ -32,6 +31,8 @@ const image = (overrides: Partial<ImageModel> = {}): ImageModel => ({
   supportsNegativePrompt: true,
   cfgAdjustable: true,
   imageInput: "none",
+  repo: null,
+  tested: true,
   ...overrides,
 });
 
@@ -97,6 +98,8 @@ describe("buildCatalogRows", () => {
           id: "i2i",
           name: "Edit model",
           imageInput: "reference",
+          repo: null,
+          tested: true,
           totalBytes: 3 * MB,
         }),
       ],
@@ -304,12 +307,61 @@ describe("runtimeNeedOf", () => {
   });
 });
 
-describe("hasHubModelsFor", () => {
-  it("has Hugging Face models for All tools and OCR only", () => {
-    expect(hasHubModelsFor("all")).toBe(true);
-    expect(hasHubModelsFor("ocr")).toBe(true);
-    expect(hasHubModelsFor("imageGeneration")).toBe(false);
-    expect(hasHubModelsFor("stt")).toBe(false);
+describe("buildCatalogRows for Hugging Face image models", () => {
+  const hubImage = (overrides: Partial<ImageModel>) =>
+    image({
+      id: "hub:owner/model:model-Q4.gguf",
+      repo: "owner/model",
+      tested: false,
+      ...overrides,
+    });
+
+  it("lists an added image model only while it is downloaded or downloading", () => {
+    const rows = buildCatalogRows(
+      catalogs({
+        image: [
+          image({ id: "curated", tested: true }),
+          hubImage({ id: "hub:a/idle:idle.gguf", repo: "a/idle" }),
+          hubImage({ id: "hub:a/done:done.gguf", repo: "a/done", downloaded: true }),
+          hubImage({ id: "hub:a/busy:busy.gguf", repo: "a/busy" }),
+        ],
+      }),
+      new Set(["hub:a/busy:busy.gguf"]),
+    );
+    expect(rows.map((r) => r.id)).toEqual([
+      "curated",
+      "hub:a/done:done.gguf",
+      "hub:a/busy:busy.gguf",
+    ]);
+  });
+
+  it("opens an added image model's repo and leaves a curated model without one", () => {
+    const rows = buildCatalogRows(
+      catalogs({
+        image: [image({ id: "curated", tested: true }), hubImage({ downloaded: true })],
+      }),
+    );
+    expect(rows.map((r) => r.hubRepo)).toEqual([null, "owner/model"]);
+  });
+
+  it("counts an added image model in the curated total only once it is downloaded", () => {
+    const counted = catalogs({
+      image: [
+        image({ id: "curated", tested: true }),
+        hubImage({ id: "hub:a/idle:idle.gguf", repo: "a/idle" }),
+        hubImage({ id: "hub:a/done:done.gguf", repo: "a/done", downloaded: true }),
+      ],
+    });
+    expect(curatedCountOf(counted)).toBe(2);
+  });
+
+  it("groups an added image model by its input kind, like a curated one", () => {
+    const rows = buildCatalogRows(
+      catalogs({
+        image: [hubImage({ downloaded: true, imageInput: "init" })],
+      }),
+    );
+    expect(rows[0]?.group).toBe("imageToImage");
   });
 });
 

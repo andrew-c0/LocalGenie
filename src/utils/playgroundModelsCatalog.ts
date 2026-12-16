@@ -6,6 +6,7 @@ import type {
   UpscaleModel,
 } from "../types";
 import { formatBytes } from "./format";
+import { isHubImageModel } from "./imageHub";
 import { isImageToImageModel } from "./imageToImage";
 import { isHubOcrId } from "./ocrHub";
 import { SD_CPP_RUNTIME_ID } from "./playground";
@@ -62,21 +63,31 @@ export interface CatalogModelRow {
   hubRepo: string | null;
 }
 
-function imageRows(models: ImageModel[]): CatalogModelRow[] {
-  return models.map((model) => ({
-    id: model.id,
-    name: model.name,
-    group: isImageToImageModel(model) ? "imageToImage" : "imageGeneration",
-    catalog: "image",
-    description: model.description,
-    installed: model.downloaded,
-    sizeLabel: formatBytes(model.totalBytes),
-    license: model.license,
-    licenseUrl: model.licenseUrl,
-    languagesLabel: "",
-    bestFor: "",
-    hubRepo: null,
-  }));
+/**
+ * The image models the Recommended view lists. An image model added from Hugging Face is listed only while it is
+ * downloaded or downloading; the rest of the added ones stay in the Hugging Face view.
+ */
+function isListedImageModel(model: ImageModel, downloadingIds: ReadonlySet<string>): boolean {
+  return !isHubImageModel(model) || model.downloaded || downloadingIds.has(model.id);
+}
+
+function imageRows(models: ImageModel[], downloadingIds: ReadonlySet<string>): CatalogModelRow[] {
+  return models
+    .filter((model) => isListedImageModel(model, downloadingIds))
+    .map((model) => ({
+      id: model.id,
+      name: model.name,
+      group: isImageToImageModel(model) ? "imageToImage" : "imageGeneration",
+      catalog: "image",
+      description: model.description,
+      installed: model.downloaded,
+      sizeLabel: formatBytes(model.totalBytes),
+      license: model.license,
+      licenseUrl: model.licenseUrl,
+      languagesLabel: "",
+      bestFor: "",
+      hubRepo: isHubImageModel(model) ? model.repo : null,
+    }));
 }
 
 function upscaleRows(models: UpscaleModel[]): CatalogModelRow[] {
@@ -133,10 +144,14 @@ function ocrRows(models: OcrModel[]): CatalogModelRow[] {
 /**
  * Every curated model of the four catalogs as a row, in catalog order. A catalog that has not loaded
  * (null) contributes no rows. Image models that take a picture are listed under image to image.
+ * `downloadingIds` are the Playground downloads running now, which keep an added image model listed.
  */
-export function buildCatalogRows(catalogs: PlaygroundCatalogs): CatalogModelRow[] {
+export function buildCatalogRows(
+  catalogs: PlaygroundCatalogs,
+  downloadingIds: ReadonlySet<string> = new Set(),
+): CatalogModelRow[] {
   return [
-    ...imageRows(catalogs.image ?? []),
+    ...imageRows(catalogs.image ?? [], downloadingIds),
     ...upscaleRows(catalogs.upscale ?? []),
     ...speechRows(catalogs.speech ?? []),
     ...ocrRows(catalogs.ocr ?? []),
@@ -182,14 +197,6 @@ export function catalogSectionsOf(rows: CatalogModelRow[]): CatalogSection[] {
   })).filter((section) => section.rows.length > 0);
 }
 
-/** The tools that have Hugging Face models on the Playground models page. Only OCR has them so far. */
-const HUB_TOOLS: readonly ToolFilter[] = ["all", "ocr"];
-
-/** Whether the Hugging Face view has models to list for this tool filter: All tools and OCR. */
-export function hasHubModelsFor(tool: ToolFilter): boolean {
-  return HUB_TOOLS.includes(tool);
-}
-
 /** The tool a `?tool=` value names, or "all" when it names none. */
 export function toolFilterOf(value: string | null): ToolFilter {
   return PLAYGROUND_LOCAL_GROUPS.find((group) => group === value) ?? "all";
@@ -199,7 +206,9 @@ export function toolFilterOf(value: string | null): ToolFilter {
 export function curatedCountOf(catalogs: PlaygroundCatalogs): number | null {
   const { image, upscale, speech, ocr } = catalogs;
   if (!image || !upscale || !speech || !ocr) return null;
-  return image.length + upscale.length + speech.length + ocr.length;
+  // An added image model that is not downloaded is not listed on the page, so it is not counted either.
+  const listedImage = image.filter((model) => !isHubImageModel(model) || model.downloaded);
+  return listedImage.length + upscale.length + speech.length + ocr.length;
 }
 
 /**
@@ -227,3 +236,8 @@ export function runtimeNeedOf(group: PlaygroundLocalGroup): RuntimeNeed {
       return "cli";
   }
 }
+
+/** The tool chips of the Hugging Face view: every tool but All, which that view does not show. */
+export const HUB_VIEW_TOOL_OPTIONS: [ToolFilter, string][] = TOOL_FILTER_OPTIONS.filter(
+  ([tool]) => tool !== "all",
+);

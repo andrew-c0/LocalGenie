@@ -501,6 +501,30 @@ export interface ImageModel {
   cfgAdjustable: boolean;
   /** Whether the model takes an input picture. Only `init` and `reference` models are listed for image to image. */
   imageInput: ImageInputKind;
+  /** The Hugging Face repo a model added from the Hub comes from (`hub:<repo>:<file>`); null for a curated model. */
+  repo: string | null;
+  /** True for a curated model the app has run and checked; false for one added from Hugging Face. */
+  tested: boolean;
+}
+
+/** A Hugging Face model family the Playground can set up from one GGUF file, named by its `base_model` tag. */
+export type ImageHubFamily =
+  | "flux1Schnell"
+  | "flux1Dev"
+  | "flux2Klein4b"
+  | "flux2Klein9b"
+  | "zImageTurbo"
+  | "sd15"
+  | "sd15Turbo"
+  | "sdxl"
+  | "sdxlTurbo";
+
+/** Request for `playground_add_image_hub_model`: one GGUF file of a Hugging Face repo, with its family and size in bytes. */
+export interface ImageHubModelRequest {
+  repo: string;
+  fileName: string;
+  sizeBytes: number;
+  family: ImageHubFamily;
 }
 
 /** Request for `playground_generate_image`. A `seed` of -1 asks for a random seed. `device` is left out for auto. `inputPath` is set for image to image; `strength` only for `init` models. */

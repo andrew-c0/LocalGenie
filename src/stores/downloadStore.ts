@@ -205,6 +205,17 @@ export function isPlaygroundDownloadActive(downloads: DownloadItem[], modelId: s
   return downloads.some((d) => d.id === id && isDownloadActive(d.status));
 }
 
+/** The model ids of the Playground downloads that are queued or running now. */
+export function activePlaygroundModelIds(downloads: DownloadItem[]): Set<string> {
+  const ids = new Set<string>();
+  for (const download of downloads) {
+    if (download.playground && isDownloadActive(download.status)) {
+      ids.add(download.playground.modelId);
+    }
+  }
+  return ids;
+}
+
 /**
  * The drawer entry an import event (`model-pull-*`, keyed by a Hugging Face repo id) belongs to. A
  * repo's own entry wins while it is active. Otherwise it is the one active Playground OCR download: an

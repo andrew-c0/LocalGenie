@@ -3,7 +3,7 @@ import type { HubBrowseOptions } from "../stores/hubBrowseStore";
 import type { OcrModel } from "../types";
 import { parseGGUFFilename } from "./gguf";
 import type { ModelListRowData } from "./modelListRow";
-import { recommendationDetail } from "./modelRecommendations";
+import { hubPlaygroundPathOf, NEEDS_ACCESS_REASON, withSupportReason } from "./playgroundHub";
 
 /** The Hugging Face pipeline of an OCR model: a vision-language model that reads a picture as text. */
 export const OCR_HUB_PIPELINE = "image-text-to-text";
@@ -18,13 +18,13 @@ export const OCR_HUB_BROWSE_OPTIONS: HubBrowseOptions = {
 /** The id prefix of an OCR model added from Hugging Face: `hub:<owner/name>`. */
 const HUB_OCR_PREFIX = "hub:";
 
-/** The reason a Hugging Face repo cannot be downloaded for OCR. */
-export const NEEDS_ACCESS_REASON = "Needs access approval on Hugging Face";
+/** The reason a Hugging Face repo cannot be downloaded for OCR (the access reason is shared, see `NEEDS_ACCESS_REASON`). */
+export { NEEDS_ACCESS_REASON };
 export const NO_PROJECTOR_REASON = "No vision projector file";
 
 /** The address of a Hugging Face repo's OCR detail page. The repo is encoded, so its slash stays in one segment. */
 export function ocrHubPathOf(repo: string): string {
-  return `/models/playground/ocr/hub/${encodeURIComponent(repo)}`;
+  return hubPlaygroundPathOf("ocr", repo);
 }
 
 /** True for the id of an OCR model added from Hugging Face. */
@@ -63,9 +63,7 @@ export function hubModelOcrSupport(model: HubModel): string | null {
  * its facts and the row greyed. An unsupported row keeps its place and can still be opened to read why.
  */
 export function ocrHubRowData(model: HubModel, row: ModelListRowData): ModelListRowData {
-  const reason = hubModelOcrSupport(model);
-  if (!reason) return row;
-  return { ...row, facts: recommendationDetail([reason, row.facts]), unavailable: true };
+  return withSupportReason(row, hubModelOcrSupport(model));
 }
 
 /** The Hugging Face repos the OCR catalog already lists (curated or added). Empty while the catalog is not read. */

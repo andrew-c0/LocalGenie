@@ -17,11 +17,13 @@ use crate::commands::download::validate_file_name;
 use crate::entities::ocr_hub_model;
 
 /// The id prefix of a Hub model: `hub:owner/name`.
-const HUB_ID_PREFIX: &str = "hub:";
+pub(super) const HUB_ID_PREFIX: &str = "hub:";
 /// The longest owner or name of a Hugging Face repo.
 const MAX_PART_LEN: usize = 96;
 const GGUF_SUFFIX: &str = "-GGUF";
-const HUB_DESCRIPTION: &str = "Added from Hugging Face. Not tested in LocalGenie.";
+pub(super) const HUB_DESCRIPTION: &str = "Added from Hugging Face. Not tested in LocalGenie.";
+/// The licence line of a Hub model: its licence is on the model page.
+pub(super) const HUB_LICENSE: &str = "See model page";
 /// Output cap and window of a Hub model: the same as the curated models that read a page as a table.
 const HUB_MAX_TOKENS: u32 = 4096;
 const HUB_CONTEXT_TOKENS: u32 = 16384;
@@ -66,7 +68,7 @@ fn valid_part(part: &str) -> bool {
 }
 
 /// The name a Hub model shows: the repo's name part without a trailing `-GGUF`, in any case.
-fn display_name(repo: &str) -> &str {
+pub(super) fn display_name(repo: &str) -> &str {
     let name = repo.split_once('/').map_or(repo, |(_, name)| name);
     match name.len().checked_sub(GGUF_SUFFIX.len()) {
         Some(cut)
@@ -89,7 +91,7 @@ pub(super) fn describe(repo: &str, size_bytes: u64) -> OcrModel {
         repo: repo.to_string(),
         description: HUB_DESCRIPTION,
         best_for: "Untested",
-        license: "See model page",
+        license: HUB_LICENSE,
         license_url: page.clone(),
         size_bytes,
         downloaded: true,

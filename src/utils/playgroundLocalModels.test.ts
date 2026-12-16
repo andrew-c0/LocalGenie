@@ -22,6 +22,8 @@ const image = (overrides: Partial<ImageModel>): ImageModel => ({
   supportsNegativePrompt: false,
   cfgAdjustable: false,
   imageInput: "none",
+  repo: null,
+  tested: true,
   ...overrides,
 });
 

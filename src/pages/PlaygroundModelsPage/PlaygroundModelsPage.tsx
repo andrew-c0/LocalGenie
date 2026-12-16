@@ -2,6 +2,7 @@ import { SearchBox } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PlaygroundHubList } from "../../components/models/PlaygroundHubList/PlaygroundHubList";
+import { useHubToolFilter } from "../../components/models/PlaygroundHubList/useHubToolFilter";
 import { PlaygroundCatalogSection } from "../../components/models/PlaygroundModelsCatalog/PlaygroundCatalogSection";
 import { usePlaygroundModelsCatalog } from "../../components/models/PlaygroundModelsCatalog/usePlaygroundModelsCatalog";
 import { ChipRow } from "../../components/ui/ChipRow/ChipRow";
@@ -20,6 +21,7 @@ import { deleteBodyOf } from "../../utils/playgroundLocalModels";
 import {
   catalogSectionsOf,
   filterCatalogRows,
+  HUB_VIEW_TOOL_OPTIONS,
   INSTALLED_FILTER_OPTIONS,
   type InstalledFilter,
   TOOL_FILTER_OPTIONS,
@@ -54,6 +56,9 @@ export default function PlaygroundModelsPage() {
   const [query, setQuery] = useState("");
   const catalog = usePlaygroundModelsCatalog();
   const isHub = source === "huggingface";
+  // The Hugging Face view has no "All tools": without a tool in the URL, it shows the first hub tool with results.
+  const hubTool = useHubToolFilter(tool);
+  const shownTool = isHub ? hubTool : tool;
 
   const sections = useMemo(
     () => catalogSectionsOf(filterCatalogRows(catalog.rows, { tool, installed, query })),
@@ -86,8 +91,8 @@ export default function PlaygroundModelsPage() {
 
         <Flex direction="column" gap="s">
           <ChipRow
-            options={TOOL_FILTER_OPTIONS}
-            value={tool}
+            options={isHub ? HUB_VIEW_TOOL_OPTIONS : TOOL_FILTER_OPTIONS}
+            value={shownTool}
             onChange={chooseTool}
             ariaLabel="Playground tool"
           />
@@ -113,7 +118,7 @@ export default function PlaygroundModelsPage() {
         </Flex>
 
         {isHub ? (
-          <PlaygroundHubList tool={tool} />
+          <PlaygroundHubList tool={shownTool} />
         ) : (
           <>
             {catalog.failures.map((failure) => (

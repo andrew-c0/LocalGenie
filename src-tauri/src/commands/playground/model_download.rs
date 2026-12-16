@@ -8,7 +8,7 @@ use std::sync::atomic::AtomicBool;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use super::catalog::{self, ImageRecipe, ModelFile};
+use super::catalog::{self, ResolvedFile, ResolvedImage};
 use super::JobStatus;
 use crate::commands::download::{
     finish_transfer, stream_to_partial, validate_file_name, Transfer, TransferProgress,
@@ -48,7 +48,8 @@ pub(super) enum DownloadEnd {
 }
 
 /// The id a model's download is registered under. `cancel_download` takes this id. Image and speech
-/// models share the prefix, so their ids never clash.
+/// models share the prefix, so their ids never clash. A Hub model's id has `:` and `/` in it; the
+/// registry keys on the whole string, so it works unchanged.
 pub(super) fn download_id(model_id: &str) -> String {
     format!("playground:{model_id}")
 }
@@ -62,16 +63,16 @@ pub(super) struct RecipeDownload<'a> {
 }
 
 impl RecipeDownload<'_> {
-    /// Download every file of `recipe` that is not on disk. Stops at once when cancelled.
-    pub(super) async fn run(&self, recipe: &ImageRecipe) -> Result<DownloadEnd, String> {
-        for (index, file) in recipe.files.iter().enumerate() {
+    /// Download every file of `model` that is not on disk. Stops at once when cancelled.
+    pub(super) async fn run(&self, model: &ResolvedImage) -> Result<DownloadEnd, String> {
+        for (index, file) in model.files.iter().enumerate() {
             if catalog::local_path(self.models_root, file).is_file() {
                 continue;
             }
             let position = FilePosition {
-                model_id: recipe.id,
+                model_id: &model.id,
                 index,
-                count: recipe.files.len(),
+                count: model.files.len(),
             };
             if self.fetch_file(position, file).await? == DownloadEnd::Cancelled {
                 return Ok(DownloadEnd::Cancelled);
@@ -83,7 +84,7 @@ impl RecipeDownload<'_> {
     async fn fetch_file(
         &self,
         position: FilePosition<'_>,
-        file: &ModelFile,
+        file: &ResolvedFile,
     ) -> Result<DownloadEnd, String> {
         let dir = catalog::local_dir(self.models_root, file);
         fetch_to_folder(
@@ -192,6 +193,14 @@ mod tests {
     fn download_id_is_the_model_id_under_the_playground_prefix() {
         let recipe = find_recipe("sd15-q4").expect("sd15");
         assert_eq!(download_id(recipe.id), "playground:sd15-q4");
+    }
+
+    #[test]
+    fn a_hub_model_download_id_keeps_its_colons_and_slash() {
+        assert_eq!(
+            download_id("hub:owner/model-GGUF:model-Q4_0.gguf"),
+            "playground:hub:owner/model-GGUF:model-Q4_0.gguf"
+        );
     }
 
     #[test]

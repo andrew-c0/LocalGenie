@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   ImageGenerateRequest,
+  ImageHubModelRequest,
   ImageModel,
   OcrModel,
   OcrRequest,
@@ -37,6 +38,19 @@ export async function listImageModels(): Promise<ImageModel[]> {
 /** Download every file of an image model. Resolves when the download has finished. */
 export async function downloadImageModel(modelId: string): Promise<void> {
   return invoke("playground_download_model", { modelId });
+}
+
+/**
+ * List a Hugging Face GGUF file as a Playground image model, so the download can run. Its files are not downloaded
+ * here: the download runs through `downloadImageModel`. Resolves to the model id, `hub:<repo>:<file>`.
+ */
+export async function addImageHubModel(request: ImageHubModelRequest): Promise<string> {
+  return invoke("playground_add_image_hub_model", {
+    repo: request.repo,
+    fileName: request.fileName,
+    sizeBytes: request.sizeBytes,
+    family: request.family,
+  });
 }
 
 /** Compute devices the installed stable-diffusion.cpp build reports. Rejects when the runtime is not installed. */

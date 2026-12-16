@@ -57,14 +57,105 @@ pub(super) struct ModelFile {
     pub role: ModelRole,
 }
 
-impl ModelFile {
+/// The last path segment of `path_in_repo`: the name the file has on disk.
+fn last_segment(path_in_repo: &str) -> &str {
+    path_in_repo.rsplit('/').next().unwrap_or(path_in_repo)
+}
+
+/// One file of a model the Playground runs, owned so a Hub model can name its own repo and file.
+#[derive(Debug, Clone)]
+pub(super) struct ResolvedFile {
+    pub repo: String,
+    pub path_in_repo: String,
+    pub size_bytes: u64,
+    pub role: ModelRole,
+}
+
+impl ResolvedFile {
     /// The last path segment: the name the file has on disk.
-    pub(super) fn file_name(&self) -> &'static str {
-        self.path_in_repo
-            .rsplit('/')
-            .next()
-            .unwrap_or(self.path_in_repo)
+    pub(super) fn file_name(&self) -> &str {
+        last_segment(&self.path_in_repo)
     }
+}
+
+impl From<&ModelFile> for ResolvedFile {
+    fn from(file: &ModelFile) -> Self {
+        Self {
+            repo: file.repo.to_string(),
+            path_in_repo: file.path_in_repo.to_string(),
+            size_bytes: file.size_bytes,
+            role: file.role,
+        }
+    }
+}
+
+/// A model the Playground runs, owned. A curated model is one of `RECIPES`; a Hub model is built from
+/// its family's curated recipe with the model file replaced (see `image_hub`).
+#[derive(Debug, Clone)]
+pub(super) struct ResolvedImage {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub license: String,
+    pub license_url: String,
+    pub files: Vec<ResolvedFile>,
+    /// The sd-cli flag for each role, in the order the flags are passed.
+    pub flags: &'static [(&'static str, ModelRole)],
+    pub defaults: ImageDefaults,
+    /// False when the model ignores a negative prompt, so sd-cli is not given one.
+    pub supports_negative_prompt: bool,
+    /// False for a distilled model whose CFG scale is fixed at its default.
+    pub cfg_adjustable: bool,
+    pub image_input: ImageInput,
+    pub links: ModelLinks<String>,
+    /// False for a Hub model, which LocalGenie has not tested.
+    pub tested: bool,
+}
+
+impl From<&ImageRecipe> for ResolvedImage {
+    fn from(recipe: &ImageRecipe) -> Self {
+        Self {
+            id: recipe.id.to_string(),
+            name: recipe.name.to_string(),
+            description: recipe.description.to_string(),
+            license: recipe.license.to_string(),
+            license_url: recipe.license_url.to_string(),
+            files: recipe.files.iter().map(ResolvedFile::from).collect(),
+            flags: recipe.flags,
+            defaults: recipe.defaults,
+            supports_negative_prompt: recipe.supports_negative_prompt,
+            cfg_adjustable: recipe.cfg_adjustable,
+            image_input: recipe.image_input,
+            links: recipe.links.into(),
+            tested: true,
+        }
+    }
+}
+
+impl ResolvedImage {
+    /// The file that is the diffusion model (the full checkpoint for Stable Diffusion 1.x).
+    pub(super) fn model_file(&self) -> Option<&ResolvedFile> {
+        self.files.iter().find(|file| file.role == ModelRole::Model)
+    }
+
+    /// Local path of each file, paired with its role, in recipe order.
+    pub(super) fn local_paths(&self, models_root: &Path) -> Vec<(ModelRole, PathBuf)> {
+        self.files
+            .iter()
+            .map(|file| (file.role, local_path(models_root, file)))
+            .collect()
+    }
+}
+
+/// Every curated model, in the order the Playground lists them.
+pub(super) fn curated_models() -> Vec<ResolvedImage> {
+    RECIPES.iter().map(ResolvedImage::from).collect()
+}
+
+/// The curated model with this id, owned, for tests.
+#[cfg(test)]
+pub(super) fn curated_model(id: &str) -> ResolvedImage {
+    ResolvedImage::from(find_recipe(id).expect("curated recipe"))
 }
 
 /// Starting values for the generation form.
@@ -147,7 +238,7 @@ const Z_IMAGE_VAE: ModelFile = ModelFile {
     role: ModelRole::Vae,
 };
 
-const SD15_Q4: ImageRecipe = ImageRecipe {
+pub(super) const SD15_Q4: ImageRecipe = ImageRecipe {
     id: "sd15-q4",
     name: "Stable Diffusion 1.5 (Q4)",
     description: "The original 512 px Stable Diffusion checkpoint, quantised to 4 bits. Small and quick on the CPU.",
@@ -179,7 +270,7 @@ const SD15_Q4: ImageRecipe = ImageRecipe {
 // The Turbo models are distilled to run in one to four steps at CFG 1.0 with no negative prompt, so
 // their defaults are fixed the same way as the other distilled recipes. SD-Turbo defaults to four
 // steps: on sd-cli arm64-1f8133a, two steps gives pure noise and four gives a clean image.
-const SD_TURBO_Q4: ImageRecipe = ImageRecipe {
+pub(super) const SD_TURBO_Q4: ImageRecipe = ImageRecipe {
     id: "sd-turbo-q4",
     name: "SD-Turbo (Q4)",
     description: "Fast: a 512 px Stable Diffusion Turbo checkpoint, quantised to 4 bits, that makes a picture in one to four steps, good for quick sketches; about 1.9 GB to download and roughly 2.5 GB of RAM.",
@@ -208,7 +299,7 @@ const SD_TURBO_Q4: ImageRecipe = ImageRecipe {
     },
 };
 
-const SDXL_BASE_Q4: ImageRecipe = ImageRecipe {
+pub(super) const SDXL_BASE_Q4: ImageRecipe = ImageRecipe {
     id: "sdxl-base-q4",
     name: "SDXL base 1.0 (Q4)",
     description: "Balanced: the 1024 px SDXL base 1.0 checkpoint, quantised to 4 bits, for detailed pictures with a negative prompt; about 3.9 GB to download and roughly 5 GB of RAM.",
@@ -239,7 +330,7 @@ const SDXL_BASE_Q4: ImageRecipe = ImageRecipe {
 
 // SDXL-Turbo runs at 512 px like SD-Turbo and takes one to four steps. Its default stays at two
 // steps: the four-step default was only measured on SD-Turbo, so SDXL-Turbo is not retested.
-const SDXL_TURBO_Q8: ImageRecipe = ImageRecipe {
+pub(super) const SDXL_TURBO_Q8: ImageRecipe = ImageRecipe {
     id: "sdxl-turbo-q8",
     name: "SDXL-Turbo (Q8)",
     description: "Balanced: the 512 px SDXL Turbo checkpoint, quantised to 8 bits, that makes a picture in one to four steps; about 4.1 GB to download and roughly 6 GB of RAM.",
@@ -268,7 +359,7 @@ const SDXL_TURBO_Q8: ImageRecipe = ImageRecipe {
     },
 };
 
-const FLUX2_KLEIN_4B_Q4: ImageRecipe = ImageRecipe {
+pub(super) const FLUX2_KLEIN_4B_Q4: ImageRecipe = ImageRecipe {
     id: "flux2-klein-4b-q4",
     name: "FLUX.2 klein 4B (Q4)",
     description:
@@ -311,7 +402,7 @@ const FLUX2_KLEIN_4B_Q4: ImageRecipe = ImageRecipe {
     },
 };
 
-const FLUX2_KLEIN_9B_Q4: ImageRecipe = ImageRecipe {
+pub(super) const FLUX2_KLEIN_9B_Q4: ImageRecipe = ImageRecipe {
     id: "flux2-klein-9b-q4",
     name: "FLUX.2 klein 9B (Q4)",
     description: "A 9 billion parameter FLUX.2 model, quantised to 4 bits, for more detailed images than the 4B; heavier, at about 10.2 GB to download and roughly 11 GB of RAM.",
@@ -353,7 +444,7 @@ const FLUX2_KLEIN_9B_Q4: ImageRecipe = ImageRecipe {
     },
 };
 
-const Z_IMAGE_TURBO_Q4: ImageRecipe = ImageRecipe {
+pub(super) const Z_IMAGE_TURBO_Q4: ImageRecipe = ImageRecipe {
     id: "z-image-turbo-q4",
     name: "Z-Image Turbo (Q4)",
     description: "A few-step text-to-image model, quantised to 4 bits. Eight steps by default.",
@@ -392,7 +483,7 @@ const Z_IMAGE_TURBO_Q4: ImageRecipe = ImageRecipe {
     },
 };
 
-const FLUX1_SCHNELL_Q4: ImageRecipe = ImageRecipe {
+pub(super) const FLUX1_SCHNELL_Q4: ImageRecipe = ImageRecipe {
     id: "flux1-schnell-q4",
     name: "FLUX.1 schnell (Q4)",
     description: "Balanced: a 12 billion parameter FLUX.1 model, quantised to 4 bits, that makes good images in four steps; about 12.2 GB to download and roughly 7 GB of RAM.",
@@ -455,11 +546,11 @@ pub(super) fn find_recipe(id: &str) -> Result<&'static ImageRecipe, String> {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageModel {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub description: &'static str,
-    pub license: &'static str,
-    pub license_url: &'static str,
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub license: String,
+    pub license_url: String,
     pub total_bytes: u64,
     pub downloaded: bool,
     pub files: Vec<ImageModelFile>,
@@ -467,79 +558,74 @@ pub struct ImageModel {
     pub supports_negative_prompt: bool,
     pub cfg_adjustable: bool,
     pub image_input: ImageInput,
-    pub links: ModelLinks,
+    pub links: ModelLinks<String>,
+    /// The Hugging Face repo the model file comes from.
+    pub repo: Option<String>,
+    pub tested: bool,
 }
 
 /// One file of a listed model.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageModelFile {
-    pub file_name: &'static str,
+    pub file_name: String,
     pub size_bytes: u64,
     pub present: bool,
     /// The Hugging Face repo the file is downloaded from.
-    pub source: &'static str,
+    pub source: String,
 }
 
-/// The listing entry for `recipe`, checking each file under `models_root`.
-pub(super) fn describe(recipe: &'static ImageRecipe, models_root: &Path) -> ImageModel {
-    let files: Vec<ImageModelFile> = recipe
+/// The listing entry for `model`, checking each file under `models_root`.
+pub(super) fn describe(model: &ResolvedImage, models_root: &Path) -> ImageModel {
+    let files: Vec<ImageModelFile> = model
         .files
         .iter()
         .map(|file| ImageModelFile {
-            file_name: file.file_name(),
-            source: file.repo,
+            file_name: file.file_name().to_string(),
+            source: file.repo.clone(),
             size_bytes: file.size_bytes,
             present: local_path(models_root, file).is_file(),
         })
         .collect();
     ImageModel {
-        id: recipe.id,
-        name: recipe.name,
-        description: recipe.description,
-        license: recipe.license,
-        license_url: recipe.license_url,
-        total_bytes: recipe.files.iter().map(|file| file.size_bytes).sum(),
+        id: model.id.clone(),
+        name: model.name.clone(),
+        description: model.description.clone(),
+        license: model.license.clone(),
+        license_url: model.license_url.clone(),
+        total_bytes: model.files.iter().map(|file| file.size_bytes).sum(),
         downloaded: files.iter().all(|file| file.present),
         files,
-        defaults: recipe.defaults,
-        supports_negative_prompt: recipe.supports_negative_prompt,
-        cfg_adjustable: recipe.cfg_adjustable,
-        image_input: recipe.image_input,
-        links: recipe.links,
+        defaults: model.defaults,
+        supports_negative_prompt: model.supports_negative_prompt,
+        cfg_adjustable: model.cfg_adjustable,
+        image_input: model.image_input,
+        links: model.links.clone(),
+        repo: model.model_file().map(|file| file.repo.clone()),
+        tested: model.tested,
     }
 }
 
-/// True when every file of `recipe` is on disk.
-pub(super) fn is_downloaded(recipe: &ImageRecipe, models_root: &Path) -> bool {
-    recipe
+/// True when every file of `model` is on disk.
+pub(super) fn is_downloaded(model: &ResolvedImage, models_root: &Path) -> bool {
+    model
         .files
         .iter()
         .all(|file| local_path(models_root, file).is_file())
 }
 
-impl ImageRecipe {
-    /// Local path of each file, paired with its role, in recipe order.
-    pub(super) fn local_paths(&self, models_root: &Path) -> Vec<(ModelRole, PathBuf)> {
-        self.files
-            .iter()
-            .map(|file| (file.role, local_path(models_root, file)))
-            .collect()
-    }
-}
-
 /// The folder a file is stored in: `<models root>/<owner--repo>`.
-pub(super) fn local_dir(models_root: &Path, file: &ModelFile) -> PathBuf {
+pub(super) fn local_dir(models_root: &Path, file: &ResolvedFile) -> PathBuf {
     models_root.join(file.repo.replace('/', "--"))
 }
 
 /// Where a file is stored on disk.
-pub(super) fn local_path(models_root: &Path, file: &ModelFile) -> PathBuf {
+pub(super) fn local_path(models_root: &Path, file: &ResolvedFile) -> PathBuf {
     local_dir(models_root, file).join(file.file_name())
 }
 
 /// The Hugging Face URL the file is downloaded from.
-pub(super) fn download_url(file: &ModelFile) -> String {
+pub(super) fn download_url(file: &ResolvedFile) -> String {
     format!(
         "https://huggingface.co/{}/resolve/main/{}",
         file.repo, file.path_in_repo
@@ -592,13 +678,16 @@ mod tests {
         let mut seen: HashMap<(String, &str), &str> = HashMap::new();
         for recipe in RECIPES {
             for file in recipe.files {
-                validate_file_name(file.file_name()).expect("safe file name");
-                let key = (file.repo.replace('/', "--"), file.file_name());
+                validate_file_name(last_segment(file.path_in_repo)).expect("safe file name");
+                let key = (
+                    file.repo.replace('/', "--"),
+                    last_segment(file.path_in_repo),
+                );
                 let previous = seen.insert(key, file.path_in_repo);
                 assert!(
                     previous.is_none_or(|p| p == file.path_in_repo),
                     "{} would overwrite another file",
-                    file.file_name()
+                    last_segment(file.path_in_repo)
                 );
             }
         }
@@ -629,60 +718,60 @@ mod tests {
     #[test]
     fn the_text_encoder_is_one_local_file_for_both_flux_and_z_image() {
         let root = Path::new("models");
-        let flux = find_recipe("flux2-klein-4b-q4").expect("flux");
-        let zimage = find_recipe("z-image-turbo-q4").expect("z-image");
-        let llm_of = |recipe: &ImageRecipe| {
+        let flux = curated_model("flux2-klein-4b-q4");
+        let zimage = curated_model("z-image-turbo-q4");
+        let llm_of = |recipe: &ResolvedImage| {
             recipe
                 .local_paths(root)
                 .into_iter()
                 .find(|(role, _)| *role == ModelRole::Llm)
                 .map(|(_, path)| path)
         };
-        assert!(llm_of(flux).is_some());
-        assert_eq!(llm_of(flux), llm_of(zimage));
+        assert!(llm_of(&flux).is_some());
+        assert_eq!(llm_of(&flux), llm_of(&zimage));
     }
 
     #[test]
     fn klein_9b_uses_the_8b_encoder_and_the_shared_vae() {
-        let klein_4b = find_recipe("flux2-klein-4b-q4").expect("4b");
-        let klein_9b = find_recipe("flux2-klein-9b-q4").expect("9b");
+        let klein_4b = curated_model("flux2-klein-4b-q4");
+        let klein_9b = curated_model("flux2-klein-9b-q4");
         let encoder = klein_9b
             .files
             .iter()
             .find(|file| file.role == ModelRole::Llm)
-            .map(|file| file.file_name());
-        assert_eq!(encoder, Some("Qwen3-8B-Q4_K_M.gguf"));
+            .map(|file| file.file_name().to_string());
+        assert_eq!(encoder.as_deref(), Some("Qwen3-8B-Q4_K_M.gguf"));
         let root = Path::new("models");
-        let vae_of = |recipe: &ImageRecipe| {
+        let vae_of = |recipe: &ResolvedImage| {
             recipe
                 .local_paths(root)
                 .into_iter()
                 .find(|(role, _)| *role == ModelRole::Vae)
                 .map(|(_, path)| path)
         };
-        assert_eq!(vae_of(klein_4b), vae_of(klein_9b));
+        assert_eq!(vae_of(&klein_4b), vae_of(&klein_9b));
     }
 
     #[test]
     fn qwen3_encoder_is_shared_by_klein_4b_and_z_image_turbo() {
-        let klein = find_recipe("flux2-klein-4b-q4").expect("klein 4b");
-        let turbo = find_recipe("z-image-turbo-q4").expect("turbo");
-        let path_of = |recipe: &ImageRecipe| {
+        let klein = curated_model("flux2-klein-4b-q4");
+        let turbo = curated_model("z-image-turbo-q4");
+        let path_of = |recipe: &ResolvedImage| {
             recipe
                 .local_paths(Path::new("models"))
                 .into_iter()
                 .find(|(r, _)| *r == ModelRole::Llm)
                 .map(|(_, path)| path)
         };
-        assert!(path_of(klein).is_some());
-        assert_eq!(path_of(klein), path_of(turbo));
+        assert!(path_of(&klein).is_some());
+        assert_eq!(path_of(&klein), path_of(&turbo));
     }
 
     #[test]
     fn download_url_is_the_hugging_face_resolve_path() {
-        let file = &SD15_Q4.files[0];
+        let file = ResolvedFile::from(&SD15_Q4.files[0]);
         assert_eq!(
-            download_url(file),
+            download_url(&file),
             "https://huggingface.co/gpustack/stable-diffusion-v1-5-GGUF/resolve/main/stable-diffusion-v1-5-Q4_0.gguf"
         );
     }
@@ -691,9 +780,9 @@ mod tests {
     fn describe_reports_which_files_are_present() {
         let scratch = Scratch::new("catalog-describe");
         let root = scratch.path();
-        let recipe = find_recipe("sd15-q4").expect("sd15");
+        let recipe = curated_model("sd15-q4");
 
-        let empty = describe(recipe, root);
+        let empty = describe(&recipe, root);
         assert!(!empty.downloaded);
         assert!(empty.files.iter().all(|f| !f.present));
         assert_eq!(empty.total_bytes, recipe.files[0].size_bytes);
@@ -701,19 +790,16 @@ mod tests {
         let path = local_path(root, &recipe.files[0]);
         std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
         std::fs::write(&path, b"gguf").expect("file");
-        let full = describe(recipe, root);
+        let full = describe(&recipe, root);
         assert!(full.downloaded);
-        assert!(is_downloaded(recipe, root));
+        assert!(is_downloaded(&recipe, root));
     }
 
     #[test]
     fn listing_serialises_with_the_camel_case_contract() {
         let scratch = Scratch::new("catalog-json");
-        let json = serde_json::to_value(describe(
-            find_recipe("sd15-q4").expect("sd15"),
-            scratch.path(),
-        ))
-        .expect("json");
+        let json = serde_json::to_value(describe(&curated_model("sd15-q4"), scratch.path()))
+            .expect("json");
         for key in [
             "id",
             "name",
@@ -740,6 +826,8 @@ mod tests {
         assert_eq!(json["supportsNegativePrompt"], true);
         assert_eq!(json["cfgAdjustable"], true);
         assert_eq!(json["imageInput"], "init");
+        assert_eq!(json["tested"], true);
+        assert_eq!(json["repo"], "gpustack/stable-diffusion-v1-5-GGUF");
     }
 
     #[test]
@@ -801,7 +889,11 @@ mod tests {
             ]
         );
         assert!(recipe.files.iter().all(|file| file.role != ModelRole::Llm));
-        let names: Vec<&str> = recipe.files.iter().map(|file| file.file_name()).collect();
+        let names: Vec<&str> = recipe
+            .files
+            .iter()
+            .map(|file| last_segment(file.path_in_repo))
+            .collect();
         assert_eq!(
             names,
             [
@@ -851,7 +943,7 @@ mod tests {
 
     #[test]
     fn flux1_schnell_encoders_live_in_the_shared_text_encoder_repo() {
-        let recipe = find_recipe("flux1-schnell-q4").expect("schnell");
+        let recipe = curated_model("flux1-schnell-q4");
         let root = Path::new("models");
         let path_of = |role: ModelRole| {
             recipe
@@ -887,9 +979,9 @@ mod tests {
     #[test]
     fn the_listing_carries_the_links_and_each_file_its_repo() {
         let scratch = Scratch::new("catalog-links");
-        let recipe = find_recipe("flux2-klein-4b-q4").expect("flux");
-        let listed = describe(recipe, scratch.path());
-        assert_eq!(listed.links, recipe.links);
+        let recipe = curated_model("flux2-klein-4b-q4");
+        let listed = describe(&recipe, scratch.path());
+        assert_eq!(listed.links.source_url, recipe.links.source_url);
         assert_eq!(listed.files[0].source, recipe.files[0].repo);
         let json = serde_json::to_value(&listed).expect("json");
         assert_eq!(json["links"]["sourceUrl"], recipe.links.source_url);

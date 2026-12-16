@@ -16,35 +16,44 @@ import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 import { Body, Meta } from "../../ui/Typography/Typography";
 import "./GGUFVariantList.css";
 
-interface GGUFVariantListProps {
-  groups: GGUFGroup[];
-  /** Precisions already imported for this repo. */
-  downloadedPrecisions: Set<string>;
-  /** RAM fit for a variant, or null when memory info is unavailable. */
-  fitFor: (group: GGUFGroup) => RamFit | null;
-  /** Filename of the variant being downloaded for this repo, if any. */
-  activeFilename: string | null;
-  /** True while this repo has a download in progress. */
-  busy: boolean;
-  /** Why download and load are off (the GenieX CLI is missing, or the repo cannot run here), or null. Shown as the button's tooltip. */
-  blockedReason: string | null;
-  onDownload: (group: GGUFGroup) => void;
-  /** The action of a downloaded variant: its label and what it does. */
-  loadAction: GGUFLoadAction;
+/** What the list knows about one variant in its context: downloaded, downloading, and why it cannot be downloaded. */
+export interface GGUFVariantState {
+  downloaded: boolean;
+  downloading: boolean;
+  /** Why this variant cannot be used here (the option is greyed and its action blocked), or null. */
+  unavailable: string | null;
 }
 
-/** The action of a downloaded variant, e.g. Load & Chat, or Use for OCR on a Hugging Face repo. */
+/** The action of a downloaded variant, e.g. Load & Chat, Use for OCR or Open. */
 export interface GGUFLoadAction {
   label: string;
   onClick: () => void;
 }
 
+interface GGUFVariantListProps {
+  groups: GGUFGroup[];
+  /** The state of one variant in the page's context. */
+  stateOf: (group: GGUFGroup) => GGUFVariantState;
+  /** RAM fit for a variant, or null when memory info is unavailable. */
+  fitFor: (group: GGUFGroup) => RamFit | null;
+  /** True while this repo has a download in progress: the picker and the action wait. */
+  busy: boolean;
+  /** Why download and load are off (the GenieX CLI is missing, or another download runs), or null. Shown as the button's tooltip. */
+  blockedReason: string | null;
+  /** The label of the action while the chosen variant downloads. */
+  downloadingLabel: string;
+  onDownload: (group: GGUFGroup) => void;
+  /** The action of a downloaded variant. */
+  loadActionOf: (group: GGUFGroup) => GGUFLoadAction;
+  /** One line under the row's title, or null. */
+  note?: string | null;
+}
+
 /**
  * One variant as a dropdown option: its precision, its size and sidecars, then its RAM fit and whether it is
- * already downloaded, both as a small icon with plain text.
+ * already downloaded, both as a small icon with plain text. A variant that cannot be used is greyed with its reason.
  */
-function variantOptionOf(group: GGUFGroup, downloadedPrecisions: Set<string>, fit: RamFit | null) {
-  const isDownloaded = downloadedPrecisions.has(group.main.precision ?? "");
+function variantOptionOf(group: GGUFGroup, state: GGUFVariantState, fit: RamFit | null) {
   const sidecarKinds = [
     ...new Set(group.sidecars.map((s) => parseGGUFFilename(s.filename)?.sidecar).filter(Boolean)),
   ];
@@ -53,6 +62,7 @@ function variantOptionOf(group: GGUFGroup, downloadedPrecisions: Set<string>, fi
     value: group.main.filename,
     label: variantLabel(group),
     selectedLabel: `${variantLabel(group)} · ${fitText}`,
+    disabled: state.unavailable !== null,
     content: (
       <Flex align="center" gap="m" wrap className="gguf-variant-list__option">
         <Body as="span" className="gguf-variant-list__precision">
@@ -67,12 +77,22 @@ function variantOptionOf(group: GGUFGroup, downloadedPrecisions: Set<string>, fi
             <Meta>{fit.label}</Meta>
           </Flex>
         )}
-        {isDownloaded && (
+        {state.downloaded && (
           <Flex align="center" gap="xs">
             <ModelStateIcon state={{ kind: "installed", label: "Downloaded" }} focusable={false} />
             <Meta>Downloaded</Meta>
           </Flex>
         )}
+        {state.downloading && (
+          <Flex align="center" gap="xs">
+            <ModelStateIcon
+              state={{ kind: "downloading", label: "Downloading" }}
+              focusable={false}
+            />
+            <Meta>Downloading</Meta>
+          </Flex>
+        )}
+        {state.unavailable && <Meta>{state.unavailable}</Meta>}
         <Meta className="gguf-variant-list__size">
           {formatBytes(group.main.size)}
           {sidecarKinds.map((kind) => ` · + ${kind}`).join("")}
@@ -82,23 +102,25 @@ function variantOptionOf(group: GGUFGroup, downloadedPrecisions: Set<string>, fi
   };
 }
 
-/** The action of the chosen variant: Pulling while it downloads, Load & Chat when imported, else Download. */
+/** The action of the chosen variant: a progress label while it downloads, the load action when it is downloaded, else Download. */
 function variantActionOf({
   downloading,
   downloaded,
   blockedReason,
+  downloadingLabel,
   loadAction,
   onDownload,
 }: {
   downloading: boolean;
   downloaded: boolean;
   blockedReason: string | null;
+  downloadingLabel: string;
   loadAction: GGUFLoadAction;
   onDownload: () => void;
 }): ModelPrimaryActionProps {
   if (downloading) {
     return {
-      label: "Pulling…",
+      label: downloadingLabel,
       icon: <ArrowSyncRegular />,
       onClick: onDownload,
       blockedReason: "This variant is downloading",
@@ -121,29 +143,30 @@ function variantActionOf({
  */
 export function GGUFVariantList({
   groups,
-  downloadedPrecisions,
+  stateOf,
   fitFor,
-  activeFilename,
   busy,
   blockedReason,
+  downloadingLabel,
   onDownload,
-  loadAction,
+  loadActionOf,
+  note,
 }: GGUFVariantListProps) {
   const [chosenFile, setChosenFile] = useState<string | null>(null);
   const selected = groups.find((g) => g.main.filename === chosenFile) ?? groups[0];
 
   if (!selected) return null;
 
-  const downloaded = downloadedPrecisions.has(selected.main.precision ?? "");
-  const downloading = activeFilename === selected.main.filename;
-  const options = groups.map((group) =>
-    variantOptionOf(group, downloadedPrecisions, fitFor(group)),
-  );
-  // Download imports into GenieX and Load runs on it, so both wait for the CLI and for a running download.
-  const actionBlock = blockedReason ?? (busy ? "A download for this model is running" : null);
+  const selectedState = stateOf(selected);
+  const options = groups.map((group) => variantOptionOf(group, stateOf(group), fitFor(group)));
+  // Download and load wait for the page's own block, for the variant's reason, and for a running download.
+  const actionBlock =
+    blockedReason ??
+    selectedState.unavailable ??
+    (busy ? "A download for this model is running" : null);
 
   return (
-    <SettingsRowCard title="Quantisation" block>
+    <SettingsRowCard title="Quantisation" description={note ?? undefined} block>
       <Flex align="center" gap="s">
         <div className="gguf-variant-list__picker">
           <OptionDropdown
@@ -157,10 +180,11 @@ export function GGUFVariantList({
         </div>
         <ModelPrimaryAction
           {...variantActionOf({
-            downloading,
-            downloaded,
+            downloading: selectedState.downloading,
+            downloaded: selectedState.downloaded,
             blockedReason: actionBlock,
-            loadAction,
+            downloadingLabel,
+            loadAction: loadActionOf(selected),
             onDownload: () => onDownload(selected),
           })}
         />

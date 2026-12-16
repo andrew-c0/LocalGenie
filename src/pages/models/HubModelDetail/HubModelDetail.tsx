@@ -45,7 +45,8 @@ import { stripFrontMatter } from "../../../utils/modelCard";
 import { removeInstalledCopy } from "../../../utils/modelRemoval";
 import { fitCell, hubSpecCells, installedSpecCells } from "../../../utils/modelSpecs";
 import { useDownloadedPrecisions, useHubModelData, useStoredModelRow } from "../useHubModelDetail";
-import { useOcrHubDetail } from "./useOcrHubDetail";
+import type { HubPlaygroundTarget } from "./hubPlaygroundDetail";
+import { useHubPlaygroundDetail } from "./useHubPlaygroundDetail";
 
 /** The names of a repo's top-level files, or null while the file list is not read. */
 function fileNamesOf(entries: HubFileEntry[] | null): string[] | null {
@@ -83,11 +84,11 @@ function readmeBody(
 interface Props {
   /** Viewing a locally installed model (DB-backed). The route decides: `/models/local/:repoId` is true. */
   isLocal: boolean;
-  /** The OCR context: a Hugging Face repo opened from the Playground models page. Downloads list it for OCR first. */
-  ocr?: boolean;
+  /** The Playground context: a Hugging Face repo opened from the Playground models page. Its downloads run there. */
+  playground?: HubPlaygroundTarget;
 }
 
-export default function HubModelDetail({ isLocal, ocr = false }: Props) {
+export default function HubModelDetail({ isLocal, playground }: Props) {
   const { repoId = "" } = useParams<{ repoId: string }>();
   const navigate = useNavigate();
   const setSelectorOpen = useModelStore((s) => s.setSelectorOpen);
@@ -95,10 +96,6 @@ export default function HubModelDetail({ isLocal, ocr = false }: Props) {
     repoId,
     isLocal,
   );
-  const ocrHub = useOcrHubDetail(repoId, {
-    gated: Boolean(model?.gated),
-    filenames: fileNamesOf(files.data),
-  });
   const downloadedPrecisions = useDownloadedPrecisions(repoId);
   const storedRow = useStoredModelRow(repoId, isLocal);
   // Confirmed capabilities come from the stored scan, which only an installed model has.
@@ -112,6 +109,16 @@ export default function HubModelDetail({ isLocal, ocr = false }: Props) {
       s.downloads.find((d) => d.id === repoId && isDownloadActive(d.status))?.variant?.main
         .filename ?? null,
   );
+  /** A variant as the GenieX models show it: downloaded when its precision is imported, downloading when it is pulled. */
+  const installedStateOf = (group: GGUFGroup) => ({
+    downloaded: downloadedPrecisions.has(group.main.precision ?? ""),
+    downloading: activeFilename === group.main.filename,
+  });
+  const playgroundDetail = useHubPlaygroundDetail(repoId, playground ?? null, {
+    model,
+    filenames: fileNamesOf(files.data),
+    installedStateOf,
+  });
   /** Load, delete and download need the GenieX CLI. Its reason is the tooltip while the CLI is missing. */
   const cliLock = useCliLock();
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -218,15 +225,25 @@ export default function HubModelDetail({ isLocal, ocr = false }: Props) {
     : hubSpecCells(model, remoteFacets, groupPrecisions);
 
   const handleDownload = (group: GGUFGroup) => {
-    const variant = { repoId, main: group.main, sidecars: group.sidecars, facets: remoteFacets };
-    if (ocr) ocrHub.downloadVariant(variant);
-    else useDownloadStore.getState().enqueue(variant);
+    if (playgroundDetail) {
+      playgroundDetail.downloadVariant(group);
+      return;
+    }
+    useDownloadStore.getState().enqueue({
+      repoId,
+      main: group.main,
+      sidecars: group.sidecars,
+      facets: remoteFacets,
+    });
   };
 
-  const busy = isDownloading || ocrHub.adding;
-  const loadAction = ocr
-    ? ocrHub.loadAction
-    : { label: "Load & Chat", onClick: () => setSelectorOpen(true) };
+  const busy = isDownloading || (playgroundDetail?.adding ?? false);
+  // Downloading into GenieX needs the CLI; an image file does not. Another Playground download blocks either.
+  const cliBlock = playground?.kind === "image" ? null : cliLock;
+  const llmVariantState = (group: GGUFGroup) => ({ ...installedStateOf(group), unavailable: null });
+  const llmLoadAction = () => ({ label: "Load & Chat", onClick: () => setSelectorOpen(true) });
+  // The variants come from the file list: a Playground tool lists its own (its quants, without shards or projectors).
+  const variants = playgroundDetail ? playgroundDetail.variantsOf(files.data ?? []) : ggufGroups;
   const deleteCopy = removeInstalledCopy(confirmDelete ?? model.id);
   const menu: ItemRowMenuItem[] = [
     {
@@ -275,17 +292,17 @@ export default function HubModelDetail({ isLocal, ocr = false }: Props) {
         />
       ) : (
         <>
-          {model.gated && !ocr && (
+          {model.gated && !playground && (
             <SettingsRowCard
               title="Gated repo"
               description="Access must be requested on Hugging Face."
               icon={<WarningRegular />}
             />
           )}
-          {ocr && ocrHub.reason && (
+          {playgroundDetail?.reason && (
             <SettingsRowCard
-              title="Not available for OCR"
-              description={ocrHub.reason}
+              title={playgroundDetail.reasonTitle}
+              description={playgroundDetail.reason}
               icon={<WarningRegular />}
             />
           )}
@@ -294,19 +311,20 @@ export default function HubModelDetail({ isLocal, ocr = false }: Props) {
           {files.status === "error" && (
             <RetryBlock compact error={files.error} subject="Hugging Face" onRetry={files.retry} />
           )}
-          {ggufGroups.length > 0 && (
+          {variants.length > 0 && (
             <GGUFVariantList
-              groups={ggufGroups}
-              downloadedPrecisions={downloadedPrecisions}
+              groups={variants}
+              stateOf={playgroundDetail?.stateOf ?? llmVariantState}
               fitFor={(group) =>
                 estimateRamFitFromFileSize(group.main.size ?? 0) ??
                 estimateMemoryRequirement(precisionInfo(group.main.precision).bitsPerWeight ?? 4)
               }
-              activeFilename={activeFilename}
               busy={busy}
-              blockedReason={cliLock ?? (ocr ? ocrHub.reason : null)}
+              blockedReason={cliBlock ?? playgroundDetail?.blockedReason ?? null}
+              downloadingLabel={playground ? "Downloading…" : "Pulling…"}
               onDownload={handleDownload}
-              loadAction={loadAction}
+              loadActionOf={playgroundDetail?.loadActionOf ?? llmLoadAction}
+              note={playgroundDetail?.note}
             />
           )}
         </>

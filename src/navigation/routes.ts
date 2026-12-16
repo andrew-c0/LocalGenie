@@ -106,7 +106,7 @@ const MODELS_ROUTE: RouteMeta = {
       title: "Playground models",
       icon: createElement(BeakerRegular),
       description:
-        "Image, speech and OCR models for the Playground: the recommended ones, or Hugging Face models for OCR.",
+        "Image, speech and OCR models for the Playground: the recommended ones, or Hugging Face models for OCR and the image tools.",
       children: [
         {
           id: "models-playground-detail",
@@ -124,6 +124,24 @@ const MODELS_ROUTE: RouteMeta = {
           icon: createElement(CloudArrowDownRegular),
           description: "One Hugging Face model for OCR: its files, its support and its model card.",
           parentQuery: "?source=huggingface&tool=ocr",
+        },
+        {
+          id: "models-playground-hub-text-to-image",
+          path: "/models/playground/imageGeneration/hub/:repoId",
+          title: "Model",
+          icon: createElement(CloudArrowDownRegular),
+          description:
+            "One Hugging Face model for text to image: its files, its support and its model card.",
+          parentQuery: "?source=huggingface&tool=imageGeneration",
+        },
+        {
+          id: "models-playground-hub-image-to-image",
+          path: "/models/playground/imageToImage/hub/:repoId",
+          title: "Model",
+          icon: createElement(CloudArrowDownRegular),
+          description:
+            "One Hugging Face model for image to image: its files, its support and its model card.",
+          parentQuery: "?source=huggingface&tool=imageToImage",
         },
       ],
     },

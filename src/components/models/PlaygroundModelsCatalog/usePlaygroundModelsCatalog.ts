@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { usePlaygroundDownloadBusy } from "../../../hooks/usePlaygroundDownload";
+import { activePlaygroundModelIds, useDownloadStore } from "../../../stores/downloadStore";
 import type { PlaygroundModelKind } from "../../../types";
 import {
   collectInstalledPlaygroundModels,
@@ -47,7 +48,11 @@ export function usePlaygroundModelsCatalog(): PlaygroundModelsCatalogState {
   const stored = usePlaygroundStoredCatalogs();
   const isAnyDownloading = usePlaygroundDownloadBusy();
 
-  const rows = useMemo(() => buildCatalogRows(stored), [stored]);
+  const downloads = useDownloadStore((s) => s.downloads);
+  const rows = useMemo(
+    () => buildCatalogRows(stored, activePlaygroundModelIds(downloads)),
+    [stored, downloads],
+  );
   const installed = useMemo(() => collectInstalledPlaygroundModels(stored), [stored]);
   const deletion = usePlaygroundLocalDelete(installed);
 

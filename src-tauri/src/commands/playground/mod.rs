@@ -13,6 +13,7 @@ pub(crate) mod audio_commands;
 mod audio_job;
 mod catalog;
 mod devices;
+mod image_hub;
 mod image_job;
 mod input_image;
 mod model_delete;
@@ -42,7 +43,7 @@ pub(crate) mod upscale_commands;
 mod upscale_files;
 mod wav;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use sea_orm::DatabaseConnection;
@@ -53,8 +54,9 @@ use super::attachments;
 use super::download::DownloadRegistry;
 use super::runtimes;
 use args::ImageRequest;
-use catalog::ImageModel;
+use catalog::{ImageModel, ResolvedImage};
 use devices::SdDevice;
+use image_hub::ImageFamily;
 use image_job::ImageJob;
 pub use image_job::PlaygroundJobs;
 use model_delete::ModelDeletion;
@@ -74,28 +76,48 @@ pub(super) enum JobStatus {
     Cancelled,
 }
 
-/// The curated text-to-image models, with the state of their files.
+/// The text-to-image models: the curated ones, then the Hugging Face files the user added, each with
+/// the state of its files.
 #[tauri::command]
-pub fn playground_image_models(app: AppHandle) -> Result<Vec<ImageModel>, String> {
+pub async fn playground_image_models(
+    app: AppHandle,
+    db: State<'_, DatabaseConnection>,
+) -> Result<Vec<ImageModel>, String> {
     let models_root = paths::models_root(&app_data_dir(&app)?);
-    Ok(catalog::RECIPES
+    Ok(image_hub::all_models(&db)
+        .await?
         .iter()
-        .map(|recipe| catalog::describe(recipe, &models_root))
+        .map(|model| catalog::describe(model, &models_root))
         .collect())
 }
 
-/// Download the files of a curated model that are not on disk yet. Progress arrives as
+/// Remember a Hugging Face GGUF file as a text-to-image or image-to-image model of `family`, and return
+/// its model id. `file_name` must be one GGUF file at the top of the repo, and `size_bytes` its size.
+/// A file a curated model already uses returns that model's id. Nothing is downloaded here.
+#[tauri::command]
+pub async fn playground_add_image_hub_model(
+    db: State<'_, DatabaseConnection>,
+    repo: String,
+    file_name: String,
+    size_bytes: u64,
+    family: ImageFamily,
+) -> Result<String, String> {
+    image_hub::add(&db, &repo, &file_name, size_bytes, family).await
+}
+
+/// Download the files of a model that are not on disk yet. Progress arrives as
 /// `playground-download-progress` and the end as `playground-download-done`. Cancel with
 /// `cancel_download("playground:<model id>")`. Resolves when the run ends; an error rejects too.
 #[tauri::command]
 pub async fn playground_download_model(
     app: AppHandle,
     registry: State<'_, DownloadRegistry>,
+    db: State<'_, DatabaseConnection>,
     model_id: String,
 ) -> Result<(), String> {
-    let recipe = catalog::find_recipe(&model_id)?;
+    let model = image_hub::resolve(&db, &model_id).await?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
-    let download_id = model_download::download_id(recipe.id);
+    let download_id = model_download::download_id(&model.id);
     let cancel = registry.register(&download_id)?;
     let outcome = model_download::RecipeDownload {
         app: &app,
@@ -103,10 +125,10 @@ pub async fn playground_download_model(
         models_root: &models_root,
         cancel: &cancel,
     }
-    .run(recipe)
+    .run(&model)
     .await;
     registry.release(&download_id);
-    model_download::report_outcome(&app, recipe.id, outcome)
+    model_download::report_outcome(&app, &model.id, outcome)
 }
 
 /// The compute devices sd-cli lists on this computer, for the device picker. Fails when the
@@ -119,33 +141,48 @@ pub async fn playground_list_devices(
     devices::list_devices(&program).await
 }
 
-/// Delete a curated model's files, keeping any file another downloaded model still needs. Refused
-/// while the model is downloading or an image is being made. Returns the bytes freed.
+/// Delete a model's files, keeping any file another downloaded model still needs. A Hub model is also
+/// forgotten. Refused while the model is downloading or an image is being made. Returns the bytes freed.
 #[tauri::command]
 pub async fn playground_delete_model(
     app: AppHandle,
     registry: State<'_, DownloadRegistry>,
     jobs: State<'_, PlaygroundJobs>,
+    db: State<'_, DatabaseConnection>,
     model_id: String,
 ) -> Result<ModelDeletion, String> {
-    let recipe = catalog::find_recipe(&model_id)?;
+    let model = image_hub::resolve(&db, &model_id).await?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
     if jobs.is_running()? {
         return Err(
             "An image is being made. Wait for it to finish, then delete the model.".to_string(),
         );
     }
+    let others = image_hub::all_models(&db).await?;
     // Registering the download id refuses a download of this model until the delete ends.
-    let download_id = model_download::download_id(recipe.id);
+    let download_id = model_download::download_id(&model.id);
     registry.register(&download_id).map_err(|_| {
         format!(
             "{} is downloading. Cancel the download before deleting it.",
-            recipe.name
+            model.name
         )
     })?;
-    let outcome = model_delete::delete_model_files(&models_root, recipe).await;
+    let outcome = delete_image_model(&db, &models_root, &model, &others).await;
     registry.release(&download_id);
     outcome
+}
+
+/// Delete a model's files, then forget its Hub row. The row stays when the files cannot be deleted, so
+/// the model is still listed for another try.
+async fn delete_image_model(
+    db: &DatabaseConnection,
+    models_root: &Path,
+    model: &ResolvedImage,
+    others: &[ResolvedImage],
+) -> Result<ModelDeletion, String> {
+    let deletion = model_delete::delete_model_files(models_root, model, others).await?;
+    image_hub::forget(db, &model.id).await?;
+    Ok(deletion)
 }
 
 /// Start one image in the background and return. Progress arrives as `playground-image-progress`
@@ -162,8 +199,8 @@ pub async fn playground_generate_image(
 ) -> Result<(), String> {
     paths::validate_job_id(&request.job_id)?;
     args::validate_request(&request)?;
-    let recipe = catalog::find_recipe(&request.model_id)?;
-    args::validate_input_for_model(recipe, &request)?;
+    let recipe = image_hub::resolve(&db, &request.model_id).await?;
+    args::validate_input_for_model(&recipe, &request)?;
     let input = request
         .input_path
         .as_deref()
@@ -171,7 +208,7 @@ pub async fn playground_generate_image(
         .transpose()?;
     let data_dir = app_data_dir(&app)?;
     let models_root = paths::models_root(&data_dir);
-    if !catalog::is_downloaded(recipe, &models_root) {
+    if !catalog::is_downloaded(&recipe, &models_root) {
         return Err(format!(
             "{} is not downloaded yet. Download it first.",
             recipe.name
@@ -188,7 +225,7 @@ pub async fn playground_generate_image(
     let stem = paths::image_stem(&request.prompt, &file_timestamp(), request.seed);
     let output = paths::free_output_path(&output_folder, &stem)?;
     let args = args::build_args(
-        recipe,
+        &recipe,
         &recipe.local_paths(&models_root),
         &request,
         &output,

@@ -3,17 +3,28 @@
 
 use serde::Serialize;
 
-/// The links of one curated model. Every URL is https.
+/// The links of one model. Every URL is https. Curated models hold static strings; a Hub model holds
+/// owned ones, since its repo comes from the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ModelLinks {
+pub struct ModelLinks<S = &'static str> {
     /// The Hugging Face repo (`owner/name`) whose README.md is the model card, or None when the
     /// model has no card to show.
-    pub card_repo: Option<&'static str>,
+    pub card_repo: Option<S>,
     /// The page the weights come from: the Hugging Face repo or the GitHub release.
-    pub source_url: &'static str,
+    pub source_url: S,
     /// The page that explains how the model or its engine is used, or None.
-    pub docs_url: Option<&'static str>,
+    pub docs_url: Option<S>,
+}
+
+impl From<ModelLinks> for ModelLinks<String> {
+    fn from(links: ModelLinks) -> Self {
+        Self {
+            card_repo: links.card_repo.map(str::to_string),
+            source_url: links.source_url.to_string(),
+            docs_url: links.docs_url.map(str::to_string),
+        }
+    }
 }
 
 /// Fails the test when `links` is not well formed: an https source, a card that is `owner/name`

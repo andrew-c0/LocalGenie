@@ -31,6 +31,8 @@ function imageModel(): ImageModel {
     supportsNegativePrompt: true,
     cfgAdjustable: true,
     imageInput: "none",
+    repo: null,
+    tested: true,
   };
 }
 

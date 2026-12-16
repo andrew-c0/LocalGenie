@@ -8,5 +8,5 @@ import HubModelDetail from "../HubModelDetail/HubModelDetail";
  */
 export default function HubOcrModelDetail() {
   usePlaygroundCatalogs();
-  return <HubModelDetail isLocal={false} ocr />;
+  return <HubModelDetail isLocal={false} playground={{ kind: "ocr" }} />;
 }

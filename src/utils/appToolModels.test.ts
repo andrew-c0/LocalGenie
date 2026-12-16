@@ -43,6 +43,8 @@ function imageModel(overrides: Partial<ImageModel>): ImageModel {
     supportsNegativePrompt: true,
     cfgAdjustable: true,
     imageInput: "none",
+    repo: null,
+    tested: true,
     ...overrides,
   };
 }

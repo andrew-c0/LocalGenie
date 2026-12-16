@@ -213,6 +213,7 @@ pub fn run() {
             playground::playground_reveal_image,
             playground::playground_list_devices,
             playground::playground_delete_model,
+            playground::playground_add_image_hub_model,
             // Playground speech (sherpa-onnx speech to text and text to speech)
             playground::speech_commands::playground_speech_models,
             playground::speech_commands::playground_download_speech_model,

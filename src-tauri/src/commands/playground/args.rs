@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use super::catalog::{ImageInput, ImageRecipe, ModelRole};
+use super::catalog::{ImageInput, ModelRole, ResolvedImage};
 use super::devices::{device_kind, DeviceKind};
 
 const MIN_EDGE: u32 = 64;
@@ -111,7 +111,7 @@ pub(super) fn validate_request(request: &ImageRequest) -> Result<(), String> {
 /// is never refused here. A model with no input support refuses one. A reference edit ignores the
 /// strength. An init image needs a strength between `MIN_STRENGTH` and `MAX_STRENGTH`, or the default.
 pub(super) fn validate_input_for_model(
-    recipe: &ImageRecipe,
+    recipe: &ResolvedImage,
     request: &ImageRequest,
 ) -> Result<(), String> {
     if request.input_path.is_none() {
@@ -169,7 +169,7 @@ pub(super) fn validate_device_name(device: Option<&str>) -> Result<(), String> {
 /// batched CFG forward renders a blank white image on the Adreno OpenCL backend whenever the CFG
 /// scale is above 1. The CPU and the no-device case keep sd-cli's default.
 pub(super) fn build_args(
-    recipe: &ImageRecipe,
+    recipe: &ResolvedImage,
     model_paths: &[(ModelRole, PathBuf)],
     request: &ImageRequest,
     output_path: &Path,
@@ -273,8 +273,12 @@ fn thread_count() -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::super::catalog::find_recipe;
     use super::*;
+
+    /// The curated model with this id, owned.
+    fn find_recipe(model_id: &str) -> Result<ResolvedImage, String> {
+        super::super::catalog::find_recipe(model_id).map(ResolvedImage::from)
+    }
 
     fn request_for(model_id: &str) -> ImageRequest {
         let recipe = find_recipe(model_id).expect("recipe");
@@ -308,7 +312,7 @@ mod tests {
     /// The arguments for `model_id` with its default request and no device.
     fn args_for(model_id: &str) -> Vec<String> {
         build_args(
-            find_recipe(model_id).expect("recipe"),
+            &find_recipe(model_id).expect("recipe"),
             &paths_for(model_id),
             &request_for(model_id),
             &output(),
@@ -388,18 +392,18 @@ mod tests {
     #[test]
     fn flux2_passes_diffusion_model_vae_and_llm() {
         let recipe = find_recipe("flux2-klein-4b-q4").expect("flux");
-        let args = args_for(recipe.id);
+        let args = args_for(recipe.id.as_str());
         assert_eq!(
             value_after(&args, "--diffusion-model"),
-            Some(local(recipe.id, ModelRole::Model).as_str())
+            Some(local(recipe.id.as_str(), ModelRole::Model).as_str())
         );
         assert_eq!(
             value_after(&args, "--vae"),
-            Some(local(recipe.id, ModelRole::Vae).as_str())
+            Some(local(recipe.id.as_str(), ModelRole::Vae).as_str())
         );
         assert_eq!(
             value_after(&args, "--llm"),
-            Some(local(recipe.id, ModelRole::Llm).as_str())
+            Some(local(recipe.id.as_str(), ModelRole::Llm).as_str())
         );
         assert!(value_after(&args, "-m").is_none());
         assert_eq!(value_after(&args, "--steps"), Some("4"));
@@ -409,31 +413,31 @@ mod tests {
     #[test]
     fn z_image_passes_diffusion_model_vae_and_llm() {
         let recipe = find_recipe("z-image-turbo-q4").expect("z-image");
-        let args = args_for(recipe.id);
+        let args = args_for(recipe.id.as_str());
         assert_eq!(
             value_after(&args, "--diffusion-model"),
-            Some(local(recipe.id, ModelRole::Model).as_str())
+            Some(local(recipe.id.as_str(), ModelRole::Model).as_str())
         );
         assert_eq!(
             value_after(&args, "--vae"),
-            Some(local(recipe.id, ModelRole::Vae).as_str())
+            Some(local(recipe.id.as_str(), ModelRole::Vae).as_str())
         );
         assert_eq!(
             value_after(&args, "--llm"),
-            Some(local(recipe.id, ModelRole::Llm).as_str())
+            Some(local(recipe.id.as_str(), ModelRole::Llm).as_str())
         );
         assert_eq!(value_after(&args, "--steps"), Some("8"));
     }
 
     #[test]
     fn every_model_flag_is_present_for_its_role() {
-        for recipe in super::super::catalog::RECIPES {
-            let args = args_for(recipe.id);
+        for recipe in super::super::catalog::curated_models() {
+            let args = args_for(recipe.id.as_str());
             for (flag, _) in recipe.flags {
                 assert!(
                     value_after(&args, flag).is_some(),
                     "{} lacks {flag}",
-                    recipe.id
+                    recipe.id.as_str()
                 );
             }
         }
@@ -459,7 +463,7 @@ mod tests {
         let mut request = request_for("sd15-q4");
         request.negative_prompt = Some("  blurry  ".to_string());
         let args = build_args(
-            recipe,
+            &recipe,
             &paths_for("sd15-q4"),
             &request,
             &output(),
@@ -471,7 +475,7 @@ mod tests {
         for blank in [None, Some(String::new()), Some("   ".to_string())] {
             request.negative_prompt = blank;
             let args = build_args(
-                recipe,
+                &recipe,
                 &paths_for("sd15-q4"),
                 &request,
                 &output(),
@@ -495,7 +499,7 @@ mod tests {
             request.negative_prompt = Some("blurry".to_string());
             request.cfg_scale = 5.5;
             let args = build_args(
-                recipe,
+                &recipe,
                 &paths_for(model_id),
                 &request,
                 &output(),
@@ -518,7 +522,7 @@ mod tests {
         request.negative_prompt = Some("blurry".to_string());
         request.cfg_scale = 3.5;
         let args = build_args(
-            recipe,
+            &recipe,
             &paths_for("sd15-q4"),
             &request,
             &output(),
@@ -532,12 +536,12 @@ mod tests {
     #[test]
     fn sdxl_base_passes_the_requested_cfg_and_negative_prompt() {
         let recipe = find_recipe("sdxl-base-q4").expect("sdxl base");
-        let mut request = request_for(recipe.id);
+        let mut request = request_for(recipe.id.as_str());
         request.negative_prompt = Some("blurry".to_string());
         request.cfg_scale = 3.5;
         let args = build_args(
-            recipe,
-            &paths_for(recipe.id),
+            &recipe,
+            &paths_for(recipe.id.as_str()),
             &request,
             &output(),
             None,
@@ -552,9 +556,13 @@ mod tests {
 
     #[test]
     fn no_device_means_no_backend_flag() {
-        for recipe in super::super::catalog::RECIPES {
-            let args = args_for(recipe.id);
-            assert!(value_after(&args, "--backend").is_none(), "{}", recipe.id);
+        for recipe in super::super::catalog::curated_models() {
+            let args = args_for(recipe.id.as_str());
+            assert!(
+                value_after(&args, "--backend").is_none(),
+                "{}",
+                recipe.id.as_str()
+            );
         }
     }
 
@@ -562,9 +570,9 @@ mod tests {
     fn a_chosen_device_is_the_only_backend_and_no_module_is_pinned() {
         let recipe = find_recipe("flux2-klein-4b-q4").expect("flux");
         let args = build_args(
-            recipe,
-            &paths_for(recipe.id),
-            &request_for(recipe.id),
+            &recipe,
+            &paths_for(recipe.id.as_str()),
+            &request_for(recipe.id.as_str()),
             &output(),
             Some("GPUOpenCL0"),
             None,
@@ -575,7 +583,7 @@ mod tests {
         assert!(args.iter().all(|arg| !arg.contains('=')));
         assert_eq!(
             value_after(&args, "--llm"),
-            Some(local(recipe.id, ModelRole::Llm).as_str())
+            Some(local(recipe.id.as_str(), ModelRole::Llm).as_str())
         );
     }
 
@@ -583,7 +591,7 @@ mod tests {
     fn a_device_is_passed_for_the_checkpoint_model_too() {
         let recipe = find_recipe("sd15-q4").expect("sd15");
         let args = build_args(
-            recipe,
+            &recipe,
             &paths_for("sd15-q4"),
             &request_for("sd15-q4"),
             &output(),
@@ -599,7 +607,7 @@ mod tests {
 
     fn args_on_device(model_id: &str, device: Option<&str>) -> Vec<String> {
         build_args(
-            find_recipe(model_id).expect("recipe"),
+            &find_recipe(model_id).expect("recipe"),
             &paths_for(model_id),
             &request_for(model_id),
             &output(),
@@ -869,7 +877,7 @@ mod tests {
         request.strength = Some(0.6);
         let input = PathBuf::from("cow.png");
         let args = build_args(
-            recipe,
+            &recipe,
             &paths_for("sd15-q4"),
             &request,
             &output(),
@@ -914,7 +922,7 @@ mod tests {
         let request = init_request();
         let input = PathBuf::from("cow.png");
         let args = build_args(
-            recipe,
+            &recipe,
             &paths_for("sd15-q4"),
             &request,
             &output(),
@@ -960,7 +968,7 @@ mod tests {
         let recipe = find_recipe("sd15-q4").expect("sd15");
         let input = PathBuf::from("cow.png");
         let args = build_args(
-            recipe,
+            &recipe,
             &paths_for("sd15-q4"),
             &init_request(),
             &output(),
@@ -974,7 +982,7 @@ mod tests {
     #[test]
     fn reference_vector_passes_the_picture_with_no_strength() {
         let recipe = find_recipe("flux2-klein-4b-q4").expect("flux");
-        let mut request = request_for(recipe.id);
+        let mut request = request_for(recipe.id.as_str());
         request.width = 256;
         request.height = 256;
         request.seed = 7;
@@ -982,17 +990,17 @@ mod tests {
         request.strength = Some(0.2);
         let input = PathBuf::from("cow.png");
         let args = build_args(
-            recipe,
-            &paths_for(recipe.id),
+            &recipe,
+            &paths_for(recipe.id.as_str()),
             &request,
             &output(),
             None,
             Some(&input),
         );
 
-        let diffusion = local(recipe.id, ModelRole::Model);
-        let vae = local(recipe.id, ModelRole::Vae);
-        let llm = local(recipe.id, ModelRole::Llm);
+        let diffusion = local(recipe.id.as_str(), ModelRole::Model);
+        let vae = local(recipe.id.as_str(), ModelRole::Vae);
+        let llm = local(recipe.id.as_str(), ModelRole::Llm);
         let out = output().to_string_lossy().into_owned();
         assert_eq!(
             without_threads(args),
@@ -1028,12 +1036,12 @@ mod tests {
     #[test]
     fn flux1_schnell_vector_passes_the_two_text_encoders_in_flag_order() {
         let recipe = find_recipe("flux1-schnell-q4").expect("schnell");
-        let args = without_threads(args_for(recipe.id));
+        let args = without_threads(args_for(recipe.id.as_str()));
 
-        let diffusion = local(recipe.id, ModelRole::Model);
-        let vae = local(recipe.id, ModelRole::Vae);
-        let clip_l = local(recipe.id, ModelRole::ClipL);
-        let t5xxl = local(recipe.id, ModelRole::T5xxl);
+        let diffusion = local(recipe.id.as_str(), ModelRole::Model);
+        let vae = local(recipe.id.as_str(), ModelRole::Vae);
+        let clip_l = local(recipe.id.as_str(), ModelRole::ClipL);
+        let t5xxl = local(recipe.id.as_str(), ModelRole::T5xxl);
         let out = output().to_string_lossy().into_owned();
         assert_eq!(
             args,
@@ -1068,21 +1076,21 @@ mod tests {
     #[test]
     fn an_input_picture_needs_a_model_that_takes_one() {
         let recipe = find_recipe("z-image-turbo-q4").expect("z-image");
-        let mut request = request_for(recipe.id);
+        let mut request = request_for(recipe.id.as_str());
         request.input_path = Some("cow.png".to_string());
-        let error = validate_input_for_model(recipe, &request).expect_err("refused");
+        let error = validate_input_for_model(&recipe, &request).expect_err("refused");
         assert!(error.contains("Z-Image Turbo"), "{error}");
     }
 
     #[test]
     fn a_request_without_an_input_picture_is_never_refused_here() {
-        for recipe in super::super::catalog::RECIPES {
-            let mut request = request_for(recipe.id);
+        for recipe in super::super::catalog::curated_models() {
+            let mut request = request_for(recipe.id.as_str());
             request.strength = Some(9.0);
             assert!(
-                validate_input_for_model(recipe, &request).is_ok(),
+                validate_input_for_model(&recipe, &request).is_ok(),
                 "{}",
-                recipe.id
+                recipe.id.as_str()
             );
         }
     }
@@ -1094,7 +1102,7 @@ mod tests {
         for good in [None, Some(0.05), Some(0.6), Some(1.0)] {
             request.strength = good;
             assert!(
-                validate_input_for_model(recipe, &request).is_ok(),
+                validate_input_for_model(&recipe, &request).is_ok(),
                 "{good:?}"
             );
         }
@@ -1107,7 +1115,7 @@ mod tests {
         ] {
             request.strength = bad;
             assert!(
-                validate_input_for_model(recipe, &request).is_err(),
+                validate_input_for_model(&recipe, &request).is_err(),
                 "{bad:?}"
             );
         }
@@ -1116,9 +1124,9 @@ mod tests {
     #[test]
     fn a_reference_edit_ignores_the_strength() {
         let recipe = find_recipe("flux2-klein-4b-q4").expect("flux");
-        let mut request = request_for(recipe.id);
+        let mut request = request_for(recipe.id.as_str());
         request.input_path = Some("cow.png".to_string());
         request.strength = Some(9.0);
-        assert!(validate_input_for_model(recipe, &request).is_ok());
+        assert!(validate_input_for_model(&recipe, &request).is_ok());
     }
 }

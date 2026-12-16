@@ -20,6 +20,7 @@ import HubModelsPage from "./pages/HubModelsPage/HubModelsPage";
 import LocalModelsBrowserPage from "./pages/LocalModelsBrowserPage/LocalModelsBrowserPage";
 import ModelsLandingPage from "./pages/ModelsLandingPage/ModelsLandingPage";
 import AihubModelDetail from "./pages/models/AihubModelDetail/AihubModelDetail";
+import HubImageModelDetail from "./pages/models/HubImageModelDetail/HubImageModelDetail";
 import HubModelDetail from "./pages/models/HubModelDetail/HubModelDetail";
 import HubOcrModelDetail from "./pages/models/HubOcrModelDetail/HubOcrModelDetail";
 import OverviewPage from "./pages/OverviewPage/OverviewPage";
@@ -43,7 +44,7 @@ import { audioTaskUrl } from "./utils/audioTask";
  * Each main section has a landing page at its own path; sub-pages sit below it and show breadcrumbs.
  * - `/` Overview
  * - `/models` landing, `/models/playground` Playground models (no runtime needed), `/models/playground/:group/:modelId`
- *   one Playground model, `/models/playground/ocr/hub/:repoId` one Hugging Face model for OCR, `/models/local` installed models, `/models/local/:repoId` one installed model
+ *   one Playground model, `/models/playground/ocr/hub/:repoId` one Hugging Face model for OCR (`/models/playground/imageGeneration/hub/:repoId` and `imageToImage/hub/:repoId` for the image tools), `/models/local` installed models, `/models/local/:repoId` one installed model
  * - `/models/huggingface` Hugging Face browser, `/models/huggingface/:repoId` its detail
  * - `/models/aihub` Qualcomm AI Hub catalog, `/models/aihub/:id` its detail
  * - `/chat` default content, `/chat/history` every chat, `/chat/:sessionId` one conversation
@@ -78,6 +79,14 @@ export default function Navigation() {
           <Route path="/models" element={<ModelsLandingPage />} />
           <Route path="/models/playground" element={<PlaygroundModelsPage />} />
           <Route path="/models/playground/ocr/hub/:repoId" element={<HubOcrModelDetail />} />
+          <Route
+            path="/models/playground/imageGeneration/hub/:repoId"
+            element={<HubImageModelDetail group="imageGeneration" />}
+          />
+          <Route
+            path="/models/playground/imageToImage/hub/:repoId"
+            element={<HubImageModelDetail group="imageToImage" />}
+          />
           <Route path="/models/playground/:group/:modelId" element={<PlaygroundModelDetail />} />
           <Route path="/models/local" element={<LocalModelsBrowserPage />} />
           <Route path="/models/local/:repoId" element={<HubModelDetail isLocal />} />

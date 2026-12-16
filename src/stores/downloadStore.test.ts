@@ -3,6 +3,7 @@ import type { PlaygroundDownloadProgress } from "../types";
 import type { HubFacetSummary } from "../utils/hubModelInfo";
 import {
   type AihubDownload,
+  activePlaygroundModelIds,
   type DownloadItem,
   downloadSourceName,
   importTargetOf,
@@ -621,5 +622,20 @@ describe("automatic retry bookkeeping", () => {
     useDownloadStore.getState().resetAutoRetryBudget("owner/model");
     expect(hfItem()?.autoRetries).toBe(0);
     expect(hfItem()?.status).toBe("error");
+  });
+});
+
+describe("activePlaygroundModelIds", () => {
+  it("lists the models of the Playground downloads that are running, not the finished or other ones", () => {
+    const downloads = [
+      ocrEntry("ocr-a", "downloading"),
+      ocrEntry("ocr-done", "finished"),
+      entry({ id: "owner/repo", status: "downloading" }),
+      ocrEntry("hub:owner/model:model.gguf", "queued"),
+    ];
+    expect([...activePlaygroundModelIds(downloads)]).toEqual([
+      "ocr-a",
+      "hub:owner/model:model.gguf",
+    ]);
   });
 });
