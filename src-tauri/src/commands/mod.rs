@@ -21,6 +21,7 @@ pub mod dispatch_schedules;
 pub mod dispatch_skills;
 pub mod download;
 pub mod files;
+pub mod http_client;
 pub mod import;
 pub mod logs;
 pub mod model_ram;

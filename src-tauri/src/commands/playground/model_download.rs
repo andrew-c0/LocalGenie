@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter};
 use super::catalog::{self, ResolvedFile, ResolvedImage};
 use super::JobStatus;
 use crate::commands::download::{
-    finish_transfer, stream_to_partial, validate_file_name, Transfer, TransferProgress,
+    download_to_target, validate_file_name, Transfer, TransferProgress,
 };
 
 const MODEL_PROGRESS_EVENT: &str = "playground-download-progress";
@@ -139,14 +139,20 @@ pub(super) async fn fetch_to_folder(
             },
         );
     };
-    let finished =
-        match stream_to_partial(client, &file.url, &partial, Some(cancel), on_progress).await? {
-            Transfer::Cancelled => return Ok(DownloadEnd::Cancelled),
-            Transfer::Finished(progress) => progress,
-        };
-
-    finish_transfer(&partial, &target, name, finished).await?;
-    Ok(DownloadEnd::Finished)
+    let transfer = download_to_target(
+        client,
+        &file.url,
+        &partial,
+        &target,
+        name,
+        cancel,
+        on_progress,
+    )
+    .await?;
+    Ok(match transfer {
+        Transfer::Cancelled => DownloadEnd::Cancelled,
+        Transfer::Finished(_) => DownloadEnd::Finished,
+    })
 }
 
 /// Where a file sits in its recipe, for the progress events.

@@ -6,19 +6,11 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::commands::constants::{GITHUB_TIMEOUT_SECS, RUNTIME_RELEASE_CACHE_SECS};
+use crate::commands::http_client::timed_client;
 
 /// How many of a repo's newest releases to read when looking for a build. Upstream publishes
 /// releases faster than the app's update check runs, so one page is enough.
 const RELEASE_LIST_PAGE_SIZE: u32 = 30;
-
-/// Build a reqwest client with the LocalGenie user agent and a total timeout.
-pub(crate) fn github_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .user_agent("LocalGenie/0.1")
-        .timeout(Duration::from_secs(timeout_secs))
-        .build()
-        .map_err(|e| format!("Failed to build HTTP client: {e}"))
-}
 
 /// API URL of a repo's latest release, or of one tag when `tag` is given.
 pub(super) fn release_api_url(repo: &str, tag: Option<&str>) -> String {
@@ -35,7 +27,7 @@ pub(super) fn release_list_api_url(repo: &str) -> String {
 
 /// GET a release's JSON (or a list of releases) from the GitHub API.
 pub(super) async fn fetch_release_json(api_url: &str) -> Result<serde_json::Value, String> {
-    let client = github_client(GITHUB_TIMEOUT_SECS)?;
+    let client = timed_client(GITHUB_TIMEOUT_SECS)?;
     let resp = client
         .get(api_url)
         .send()

@@ -1,4 +1,5 @@
 import { formatBytes } from "./format";
+import { clampPercent } from "./percent";
 import { headroomBytes } from "./ramCheck";
 
 /** Total and available system RAM, in bytes. */
@@ -25,12 +26,6 @@ export interface MemoryBarView {
   };
   /** True when the free RAM is already below the kept-free share. */
   belowHeadroom: boolean;
-}
-
-/** Clamps a percentage to 0 to 100. A NaN becomes 0. */
-export function clampPercent(value: number): number {
-  if (Number.isNaN(value)) return 0;
-  return Math.min(100, Math.max(0, value));
 }
 
 /**

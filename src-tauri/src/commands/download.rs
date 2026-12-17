@@ -7,7 +7,8 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, State};
 use tokio::io::AsyncWriteExt;
 
-const USER_AGENT: &str = "LocalGenie/0.1";
+use super::http_client::APP_USER_AGENT;
+
 /// Downloads may only be requested from these prefixes: Hugging Face (GGUF files) and the public
 /// AI Hub asset bucket (QAIRT zips).
 const HF_DOWNLOAD_PREFIX: &str = "https://huggingface.co/";
@@ -25,7 +26,7 @@ impl Default for DownloadRegistry {
         Self {
             cancels: Mutex::new(HashMap::new()),
             client: reqwest::Client::builder()
-                .user_agent(USER_AGENT)
+                .user_agent(APP_USER_AGENT)
                 .build()
                 .unwrap_or_else(|_| reqwest::Client::new()),
         }
@@ -281,6 +282,26 @@ pub(super) async fn finish_transfer(
     tokio::fs::rename(partial, target)
         .await
         .map_err(|e| format!("Failed to finish {file_name}: {e}"))
+}
+
+/// Streams `url` into `partial` as `stream_to_partial` does, then moves the finished file to `target`
+/// as `finish_transfer` does. A cancelled transfer keeps `partial` for a resume and moves nothing.
+pub(super) async fn download_to_target(
+    client: &reqwest::Client,
+    url: &str,
+    partial: &Path,
+    target: &Path,
+    file_name: &str,
+    cancel: &AtomicBool,
+    on_progress: impl FnMut(TransferProgress),
+) -> Result<Transfer, String> {
+    match stream_to_partial(client, url, partial, Some(cancel), on_progress).await? {
+        Transfer::Cancelled => Ok(Transfer::Cancelled),
+        Transfer::Finished(progress) => {
+            finish_transfer(partial, target, file_name, progress).await?;
+            Ok(Transfer::Finished(progress))
+        }
+    }
 }
 
 async fn run_download(

@@ -1,20 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { clampPercent, memoryBarView } from "./ramMemoryBar";
+import { memoryBarView } from "./ramMemoryBar";
 
 const GB = 1_073_741_824;
 
 function sum(values: { usedPercent: number; freePercent: number; keptFreePercent: number }) {
   return values.usedPercent + values.freePercent + values.keptFreePercent;
 }
-
-describe("clampPercent", () => {
-  it("keeps values from 0 to 100 and maps NaN to 0", () => {
-    expect(clampPercent(-5)).toBe(0);
-    expect(clampPercent(42)).toBe(42);
-    expect(clampPercent(140)).toBe(100);
-    expect(clampPercent(Number.NaN)).toBe(0);
-  });
-});
 
 describe("memoryBarView", () => {
   it("splits total RAM into used, free and kept-free segments", () => {

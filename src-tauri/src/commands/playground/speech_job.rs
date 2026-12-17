@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde::Serialize;
@@ -15,6 +15,7 @@ use tokio::process::{Child, ChildStdout};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+use super::job_slot::{JobSlot, SlotJob};
 use super::program;
 use super::progress::{forward_lines, plain_text, OutputTail};
 use super::speech_catalog::SpeechKind;
@@ -131,36 +132,42 @@ struct ActiveSpeechJob {
     cancel: Arc<AtomicBool>,
 }
 
+impl SlotJob for ActiveSpeechJob {
+    fn job_id(&self) -> &str {
+        &self.job_id
+    }
+}
+
 /// Managed state: the speech job that is running, if any.
-#[derive(Default)]
 pub struct SpeechJobs {
-    active: Mutex<Option<ActiveSpeechJob>>,
+    slot: JobSlot<ActiveSpeechJob>,
+}
+
+impl Default for SpeechJobs {
+    fn default() -> Self {
+        Self {
+            slot: JobSlot::new(
+                "A speech job is already running. Wait for it to finish or cancel it.",
+                "speech job state is unavailable",
+            ),
+        }
+    }
 }
 
 impl SpeechJobs {
-    fn lock(&self) -> Result<MutexGuard<'_, Option<ActiveSpeechJob>>, String> {
-        self.active
-            .lock()
-            .map_err(|_| "speech job state is unavailable".to_string())
-    }
-
     /// Start `job` in the background. Fails when another speech job is running, or sherpa-onnx
     /// cannot start. The slot is held while the program starts, so two requests cannot both get in.
     pub(super) fn start(&self, app: &AppHandle, job: SpeechJob) -> Result<(), String> {
-        let mut active = self.lock()?;
-        if active.is_some() {
-            return Err(
-                "A speech job is already running. Wait for it to finish or cancel it.".to_string(),
-            );
-        }
-        let child = spawn_program(&job.program, &job.folder, &job.args)?;
-        let cancel = Arc::new(AtomicBool::new(false));
-        *active = Some(ActiveSpeechJob {
-            job_id: job.job_id.clone(),
-            pid: child.id(),
-            cancel: Arc::clone(&cancel),
-        });
-        drop(active);
+        let (child, cancel) = self.slot.claim(|| {
+            let child = spawn_program(&job.program, &job.folder, &job.args)?;
+            let cancel = Arc::new(AtomicBool::new(false));
+            let active = ActiveSpeechJob {
+                job_id: job.job_id.clone(),
+                pid: child.id(),
+                cancel: Arc::clone(&cancel),
+            };
+            Ok((active, (child, cancel)))
+        })?;
         tokio::spawn(run_job(app.clone(), child, job, cancel));
         Ok(())
     }
@@ -168,39 +175,29 @@ impl SpeechJobs {
     /// Flag the job as cancelled and return the process to kill. None when `job_id` is not the
     /// running job, or the process is already gone.
     pub(super) fn request_cancel(&self, job_id: &str) -> Result<Option<u32>, String> {
-        let active = self.lock()?;
-        let Some(job) = active.as_ref().filter(|job| job.job_id == job_id) else {
-            return Ok(None);
-        };
-        job.cancel.store(true, Ordering::Relaxed);
-        Ok(job.pid)
+        let pid = self.slot.with_job(job_id, |job| {
+            job.cancel.store(true, Ordering::Relaxed);
+            job.pid
+        })?;
+        Ok(pid.flatten())
     }
 
     /// Kill the running job's process tree from a window-destroy handler, where async is not
     /// available.
     pub fn kill_active_sync(&self) {
-        let pid = self
-            .lock()
-            .ok()
-            .and_then(|mut active| active.take())
-            .and_then(|job| job.pid);
-        if let Some(pid) = pid {
+        if let Some(pid) = self.slot.take().and_then(|job| job.pid) {
             kill_process_sync(pid);
         }
     }
 
     /// True while a speech job runs, from the moment its process starts until it is reaped.
     pub(super) fn is_running(&self) -> Result<bool, String> {
-        Ok(self.lock()?.is_some())
+        self.slot.is_running()
     }
 
     /// Free the slot once `job_id` has finished. Any other job is left alone.
     fn forget(&self, job_id: &str) {
-        if let Ok(mut active) = self.lock() {
-            if active.as_ref().is_some_and(|job| job.job_id == job_id) {
-                *active = None;
-            }
-        }
+        self.slot.forget(job_id);
     }
 }
 
@@ -581,11 +578,12 @@ mod tests {
         assert_eq!(jobs.request_cancel("job-1"), Ok(None));
 
         let cancel = Arc::new(AtomicBool::new(false));
-        *jobs.lock().expect("lock") = Some(ActiveSpeechJob {
+        let held = ActiveSpeechJob {
             job_id: "job-1".to_string(),
             pid: Some(4242),
             cancel: Arc::clone(&cancel),
-        });
+        };
+        jobs.slot.claim(|| Ok((held, ()))).expect("claim");
 
         assert_eq!(jobs.request_cancel("job-2"), Ok(None));
         assert!(!cancel.load(Ordering::Relaxed));

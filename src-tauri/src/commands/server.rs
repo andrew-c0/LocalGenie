@@ -22,42 +22,39 @@ pub struct ServerStatus {
     pub models: Vec<String>,
 }
 
-/// Force-kill a process tree by PID (Windows: `taskkill /T`, else `kill -9`).
-/// Sync variant used from window-destroy handlers where async is unavailable.
-pub fn kill_process_sync(pid: u32) {
+/// The program and arguments that force-kill the process tree of `pid`: `taskkill /T` on Windows,
+/// `kill -9` elsewhere. Both kill paths below run this one command.
+fn kill_invocation(pid: u32) -> (&'static str, Vec<String>) {
     #[cfg(target_os = "windows")]
     {
-        let mut command = std::process::Command::new("taskkill");
-        command.args(["/PID", &pid.to_string(), "/F", "/T"]);
-        super::process::hide_console(&mut command);
-        let _ = command.output();
+        (
+            "taskkill",
+            vec!["/PID".into(), pid.to_string(), "/F".into(), "/T".into()],
+        )
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = std::process::Command::new("kill")
-            .arg("-9")
-            .arg(pid.to_string())
-            .output();
+        ("kill", vec!["-9".into(), pid.to_string()])
     }
+}
+
+/// Force-kill a process tree by PID.
+/// Sync variant used from window-destroy handlers where async is unavailable.
+pub fn kill_process_sync(pid: u32) {
+    let (program, args) = kill_invocation(pid);
+    let mut command = std::process::Command::new(program);
+    command.args(&args);
+    super::process::hide_console(&mut command);
+    let _ = command.output();
 }
 
 /// Async variant for command handlers.
 pub(super) async fn kill_process(pid: u32) {
-    #[cfg(target_os = "windows")]
-    {
-        let mut command = Command::new("taskkill");
-        command.args(["/PID", &pid.to_string(), "/F", "/T"]);
-        hide_console_tokio(&mut command);
-        let _ = command.output().await;
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = Command::new("kill")
-            .arg("-9")
-            .arg(pid.to_string())
-            .output()
-            .await;
-    }
+    let (program, args) = kill_invocation(pid);
+    let mut command = Command::new(program);
+    command.args(&args);
+    hide_console_tokio(&mut command);
+    let _ = command.output().await;
 }
 
 /// Fetch the ids (`org/repo:precision`) of the models loaded on the server, from `GET /status`.
@@ -502,8 +499,23 @@ pub async fn get_server_status(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_geniex_name, loaded_ids, parse_saved, serve_args, ServerStartOptions};
+    use super::{
+        is_geniex_name, kill_invocation, loaded_ids, parse_saved, serve_args, ServerStartOptions,
+    };
     use serde_json::json;
+
+    #[test]
+    fn the_kill_names_the_pid_and_forces_the_tree_down() {
+        let (program, args) = kill_invocation(4242);
+        assert!(args.contains(&"4242".to_string()), "{args:?}");
+        if cfg!(target_os = "windows") {
+            assert_eq!(program, "taskkill");
+            assert_eq!(args, ["/PID", "4242", "/F", "/T"]);
+        } else {
+            assert_eq!(program, "kill");
+            assert_eq!(args, ["-9", "4242"]);
+        }
+    }
 
     #[test]
     fn serve_args_pass_only_the_options_that_are_set() {

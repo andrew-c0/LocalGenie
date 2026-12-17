@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as db from "../../../services/database";
-import { createAutoSaver } from "../../../utils/autoSave";
+import { createAutoSaver, SETTLE_DELAY_MS } from "../../../utils/autoSave";
 import {
   DISPATCH_SAMPLING_DEFAULTS,
   type DispatchSampling,
@@ -14,9 +14,6 @@ import { toast } from "../../../utils/toast";
 
 /** The writes of the Dispatch profile run one at a time, in the order they were made. */
 const saveQueue = createSerialQueue();
-
-/** The pause after the last change to a slider or a number before the profile is written. */
-const SETTLE_DELAY_MS = 400;
 
 /** Why a field's typed value is not saved, by field. */
 export type DispatchProblems = Partial<Record<DispatchSamplingKey, string>>;

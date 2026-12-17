@@ -1,5 +1,6 @@
 import type { SpeechHubKind, SpeechHubRelease, SpeechModel } from "../types";
 import { formatBytes, formatCount, formatDay, formatWhole } from "./format";
+import { HUB_PAGE_SIZE } from "./hubList";
 import { type ModelListRowData, modelStates } from "./modelListRow";
 import { recommendationDetail } from "./modelRecommendations";
 import { HUB_MODEL_PREFIX, withSupportReason } from "./playgroundHub";
@@ -62,7 +63,7 @@ export const SPEECH_TOOLS_SUBTITLE =
   "The speech models for the Playground: the recommended ones, or the models of the sherpa-onnx releases on GitHub.";
 
 /** Rows shown per page; "Load more" adds one page. */
-export const SPEECH_HUB_PAGE_SIZE = 30;
+export const SPEECH_HUB_PAGE_SIZE = HUB_PAGE_SIZE;
 
 export type SpeechHubSort = "downloads" | "newest" | "size";
 
@@ -232,23 +233,6 @@ export function speechHubFactsOf(release: SpeechHubRelease): SpeechHubFact[] {
     { label: "Updated", value: formatDay(release.updatedAt) ?? "Unknown" },
     { label: "Downloads", value: formatWhole(release.downloadCount) },
   ];
-}
-
-/** Where a release's page stands: its list is loading, failed to read, has no such asset, or the page is ready. */
-export type SpeechHubDetailStatus = "loading" | "error" | "notFound" | "ready";
-
-/**
- * The page's status: ready once the release is in the list; an error while the list failed to read; loading until the
- * list has been read once; not found when the list was read and has no such asset.
- */
-export function speechHubDetailStatusOf(input: {
-  hasRelease: boolean;
-  error: string | null;
-  isListRead: boolean;
-}): SpeechHubDetailStatus {
-  if (input.hasRelease) return "ready";
-  if (input.error !== null) return "error";
-  return input.isListRead ? "notFound" : "loading";
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getRamHeadroomPercent, saveRamHeadroomPercent } from "../../../services/ramHeadroom";
-import { createAutoSaver } from "../../../utils/autoSave";
+import { createAutoSaver, SETTLE_DELAY_MS } from "../../../utils/autoSave";
 import { errorMessage } from "../../../utils/errorMessage";
 import { RAM_HEADROOM_DEFAULT } from "../../../utils/ramHeadroom";
 import { createSerialQueue } from "../../../utils/serialQueue";
@@ -8,9 +8,6 @@ import { toast } from "../../../utils/toast";
 
 /** The writes of the memory setting run one at a time, in the order they were made. */
 const saveQueue = createSerialQueue();
-
-/** The pause after the last slider move before the percent is written. */
-const SETTLE_DELAY_MS = 400;
 
 export interface RamHeadroomDraft {
   /** The percent shown, or null until the saved value loads. */

@@ -3,6 +3,8 @@
  * and no I/O here; the swap manager in services uses these.
  */
 
+import { GIB } from "./format";
+
 /** When a tool job frees the chat model: only when memory is short, or for every job. */
 export type SwapPolicy = "whenShort" | "always";
 
@@ -14,7 +16,6 @@ export const SWAP_POLICY_LABEL: Record<SwapPolicy, string> = {
   always: "Always",
 };
 
-const GIB = 1024 ** 3;
 /** The job's files are scaled by this, to leave room for the process around them. */
 const MODEL_SCALE = 1.5;
 /** Free memory kept on top of the scaled files, for the rest of the system. */

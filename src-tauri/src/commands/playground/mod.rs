@@ -17,6 +17,7 @@ pub(crate) mod download_history;
 mod image_hub;
 mod image_job;
 mod input_image;
+mod job_slot;
 mod model_delete;
 mod model_download;
 mod model_links;

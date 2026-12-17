@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getCompactionSettings, saveCompactionSettings } from "../../../services/compaction";
 import type { CompactionSettings } from "../../../types";
-import { createAutoSaver } from "../../../utils/autoSave";
+import { createAutoSaver, SETTLE_DELAY_MS } from "../../../utils/autoSave";
 import { COMPACTION_DEFAULTS } from "../../../utils/compactionSettings";
 import { errorMessage } from "../../../utils/errorMessage";
 import { createSerialQueue } from "../../../utils/serialQueue";
@@ -9,9 +9,6 @@ import { toast } from "../../../utils/toast";
 
 /** The writes of the compaction settings run one at a time, in the order they were made. */
 const saveQueue = createSerialQueue();
-
-/** The pause after the last threshold move before it is written. */
-const SETTLE_DELAY_MS = 400;
 
 export interface CompactionDraft {
   /** The settings shown, or null until the saved ones load. */

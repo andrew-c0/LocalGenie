@@ -9,7 +9,6 @@ import {
   shapeSpeechHubReleases,
   sortSpeechHubReleases,
   speechHubCatalogWait,
-  speechHubDetailStatusOf,
   speechHubEngineLabel,
   speechHubFactsOf,
   speechHubModelIdOf,
@@ -220,25 +219,7 @@ describe("speech hub rows and facts", () => {
   });
 });
 
-describe("speech hub detail status and catalog wait", () => {
-  it("is ready once the release is in the list, whatever else is set", () => {
-    expect(speechHubDetailStatusOf({ hasRelease: true, error: "offline", isListRead: true })).toBe(
-      "ready",
-    );
-  });
-
-  it("is an error while the list failed, and loading until it has been read once", () => {
-    expect(
-      speechHubDetailStatusOf({ hasRelease: false, error: "offline", isListRead: false }),
-    ).toBe("error");
-    expect(speechHubDetailStatusOf({ hasRelease: false, error: null, isListRead: false })).toBe(
-      "loading",
-    );
-    expect(speechHubDetailStatusOf({ hasRelease: false, error: null, isListRead: true })).toBe(
-      "notFound",
-    );
-  });
-
+describe("speech hub catalog wait", () => {
   it("waits for the catalog only for a curated release whose model is not there", () => {
     const curatedRelease = release({ modelId: "whisper-tiny" });
     expect(speechHubCatalogWait(release(), null, false)).toBeNull();

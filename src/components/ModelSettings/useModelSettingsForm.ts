@@ -3,7 +3,7 @@ import * as db from "../../services/database";
 import { defaultSettings } from "../../stores/modelStore";
 import { useRamEstimateStore } from "../../stores/ramEstimateStore";
 import type { StoredModelSettings } from "../../types";
-import { type AutoSaver, createAutoSaver } from "../../utils/autoSave";
+import { type AutoSaver, createAutoSaver, SETTLE_DELAY_MS } from "../../utils/autoSave";
 import { errorMessage } from "../../utils/errorMessage";
 import {
   loadTimeSettingsOf,
@@ -17,9 +17,6 @@ import { toast } from "../../utils/toast";
 
 /** Every read and write of model settings goes through this queue, so they run in the order they were made. */
 const settingsQueue = createSerialQueue();
-
-/** The pause after the last change to a slider or a number field before it is written. */
-export const SETTLE_DELAY_MS = 400;
 
 /** A write waiting for the saver: the model it is for, and the settings to save for that model. */
 interface PendingSave {

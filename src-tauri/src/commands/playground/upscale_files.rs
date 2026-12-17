@@ -11,7 +11,7 @@ use super::model_delete::{partial_path, ModelDeletion};
 use super::model_download::{emit_progress, DownloadEnd, DownloadProgressEvent};
 use super::paths;
 use super::upscale_hub::Upscaler;
-use crate::commands::download::{finish_transfer, stream_to_partial, Transfer, TransferProgress};
+use crate::commands::download::{download_to_target, Transfer, TransferProgress};
 
 /// Download `upscaler` into `models_root`. Does nothing when the file is already on disk. Stops at once
 /// when `cancel` is set, and then returns `Cancelled`.
@@ -39,13 +39,20 @@ pub(super) async fn download_upscale_model(
     let on_progress = |progress: TransferProgress| {
         emit_progress(app, &progress_event(upscaler, progress));
     };
-    let finished =
-        match stream_to_partial(client, &url, &partial, Some(cancel), on_progress).await? {
-            Transfer::Cancelled => return Ok(DownloadEnd::Cancelled),
-            Transfer::Finished(progress) => progress,
-        };
-    finish_transfer(&partial, &target, upscaler.file_name(), finished).await?;
-    Ok(DownloadEnd::Finished)
+    let transfer = download_to_target(
+        client,
+        &url,
+        &partial,
+        &target,
+        upscaler.file_name(),
+        cancel,
+        on_progress,
+    )
+    .await?;
+    Ok(match transfer {
+        Transfer::Cancelled => DownloadEnd::Cancelled,
+        Transfer::Finished(_) => DownloadEnd::Finished,
+    })
 }
 
 /// The progress event for the download. An upscaler is one file, so its position is 0 of 1.
@@ -97,6 +104,7 @@ mod tests {
     use super::super::test_support::{try_file_link, Scratch};
     use super::super::upscale_catalog;
     use super::*;
+    use crate::commands::download::finish_transfer;
 
     fn nomos() -> Upscaler {
         Upscaler::Curated(upscale_catalog::find_recipe("nomos2-hq-mosr-x4").expect("nomos"))

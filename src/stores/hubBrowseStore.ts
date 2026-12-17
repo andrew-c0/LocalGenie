@@ -1,8 +1,9 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { type HubModel, type HubQuery, type HubSort, listHubModels } from "../services/hubApi";
+import { HUB_PAGE_SIZE } from "../utils/hubList";
 import type { BaseRelation } from "../utils/hubModelInfo";
 
-const PAGE_SIZE = 30;
+const PAGE_SIZE = HUB_PAGE_SIZE;
 /** Debounce window for rapid filter/search changes before refetching. */
 const REFRESH_DEBOUNCE_MS = 300;
 /** How long a cached result stays fresh before a background revalidation. */

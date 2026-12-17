@@ -2,6 +2,7 @@ import type { HubFileEntry, HubModel } from "../services/hubApi";
 import type { GGUFFile, GGUFGroup } from "../services/hubModels";
 import type { HubBrowseOptions } from "../stores/hubBrowseStore";
 import type { ImageHubFamily, ImageModel } from "../types";
+import { GIB } from "./format";
 import { type GGUFParseResult, parseGGUFFilename } from "./gguf";
 import { type ModelListRowData, modelStates } from "./modelListRow";
 import {
@@ -117,8 +118,6 @@ export function imageHubVariantsOf(entries: HubFileEntry[]): GGUFGroup[] {
   });
   return groups.sort((a, b) => (a.main.size ?? 0) - (b.main.size ?? 0));
 }
-
-const GIB = 1024 ** 3;
 
 /**
  * The smallest size of a whole checkpoint, per family. Only the Stable Diffusion families have one: a smaller file

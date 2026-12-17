@@ -1,3 +1,6 @@
+/** The pause after the last change to a slider or a number field before it is written, for the settings drafts. */
+export const SETTLE_DELAY_MS = 400;
+
 /**
  * Saves a value on its own, without a Save button. `schedule` waits `delayMs` after the last change, and a newer
  * value replaces the one that waits, so a slider writes once when it settles. `commit` writes at once, for a switch

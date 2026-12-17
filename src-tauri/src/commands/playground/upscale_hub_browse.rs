@@ -14,6 +14,7 @@ use super::upscale_hub::{
     hub_id, hub_name, scale_of, unsupported_reason, validate_hub_file, HUB_REPO,
 };
 use crate::commands::constants::{HUGGING_FACE_TIMEOUT_SECS, RUNTIME_RELEASE_CACHE_SECS};
+use crate::commands::http_client::timed_client;
 
 /// One GGUF upscaler of the repo, as the Playground's add dialog lists it. `unsupportedReason` says why a
 /// file cannot be added, when it cannot. `license` and `originalUrl` are None when the README has no row
@@ -80,7 +81,7 @@ pub(super) async fn list(
             return Ok(models);
         }
     }
-    let client = hub_client()?;
+    let client = timed_client(HUGGING_FACE_TIMEOUT_SECS)?;
     let tree = get_text(&client, &tree_url())
         .await?
         .ok_or_else(|| format!("Hugging Face has no file list for {HUB_REPO}"))?;
@@ -109,14 +110,6 @@ fn tree_url() -> String {
 
 fn readme_url() -> String {
     format!("https://huggingface.co/{HUB_REPO}/raw/main/README.md")
-}
-
-fn hub_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .user_agent("LocalGenie/0.1")
-        .timeout(Duration::from_secs(HUGGING_FACE_TIMEOUT_SECS))
-        .build()
-        .map_err(|e| format!("Failed to build HTTP client: {e}"))
 }
 
 /// GET a Hugging Face URL as text. Returns None for a 404, which means the file is not there. A request

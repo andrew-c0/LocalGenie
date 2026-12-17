@@ -15,7 +15,7 @@ use super::speech_catalog::{SHERPA_REPO, SPEECH_RECOGNITION_TAG, SPEECH_SYNTHESI
 use super::speech_hub::model_id_for_asset;
 use super::speech_hub_classify::{self, HubFamily, HubKind, ARCHIVE_ENDING, ONNX_ENDING};
 use crate::commands::constants::{GITHUB_TIMEOUT_SECS, RUNTIME_RELEASE_CACHE_SECS};
-use crate::commands::runtimes::release::github_client;
+use crate::commands::http_client::timed_client;
 
 /// One speech model a release offers, as the Playground lists it. `engine` and `engineLabel` are None,
 /// and `unsupportedReason` says why, when the asset cannot run.
@@ -156,7 +156,7 @@ pub(super) async fn list(
 /// Read the assets of one release tag. The release is looked up by tag, and its `assets` list is kept
 /// when its name ends in one of the release's endings.
 async fn fetch_assets(release: &Source) -> Result<Vec<RemoteAsset>, String> {
-    let client = github_client(GITHUB_TIMEOUT_SECS)?;
+    let client = timed_client(GITHUB_TIMEOUT_SECS)?;
     let json = get_json(
         &client,
         &format!(

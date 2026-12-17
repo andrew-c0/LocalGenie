@@ -3,6 +3,9 @@
  * the browser). Pure: the stores, the browse hooks and the detail pages read it.
  */
 
+/** Rows shown per page of a hub list; "Load more" adds one page. Each list names its own constant from this default. */
+export const HUB_PAGE_SIZE = 30;
+
 /** Where a detail page stands: its list is loading, failed to read, has no such item, or the page is ready. */
 export type HubDetailStatus = "loading" | "error" | "notFound" | "ready";
 

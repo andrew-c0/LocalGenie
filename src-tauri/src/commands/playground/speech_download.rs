@@ -16,7 +16,7 @@ use tokio::sync::{Mutex, MutexGuard};
 use super::model_delete::partial_path;
 use super::model_download::{emit_progress, DownloadEnd, DownloadProgressEvent};
 use super::speech_catalog::{self, Delivery, SpeechRecipe};
-use crate::commands::download::{finish_transfer, stream_to_partial, Transfer, TransferProgress};
+use crate::commands::download::{download_to_target, Transfer, TransferProgress};
 use crate::commands::runtimes::archive::extract_tar_bz2;
 
 /// One release asset of a model: where it comes from, and where it is saved.
@@ -221,13 +221,20 @@ async fn fetch_asset(
             &progress_event(recipe, &asset.file_name, position, progress),
         );
     };
-    let finished =
-        match stream_to_partial(client, &asset.url, &partial, Some(cancel), on_progress).await? {
-            Transfer::Cancelled => return Ok(DownloadEnd::Cancelled),
-            Transfer::Finished(progress) => progress,
-        };
-    finish_transfer(&partial, &asset.target, &asset.file_name, finished).await?;
-    Ok(DownloadEnd::Finished)
+    let transfer = download_to_target(
+        client,
+        &asset.url,
+        &partial,
+        &asset.target,
+        &asset.file_name,
+        cancel,
+        on_progress,
+    )
+    .await?;
+    Ok(match transfer {
+        Transfer::Cancelled => DownloadEnd::Cancelled,
+        Transfer::Finished(_) => DownloadEnd::Finished,
+    })
 }
 
 /// Unpack `archive` into `folder` on a blocking thread, then delete the archive. A failed unpack
@@ -267,6 +274,7 @@ fn progress_event(
 mod tests {
     use super::super::test_support::Scratch;
     use super::*;
+    use crate::commands::download::finish_transfer;
 
     fn kitten() -> &'static SpeechRecipe {
         speech_catalog::find_recipe("kitten-nano-en-v0-2-fp16").expect("kitten")

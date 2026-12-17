@@ -3,7 +3,6 @@
 //! A cancel drops the request, which closes the connection; the server may keep generating until it
 //! notices.
 
-use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -11,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 
 use super::input_image;
+use super::job_slot::{JobSlot, SlotJob};
 use super::ocr_catalog::{OcrMode, ResolvedOcr};
 use super::ocr_request::{self, BodyParts, Compute, VisionCompute};
 use super::JobStatus;
@@ -52,19 +52,29 @@ struct ActiveOcrJob {
     cancel: Option<oneshot::Sender<()>>,
 }
 
+impl SlotJob for ActiveOcrJob {
+    fn job_id(&self) -> &str {
+        &self.job_id
+    }
+}
+
 /// Managed state: the OCR job that is running, if any.
-#[derive(Default)]
 pub struct OcrJobs {
-    active: Mutex<Option<ActiveOcrJob>>,
+    slot: JobSlot<ActiveOcrJob>,
+}
+
+impl Default for OcrJobs {
+    fn default() -> Self {
+        Self {
+            slot: JobSlot::new(
+                "An OCR job is already running. Wait for it to finish or cancel it.",
+                "OCR job state is unavailable",
+            ),
+        }
+    }
 }
 
 impl OcrJobs {
-    fn lock(&self) -> Result<MutexGuard<'_, Option<ActiveOcrJob>>, String> {
-        self.active
-            .lock()
-            .map_err(|_| "OCR job state is unavailable".to_string())
-    }
-
     /// Start `job` in the background. Fails when another OCR job is running.
     pub(super) fn start(
         &self,
@@ -72,47 +82,36 @@ impl OcrJobs {
         client: &reqwest::Client,
         job: OcrJob,
     ) -> Result<(), String> {
-        let mut active = self.lock()?;
-        if active.is_some() {
-            return Err(
-                "An OCR job is already running. Wait for it to finish or cancel it.".to_string(),
-            );
-        }
-        let (cancel, cancelled) = oneshot::channel();
-        *active = Some(ActiveOcrJob {
-            job_id: job.job_id.clone(),
-            cancel: Some(cancel),
-        });
-        drop(active);
+        let cancelled = self.slot.claim(|| {
+            let (cancel, cancelled) = oneshot::channel();
+            let active = ActiveOcrJob {
+                job_id: job.job_id.clone(),
+                cancel: Some(cancel),
+            };
+            Ok((active, cancelled))
+        })?;
         tokio::spawn(run_job(app.clone(), client.clone(), job, cancelled));
         Ok(())
     }
 
     /// Cancel the running job when it is `job_id`. Any other id is ignored.
     pub(super) fn request_cancel(&self, job_id: &str) -> Result<(), String> {
-        let mut active = self.lock()?;
-        let sender = active
-            .as_mut()
-            .filter(|job| job.job_id == job_id)
-            .and_then(|job| job.cancel.take());
-        if let Some(sender) = sender {
-            let _ = sender.send(());
-        }
+        self.slot.with_job(job_id, |job| {
+            if let Some(sender) = job.cancel.take() {
+                let _ = sender.send(());
+            }
+        })?;
         Ok(())
     }
 
     /// True while an OCR job runs.
     pub(super) fn is_running(&self) -> Result<bool, String> {
-        Ok(self.lock()?.is_some())
+        self.slot.is_running()
     }
 
     /// Free the slot once `job_id` has finished.
     fn forget(&self, job_id: &str) {
-        if let Ok(mut active) = self.lock() {
-            if active.as_ref().is_some_and(|job| job.job_id == job_id) {
-                *active = None;
-            }
-        }
+        self.slot.forget(job_id);
     }
 }
 
@@ -246,10 +245,15 @@ mod tests {
     fn only_the_running_job_can_be_cancelled_and_one_job_holds_the_slot() {
         let jobs = OcrJobs::default();
         let (cancel, mut cancelled) = oneshot::channel();
-        *jobs.lock().expect("lock") = Some(ActiveOcrJob {
-            job_id: "job-1".into(),
-            cancel: Some(cancel),
-        });
+        jobs.slot
+            .claim(|| {
+                let active = ActiveOcrJob {
+                    job_id: "job-1".into(),
+                    cancel: Some(cancel),
+                };
+                Ok((active, ()))
+            })
+            .expect("claim");
         assert!(jobs.is_running().expect("running"));
 
         jobs.request_cancel("other").expect("ignored");

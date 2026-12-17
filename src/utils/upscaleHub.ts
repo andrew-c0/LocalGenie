@@ -1,5 +1,6 @@
 import type { UpscaleHubModel, UpscaleModel } from "../types";
 import { formatBytes } from "./format";
+import { HUB_PAGE_SIZE } from "./hubList";
 import { type ModelListRowData, modelStates } from "./modelListRow";
 import { recommendationDetail } from "./modelRecommendations";
 import { hubPlaygroundPathOf, withSupportReason } from "./playgroundHub";
@@ -18,7 +19,7 @@ export const UPSCALE_HUB_URL = `https://huggingface.co/${UPSCALE_HUB_REPO}`;
 export const UPSCALE_HUB_NOTE = `Upscaling models from the Hugging Face repo ${UPSCALE_HUB_REPO}.`;
 
 /** Rows shown per page; "Load more" adds one page. */
-export const UPSCALE_HUB_PAGE_SIZE = 30;
+export const UPSCALE_HUB_PAGE_SIZE = HUB_PAGE_SIZE;
 
 export type UpscaleHubSort = "name" | "size" | "scale";
 

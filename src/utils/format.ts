@@ -1,5 +1,8 @@
 /** Shared formatting helpers used across pages and components. */
 
+/** Bytes in a gibibyte. */
+export const GIB = 1024 ** 3;
+
 /** Short display name from a repo id like `org/model:precision`. */
 export function shortName(id: string): string {
   return id.split("/").pop() ?? id;
