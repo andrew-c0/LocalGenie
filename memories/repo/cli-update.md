@@ -1,6 +1,6 @@
 # GenieX CLI install, update and removal
 
-The GenieX CLI is a runtime in the registry at `src-tauri/src/commands/runtimes/` (`spec.rs`, `RUNTIME_SPECS`): id `geniex`, repo `qualcomm/GenieX`, `InstallKind::Installer`. Archive runtimes (stable-diffusion.cpp, sherpa-onnx) use `InstallKind::Archive`. The four runtime commands serve every runtime; `runtimes/geniex.rs` holds the installer steps.
+The GenieX CLI is a runtime in the registry at `src-tauri/src/commands/runtimes/` (`spec.rs`, `RUNTIME_SPECS`): id `geniex`, repo `qualcomm/GenieX`, `InstallKind::Installer`. Archive runtimes (stable-diffusion.cpp, sherpa-onnx) use `InstallKind::Archive`. The four runtime commands serve every runtime; `runtimes/geniex/` holds the installer steps.
 
 ## Commands for `geniex`
 - `runtime_list`: `installedVersion` from `geniex version` (`cli::get_installed_version_timeout`), `null` when missing or not Windows ARM64. No database row.

@@ -33,4 +33,4 @@ Claude Code hooks that would enforce the rules above. Install only after the use
 
 ## Review checklists and refactor targets (2026-12-17)
 - The review checklists live in the skills, not here: `.claude/skills/rust-quality/SKILL.md` (Rust, `src-tauri/`) and `.claude/skills/typescript-react-quality/SKILL.md` (`src/`).
-- Largest source files (line counts on 2026-12-18, tests inline included): `src-tauri/src/commands/tools/web/fetch.rs` (2051), `benchmark_runner.rs` (1718), `dispatch.rs` (1520) and `tools/web/markdown.rs` (1318). These were not part of the 2026-12 split of `database`, `aihub`, `speech_catalog` and `src/types`; check them next. `ChatInput.tsx` was split and is now 37 lines.
+- Split on 2026-12-18 into folders: `tools/web/fetch/`, `tools/web/markdown/`, `benchmark_runner/`, `dispatch/`, and `runtimes/geniex/`, `gguf/`, `tools/web/render/guard.rs` and the MCP manager and search helpers. Test-only moves went to sibling `tests.rs` files. Still large: `capability_scan/tests.rs` (1337, not split: its phases share helpers and a fixture), `dispatch/tests.rs` (about 1160) and `tools/web/markdown/tests.rs` (682). `ChatInput.tsx` was split and is now 37 lines.

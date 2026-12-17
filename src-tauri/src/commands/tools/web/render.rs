@@ -10,28 +10,24 @@
 //! resolves host names itself, so a name that resolves to a private address is not caught here.
 #[cfg(windows)]
 mod webview;
+mod guard;
 
-use super::client::{check_destination, is_public_ip};
+use guard::{check_request, navigation_allowed, HostVerdicts, RequestCheck};
+
 use super::links::FileLink;
 use super::markdown::{enough_text, read_html_page, HtmlPage};
 use super::page_data::PageData;
-use crate::commands::tools::limits::{
-    FETCH_MAX_BYTES, RENDER_RESOLVE_TIMEOUT_SECS, RENDER_TIMEOUT_SECS,
-};
+use crate::commands::tools::limits::{FETCH_MAX_BYTES, RENDER_TIMEOUT_SECS};
 use crate::commands::tools::output::shorten_chars;
-use std::collections::HashMap;
-use std::net::SocketAddr;
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tauri::AppHandle;
-use tokio::sync::OnceCell;
-use url::{Host, Url};
+use url::Url;
 
 /// The header line of a page that was rendered.
 pub(super) const RENDERED_NOTE: &str = "Note: the page was rendered with JavaScript.";
 
 /// The empty page the hidden window opens on, before the page itself is navigated to.
-const BLANK_PAGE: &str = "about:blank";
+pub(super) const BLANK_PAGE: &str = "about:blank";
 
 /// Most characters of a render failure reason shown in the header note.
 const REASON_MAX_CHARS: usize = 120;
@@ -163,74 +159,6 @@ fn cap_html(mut html: String, max_bytes: usize) -> RenderedHtml {
     RenderedHtml { html, cut: true }
 }
 
-/// Whether the hidden webview may navigate to `url`: the blank start page, or a public http or https
-/// address (the same rules as a static fetch, and never a `localhost` name).
-pub(super) fn navigation_allowed(url: &Url) -> bool {
-    url.as_str() == BLANK_PAGE || public_web_address(url)
-}
-
-/// What the hidden webview does with one request (a page, a frame or a resource).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum RequestCheck {
-    /// Loads at once: a literal public address, a data or blob URL, or the blank page.
-    Allowed,
-    /// Answered with an empty 403.
-    Refused,
-    /// A host name: loads only when every address it resolves to is public (`HostVerdicts`).
-    ResolveHost(String),
-}
-
-/// The check of one request address. Literal addresses and local names are decided here; a host
-/// name needs its addresses looked up. An address that does not parse is refused.
-pub(super) fn check_request(address: &str) -> RequestCheck {
-    let Ok(url) = Url::parse(address) else {
-        return RequestCheck::Refused;
-    };
-    if matches!(url.scheme(), "data" | "blob") {
-        return RequestCheck::Allowed;
-    }
-    if !navigation_allowed(&url) {
-        return RequestCheck::Refused;
-    }
-    match url.host() {
-        Some(Host::Domain(name)) => RequestCheck::ResolveHost(name.to_string()),
-        _ => RequestCheck::Allowed,
-    }
-}
-
-/// Whether every address in `addresses` is public. No address at all is not public.
-pub(super) fn addresses_are_public(addresses: &[SocketAddr]) -> bool {
-    !addresses.is_empty() && addresses.iter().all(|address| is_public_ip(address.ip()))
-}
-
-/// Whether a host name resolves only to public addresses. A lookup that fails or runs past the
-/// resolve limit is not public.
-async fn host_is_public(host: &str) -> bool {
-    let lookup = tokio::net::lookup_host((host, 0));
-    match tokio::time::timeout(Duration::from_secs(RENDER_RESOLVE_TIMEOUT_SECS), lookup).await {
-        Ok(Ok(addresses)) => addresses_are_public(&addresses.collect::<Vec<_>>()),
-        _ => false,
-    }
-}
-
-/// The public-address verdict of each host name one render asks for. A host is looked up once per
-/// render, however many requests go to it; the lookups in flight share their result.
-#[derive(Default)]
-pub(super) struct HostVerdicts {
-    cells: Mutex<HashMap<String, Arc<OnceCell<bool>>>>,
-}
-
-impl HostVerdicts {
-    /// Whether `host` is public, looked up on the first call only.
-    pub(super) async fn is_public(&self, host: &str) -> bool {
-        let cell = {
-            let mut cells = self.cells.lock().unwrap_or_else(PoisonError::into_inner);
-            Arc::clone(cells.entry(host.to_string()).or_default())
-        };
-        *cell.get_or_init(|| host_is_public(host)).await
-    }
-}
-
 /// Runs in every document before the page's own scripts. A WebView2 document-created script, which
 /// the page cannot undo: the sockets, peer connections and service workers that could skip the
 /// request filter are unusable. Each stub throws; the page can still load pages, which the filter
@@ -259,21 +187,11 @@ pub(super) const BLOCKED_API_SCRIPT: &str = r#"(function () {
   }
 })();"#;
 
-fn public_web_address(url: &Url) -> bool {
-    check_destination(url).is_ok() && !is_local_name(url)
-}
-
-/// `localhost` and any name under it. A trailing dot is part of the same name.
-fn is_local_name(url: &Url) -> bool {
-    let Some(Host::Domain(name)) = url.host() else {
-        return false;
-    };
-    let name = name.trim_end_matches('.').to_ascii_lowercase();
-    name == "localhost" || name.ends_with(".localhost")
-}
 
 #[cfg(test)]
 mod tests {
+    use super::guard::addresses_are_public;
+    use std::net::SocketAddr;
     use super::*;
 
     fn url(text: &str) -> Url {
