@@ -176,26 +176,30 @@ async fn unpack_into_place(
     spec: &RuntimeSpec,
 ) -> Result<(), String> {
     let layout = spec.archive_layout()?;
-    let (download_owned, staging_owned) = (download.to_path_buf(), staging.to_path_buf());
+    let (download_owned, staging_owned, install_owned) = (
+        download.to_path_buf(),
+        staging.to_path_buf(),
+        install_dir.to_path_buf(),
+    );
     let (format, strip) = (layout.archive, layout.strip_top_level);
+    let exe_path = layout.exe_path(staging);
+    let exe_relative = layout.exe_relative_path;
+    // Extracting and replacing a runtime folder touch many files, so they run off the async workers.
     tokio::task::spawn_blocking(move || {
         let _ = fs::remove_dir_all(&staging_owned);
-        archive::extract(format, &download_owned, &staging_owned, strip)
+        archive::extract(format, &download_owned, &staging_owned, strip)?;
+        if !exe_path.is_file() {
+            return Err(format!("The archive does not contain {exe_relative}"));
+        }
+        if install_owned.exists() {
+            fs::remove_dir_all(&install_owned)
+                .map_err(|e| format!("Failed to replace {}: {e}", install_owned.display()))?;
+        }
+        fs::rename(&staging_owned, &install_owned)
+            .map_err(|e| format!("Failed to place the runtime: {e}"))
     })
     .await
-    .map_err(|e| format!("Unpacking stopped unexpectedly: {e}"))??;
-
-    if !layout.exe_path(staging).is_file() {
-        return Err(format!(
-            "The archive does not contain {}",
-            layout.exe_relative_path
-        ));
-    }
-    if install_dir.exists() {
-        fs::remove_dir_all(install_dir)
-            .map_err(|e| format!("Failed to replace {}: {e}", install_dir.display()))?;
-    }
-    fs::rename(staging, install_dir).map_err(|e| format!("Failed to place the runtime: {e}"))
+    .map_err(|e| format!("Unpacking stopped unexpectedly: {e}"))?
 }
 
 /// Remove every installed version of a runtime and its downloads. The caller forgets the row.

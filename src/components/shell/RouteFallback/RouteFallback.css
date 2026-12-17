@@ -1,0 +1,5 @@
+.route-fallback {
+  padding: var(--spacingVerticalXL) var(--spacingHorizontalXL);
+  width: 100%;
+  box-sizing: border-box;
+}

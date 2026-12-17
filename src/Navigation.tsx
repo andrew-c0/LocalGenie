@@ -1,42 +1,70 @@
+import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { MainLayout, SetupLayout } from "./components/shell/Layouts/Layouts";
 import SetupGuard from "./components/shell/SetupGuard";
-import AihubModelsPage from "./pages/AihubModelsPage/AihubModelsPage";
-import BenchmarkPage from "./pages/BenchmarkPage/BenchmarkPage";
-import BenchmarksLandingPage from "./pages/BenchmarksLandingPage/BenchmarksLandingPage";
-import BenchmarkCompare from "./pages/benchmark/BenchmarkCompare/BenchmarkCompare";
-import BenchmarkPrompts from "./pages/benchmark/BenchmarkPrompts/BenchmarkPrompts";
-import BenchmarkRun from "./pages/benchmark/BenchmarkRun/BenchmarkRun";
-import BenchmarkRunDetail from "./pages/benchmark/BenchmarkRunDetail/BenchmarkRunDetail";
-import BenchmarkRunItem from "./pages/benchmark/BenchmarkRunItem/BenchmarkRunItem";
-import BenchmarkRuns from "./pages/benchmark/BenchmarkRuns/BenchmarkRuns";
-import BenchmarkSuites from "./pages/benchmark/BenchmarkSuites/BenchmarkSuites";
-import ChatHistoryPage from "./pages/ChatHistoryPage/ChatHistoryPage";
-import ChatPage from "./pages/ChatPage/ChatPage";
-import DispatchHistoryPage from "./pages/DispatchHistoryPage/DispatchHistoryPage";
-import DispatchPage from "./pages/DispatchPage/DispatchPage";
-import DispatchSchedulesPage from "./pages/DispatchSchedulesPage/DispatchSchedulesPage";
-import HubModelsPage from "./pages/HubModelsPage/HubModelsPage";
-import LocalModelsBrowserPage from "./pages/LocalModelsBrowserPage/LocalModelsBrowserPage";
-import ModelsLandingPage from "./pages/ModelsLandingPage/ModelsLandingPage";
-import AihubModelDetail from "./pages/models/AihubModelDetail/AihubModelDetail";
-import HubImageModelDetail from "./pages/models/HubImageModelDetail/HubImageModelDetail";
-import HubModelDetail from "./pages/models/HubModelDetail/HubModelDetail";
-import HubOcrModelDetail from "./pages/models/HubOcrModelDetail/HubOcrModelDetail";
-import HubSpeechModelDetail from "./pages/models/HubSpeechModelDetail/HubSpeechModelDetail";
-import HubUpscaleModelDetail from "./pages/models/HubUpscaleModelDetail/HubUpscaleModelDetail";
 import OverviewPage from "./pages/OverviewPage/OverviewPage";
-import PlaygroundLandingPage from "./pages/PlaygroundLandingPage/PlaygroundLandingPage";
-import PlaygroundModelDetail from "./pages/PlaygroundModelDetail/PlaygroundModelDetail";
-import PlaygroundModelsPage from "./pages/PlaygroundModelsPage/PlaygroundModelsPage";
-import PlaygroundSectionPage from "./pages/PlaygroundSectionPage/PlaygroundSectionPage";
-import SettingsInferenceLandingPage from "./pages/SettingsInferenceLandingPage/SettingsInferenceLandingPage";
-import SettingsLandingPage from "./pages/SettingsLandingPage/SettingsLandingPage";
-import SettingsSectionPage from "./pages/SettingsSectionPage/SettingsSectionPage";
-import SetupModelPage from "./pages/SetupModelPage/SetupModelPage";
-import SetupRuntimePage from "./pages/SetupRuntimePage/SetupRuntimePage";
-import SetupWelcomePage from "./pages/SetupWelcomePage/SetupWelcomePage";
 import { audioTaskUrl } from "./utils/audioTask";
+
+// Every page except the Overview loads on its first visit (its own chunk). The layouts' Suspense shows a
+// placeholder in the page area only. Overview and the shell stay in the main bundle.
+const AihubModelsPage = lazy(() => import("./pages/AihubModelsPage/AihubModelsPage"));
+const BenchmarkPage = lazy(() => import("./pages/BenchmarkPage/BenchmarkPage"));
+const BenchmarksLandingPage = lazy(
+  () => import("./pages/BenchmarksLandingPage/BenchmarksLandingPage"),
+);
+const BenchmarkCompare = lazy(() => import("./pages/benchmark/BenchmarkCompare/BenchmarkCompare"));
+const BenchmarkPrompts = lazy(() => import("./pages/benchmark/BenchmarkPrompts/BenchmarkPrompts"));
+const BenchmarkRun = lazy(() => import("./pages/benchmark/BenchmarkRun/BenchmarkRun"));
+const BenchmarkRunDetail = lazy(
+  () => import("./pages/benchmark/BenchmarkRunDetail/BenchmarkRunDetail"),
+);
+const BenchmarkRunItem = lazy(() => import("./pages/benchmark/BenchmarkRunItem/BenchmarkRunItem"));
+const BenchmarkRuns = lazy(() => import("./pages/benchmark/BenchmarkRuns/BenchmarkRuns"));
+const BenchmarkSuites = lazy(() => import("./pages/benchmark/BenchmarkSuites/BenchmarkSuites"));
+const ChatHistoryPage = lazy(() => import("./pages/ChatHistoryPage/ChatHistoryPage"));
+const ChatPage = lazy(() => import("./pages/ChatPage/ChatPage"));
+const DispatchHistoryPage = lazy(() => import("./pages/DispatchHistoryPage/DispatchHistoryPage"));
+const DispatchPage = lazy(() => import("./pages/DispatchPage/DispatchPage"));
+const DispatchSchedulesPage = lazy(
+  () => import("./pages/DispatchSchedulesPage/DispatchSchedulesPage"),
+);
+const HubModelsPage = lazy(() => import("./pages/HubModelsPage/HubModelsPage"));
+const LocalModelsBrowserPage = lazy(
+  () => import("./pages/LocalModelsBrowserPage/LocalModelsBrowserPage"),
+);
+const ModelsLandingPage = lazy(() => import("./pages/ModelsLandingPage/ModelsLandingPage"));
+const AihubModelDetail = lazy(() => import("./pages/models/AihubModelDetail/AihubModelDetail"));
+const HubImageModelDetail = lazy(
+  () => import("./pages/models/HubImageModelDetail/HubImageModelDetail"),
+);
+const HubModelDetail = lazy(() => import("./pages/models/HubModelDetail/HubModelDetail"));
+const HubOcrModelDetail = lazy(() => import("./pages/models/HubOcrModelDetail/HubOcrModelDetail"));
+const HubSpeechModelDetail = lazy(
+  () => import("./pages/models/HubSpeechModelDetail/HubSpeechModelDetail"),
+);
+const HubUpscaleModelDetail = lazy(
+  () => import("./pages/models/HubUpscaleModelDetail/HubUpscaleModelDetail"),
+);
+const PlaygroundLandingPage = lazy(
+  () => import("./pages/PlaygroundLandingPage/PlaygroundLandingPage"),
+);
+const PlaygroundModelDetail = lazy(
+  () => import("./pages/PlaygroundModelDetail/PlaygroundModelDetail"),
+);
+const PlaygroundModelsPage = lazy(
+  () => import("./pages/PlaygroundModelsPage/PlaygroundModelsPage"),
+);
+const PlaygroundSectionPage = lazy(
+  () => import("./pages/PlaygroundSectionPage/PlaygroundSectionPage"),
+);
+const SettingsInferenceLandingPage = lazy(
+  () => import("./pages/SettingsInferenceLandingPage/SettingsInferenceLandingPage"),
+);
+const SettingsLandingPage = lazy(() => import("./pages/SettingsLandingPage/SettingsLandingPage"));
+const SettingsSectionPage = lazy(() => import("./pages/SettingsSectionPage/SettingsSectionPage"));
+const SetupModelPage = lazy(() => import("./pages/SetupModelPage/SetupModelPage"));
+const SetupRuntimePage = lazy(() => import("./pages/SetupRuntimePage/SetupRuntimePage"));
+const SetupWelcomePage = lazy(() => import("./pages/SetupWelcomePage/SetupWelcomePage"));
 
 /**
  * Single source of truth for the route tree. All route definitions live here; `App.tsx` only mounts

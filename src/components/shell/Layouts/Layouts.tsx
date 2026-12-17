@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Outlet } from "react-router-dom";
 import { useModelStore } from "../../../stores/modelStore";
 import { BenchmarkRuntime } from "../../benchmark/BenchmarkRuntime/BenchmarkRuntime";
@@ -15,6 +16,7 @@ import DispatchResumeGuard from "../DispatchResumeGuard";
 import ExitGuard from "../ExitGuard";
 import Header from "../Header/Header";
 import { McpRuntime } from "../McpRuntime/McpRuntime";
+import { RouteFallback } from "../RouteFallback/RouteFallback";
 import { RuntimeUpdateRuntime } from "../RuntimeUpdateRuntime/RuntimeUpdateRuntime";
 import Sidebar from "../Sidebar/Sidebar";
 import TitleBar from "../TitleBar/TitleBar";
@@ -47,7 +49,10 @@ export function MainLayout() {
         <div className="layout__main">
           <Header />
           <Breadcrumbs />
-          <Outlet />
+          {/* Only the page waits for its lazy code; the header, breadcrumbs and sidebar stay on screen. */}
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
           {/* Dims the header and page while the model selector is open. The sidebar stays clear. */}
           {selectorOpen && <div className="layout__scrim" aria-hidden="true" />}
         </div>
@@ -81,7 +86,9 @@ export function SetupLayout() {
       <TitleBar />
       <SetupStepIndicator steps={flow.steps} current={flow.stepIndex} />
       <div className="setup-layout__body">
-        <Outlet />
+        <Suspense fallback={<RouteFallback />}>
+          <Outlet />
+        </Suspense>
       </div>
       <SetupFooter flow={flow} />
       <CloseGuard />

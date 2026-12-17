@@ -218,24 +218,6 @@ fn kind_name(kind: AttachmentKind) -> &'static str {
     }
 }
 
-/// The library rows for `ids`, in the same order. A missing row means a broken link, which the
-/// restrict foreign keys should prevent, so it is reported rather than skipped.
-pub(super) async fn load_files<C: ConnectionTrait>(
-    db: &C,
-    ids: &[String],
-) -> Result<Vec<BenchmarkFileDto>, String> {
-    let mut out = Vec::with_capacity(ids.len());
-    for id in ids {
-        let row = benchmark_file::Entity::find_by_id(id.as_str())
-            .one(db)
-            .await
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("benchmark file {id} is missing"))?;
-        out.push(row.into());
-    }
-    Ok(out)
-}
-
 /// True while any prompt or suite step uses the file.
 async fn is_referenced<C: ConnectionTrait>(db: &C, id: &str) -> Result<bool, String> {
     let in_prompts = benchmark_prompt_file::Entity::find()

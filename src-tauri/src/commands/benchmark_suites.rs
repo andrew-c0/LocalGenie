@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use sea_orm::{
@@ -8,7 +8,7 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
-use super::benchmark_files::{load_files, remove_if_unreferenced, store_root, BenchmarkFileDto};
+use super::benchmark_files::{remove_if_unreferenced, store_root, BenchmarkFileDto};
 use crate::entities::{
     benchmark_file, benchmark_prompt, benchmark_prompt_file, benchmark_step_file, benchmark_suite,
     benchmark_suite_step,
@@ -122,58 +122,138 @@ async fn list_suites(db: &DatabaseConnection) -> Result<Vec<BenchmarkSuiteDto>, 
         .all(db)
         .await
         .map_err(|e| e.to_string())?;
-    let mut out = Vec::with_capacity(suites.len());
-    for suite in suites {
-        out.push(load_suite(db, suite).await?);
-    }
-    Ok(out)
+    load_suites(db, suites).await
 }
 
-async fn load_suite(
+/// The rows a set of suites needs, read once for all of them and looked up by id.
+struct SuiteLookups {
+    prompt_names: HashMap<String, String>,
+    prompt_files: HashMap<String, Vec<String>>,
+    step_files: HashMap<String, Vec<String>>,
+    files: HashMap<String, BenchmarkFileDto>,
+}
+
+/// The editor's view of each suite, in the order given. Each table is read with one query for all
+/// the suites, so the query count does not grow with the number of suites, steps or files.
+async fn load_suites(
     db: &DatabaseConnection,
-    suite: benchmark_suite::Model,
-) -> Result<BenchmarkSuiteDto, String> {
+    suites: Vec<benchmark_suite::Model>,
+) -> Result<Vec<BenchmarkSuiteDto>, String> {
+    if suites.is_empty() {
+        return Ok(Vec::new());
+    }
+    let suite_ids: Vec<String> = suites.iter().map(|s| s.id.clone()).collect();
     let step_rows = benchmark_suite_step::Entity::find()
-        .filter(benchmark_suite_step::Column::SuiteId.eq(&suite.id))
+        .filter(benchmark_suite_step::Column::SuiteId.is_in(suite_ids))
         .order_by_asc(benchmark_suite_step::Column::Position)
         .all(db)
         .await
         .map_err(|e| e.to_string())?;
 
+    let lookups = suite_lookups(db, &step_rows).await?;
+    let mut steps_by_suite = group_steps_by_suite(step_rows);
+    suites
+        .into_iter()
+        .map(|suite| {
+            let steps = steps_by_suite.remove(&suite.id).unwrap_or_default();
+            suite_dto(suite, steps, &lookups)
+        })
+        .collect()
+}
+
+/// Reads the prompts, prompt and step file links, and files that `step_rows` use. Each table is
+/// read once, whatever the number of steps.
+async fn suite_lookups(
+    db: &DatabaseConnection,
+    step_rows: &[benchmark_suite_step::Model],
+) -> Result<SuiteLookups, String> {
+    let step_ids: Vec<String> = step_rows.iter().map(|s| s.id.clone()).collect();
+    let prompt_ids: Vec<String> = step_rows.iter().map(|s| s.prompt_id.clone()).collect();
+    let prompt_names: HashMap<String, String> = benchmark_prompt::Entity::find()
+        .filter(benchmark_prompt::Column::Id.is_in(prompt_ids.clone()))
+        .all(db)
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|p| (p.id, p.name))
+        .collect();
+
+    let prompt_links = benchmark_prompt_file::Entity::find()
+        .filter(benchmark_prompt_file::Column::PromptId.is_in(prompt_ids))
+        .order_by_asc(benchmark_prompt_file::Column::Position)
+        .all(db)
+        .await
+        .map_err(|e| e.to_string())?;
+    let step_links = benchmark_step_file::Entity::find()
+        .filter(benchmark_step_file::Column::StepId.is_in(step_ids))
+        .order_by_asc(benchmark_step_file::Column::Position)
+        .all(db)
+        .await
+        .map_err(|e| e.to_string())?;
+    let prompt_files = group_file_ids(
+        prompt_links
+            .iter()
+            .map(|l| (l.prompt_id.as_str(), l.file_id.as_str())),
+    );
+    let step_files = group_file_ids(
+        step_links
+            .iter()
+            .map(|l| (l.step_id.as_str(), l.file_id.as_str())),
+    );
+
+    let mut file_ids: Vec<String> = prompt_links
+        .iter()
+        .map(|l| l.file_id.clone())
+        .chain(step_links.iter().map(|l| l.file_id.clone()))
+        .collect();
+    file_ids.sort();
+    file_ids.dedup();
+    let files: HashMap<String, BenchmarkFileDto> = benchmark_file::Entity::find()
+        .filter(benchmark_file::Column::Id.is_in(file_ids))
+        .all(db)
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|f| (f.id.clone(), BenchmarkFileDto::from(f)))
+        .collect();
+
+    Ok(SuiteLookups {
+        prompt_names,
+        prompt_files,
+        step_files,
+        files,
+    })
+}
+
+/// One suite's view, built from its step rows and the shared lookups.
+fn suite_dto(
+    suite: benchmark_suite::Model,
+    step_rows: Vec<benchmark_suite_step::Model>,
+    lookups: &SuiteLookups,
+) -> Result<BenchmarkSuiteDto, String> {
     let mut steps = Vec::with_capacity(step_rows.len());
     for step in step_rows {
-        let prompt = benchmark_prompt::Entity::find_by_id(step.prompt_id.as_str())
-            .one(db)
-            .await
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("prompt {} is missing", step.prompt_id))?;
-
-        let prompt_file_ids: Vec<String> = benchmark_prompt_file::Entity::find()
-            .filter(benchmark_prompt_file::Column::PromptId.eq(&step.prompt_id))
-            .order_by_asc(benchmark_prompt_file::Column::Position)
-            .all(db)
-            .await
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .map(|l| l.file_id)
-            .collect();
-
-        let step_file_ids: Vec<String> = benchmark_step_file::Entity::find()
-            .filter(benchmark_step_file::Column::StepId.eq(&step.id))
-            .order_by_asc(benchmark_step_file::Column::Position)
-            .all(db)
-            .await
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .map(|l| l.file_id)
-            .collect();
-
+        let prompt_name = lookups
+            .prompt_names
+            .get(&step.prompt_id)
+            .ok_or_else(|| format!("prompt {} is missing", step.prompt_id))?
+            .clone();
+        let prompt_file_ids = lookups
+            .prompt_files
+            .get(&step.prompt_id)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let step_file_ids = lookups
+            .step_files
+            .get(&step.id)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
         steps.push(BenchmarkSuiteStepDto {
             id: step.id,
             prompt_id: step.prompt_id,
-            prompt_name: prompt.name,
-            prompt_files: load_files(db, &prompt_file_ids).await?,
-            files: load_files(db, &step_file_ids).await?,
+            prompt_name,
+            prompt_files: file_dtos(&lookups.files, prompt_file_ids)?,
+            files: file_dtos(&lookups.files, step_file_ids)?,
         });
     }
 
@@ -189,6 +269,46 @@ async fn load_suite(
         created_at: suite.created_at,
         updated_at: suite.updated_at,
     })
+}
+
+/// The file views for `ids`, in the same order. An id with no file row is an error.
+fn file_dtos(
+    files: &HashMap<String, BenchmarkFileDto>,
+    ids: &[String],
+) -> Result<Vec<BenchmarkFileDto>, String> {
+    ids.iter()
+        .map(|id| {
+            files
+                .get(id)
+                .cloned()
+                .ok_or_else(|| format!("benchmark file {id} is missing"))
+        })
+        .collect()
+}
+
+/// Groups `(owner, file id)` link pairs by owner, keeping each owner's file ids in order.
+fn group_file_ids<'a>(
+    pairs: impl Iterator<Item = (&'a str, &'a str)>,
+) -> HashMap<String, Vec<String>> {
+    let mut grouped: HashMap<String, Vec<String>> = HashMap::new();
+    for (owner, file_id) in pairs {
+        grouped
+            .entry(owner.to_string())
+            .or_default()
+            .push(file_id.to_string());
+    }
+    grouped
+}
+
+/// Groups step rows by suite id, keeping each suite's steps in position order.
+fn group_steps_by_suite(
+    steps: Vec<benchmark_suite_step::Model>,
+) -> HashMap<String, Vec<benchmark_suite_step::Model>> {
+    let mut grouped: HashMap<String, Vec<benchmark_suite_step::Model>> = HashMap::new();
+    for step in steps {
+        grouped.entry(step.suite_id.clone()).or_default().push(step);
+    }
+    grouped
 }
 
 /// Every file a suite's steps hold, so a save or delete can remove the ones it drops.
@@ -316,7 +436,10 @@ pub(super) async fn save_suite(
         .await
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "suite was not saved".to_string())?;
-    load_suite(db, saved).await
+    load_suites(db, vec![saved])
+        .await?
+        .pop()
+        .ok_or_else(|| "suite was not saved".to_string())
 }
 
 /// Delete a suite and its steps. Runs stay: their suite link is cleared, their record is kept.
@@ -345,7 +468,9 @@ fn validate(input: BenchmarkSuiteInput) -> Result<ValidSuite, String> {
         return Err("Give the suite a name.".to_string());
     }
     if name.chars().count() > MAX_NAME_CHARS {
-        return Err(format!("The name can be at most {MAX_NAME_CHARS} characters."));
+        return Err(format!(
+            "The name can be at most {MAX_NAME_CHARS} characters."
+        ));
     }
 
     let description = input
@@ -436,13 +561,12 @@ fn now_millis() -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::super::benchmark_files::tests::TempStore;
     use super::super::benchmark_files::import_file;
+    use super::super::benchmark_files::tests::TempStore;
     use super::super::benchmark_prompts::{delete_prompt, save_prompt};
     use super::*;
     use crate::commands::benchmark_prompts::BenchmarkPromptInput;
     use crate::entities::benchmark_run;
-
 
     fn prompt(id: &str, name: &str) -> BenchmarkPromptInput {
         BenchmarkPromptInput {
@@ -480,15 +604,24 @@ mod tests {
     async fn save_then_list_keeps_step_order_and_files() {
         let store = TempStore::new("suite-save");
         let db = store.db().await;
-        save_prompt(&db, &store.root(), prompt("p1", "Capital")).await.expect("p1");
-        save_prompt(&db, &store.root(), prompt("p2", "Summary")).await.expect("p2");
+        save_prompt(&db, &store.root(), prompt("p1", "Capital"))
+            .await
+            .expect("p1");
+        save_prompt(&db, &store.root(), prompt("p2", "Summary"))
+            .await
+            .expect("p2");
         let src = store.write("extra.txt", "abc");
-        import_file(&db, &store.root(), &src, "f1").await.expect("import");
+        import_file(&db, &store.root(), &src, "f1")
+            .await
+            .expect("import");
 
         let saved = save_suite(
             &db,
             &store.root(),
-            suite("s1", vec![step("st1", "p2", &[]), step("st2", "p1", &["f1"])]),
+            suite(
+                "s1",
+                vec![step("st1", "p2", &[]), step("st2", "p1", &["f1"])],
+            ),
         )
         .await
         .expect("save");
@@ -504,11 +637,111 @@ mod tests {
         assert_eq!(listed[0].steps[1].files[0].chars, Some(3));
     }
 
+    fn named(id: &str, name: &str, steps: Vec<BenchmarkSuiteStepInput>) -> BenchmarkSuiteInput {
+        BenchmarkSuiteInput {
+            name: name.into(),
+            ..suite(id, steps)
+        }
+    }
+
+    #[tokio::test]
+    async fn listing_sorts_by_name_and_gives_each_suite_its_own_steps_and_files() {
+        let store = TempStore::new("suite-list-many");
+        let db = store.db().await;
+        let src1 = store.write("one.txt", "abc");
+        let src2 = store.write("two.txt", "de");
+        import_file(&db, &store.root(), &src1, "f1")
+            .await
+            .expect("import f1");
+        import_file(&db, &store.root(), &src2, "f2")
+            .await
+            .expect("import f2");
+        save_prompt(&db, &store.root(), prompt("p1", "Capital"))
+            .await
+            .expect("p1");
+        let mut summary = prompt("p2", "Summary");
+        summary.file_ids = vec!["f2".into()];
+        save_prompt(&db, &store.root(), summary).await.expect("p2");
+        save_suite(
+            &db,
+            &store.root(),
+            named("z", "Zed", vec![step("z1", "p1", &["f1"])]),
+        )
+        .await
+        .expect("save Zed");
+        save_suite(
+            &db,
+            &store.root(),
+            named(
+                "a",
+                "Alpha",
+                vec![step("a1", "p2", &["f1", "f2"]), step("a2", "p1", &[])],
+            ),
+        )
+        .await
+        .expect("save Alpha");
+
+        let listed = list_suites(&db).await.expect("list");
+        let names: Vec<&str> = listed.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Alpha", "Zed"]);
+
+        let alpha = &listed[0];
+        assert_eq!(alpha.steps.len(), 2);
+        assert_eq!(alpha.steps[0].prompt_name, "Summary");
+        assert_eq!(
+            alpha.steps[0]
+                .prompt_files
+                .iter()
+                .map(|f| f.id.as_str())
+                .collect::<Vec<_>>(),
+            ["f2"]
+        );
+        let alpha_files: Vec<&str> = alpha.steps[0].files.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(alpha_files, ["f1", "f2"]);
+        assert_eq!(alpha.steps[1].prompt_name, "Capital");
+        assert!(alpha.steps[1].files.is_empty());
+
+        let zed = &listed[1];
+        assert_eq!(zed.steps.len(), 1);
+        assert_eq!(zed.steps[0].prompt_name, "Capital");
+        assert_eq!(zed.steps[0].files[0].id, "f1");
+        assert!(zed.steps[0].prompt_files.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_suite_with_no_steps_lists_with_empty_steps() {
+        let store = TempStore::new("suite-no-steps");
+        let db = store.db().await;
+        assert!(list_suites(&db).await.expect("empty list").is_empty());
+
+        benchmark_suite::ActiveModel {
+            id: Set("bare".into()),
+            name: Set("Bare".into()),
+            description: Set(None),
+            mode: Set("independent".into()),
+            warmup_runs: Set(0),
+            repetitions: Set(1),
+            run_count: Set(0),
+            created_at: Set(1),
+            updated_at: Set(1),
+        }
+        .insert(&db)
+        .await
+        .expect("bare suite");
+
+        let listed = list_suites(&db).await.expect("list");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, "bare");
+        assert!(listed[0].steps.is_empty());
+    }
+
     #[tokio::test]
     async fn validation_rejects_bad_suites() {
         let store = TempStore::new("suite-validate");
         let db = store.db().await;
-        save_prompt(&db, &store.root(), prompt("p1", "Capital")).await.expect("p1");
+        save_prompt(&db, &store.root(), prompt("p1", "Capital"))
+            .await
+            .expect("p1");
 
         let empty = suite("s1", vec![]);
         assert!(save_suite(&db, &store.root(), empty).await.is_err());
@@ -526,7 +759,9 @@ mod tests {
         assert!(validate(zero_reps).is_err());
 
         let unknown_prompt = suite("s1", vec![step("st1", "nope", &[])]);
-        assert!(save_suite(&db, &store.root(), unknown_prompt).await.is_err());
+        assert!(save_suite(&db, &store.root(), unknown_prompt)
+            .await
+            .is_err());
 
         let duplicate_step = suite("s1", vec![step("st1", "p1", &[]), step("st1", "p1", &[])]);
         assert!(validate(duplicate_step).is_err());
@@ -536,16 +771,28 @@ mod tests {
     async fn removing_a_step_removes_its_file() {
         let store = TempStore::new("suite-drop-step");
         let db = store.db().await;
-        save_prompt(&db, &store.root(), prompt("p1", "Capital")).await.expect("p1");
+        save_prompt(&db, &store.root(), prompt("p1", "Capital"))
+            .await
+            .expect("p1");
         let src = store.write("extra.txt", "abc");
-        import_file(&db, &store.root(), &src, "f1").await.expect("import");
-        save_suite(&db, &store.root(), suite("s1", vec![step("st1", "p1", &["f1"])]))
+        import_file(&db, &store.root(), &src, "f1")
             .await
-            .expect("save with file");
+            .expect("import");
+        save_suite(
+            &db,
+            &store.root(),
+            suite("s1", vec![step("st1", "p1", &["f1"])]),
+        )
+        .await
+        .expect("save with file");
 
-        save_suite(&db, &store.root(), suite("s1", vec![step("st1", "p1", &[])]))
-            .await
-            .expect("save without file");
+        save_suite(
+            &db,
+            &store.root(),
+            suite("s1", vec![step("st1", "p1", &[])]),
+        )
+        .await
+        .expect("save without file");
 
         assert!(!store.root().join("f1").exists());
     }
@@ -554,12 +801,20 @@ mod tests {
     async fn deleting_a_suite_removes_its_files_and_keeps_its_runs() {
         let store = TempStore::new("suite-delete");
         let db = store.db().await;
-        save_prompt(&db, &store.root(), prompt("p1", "Capital")).await.expect("p1");
-        let src = store.write("extra.txt", "abc");
-        import_file(&db, &store.root(), &src, "f1").await.expect("import");
-        save_suite(&db, &store.root(), suite("s1", vec![step("st1", "p1", &["f1"])]))
+        save_prompt(&db, &store.root(), prompt("p1", "Capital"))
             .await
-            .expect("save");
+            .expect("p1");
+        let src = store.write("extra.txt", "abc");
+        import_file(&db, &store.root(), &src, "f1")
+            .await
+            .expect("import");
+        save_suite(
+            &db,
+            &store.root(),
+            suite("s1", vec![step("st1", "p1", &["f1"])]),
+        )
+        .await
+        .expect("save");
         benchmark_run::ActiveModel {
             id: Set("r1".into()),
             suite_id: Set(Some("s1".into())),
@@ -578,7 +833,9 @@ mod tests {
         .await
         .expect("run");
 
-        delete_suite(&db, &store.root(), "s1").await.expect("delete");
+        delete_suite(&db, &store.root(), "s1")
+            .await
+            .expect("delete");
 
         assert!(list_suites(&db).await.expect("list").is_empty());
         assert!(!store.root().join("f1").exists());
@@ -595,12 +852,20 @@ mod tests {
     async fn a_prompt_in_a_suite_still_cannot_be_deleted() {
         let store = TempStore::new("suite-prompt-guard");
         let db = store.db().await;
-        save_prompt(&db, &store.root(), prompt("p1", "Capital")).await.expect("p1");
-        save_suite(&db, &store.root(), suite("s1", vec![step("st1", "p1", &[])]))
+        save_prompt(&db, &store.root(), prompt("p1", "Capital"))
             .await
-            .expect("save");
+            .expect("p1");
+        save_suite(
+            &db,
+            &store.root(),
+            suite("s1", vec![step("st1", "p1", &[])]),
+        )
+        .await
+        .expect("save");
 
-        let err = delete_prompt(&db, &store.root(), "p1").await.expect_err("in use");
+        let err = delete_prompt(&db, &store.root(), "p1")
+            .await
+            .expect_err("in use");
         assert!(err.contains("Smoke"), "names the suite: {err}");
         assert_eq!(list_suites(&db).await.expect("list").len(), 1);
     }

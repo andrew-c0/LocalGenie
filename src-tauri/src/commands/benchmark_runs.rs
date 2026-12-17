@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -229,19 +230,20 @@ pub async fn get_benchmark_run_steps(
     Ok(steps.into_iter().map(BenchmarkRunStepDto::from).collect())
 }
 
+/// Run ids per step query. Keeps each `IN (...)` list well under SQLite's bound-parameter limit.
+const RUN_ID_BATCH: usize = 500;
+
 async fn list_runs(db: &DatabaseConnection) -> Result<Vec<BenchmarkRunSummaryDto>, String> {
     let runs = benchmark_run::Entity::find()
         .order_by_desc(benchmark_run::Column::StartedAt)
         .all(db)
         .await
         .map_err(|e| e.to_string())?;
+    let run_ids: Vec<String> = runs.iter().map(|run| run.id.clone()).collect();
+    let mut steps_by_run = steps_by_run(db, &run_ids, RUN_ID_BATCH).await?;
     let mut out = Vec::with_capacity(runs.len());
     for run in runs {
-        let steps = benchmark_run_step::Entity::find()
-            .filter(benchmark_run_step::Column::RunId.eq(&run.id))
-            .all(db)
-            .await
-            .map_err(|e| e.to_string())?;
+        let steps = steps_by_run.remove(&run.id).unwrap_or_default();
         let metrics = summarize(&steps);
         let config = RunConfigDto::from(&run);
         out.push(BenchmarkRunSummaryDto {
@@ -263,6 +265,27 @@ async fn list_runs(db: &DatabaseConnection) -> Result<Vec<BenchmarkRunSummaryDto
         });
     }
     Ok(out)
+}
+
+/// The steps of each run, keyed by run id, read `batch` runs at a time. Rows keep the order the
+/// database returns them in, so a run's figures match a single-run query.
+async fn steps_by_run(
+    db: &DatabaseConnection,
+    run_ids: &[String],
+    batch: usize,
+) -> Result<HashMap<String, Vec<benchmark_run_step::Model>>, String> {
+    let mut grouped: HashMap<String, Vec<benchmark_run_step::Model>> = HashMap::new();
+    for ids in run_ids.chunks(batch.max(1)) {
+        let steps = benchmark_run_step::Entity::find()
+            .filter(benchmark_run_step::Column::RunId.is_in(ids.to_vec()))
+            .all(db)
+            .await
+            .map_err(|e| e.to_string())?;
+        for step in steps {
+            grouped.entry(step.run_id.clone()).or_default().push(step);
+        }
+    }
+    Ok(grouped)
 }
 
 /// Ask where to save, then write `bytes` there. Resolves to the saved path, or null when the user cancels.
@@ -523,5 +546,128 @@ mod tests {
         assert_eq!(old.config.precision, None);
         assert_eq!(old.config.nctx, None);
         assert_eq!(old.config.temperature, Some(0.2));
+    }
+
+    async fn insert_run(db: &DatabaseConnection, id: &str, started_at: i64) {
+        use sea_orm::{ActiveModelTrait, Set};
+        benchmark_run::ActiveModel {
+            id: Set(id.into()),
+            suite_name: Set("Suite".into()),
+            model_name: Set("org/model".into()),
+            model_key: Set("org/model".into()),
+            compute: Set("cpu".into()),
+            mode: Set("independent".into()),
+            warmup_runs: Set(1),
+            repetitions: Set(1),
+            status: Set("completed".into()),
+            started_at: Set(started_at),
+            ..Default::default()
+        }
+        .insert(db)
+        .await
+        .expect("run");
+    }
+
+    async fn insert_step(
+        db: &DatabaseConnection,
+        id: &str,
+        run_id: &str,
+        status: &str,
+        is_warmup: bool,
+        ttft_ms: Option<f64>,
+    ) {
+        use sea_orm::{ActiveModelTrait, Set};
+        benchmark_run_step::ActiveModel {
+            id: Set(id.into()),
+            run_id: Set(run_id.into()),
+            position: Set(0),
+            repetition_index: Set(0),
+            is_warmup: Set(is_warmup),
+            prompt_name: Set("P".into()),
+            prompt_text: Set("T".into()),
+            ttft_ms: Set(ttft_ms),
+            status: Set(status.into()),
+            ..Default::default()
+        }
+        .insert(db)
+        .await
+        .expect("step");
+    }
+
+    #[tokio::test]
+    async fn each_run_is_summarised_from_its_own_steps() {
+        use crate::commands::benchmark_files::tests::TempStore;
+
+        let store = TempStore::new("runs-own-steps");
+        let db = store.db().await;
+        insert_run(&db, "a", 3).await;
+        insert_run(&db, "b", 2).await;
+        insert_run(&db, "c", 1).await;
+        insert_step(&db, "a-warm", "a", "completed", true, Some(900.0)).await;
+        insert_step(&db, "a-1", "a", "completed", false, Some(100.0)).await;
+        insert_step(&db, "a-2", "a", "completed", false, Some(300.0)).await;
+        insert_step(&db, "c-1", "c", "failed", false, None).await;
+
+        let runs = list_runs(&db).await.expect("list");
+        let ids: Vec<&str> = runs.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b", "c"], "newest first");
+
+        let a = &runs[0].metrics;
+        assert_eq!(a.steps_completed, 3);
+        assert_eq!(a.mean_ttft_ms, Some(200.0), "warm-up pass is not timed");
+
+        let b = &runs[1].metrics;
+        assert_eq!(b.steps_completed, 0);
+        assert_eq!(b.steps_failed, 0);
+        assert_eq!(b.mean_ttft_ms, None);
+        assert_eq!(
+            *b,
+            RunMetrics::default(),
+            "a run with no steps has empty figures"
+        );
+
+        let c = &runs[2].metrics;
+        assert_eq!(c.steps_completed, 0);
+        assert_eq!(c.steps_failed, 1);
+        assert_eq!(c.mean_ttft_ms, None);
+    }
+
+    #[tokio::test]
+    async fn an_empty_database_lists_no_runs() {
+        use crate::commands::benchmark_files::tests::TempStore;
+
+        let store = TempStore::new("runs-empty");
+        let db = store.db().await;
+        assert!(list_runs(&db).await.expect("list").is_empty());
+        assert!(steps_by_run(&db, &[], RUN_ID_BATCH)
+            .await
+            .expect("steps")
+            .is_empty());
+    }
+
+    #[tokio::test]
+    async fn steps_are_the_same_whatever_the_batch_size() {
+        use crate::commands::benchmark_files::tests::TempStore;
+
+        let store = TempStore::new("runs-batches");
+        let db = store.db().await;
+        insert_run(&db, "r1", 3).await;
+        insert_run(&db, "r2", 2).await;
+        insert_run(&db, "r3", 1).await;
+        insert_step(&db, "r1-a", "r1", "completed", false, Some(1.0)).await;
+        insert_step(&db, "r1-b", "r1", "skipped", false, None).await;
+        insert_step(&db, "r3-a", "r3", "completed", true, Some(2.0)).await;
+        let ids: Vec<String> = ["r1", "r2", "r3"].iter().map(|s| s.to_string()).collect();
+
+        let one_at_a_time = steps_by_run(&db, &ids, 1).await.expect("batch of one");
+        let all_at_once = steps_by_run(&db, &ids, RUN_ID_BATCH)
+            .await
+            .expect("one batch");
+        assert_eq!(one_at_a_time, all_at_once);
+        assert_eq!(all_at_once.get("r1").map(Vec::len), Some(2));
+        assert!(
+            !all_at_once.contains_key("r2"),
+            "a run with no steps has no entry"
+        );
     }
 }
