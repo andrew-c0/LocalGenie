@@ -170,12 +170,15 @@ impl McpManager {
     /// The tools of the running servers, with the names the model sees. A server whose connection
     /// has closed is marked failed on the way.
     pub fn running_tools(&self) -> Result<Vec<RunningTool>, String> {
-        let mut state = self.lock()?;
-        let lost = mark_lost_connections(&mut state.entries);
-        for info in &lost {
-            self.publish(info);
-        }
-        Ok(collect_running_tools(&state.entries))
+        let state = self.lock_marking_lost()?;
+        Ok(collect_running_tools(&state.entries, None))
+    }
+
+    /// The running tool with this exposed name, or `None` when no running server has it. Clones
+    /// only that tool, not every tool of every server.
+    pub fn find_running_tool(&self, exposed_name: &str) -> Result<Option<RunningTool>, String> {
+        let state = self.lock_marking_lost()?;
+        Ok(collect_running_tools(&state.entries, Some(exposed_name)).pop())
     }
 
     /// Call one running tool. A call that outlives its limit, or a connection that has closed, is
@@ -185,13 +188,11 @@ impl McpManager {
         exposed_name: &str,
         arguments: Option<JsonObject>,
     ) -> Result<CallToolResult, String> {
-        let tool = self
-            .running_tools()?
-            .into_iter()
-            .find(|tool| tool.exposed_name == exposed_name)
-            .ok_or_else(|| {
-                format!("The tool '{exposed_name}' is not running: its MCP server is stopped or failed.")
-            })?;
+        let tool = self.find_running_tool(exposed_name)?.ok_or_else(|| {
+            format!(
+                "The tool '{exposed_name}' is not running: its MCP server is stopped or failed."
+            )
+        })?;
         let mut params = CallToolRequestParams::new(tool.tool_name.clone());
         params.arguments = arguments;
         let call = tool.peer.call_tool(params);
@@ -418,6 +419,17 @@ impl McpManager {
             .lock()
             .map_err(|_| "The MCP server list is unavailable. Restart the app.".to_string())
     }
+
+    /// Lock the state after marking the servers whose connection has closed as failed, and emit
+    /// those changes.
+    fn lock_marking_lost(&self) -> Result<MutexGuard<'_, ManagerState>, String> {
+        let mut state = self.lock()?;
+        let lost = mark_lost_connections(&mut state.entries);
+        for info in &lost {
+            self.publish(info);
+        }
+        Ok(state)
+    }
 }
 
 /// The open session of an entry that is running, for a listing.
@@ -476,9 +488,14 @@ fn mark_lost_connections(entries: &mut HashMap<String, ServerEntry>) -> Vec<McpS
     infos
 }
 
-/// The tools of the running servers. Servers are taken in slug order. A slug is fixed when the
-/// server is saved, so the names of the tools do not move while the servers keep running.
-fn collect_running_tools(entries: &HashMap<String, ServerEntry>) -> Vec<RunningTool> {
+/// The tools of the running servers, with their exposed names. Servers are taken in slug order. A
+/// slug is fixed when the server is saved, so the names of the tools do not move while the servers
+/// keep running. `only_named` keeps the tool with that exposed name; the other tools are never
+/// cloned.
+fn collect_running_tools(
+    entries: &HashMap<String, ServerEntry>,
+    only_named: Option<&str>,
+) -> Vec<RunningTool> {
     let mut running: Vec<(&ServerEntry, &Session)> = entries
         .values()
         .filter(|entry| entry.status == McpServerStatus::Running)
@@ -495,8 +512,13 @@ fn collect_running_tools(entries: &HashMap<String, ServerEntry>) -> Vec<RunningT
     let mut tools = Vec::new();
     for (entry, session) in running {
         for tool in session.tools() {
+            // The name allocator is stateful, so every tool is named even when it is filtered out.
+            let exposed_name = names.tool_name(&entry.config.slug, &tool.name);
+            if only_named.is_some_and(|wanted| wanted != exposed_name) {
+                continue;
+            }
             tools.push(RunningTool {
-                exposed_name: names.tool_name(&entry.config.slug, &tool.name),
+                exposed_name,
                 server_id: entry.config.id.clone(),
                 server_name: entry.config.name.clone(),
                 tool_name: tool.name.clone(),
@@ -558,6 +580,15 @@ mod tests {
     fn nothing_is_running_in_a_new_manager() {
         let manager = McpManager::default();
         assert!(manager.running_tools().expect("tools").is_empty());
+    }
+
+    #[test]
+    fn finding_a_tool_when_nothing_runs_is_none() {
+        let manager = McpManager::default();
+        let found = manager
+            .find_running_tool("mcp__docs__search")
+            .expect("lookup");
+        assert!(found.is_none());
     }
 
     #[tokio::test]

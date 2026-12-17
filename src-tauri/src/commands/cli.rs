@@ -105,11 +105,15 @@ pub(super) fn cli_installed() -> bool {
 /// Run `geniex version` with a timeout and return parsed version string
 /// (e.g. "0.3.17") on success.
 pub(super) async fn get_installed_version_timeout(secs: u64) -> Option<String> {
-    let exe = resolve_geniex_executable();
+    // Resolving stats the install root and PATH entries; keep that off the async worker.
+    let exe = tokio::task::spawn_blocking(resolve_geniex_executable)
+        .await
+        .ok()?;
     let mut cmd = Command::new(&exe);
     cmd.args(["version"])
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
     hide_console_tokio(&mut cmd);
 
     match timeout(Duration::from_secs(secs), cmd.output()).await {
@@ -134,8 +138,11 @@ pub(super) async fn get_installed_version_timeout(secs: u64) -> Option<String> {
 
 /// Run a `geniex config` style command with a timeout and return its stdout.
 pub(super) async fn run_config(args: &[&str], secs: u64, what: &str) -> Result<String, String> {
-    let mut command = Command::new(resolve_geniex_executable());
-    command.args(args);
+    let exe = tokio::task::spawn_blocking(resolve_geniex_executable)
+        .await
+        .map_err(|e| format!("Failed to run `{what}`: {e}"))?;
+    let mut command = Command::new(exe);
+    command.args(args).kill_on_drop(true);
     hide_console_tokio(&mut command);
     let output = timeout(Duration::from_secs(secs), command.output()).await;
     match output {

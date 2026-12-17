@@ -47,11 +47,11 @@ pub(super) fn thinking_patterns() -> &'static ThinkingPatterns {
 pub(super) struct ParsedReply {
     /// Reasoning text from every thinking block, trimmed. Empty blocks are left out.
     pub(super) thinking: String,
-    /// The answer with thinking blocks and strip-only markers removed, trimmed.
-    #[allow(dead_code)] // Read by the shared-case test; the scan itself needs only `thinking`.
+    /// The answer with thinking blocks and strip-only markers removed, trimmed. Only the shared-case
+    /// test reads it; the scan itself needs only `thinking`.
+    #[cfg(test)]
     pub(super) answer: String,
     /// True while a block has been opened but not closed yet (still streaming).
-    #[allow(dead_code)] // Read by the shared-case test; the scan itself needs only `thinking`.
     pub(super) thinking_open: bool,
 }
 
@@ -167,6 +167,7 @@ pub(super) fn parse_thinking(text: &str) -> ParsedReply {
         .join("\n\n");
     ParsedReply {
         thinking,
+        #[cfg(test)]
         answer: answer_parts.concat().trim().to_owned(),
         thinking_open,
     }

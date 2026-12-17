@@ -195,7 +195,7 @@ pub fn validate_tools(names: Vec<String>) -> Result<Vec<String>, String> {
 }
 
 /// The first `max` characters of `text`. The cut falls between characters, never inside one.
-pub fn cut_chars(text: &str, max: usize) -> String {
+pub fn take_chars(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
 }
 
@@ -242,7 +242,7 @@ pub fn apply_patch(task: &mut DispatchTask, patch: DispatchPatch) {
         task.status = status;
     }
     if let Some(notes) = patch.notes {
-        task.notes = cut_chars(&notes, NOTES_CHARS);
+        task.notes = take_chars(&notes, NOTES_CHARS);
     }
     if let Some(report) = patch.report {
         task.report = report;
@@ -402,7 +402,7 @@ pub async fn create_task(
     };
     let session = chat_session::ActiveModel {
         id: Set(task.session_id.clone()),
-        title: Set(cut_chars(&task.goal, TITLE_CHARS)),
+        title: Set(take_chars(&task.goal, TITLE_CHARS)),
         model_id: Set(None),
         context_chars: Set(0),
         created_at: Set(now),
@@ -619,11 +619,11 @@ mod tests {
     #[test]
     fn title_is_the_goal_cut_to_sixty_characters() {
         let long = "a".repeat(70);
-        assert_eq!(cut_chars(&long, TITLE_CHARS), "a".repeat(60));
+        assert_eq!(take_chars(&long, TITLE_CHARS), "a".repeat(60));
         // Multi-byte characters count as one each, so the cut never splits one.
         let accents = "é".repeat(70);
-        assert_eq!(cut_chars(&accents, TITLE_CHARS), "é".repeat(60));
-        assert_eq!(cut_chars("short", TITLE_CHARS), "short");
+        assert_eq!(take_chars(&accents, TITLE_CHARS), "é".repeat(60));
+        assert_eq!(take_chars("short", TITLE_CHARS), "short");
     }
 
     #[test]

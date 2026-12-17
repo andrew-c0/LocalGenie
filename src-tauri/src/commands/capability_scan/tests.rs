@@ -694,6 +694,57 @@ fn a_stream_that_is_one_json_body_is_read_as_a_reply() {
 }
 
 #[test]
+fn a_body_without_events_past_the_cap_is_refused_not_buffered() {
+    let mut streamed = StreamedReply::default();
+    let chunk = vec![b' '; 600 * 1024];
+    assert!(!streamed.push(&chunk));
+    assert!(!streamed.push(&chunk));
+    assert_eq!(streamed.raw.len(), MAX_REPLY_BYTES);
+    assert!(matches!(streamed.into_reply(), Reply::Inconclusive(text) if text.contains("larger")));
+}
+
+#[test]
+fn a_long_event_stream_is_not_cut_by_the_raw_cap() {
+    let mut streamed = StreamedReply::default();
+    let text = "x".repeat(64 * 1024);
+    for _ in 0..20 {
+        assert!(!streamed.push(sse(&text).as_bytes()));
+    }
+    // Once an event has arrived, the raw bytes are no longer kept.
+    assert!(streamed.raw.len() < MAX_REPLY_BYTES);
+    let Reply::Ok(reply) = streamed.into_reply() else {
+        panic!("expected a reply");
+    };
+    assert_eq!(content(&reply).map(str::len), Some(20 * 64 * 1024));
+}
+
+#[tokio::test]
+async fn a_whole_reply_within_the_cap_is_read_as_text() {
+    let cancel = AtomicBool::new(false);
+    let chunks = futures_util::stream::iter(vec![
+        Ok::<Vec<u8>, String>(br#"{"choices":"#.to_vec()),
+        Ok(br#"[]}"#.to_vec()),
+    ]);
+    let text = read_capped_body(&cancel, Box::pin(chunks))
+        .await
+        .expect("not cancelled")
+        .expect("within the cap");
+    assert_eq!(text, r#"{"choices":[]}"#);
+}
+
+#[tokio::test]
+async fn a_whole_reply_past_the_cap_is_refused() {
+    let cancel = AtomicBool::new(false);
+    let big = vec![b'a'; 600 * 1024];
+    let chunks = futures_util::stream::iter(vec![Ok::<Vec<u8>, String>(big.clone()), Ok(big)]);
+    let error = read_capped_body(&cancel, Box::pin(chunks))
+        .await
+        .expect("not cancelled")
+        .expect_err("past the cap");
+    assert!(error.starts_with("reply could not be read"), "{error}");
+}
+
+#[test]
 fn grammar_probe_sends_the_yes_no_grammar_with_a_short_cap() {
     let (field, value, check) = probe_for(CapabilityKey::GrammarString);
     assert_eq!(field, "grammar_string");

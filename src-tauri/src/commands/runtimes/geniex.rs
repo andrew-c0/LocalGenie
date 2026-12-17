@@ -167,7 +167,7 @@ fn launch_installer(setup: &Path) -> Result<Child, String> {
 async fn wait_for_version(release: &Release, cancel: &AtomicBool) -> Result<(), String> {
     for _ in 0..UPDATE_POLL_ATTEMPTS {
         tokio::time::sleep(Duration::from_secs(UPDATE_POLL_INTERVAL_SECS)).await;
-        if cancel.load(Ordering::Relaxed) {
+        if cancel.load(Ordering::SeqCst) {
             return Err("The GenieX CLI install was cancelled".to_string());
         }
         if installed_version().await.as_deref() == Some(release.tag.as_str()) {

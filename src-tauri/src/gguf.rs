@@ -174,6 +174,7 @@ fn read_array<R: Read>(r: &mut R) -> Result<Option<Vec<i64>>, String> {
     let element_type = read_u32(r)?;
     let count = read_u64(r)?;
     if !(is_integer(element_type) || element_type == TYPE_BOOL) {
+        reject_nested_array(element_type)?;
         for _ in 0..count {
             skip_value(r, element_type)?;
         }
@@ -377,6 +378,7 @@ fn skip_value<R: Read>(r: &mut R, ty: u32) -> Result<(), String> {
         }
         TYPE_ARRAY => {
             let elem_ty = read_u32(r)?;
+            reject_nested_array(elem_ty)?;
             let count = read_u64(r)?;
             for _ in 0..count {
                 skip_value(r, elem_ty)?;
@@ -386,6 +388,15 @@ fn skip_value<R: Read>(r: &mut R, ty: u32) -> Result<(), String> {
         _ => return Err(format!("Unknown GGUF value type {ty}")),
     };
     skip_bytes(r, fixed)
+}
+
+/// GGUF arrays may not hold arrays (llama.cpp refuses them too). Refusing the element type here
+/// keeps `skip_value` from recursing on file-controlled nesting depth.
+fn reject_nested_array(elem_ty: u32) -> Result<(), String> {
+    if elem_ty == TYPE_ARRAY {
+        return Err("Nested GGUF arrays are not supported".into());
+    }
+    Ok(())
 }
 
 fn skip_bytes<R: Read>(r: &mut R, len: u64) -> Result<(), String> {
@@ -758,5 +769,38 @@ mod tests {
         // The template is dropped, and the key after it is still read in the right place.
         assert_eq!(got.chat_template, None);
         assert_eq!(got.file_type, Some(15));
+    }
+
+    #[test]
+    fn rejects_a_deeply_nested_array_without_recursing() {
+        // Each level is "array of arrays": element type 9, count 1, then the next level. A recursive
+        // skip would descend once per level; the reader must stop at the first nested element type.
+        let mut bytes = Vec::new();
+        for _ in 0..100_000 {
+            bytes.extend_from_slice(&TYPE_ARRAY.to_le_bytes());
+            bytes.extend_from_slice(&1u64.to_le_bytes());
+        }
+        let err = skip_value(&mut std::io::Cursor::new(bytes), TYPE_ARRAY)
+            .expect_err("nested arrays are refused");
+        assert!(
+            err.contains("Nested GGUF arrays"),
+            "unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn read_header_refuses_an_array_of_arrays_under_an_unused_key() {
+        let mut entry = Vec::new();
+        let key = "tokenizer.nested";
+        entry.extend_from_slice(&(key.len() as u64).to_le_bytes());
+        entry.extend_from_slice(key.as_bytes());
+        entry.extend_from_slice(&TYPE_ARRAY.to_le_bytes());
+        entry.extend_from_slice(&TYPE_ARRAY.to_le_bytes());
+        entry.extend_from_slice(&1u64.to_le_bytes());
+        let header = build_header(&[entry]);
+        let path = write_temp("localgenie-test-nested-array.gguf", &header);
+        let got = read_header(&path);
+        let _ = std::fs::remove_file(&path);
+        assert!(got.is_err(), "a nested array header must be refused");
     }
 }

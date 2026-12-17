@@ -14,6 +14,10 @@ pub(super) const VALUE_ERROR_PATTERNS: [&str; 8] = [
     "must be",
 ];
 
+/// Most bytes of a reply the probes read or keep. A probe reply is a short chat reply, so a larger
+/// body is a broken or hostile server and is refused rather than buffered.
+pub(super) const MAX_REPLY_BYTES: usize = 1024 * 1024;
+
 /// What one request came back with.
 #[derive(Debug)]
 pub(super) enum Reply {
@@ -146,11 +150,42 @@ pub(super) async fn send_once(
     if status.is_success() && streaming {
         return read_stream(session.cancel, response, wait).await;
     }
-    let text = match unless_cancelled(session.cancel, response.text()).await? {
+    let text = match read_capped_body(session.cancel, response.bytes_stream()).await? {
         Ok(text) => text,
-        Err(e) => return Some(Reply::Inconclusive(format!("reply could not be read: {e}"))),
+        Err(detail) => return Some(Reply::Inconclusive(detail)),
     };
     Some(classify(status, &text, names))
+}
+
+/// Reads a whole non-streamed reply as text, refusing one larger than `MAX_REPLY_BYTES`. `None`
+/// when the scan was cancelled while it read.
+pub(super) async fn read_capped_body<S, B, E>(
+    cancel: &AtomicBool,
+    mut stream: S,
+) -> Option<Result<String, String>>
+where
+    S: futures_util::Stream<Item = Result<B, E>> + Unpin,
+    B: AsRef<[u8]>,
+    E: std::fmt::Display,
+{
+    use futures_util::StreamExt;
+
+    let mut body = Vec::new();
+    loop {
+        match unless_cancelled(cancel, stream.next()).await? {
+            None => return Some(Ok(String::from_utf8_lossy(&body).into_owned())),
+            Some(Ok(chunk)) => {
+                let bytes = chunk.as_ref();
+                if body.len() + bytes.len() > MAX_REPLY_BYTES {
+                    return Some(Err(format!(
+                        "reply could not be read: larger than {MAX_REPLY_BYTES} bytes"
+                    )));
+                }
+                body.extend_from_slice(bytes);
+            }
+            Some(Err(e)) => return Some(Err(format!("reply could not be read: {e}"))),
+        }
+    }
 }
 
 /// Reads a streamed reply until its thinking block closes, then returns. Leaving the function drops
@@ -206,8 +241,10 @@ pub(super) fn silence_message(what: &str, wait: Duration) -> String {
 /// What a streamed reply has gathered so far, rebuilt into the shape of a whole reply.
 #[derive(Debug, Default)]
 pub(super) struct StreamedReply {
-    /// Every byte received, kept for a server that answers with one JSON body and no events.
+    /// Bytes received before the first event, kept for a server that answers with one JSON body and
+    /// no events. Capped at `MAX_REPLY_BYTES`; `raw_truncated` says the cap was hit.
     pub(super) raw: Vec<u8>,
+    pub(super) raw_truncated: bool,
     /// Bytes of the line still being received.
     pub(super) pending: Vec<u8>,
     pub(super) content: String,
@@ -223,7 +260,9 @@ impl StreamedReply {
     /// Takes the next bytes of the stream. True when the thinking block has closed, so no more
     /// need to be read.
     pub(super) fn push(&mut self, bytes: &[u8]) -> bool {
-        self.raw.extend_from_slice(bytes);
+        if self.events == 0 {
+            self.keep_raw(bytes);
+        }
         self.pending.extend_from_slice(bytes);
         while let Some(at) = self.pending.iter().position(|b| *b == b'\n') {
             let line: Vec<u8> = self.pending.drain(..=at).collect();
@@ -232,6 +271,15 @@ impl StreamedReply {
             }
         }
         false
+    }
+
+    /// Keeps as much of `bytes` as fits under the cap. Only used before the first event.
+    fn keep_raw(&mut self, bytes: &[u8]) {
+        let room = MAX_REPLY_BYTES.saturating_sub(self.raw.len());
+        if bytes.len() > room {
+            self.raw_truncated = true;
+        }
+        self.raw.extend_from_slice(&bytes[..bytes.len().min(room)]);
     }
 
     /// Takes one SSE line. True when the thinking block has closed, or the server sent an error.
@@ -266,6 +314,11 @@ impl StreamedReply {
             return Reply::Inconclusive(format!("stream error: {error}"));
         }
         if self.events == 0 {
+            if self.raw_truncated {
+                return Reply::Inconclusive(format!(
+                    "reply could not be read: larger than {MAX_REPLY_BYTES} bytes"
+                ));
+            }
             return classify(StatusCode::OK, &String::from_utf8_lossy(&self.raw), &[]);
         }
         Reply::Ok(json!({

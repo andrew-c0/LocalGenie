@@ -2,6 +2,7 @@
 //! resource summary and keyword result are saved as it finishes, so a cancelled or failed run keeps
 //! the steps it completed.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -317,9 +318,8 @@ fn validate_request(request: &StartRunRequest) -> Result<(), String> {
     Ok(())
 }
 
-/// Checks the server has the model loaded, reads the suite and writes the run row.
-/// Finds the requested model among those the server has loaded. Returns the plan and the server's
-/// id for the model.
+/// Finds the requested model among those the server has loaded, reads the suite and writes the run
+/// row. Returns the plan and the server's id for the model.
 async fn prepare(
     app: &AppHandle,
     db: &DatabaseConnection,
@@ -379,6 +379,101 @@ fn short_name(name: &str) -> &str {
     name.rsplit('/').next().unwrap_or(name)
 }
 
+/// The rows a plan reads, fetched once per table for all the steps of a suite.
+#[derive(Default)]
+struct PlanRows {
+    prompts: HashMap<String, benchmark_prompt::Model>,
+    /// Keywords by prompt id, in position order.
+    keywords: HashMap<String, Vec<String>>,
+    /// File ids by prompt id, in position order.
+    prompt_files: HashMap<String, Vec<String>>,
+    /// File ids by step id, in position order.
+    step_files: HashMap<String, Vec<String>>,
+    files: HashMap<String, benchmark_file::Model>,
+}
+
+impl PlanRows {
+    /// Reads the prompts, keywords and files of the steps. Missing rows are left out here; the
+    /// caller reports them in step order.
+    async fn load(
+        db: &DatabaseConnection,
+        steps: &[benchmark_suite_step::Model],
+    ) -> Result<Self, String> {
+        if steps.is_empty() {
+            return Ok(Self::default());
+        }
+        let prompt_ids: Vec<String> = steps.iter().map(|s| s.prompt_id.clone()).collect();
+        let step_ids: Vec<String> = steps.iter().map(|s| s.id.clone()).collect();
+
+        let prompts: HashMap<String, benchmark_prompt::Model> = benchmark_prompt::Entity::find()
+            .filter(benchmark_prompt::Column::Id.is_in(prompt_ids.clone()))
+            .all(db)
+            .await
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|prompt| (prompt.id.clone(), prompt))
+            .collect();
+        let keywords = benchmark_prompt_keyword::Entity::find()
+            .filter(benchmark_prompt_keyword::Column::PromptId.is_in(prompt_ids.clone()))
+            .order_by_asc(benchmark_prompt_keyword::Column::Position)
+            .all(db)
+            .await
+            .map_err(|e| e.to_string())?;
+        let prompt_file_rows = benchmark_prompt_file::Entity::find()
+            .filter(benchmark_prompt_file::Column::PromptId.is_in(prompt_ids))
+            .order_by_asc(benchmark_prompt_file::Column::Position)
+            .all(db)
+            .await
+            .map_err(|e| e.to_string())?;
+        let step_file_rows = benchmark_step_file::Entity::find()
+            .filter(benchmark_step_file::Column::StepId.is_in(step_ids))
+            .order_by_asc(benchmark_step_file::Column::Position)
+            .all(db)
+            .await
+            .map_err(|e| e.to_string())?;
+
+        let file_ids: Vec<String> = prompt_file_rows
+            .iter()
+            .map(|l| l.file_id.clone())
+            .chain(step_file_rows.iter().map(|l| l.file_id.clone()))
+            .collect();
+        let files: HashMap<String, benchmark_file::Model> = if file_ids.is_empty() {
+            HashMap::new()
+        } else {
+            benchmark_file::Entity::find()
+                .filter(benchmark_file::Column::Id.is_in(file_ids))
+                .all(db)
+                .await
+                .map_err(|e| e.to_string())?
+                .into_iter()
+                .map(|file| (file.id.clone(), file))
+                .collect()
+        };
+        Ok(Self {
+            prompts,
+            keywords: group_in_order(keywords, |k| k.prompt_id.as_str(), |k| k.keyword),
+            prompt_files: group_in_order(prompt_file_rows, |l| l.prompt_id.as_str(), |l| l.file_id),
+            step_files: group_in_order(step_file_rows, |l| l.step_id.as_str(), |l| l.file_id),
+            files,
+        })
+    }
+}
+
+/// Groups rows by `key`. Each group keeps the order the rows came in.
+fn group_in_order<R>(
+    rows: Vec<R>,
+    key: impl Fn(&R) -> &str,
+    value: impl Fn(R) -> String,
+) -> HashMap<String, Vec<String>> {
+    let mut grouped: HashMap<String, Vec<String>> = HashMap::new();
+    for row in rows {
+        let owner = key(&row).to_owned();
+        grouped.entry(owner).or_default().push(value(row));
+    }
+    grouped
+}
+
+/// Reads the suite's steps in order, with each prompt, its keywords and its files.
 async fn build_plan(db: &DatabaseConnection, suite_id: &str) -> Result<Plan, String> {
     let suite = benchmark_suite::Entity::find_by_id(suite_id)
         .one(db)
@@ -392,57 +487,41 @@ async fn build_plan(db: &DatabaseConnection, suite_id: &str) -> Result<Plan, Str
         .await
         .map_err(|e| e.to_string())?;
 
+    let rows = PlanRows::load(db, &step_rows).await?;
     let mut steps = Vec::with_capacity(step_rows.len());
     let mut prompt_ids: Vec<String> = Vec::new();
-    for row in step_rows {
-        let prompt = benchmark_prompt::Entity::find_by_id(row.prompt_id.as_str())
-            .one(db)
-            .await
-            .map_err(|e| e.to_string())?
+    for row in &step_rows {
+        let prompt = rows
+            .prompts
+            .get(&row.prompt_id)
             .ok_or_else(|| "A prompt in this suite is no longer in the library.".to_string())?;
-        let keywords: Vec<String> = benchmark_prompt_keyword::Entity::find()
-            .filter(benchmark_prompt_keyword::Column::PromptId.eq(&prompt.id))
-            .order_by_asc(benchmark_prompt_keyword::Column::Position)
-            .all(db)
-            .await
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .map(|k| k.keyword)
-            .collect();
-        let prompt_file_ids: Vec<String> = benchmark_prompt_file::Entity::find()
-            .filter(benchmark_prompt_file::Column::PromptId.eq(&prompt.id))
-            .order_by_asc(benchmark_prompt_file::Column::Position)
-            .all(db)
-            .await
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .map(|l| l.file_id)
-            .collect();
-        let step_file_ids: Vec<String> = benchmark_step_file::Entity::find()
-            .filter(benchmark_step_file::Column::StepId.eq(&row.id))
-            .order_by_asc(benchmark_step_file::Column::Position)
-            .all(db)
-            .await
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .map(|l| l.file_id)
-            .collect();
+        let keywords = rows.keywords.get(&prompt.id).cloned().unwrap_or_default();
+        let prompt_file_ids = rows
+            .prompt_files
+            .get(&prompt.id)
+            .cloned()
+            .unwrap_or_default();
+        let step_file_ids = rows.step_files.get(&row.id).cloned().unwrap_or_default();
 
         let mut attachments = Vec::new();
         let mut files = Vec::new();
         for id in prompt_file_ids.iter().chain(step_file_ids.iter()) {
-            let file = benchmark_file::Entity::find_by_id(id.as_str())
-                .one(db)
-                .await
-                .map_err(|e| e.to_string())?
+            let file = rows
+                .files
+                .get(id)
                 .ok_or_else(|| "A file in this suite is no longer in the library.".to_string())?;
-            let attachment = read_attachment_file(Path::new(&file.stored_path))
-                .map_err(|e| format!("{}: {e}", file.name))?;
+            // Reading decodes and scales images, which is too slow for an async worker.
+            let path = file.stored_path.clone();
+            let read_outcome =
+                tokio::task::spawn_blocking(move || read_attachment_file(Path::new(&path)))
+                    .await
+                    .map_err(|e| format!("{}: {e}", file.name))?;
+            let attachment = read_outcome.map_err(|e| format!("{}: {e}", file.name))?;
             files.push(FileRecord {
-                name: file.name,
-                kind: file.kind,
+                name: file.name.clone(),
+                kind: file.kind.clone(),
                 size: file.size,
-                sha256: file.sha256,
+                sha256: file.sha256.clone(),
             });
             attachments.push(attachment);
         }
@@ -451,10 +530,10 @@ async fn build_plan(db: &DatabaseConnection, suite_id: &str) -> Result<Plan, Str
             prompt_ids.push(prompt.id.clone());
         }
         steps.push(PlanStep {
-            prompt_name: prompt.name,
-            prompt_text: prompt.text,
+            prompt_name: prompt.name.clone(),
+            prompt_text: prompt.text.clone(),
             keywords,
-            match_rule: prompt.match_rule,
+            match_rule: prompt.match_rule.clone(),
             attachments,
             files,
         });
@@ -1467,6 +1546,54 @@ mod tests {
             prompt_ids: vec!["p1".into()],
         };
         (db, plan)
+    }
+
+    #[tokio::test]
+    async fn a_plan_keeps_the_step_and_keyword_order() {
+        use crate::commands::benchmark_prompts::{save_prompt, BenchmarkPromptInput};
+        use crate::commands::benchmark_suites::{
+            save_suite, BenchmarkSuiteInput, BenchmarkSuiteStepInput,
+        };
+
+        let store = TempStore::new("runner-plan-order");
+        let db = store.db().await;
+        let prompts = [("p1", vec!["zeta", "alpha"]), ("p2", vec!["mid"])];
+        for (id, keywords) in prompts {
+            let input = BenchmarkPromptInput {
+                id: id.into(),
+                name: id.into(),
+                description: None,
+                text: format!("Text of {id}"),
+                match_rule: "any".into(),
+                keywords: keywords.into_iter().map(String::from).collect(),
+                file_ids: vec![],
+            };
+            save_prompt(&db, &store.root(), input)
+                .await
+                .expect("prompt");
+        }
+        let step = |id: &str, prompt_id: &str| BenchmarkSuiteStepInput {
+            id: id.into(),
+            prompt_id: prompt_id.into(),
+            file_ids: vec![],
+        };
+        let suite = BenchmarkSuiteInput {
+            id: "s1".into(),
+            name: "Order".into(),
+            description: None,
+            mode: "independent".into(),
+            warmup_runs: 0,
+            repetitions: 1,
+            steps: vec![step("st1", "p2"), step("st2", "p1")],
+        };
+        save_suite(&db, &store.root(), suite).await.expect("suite");
+
+        let plan = build_plan(&db, "s1").await.expect("plan");
+        let names: Vec<&str> = plan.steps.iter().map(|s| s.prompt_name.as_str()).collect();
+        assert_eq!(names, ["p2", "p1"]);
+        assert_eq!(plan.steps[0].keywords, ["mid"]);
+        assert_eq!(plan.steps[1].keywords, ["zeta", "alpha"]);
+        assert_eq!(plan.prompt_ids, ["p2", "p1"]);
     }
 
     fn start_request(load: Option<ModelLoadParams>) -> StartRunRequest {

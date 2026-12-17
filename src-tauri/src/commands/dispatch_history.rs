@@ -6,8 +6,6 @@
 //! (see `match_expression`). The app runs `search_history` through this command; the native tool runner
 //! refuses that tool (`tools/mod.rs`).
 
-use std::collections::HashSet;
-
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, QueryResult, Statement, TryGetable,
 };
@@ -59,8 +57,8 @@ pub async fn dispatch_history_search(
     .await
 }
 
-/// The search behind the command: the query's words, then the matching messages of Dispatch conversations,
-/// best first. The rows are read whole and only the first row of each conversation is kept.
+/// The search behind the command: the query's words, then the best matching message of each Dispatch
+/// conversation, best first, at most `limit` conversations.
 async fn search_query(
     db: &DatabaseConnection,
     query: &str,
@@ -68,23 +66,21 @@ async fn search_query(
     limit: usize,
 ) -> Result<Vec<HistoryHit>, String> {
     let expression = match_expression(query)?;
+    let limit_param = i64::try_from(limit).map_err(|e| e.to_string())?;
     let statement = Statement::from_sql_and_values(
         DatabaseBackend::Sqlite,
         MATCHES_SQL,
-        [expression.into(), exclude.map(str::to_owned).into()],
+        [
+            expression.into(),
+            exclude.map(str::to_owned).into(),
+            limit_param.into(),
+        ],
     );
     let rows = db.query_all(statement).await.map_err(|e| e.to_string())?;
 
-    let mut seen = HashSet::new();
-    let mut hits = Vec::new();
+    let mut hits = Vec::with_capacity(rows.len());
     for row in &rows {
-        if hits.len() == limit {
-            break;
-        }
         let mut hit = read_hit(row)?;
-        if !seen.insert(hit.session_id.clone()) {
-            continue;
-        }
         hit.answer = latest_answer(db, &hit.session_id).await?;
         hits.push(hit);
     }
@@ -116,22 +112,40 @@ fn clamp_limit(limit: Option<u32>) -> usize {
     })
 }
 
-/// Rows of matching messages, best first. The snippet is 30 tokens. Only chat text is indexed, and only
-/// conversations that are Dispatch tasks are joined in.
-const MATCHES_SQL: &str = "SELECT message_search.session_id AS session_id, \
+/// The best matching message of each Dispatch conversation, best conversation first, at most the
+/// limit (`?3`). The database keeps one row per conversation, so the other matches are never read
+/// into the app. The snippet is 30 tokens. Only chat text is indexed, and only conversations that
+/// are Dispatch tasks are joined in.
+///
+/// The FTS auxiliary functions (`bm25`, `snippet`) may only run on the match itself, so the matches
+/// are materialized first and the ranking works on that result.
+const MATCHES_SQL: &str = "WITH matches AS MATERIALIZED ( \
+    SELECT message_search.session_id AS session_id, \
     snippet(message_search, 0, '[', ']', '...', 30) AS snippet, \
     messages.created_at AS at, \
     chat_sessions.title AS title, \
     dispatch_tasks.id AS task_id, \
     dispatch_tasks.goal AS goal, \
-    dispatch_tasks.schedule_id AS schedule_id \
+    dispatch_tasks.schedule_id AS schedule_id, \
+    bm25(message_search) AS score, \
+    message_search.message_id AS message_id \
     FROM message_search \
     JOIN messages ON messages.id = message_search.message_id \
     JOIN chat_sessions ON chat_sessions.id = message_search.session_id \
     JOIN dispatch_tasks ON dispatch_tasks.session_id = message_search.session_id \
     WHERE message_search MATCH ?1 \
     AND (?2 IS NULL OR message_search.session_id <> ?2) \
-    ORDER BY bm25(message_search), message_search.message_id";
+    ), \
+    ranked AS ( \
+    SELECT matches.*, ROW_NUMBER() OVER ( \
+        PARTITION BY session_id ORDER BY score, message_id \
+    ) AS session_rank \
+    FROM matches \
+    ) \
+    SELECT session_id, snippet, at, title, task_id, goal, schedule_id, score, message_id \
+    FROM ranked WHERE session_rank = 1 \
+    ORDER BY score, message_id \
+    LIMIT ?3";
 
 /// The newest assistant text of a conversation that is not blank.
 const LATEST_ANSWER_SQL: &str = "SELECT content FROM messages \
@@ -167,7 +181,10 @@ async fn latest_answer(
         return Ok(None);
     };
     let content: String = read_column(&row, "content")?;
-    Ok(Some(cut_chars(&one_line(&content), ANSWER_CHARS)))
+    Ok(Some(truncate_with_ellipsis(
+        &one_line(&content),
+        ANSWER_CHARS,
+    )))
 }
 
 fn read_column<T: TryGetable>(row: &QueryResult, name: &str) -> Result<T, String> {
@@ -190,7 +207,7 @@ fn one_line(text: &str) -> String {
 }
 
 /// The text cut to at most `max` characters. A cut text ends with an ellipsis, which counts in the limit.
-fn cut_chars(text: &str, max: usize) -> String {
+fn truncate_with_ellipsis(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         return text.to_owned();
     }
@@ -383,10 +400,10 @@ mod tests {
     }
 
     #[test]
-    fn cut_chars_counts_the_ellipsis() {
-        assert_eq!(cut_chars("abcdef", 6), "abcdef");
-        assert_eq!(cut_chars("abcdef", 4), "abc…");
-        assert_eq!(cut_chars("ășțî", 2), "ă…");
+    fn truncate_with_ellipsis_counts_the_ellipsis() {
+        assert_eq!(truncate_with_ellipsis("abcdef", 6), "abcdef");
+        assert_eq!(truncate_with_ellipsis("abcdef", 4), "abc…");
+        assert_eq!(truncate_with_ellipsis("ășțî", 2), "ă…");
     }
 
     #[tokio::test]
@@ -454,6 +471,27 @@ mod tests {
         assert_eq!(hits[0].at, 300, "the best message of the conversation");
         assert_eq!(hits[1].session_id, session_a);
         assert_eq!(hits[1].at, 100);
+    }
+
+    #[tokio::test]
+    async fn many_matches_in_one_conversation_do_not_crowd_out_the_others() {
+        let (_tmp, db) = open("history-crowding").await;
+        let (_busy, busy) = dispatch_task(&db, "Busy task", None).await;
+        for n in 0..30 {
+            say(&db, &busy, &format!("busy{n}"), "user", "mango", 10 + n).await;
+        }
+        // The strongest match of the busy conversation, written last.
+        say(&db, &busy, "busy-best", "user", "mango mango mango", 60).await;
+        let (_quiet, quiet) = dispatch_task(&db, "Quiet task", None).await;
+        say(&db, &quiet, "quiet1", "user", "mango", 500).await;
+
+        let hits = search_query(&db, "mango", None, 2).await.expect("search");
+        let sessions: Vec<&str> = hits.iter().map(|h| h.session_id.as_str()).collect();
+        assert_eq!(sessions.len(), 2);
+        assert!(sessions.contains(&busy.as_str()));
+        assert!(sessions.contains(&quiet.as_str()));
+        let busy_hit = hits.iter().find(|h| h.session_id == busy).expect("busy");
+        assert_eq!(busy_hit.at, 60, "the best match of the busy conversation");
     }
 
     #[tokio::test]

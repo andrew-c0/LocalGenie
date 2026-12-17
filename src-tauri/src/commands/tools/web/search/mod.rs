@@ -172,8 +172,9 @@ async fn pace(source_id: &'static str, gap: Duration) -> Result<(), WebError> {
     Ok(())
 }
 
-/// Ask one source. The request goes only to the source's own HTTPS host; the wait, the request, the
-/// body and the parse share one timeout.
+/// Ask one source. The request goes only to the source's own HTTPS host. The pacing wait comes
+/// first and is not timed. The request and the body read share one timeout, and the parse runs
+/// after it, outside that timeout.
 pub(super) async fn query_source<S: SearchSource + ?Sized>(
     client: &Client,
     source: &S,
