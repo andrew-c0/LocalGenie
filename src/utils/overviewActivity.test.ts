@@ -8,6 +8,8 @@ import {
   benchmarkActivityOf,
   dayHeadingOf,
   downloadActivityOf,
+  downloadTimeOf,
+  playgroundDownloadActivityOf,
   recentActivityOf,
   runtimeInstallActivityOf,
   scheduledRunActivityOf,
@@ -228,5 +230,51 @@ describe("runtimeInstallActivityOf", () => {
       ...downloadActivityOf([{ name: "m", precision: null, created_at: NOW - DAY }]),
     ]);
     expect(items.map((item) => item.kind)).toEqual(["download", "runtime_install"]);
+  });
+});
+
+describe("downloadTimeOf", () => {
+  it("reads an ISO date and a number written as text", () => {
+    expect(downloadTimeOf("2026-12-01T10:00:00Z")).toBe(Date.parse("2026-12-01T10:00:00Z"));
+    expect(downloadTimeOf("1700000000000")).toBe(1_700_000_000_000);
+  });
+
+  it("gives no time for text it cannot read", () => {
+    expect(downloadTimeOf("yesterday-ish")).toBeNull();
+    expect(downloadTimeOf("")).toBeNull();
+  });
+});
+
+describe("playgroundDownloadActivityOf", () => {
+  const at = "2026-12-01T10:00:00Z";
+
+  it("makes one download row per record, with its kind and the tool it opens", () => {
+    const rows = playgroundDownloadActivityOf([
+      { kind: "image", modelId: "sd-turbo", name: "SD Turbo", downloadedAt: at },
+      { kind: "upscale", modelId: "esrgan", name: "Real ESRGAN", downloadedAt: at },
+      { kind: "tts", modelId: "voice-a", name: "Voice A", downloadedAt: at },
+    ]);
+    expect(rows.map((row) => [row.kind, row.title, row.detail, row.route])).toEqual([
+      ["download", "SD Turbo", "Downloaded · Image model", "/playground/text-to-image"],
+      ["download", "Real ESRGAN", "Downloaded · Upscaling model", "/playground/image-upscaling"],
+      ["download", "Voice A", "Downloaded · Text to speech model", "/playground/audio"],
+    ]);
+    expect(rows[0]?.at).toBe(Date.parse(at));
+  });
+
+  it("keeps a speech model of each task apart by its kind and id", () => {
+    const rows = playgroundDownloadActivityOf([
+      { kind: "stt", modelId: "m1", name: "Whisper", downloadedAt: at },
+      { kind: "audio", modelId: "m1", name: "Whisper", downloadedAt: at },
+    ]);
+    expect(rows.map((row) => row.id)).toEqual(["playground:stt:m1", "playground:audio:m1"]);
+  });
+
+  it("leaves out a record whose time cannot be read, rather than guessing one", () => {
+    expect(
+      playgroundDownloadActivityOf([
+        { kind: "image", modelId: "x", name: "X", downloadedAt: "soon" },
+      ]),
+    ).toEqual([]);
   });
 });

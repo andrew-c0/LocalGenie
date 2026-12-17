@@ -8,6 +8,7 @@ import {
 } from "@fluentui/react-icons";
 import type { ReactElement } from "react";
 import { formatTimeOfDay } from "../../../utils/format";
+import { plainTextOf } from "../../../utils/markdownPlain";
 import type { ActivityItem, ActivityKind } from "../../../utils/overviewActivity";
 import { BodyStrong, Meta } from "../../ui/Typography/Typography";
 import "./ActivityRow.css";
@@ -28,13 +29,14 @@ interface ActivityRowProps {
 
 /** One finished thing on one line: its glyph, name, detail, time, and a chevron. The whole row opens it. */
 export function ActivityRow({ item, onOpen }: ActivityRowProps) {
+  const title = plainTextOf(item.title);
   return (
     <button type="button" className="activity-row" onClick={onOpen}>
       <span className={`activity-row__glyph activity-row__glyph--${item.kind}`} aria-hidden="true">
         {GLYPHS[item.kind]}
       </span>
-      <BodyStrong as="span" truncate title={item.title} className="activity-row__title">
-        {item.title}
+      <BodyStrong as="span" truncate title={title} className="activity-row__title">
+        {title}
       </BodyStrong>
       <Meta as="span" truncate title={item.detail} className="activity-row__detail">
         {item.detail}

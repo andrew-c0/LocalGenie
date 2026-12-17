@@ -8,6 +8,7 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use sea_orm::DatabaseConnection;
 use tauri::{AppHandle, Manager, State};
 
+use super::download_history::{self, DownloadKind};
 use super::model_delete::ModelDeletion;
 use super::model_download;
 use super::paths;
@@ -96,6 +97,14 @@ pub async fn playground_download_speech_model(
     )
     .await;
     registry.release(&download_id);
+    download_history::record_if_finished(
+        &db,
+        DownloadKind::of_speech(recipe.kind()),
+        &recipe.id,
+        &recipe.name,
+        &outcome,
+    )
+    .await;
     model_download::report_outcome(&app, &recipe.id, outcome)
 }
 
@@ -141,6 +150,7 @@ async fn delete_speech_files(
     if recipe.is_hub() {
         speech_hub::forget(db, recipe.asset_name()).await?;
     }
+    download_history::forget(db, DownloadKind::of_speech(recipe.kind()), &recipe.id).await?;
     Ok(deletion)
 }
 

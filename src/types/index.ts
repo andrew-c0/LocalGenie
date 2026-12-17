@@ -621,6 +621,17 @@ export interface ImageForm {
 /** The Playground tool a model belongs to. Its files are fetched by the backend and shown in the Downloads drawer. */
 export type PlaygroundModelKind = "image" | "upscale" | "speech" | "ocr";
 
+/** The kind of a Playground model the app downloaded, as `list_playground_downloads` names it. */
+export type PlaygroundDownloadKind = "image" | "stt" | "tts" | "audio" | "upscale";
+
+/** A Playground model the app downloaded and kept on this device. `downloadedAt` is when its download finished. */
+export interface PlaygroundDownloadRecord {
+  kind: PlaygroundDownloadKind;
+  modelId: string;
+  name: string;
+  downloadedAt: string;
+}
+
 /**
  * What a model row shows of its Playground download, read from the drawer's entry. A download that is
  * not running, failed or cancelled has no view (the row then shows the files on disk).

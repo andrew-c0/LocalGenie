@@ -1,5 +1,6 @@
 import { BotRegular, ChatRegular } from "@fluentui/react-icons";
 import type { ConversationEntry } from "../../../utils/conversationEntries";
+import { plainTextOf } from "../../../utils/markdownPlain";
 import { continueMetaOf } from "../../../utils/overviewContinue";
 import { Flex } from "../../ui/Flex/Flex";
 import { BodyStrong, Meta, Secondary } from "../../ui/Typography/Typography";
@@ -17,14 +18,15 @@ interface ContinueCardProps {
  */
 export function ContinueCard({ entry, now, onOpen }: ContinueCardProps) {
   const Icon = entry.status === null ? ChatRegular : BotRegular;
+  const title = plainTextOf(entry.title);
   return (
     <button type="button" className="continue-card" onClick={onOpen}>
       <Flex as="span" align="center" gap="s" className="continue-card__head">
         <span className="continue-card__icon">
           <Icon aria-hidden="true" />
         </span>
-        <BodyStrong as="span" truncate title={entry.title} className="continue-card__title">
-          {entry.title}
+        <BodyStrong as="span" truncate title={title} className="continue-card__title">
+          {title}
         </BodyStrong>
       </Flex>
       <Secondary as="span" truncate title={entry.snippet} className="continue-card__snippet">

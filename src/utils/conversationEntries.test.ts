@@ -31,6 +31,21 @@ describe("snippetOf", () => {
     expect(snippetOf("short")).toBe("short");
     expect(snippetOf("   \n ")).toBe("");
   });
+
+  it("shows a reply as plain text, reading its markdown before the line breaks go", () => {
+    expect(snippetOf("## Plan\n\n- **first** step\n- second `step`")).toBe(
+      "Plan first step second step",
+    );
+    expect(snippetOf("| a | b |\n|---|---|\n| 1 | 2 |")).toBe("a · b 1 · 2");
+    expect(snippetOf("Read [the docs](https://example.com) and snake_case_name")).toBe(
+      "Read the docs and snake_case_name",
+    );
+  });
+
+  it("keeps arithmetic and a cut-off marker readable", () => {
+    expect(snippetOf("2*3 is 6")).toBe("2*3 is 6");
+    expect(snippetOf("**Brief introduction to Vis")).toBe("Brief introduction to Vis");
+  });
 });
 
 describe("latestReplyOf", () => {

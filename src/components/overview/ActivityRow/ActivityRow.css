@@ -45,11 +45,15 @@
   color: var(--colorBrandForeground1);
 }
 
-/* The title keeps its own width when it can; the detail takes the rest and cuts first. */
-.activity-row__title {
+/* The title keeps its own width when it can, on one line; the detail takes the rest and cuts first. Scoped to the row
+   so it wins over Fluent's own truncate styles, which set the same rules. */
+.activity-row .activity-row__title {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .activity-row__detail {

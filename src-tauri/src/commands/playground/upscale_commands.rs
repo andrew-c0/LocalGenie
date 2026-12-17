@@ -8,6 +8,7 @@ use std::path::Path;
 use sea_orm::DatabaseConnection;
 use tauri::{AppHandle, State};
 
+use super::download_history::{self, DownloadKind};
 use super::image_job::{ImageJob, PlaygroundJobs};
 use super::model_delete::ModelDeletion;
 use super::model_download;
@@ -83,6 +84,14 @@ pub async fn playground_download_upscale_model(
     )
     .await;
     registry.release(&download_id);
+    download_history::record_if_finished(
+        &db,
+        DownloadKind::Upscale,
+        &id,
+        &upscaler.name(),
+        &outcome,
+    )
+    .await;
     model_download::report_outcome(&app, &id, outcome)
 }
 
@@ -123,6 +132,7 @@ async fn delete_upscaler(
 ) -> Result<ModelDeletion, String> {
     let deletion = upscale_files::delete_upscale_model_files(models_root, upscaler).await?;
     upscale_hub::forget(db, upscaler).await?;
+    download_history::forget(db, DownloadKind::Upscale, &upscaler.id()).await?;
     Ok(deletion)
 }
 

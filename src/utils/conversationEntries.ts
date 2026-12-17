@@ -2,6 +2,7 @@ import type { ChatSession, DispatchStatus, DispatchTask, Message } from "../type
 import { type DispatchTitles, dispatchTitle, dispatchTitlesOf } from "./dispatchTask";
 import { ageLabel } from "./dispatchTime";
 import { countLabel, shortName } from "./format";
+import { plainTextOf } from "./markdownPlain";
 import { isToolMessage } from "./toolRecords";
 
 /** The reply snippet on a card or a row keeps this many characters. */
@@ -37,11 +38,12 @@ export interface ConversationEntry {
 }
 
 /**
- * The first `max` characters of the text with its whitespace run together on one line, with an ellipsis when it is
- * cut. Counts characters, not UTF-16 units. Empty for blank text.
+ * The preview of a reply: its plain text (markdown markup removed) cut to the first `max` characters, on one line, with
+ * an ellipsis when it is cut. Counts characters, not UTF-16 units. Empty for blank text. Markdown is removed from the
+ * raw text, so tables, fences and lists are read before the line breaks are gone.
  */
 export function snippetOf(text: string, max: number = SNIPPET_MAX_CHARS): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = plainTextOf(text);
   const chars = Array.from(flat);
   if (chars.length <= max) return flat;
   return `${chars.slice(0, max).join("").trimEnd()}…`;

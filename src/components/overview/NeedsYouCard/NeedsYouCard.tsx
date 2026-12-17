@@ -4,6 +4,7 @@ import { useSessionMessages } from "../../../hooks/useSessionMessages";
 import { useTurnAvailability } from "../../../hooks/useTurnAvailability";
 import type { ConversationEntry } from "../../../utils/conversationEntries";
 import { ageLabel } from "../../../utils/dispatchTime";
+import { plainTextOf } from "../../../utils/markdownPlain";
 import { answerInPlaceOf, pendingQuestionOf } from "../../../utils/overviewNeeds";
 import { useConversationActions } from "../../dispatch/ConversationView/useConversationActions";
 import QuickReplies from "../../dispatch/QuickReplies/QuickReplies";
@@ -34,8 +35,13 @@ export function NeedsYouCard({ entry, now }: NeedsYouCardProps) {
     <article className="needs-you-card">
       <Flex align="center" gap="s" className="needs-you-card__head">
         <StatusIcon status="needs_you" />
-        <BodyStrong as="span" truncate title={entry.title} className="needs-you-card__title">
-          {entry.title}
+        <BodyStrong
+          as="span"
+          truncate
+          title={plainTextOf(entry.title)}
+          className="needs-you-card__title"
+        >
+          {plainTextOf(entry.title)}
         </BodyStrong>
         <Meta as="span" truncate className="needs-you-card__time">
           {`Dispatch · ${ageLabel(entry.updatedAt, now)}`}
@@ -48,7 +54,7 @@ export function NeedsYouCard({ entry, now }: NeedsYouCardProps) {
         </Button>
       </Flex>
       {ask === null && <Secondary>Open the conversation to approve or answer.</Secondary>}
-      {ask !== null && !inPlace && <Body>{ask.question}</Body>}
+      {ask !== null && !inPlace && <Body>{plainTextOf(ask.question)}</Body>}
       {ask !== null && inPlace && (
         <QuickReplies ask={ask} reply={null} canAnswer={blocker === null} onAnswer={send} />
       )}

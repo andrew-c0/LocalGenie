@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useAsyncData } from "../../hooks/useAsyncData";
 import { useDispatchEntries } from "../../hooks/useConversationEntries";
+import { usePlaygroundDownloads } from "../../hooks/usePlaygroundDownloads";
 import { listBenchmarkRuns } from "../../services/benchmark";
 import { listDownloadedModels } from "../../services/database";
 import { useChatStore } from "../../stores/chatStore";
@@ -10,6 +11,7 @@ import {
   type ActivityItem,
   benchmarkActivityOf,
   downloadActivityOf,
+  playgroundDownloadActivityOf,
   recentActivityOf,
   runtimeInstallActivityOf,
   scheduledRunActivityOf,
@@ -26,8 +28,8 @@ export interface RecentActivityState {
 
 /**
  * What finished recently, read from what the app keeps on this device: scheduled runs, downloaded models, completed
- * benchmark runs and runtimes the app installed (with their install time; the GenieX CLI has no stored time, so it is
- * not listed). Nothing is fetched from the internet, so a failed read is shown as a message, with no retry. A failed
+ * Playground downloads (image, speech and upscaling models, which are not imported into GenieX), completed benchmark
+ * runs and runtimes the app installed (with their install time; the GenieX CLI has no stored time, so it is not listed). Nothing is fetched from the internet, so a failed read is shown as a message, with no retry. A failed
  * conversation read is shown by the continue section, so here it only keeps the list from reading as ready. The
  * runtime list is read at startup; until it arrives it adds no rows rather than holding the section back.
  */
@@ -38,21 +40,30 @@ export function useRecentActivity(): RecentActivityState {
   const runtimes = useRuntimeStore((s) => s.runtimes);
   const models = useAsyncData("installed-models", () => listDownloadedModels());
   const runs = useAsyncData("benchmark-runs", () => listBenchmarkRuns());
+  const playground = usePlaygroundDownloads();
 
   const items = useMemo(
     () =>
       recentActivityOf([
         ...scheduledRunActivityOf(dispatchEntries),
         ...downloadActivityOf(models.data ?? []),
+        ...playgroundDownloadActivityOf(playground.records),
         ...benchmarkActivityOf(runs.data ?? []),
         ...runtimeInstallActivityOf(runtimes ?? []),
       ]),
-    [dispatchEntries, models.data, runs.data, runtimes],
+    [dispatchEntries, models.data, playground.records, runs.data, runtimes],
   );
 
   if (models.status === "error") return { status: "error", items: [], error: models.error };
   if (runs.status === "error") return { status: "error", items: [], error: runs.error };
-  if (!sessionsLoaded || !dispatchLoaded || models.status !== "ready" || runs.status !== "ready") {
+  if (playground.status === "error") return { status: "error", items: [], error: playground.error };
+  if (
+    !sessionsLoaded ||
+    !dispatchLoaded ||
+    models.status !== "ready" ||
+    runs.status !== "ready" ||
+    playground.status !== "ready"
+  ) {
     return { status: "loading", items: [], error: null };
   }
   return { status: "ready", items, error: null };

@@ -39,6 +39,7 @@ mod m20261051_000001_create_ocr_hub_models;
 mod m20261052_000001_create_image_hub_models;
 mod m20261053_000001_create_speech_hub_models;
 mod m20261054_000001_create_upscale_hub_models;
+mod m20261055_000001_create_playground_downloads;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -84,6 +85,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261052_000001_create_image_hub_models::Migration),
             Box::new(m20261053_000001_create_speech_hub_models::Migration),
             Box::new(m20261054_000001_create_upscale_hub_models::Migration),
+            Box::new(m20261055_000001_create_playground_downloads::Migration),
         ]
     }
 }
@@ -266,7 +268,7 @@ mod tests {
         assert_eq!(msg.prompt_chars, Some(7));
 
         // Thirty steps: this one, then the model settings, capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories, message search and tool grants, web watches migrations.
-        Migrator::down(&db, Some(35))
+        Migrator::down(&db, Some(36))
             .await
             .expect("revert stats migration");
         let after_down = columns(db.clone()).await;
@@ -297,7 +299,7 @@ mod tests {
 
         // Put back the old JSON row, then apply the migrations again so it copies it.
         // Twenty-nine steps: the settings one, then the capability, attachment, usage, pinned, benchmark, counter, text, power, chat overrides, message kind, message compute, downloaded model facets, installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories, message search and tool grants, web watches migrations.
-        Migrator::down(&db, Some(34))
+        Migrator::down(&db, Some(35))
             .await
             .expect("revert settings migration");
         db.execute(Statement::from_string(
@@ -633,7 +635,7 @@ mod tests {
 
         // Reverting drops the column; reapplying brings it back as null for old rows.
         // Seventeen steps: this one, then the installed runtimes, message covers-through, downloaded model RAM, dropped compute setting, message tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories, message search and tool grants, web watches migrations.
-        Migrator::down(&db, Some(22)).await.expect("revert facets");
+        Migrator::down(&db, Some(23)).await.expect("revert facets");
         assert!(!columns(db.clone()).await.iter().any(|c| c == "facets"));
         Migrator::up(&db, None).await.expect("reapply facets");
         let row = downloaded_model::Entity::find_by_id("org/model")
@@ -793,7 +795,7 @@ mod tests {
         assert_eq!(row.ram_approximate, Some(true));
 
         // Reverting drops the three columns (and the later tool fields, MCP servers, MCP slug, dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories, message search and tool grants, web watches migrations); reapplying brings them back as null.
-        Migrator::down(&db, Some(19))
+        Migrator::down(&db, Some(20))
             .await
             .expect("revert RAM columns");
         let after_down = columns(db.clone()).await;
@@ -906,7 +908,7 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
         // Drop the tool fields (and the MCP servers table, its slug columns, the dispatch tasks, dispatch skills, dispatch schedules, dispatch task schedule id, dispatch schedule reuse, dispatch memories, message search and tool grants, web watches above them), write a row the way an older build did, then apply the migrations again.
-        Migrator::down(&db, Some(17))
+        Migrator::down(&db, Some(18))
             .await
             .expect("revert tool fields");
         // Raw SQL: the session entity now has the `kind` column, which this older schema does not.
@@ -942,7 +944,7 @@ mod tests {
     async fn new_migration_reverts_and_reapplies() {
         let tmp = TempDb::new("migrate-down");
         let db = init_database(&tmp.url()).await.expect("migrations apply");
-        Migrator::down(&db, Some(8))
+        Migrator::down(&db, Some(9))
             .await
             .expect("revert new migration");
         Migrator::up(&db, None)
@@ -1035,7 +1037,7 @@ mod tests {
         assert_eq!(skill.body, "1. Read the file.");
 
         // Reverting the eight newest steps (tool grants, web watches, message search, dispatch memories, dispatch schedule reuse, dispatch task schedule id, dispatch schedules, then dispatch skills) drops the skills table and the column; reapplying brings them back.
-        Migrator::down(&db, Some(13))
+        Migrator::down(&db, Some(14))
             .await
             .expect("revert dispatch skills");
         assert!(
@@ -1071,7 +1073,7 @@ mod tests {
         );
 
         // Reverting the seven newest steps (tool grants, web watches, message search, dispatch memories, dispatch schedule reuse, dispatch task schedule id, then dispatch schedules) drops the table; reapplying brings it back.
-        Migrator::down(&db, Some(12))
+        Migrator::down(&db, Some(13))
             .await
             .expect("revert dispatch schedules");
         assert!(
@@ -1089,7 +1091,7 @@ mod tests {
         let tmp = TempDb::new("migrate-mcp-slug");
         let db = init_database(&tmp.url()).await.expect("migrations apply");
         // Nine steps: the tool grants, web watches migration, the message search migration, the dispatch memories migration, the dispatch schedule reuse migration, the dispatch task schedule id migration, the dispatch schedules migration, the dispatch skills migration, the dispatch tasks migration, then the slug migration.
-        Migrator::down(&db, Some(15))
+        Migrator::down(&db, Some(16))
             .await
             .expect("revert the slug migration");
         // Rows as the previous schema stored them, inserted out of creation order.
@@ -1156,7 +1158,7 @@ mod tests {
             .any(|c| c == "schedule_id"));
 
         // Reverting the six newest steps (tool grants, web watches, message search, dispatch memories, dispatch schedule reuse, then dispatch task schedule id) drops the column. The rows below are written the way the previous schema stores them.
-        Migrator::down(&db, Some(11))
+        Migrator::down(&db, Some(12))
             .await
             .expect("revert schedule id");
         assert!(
@@ -1245,7 +1247,7 @@ mod tests {
         assert!(!row.use_history);
 
         // Reverting the five newest steps (tool grants, web watches, message search, dispatch memories, then dispatch schedule reuse) drops both columns; reapplying brings them back.
-        Migrator::down(&db, Some(10))
+        Migrator::down(&db, Some(11))
             .await
             .expect("revert schedule reuse");
         let after_down = schedule_columns(db.clone()).await;
@@ -1363,7 +1365,7 @@ mod tests {
         assert_eq!(memory.source_task_id.as_deref(), Some("t1"));
 
         // Reverting the four newest steps (tool grants, web watches, message search, then dispatch memories) drops the table and the three columns; reapplying brings them back.
-        Migrator::down(&db, Some(9))
+        Migrator::down(&db, Some(10))
             .await
             .expect("revert dispatch memories");
         assert!(!table_exists(db.clone()).await, "dispatch_memories left after down");
@@ -1402,7 +1404,7 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
         let table = "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'web_watches'";
         assert_eq!(count_of(&db, table).await, 1);
-        Migrator::down(&db, Some(7))
+        Migrator::down(&db, Some(8))
             .await
             .expect("revert web watches");
         assert_eq!(count_of(&db, table).await, 0, "web_watches left after down");
@@ -1416,7 +1418,7 @@ mod tests {
     async fn message_search_backfills_chat_text_and_reverts_cleanly() {
         let tmp = TempDb::new("migrate-message-search");
         let db = init_database(&tmp.url()).await.expect("migrations apply");
-        Migrator::down(&db, Some(8))
+        Migrator::down(&db, Some(9))
             .await
             .expect("revert message search");
         let index_objects = "SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'message_search%'";
@@ -1506,7 +1508,7 @@ mod tests {
             "the insert trigger is back"
         );
 
-        Migrator::down(&db, Some(8))
+        Migrator::down(&db, Some(9))
             .await
             .expect("revert again");
         assert_eq!(count_of(&db, index_objects).await, 0, "index left after down");
@@ -1556,7 +1558,7 @@ mod tests {
         assert_eq!(old.config_recorded, None);
         assert_eq!(old.spec_p_min, None);
 
-        Migrator::down(&db, Some(6)).await.expect("revert");
+        Migrator::down(&db, Some(7)).await.expect("revert");
         for column in COLUMNS {
             assert!(
                 !column_names(&db, "benchmark_runs").await.iter().any(|c| c == column),
@@ -1574,7 +1576,7 @@ mod tests {
         let table =
             "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'ocr_hub_models'";
         assert_eq!(count_of(&db, table).await, 1);
-        Migrator::down(&db, Some(4))
+        Migrator::down(&db, Some(5))
             .await
             .expect("revert ocr hub models");
         assert_eq!(count_of(&db, table).await, 0, "ocr_hub_models left after down");
@@ -1591,7 +1593,7 @@ mod tests {
         let table =
             "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'image_hub_models'";
         assert_eq!(count_of(&db, table).await, 1);
-        Migrator::down(&db, Some(3))
+        Migrator::down(&db, Some(4))
             .await
             .expect("revert image hub models");
         assert_eq!(count_of(&db, table).await, 0, "image_hub_models left after down");
@@ -1608,7 +1610,7 @@ mod tests {
         let table =
             "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'speech_hub_models'";
         assert_eq!(count_of(&db, table).await, 1);
-        Migrator::down(&db, Some(2))
+        Migrator::down(&db, Some(3))
             .await
             .expect("revert speech hub models");
         assert_eq!(count_of(&db, table).await, 0, "speech_hub_models left after down");
@@ -1625,7 +1627,7 @@ mod tests {
         let table =
             "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'upscale_hub_models'";
         assert_eq!(count_of(&db, table).await, 1);
-        Migrator::down(&db, Some(1))
+        Migrator::down(&db, Some(2))
             .await
             .expect("revert upscale hub models");
         assert_eq!(count_of(&db, table).await, 0, "upscale_hub_models left after down");
@@ -1633,5 +1635,22 @@ mod tests {
             .await
             .expect("reapply upscale hub models");
         assert_eq!(count_of(&db, table).await, 1, "upscale_hub_models missing after up");
+    }
+
+    #[tokio::test]
+    async fn playground_downloads_table_reverts_and_reapplies() {
+        let tmp = TempDb::new("migrate-playground-downloads");
+        let db = init_database(&tmp.url()).await.expect("migrations apply");
+        let table =
+            "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'playground_downloads'";
+        assert_eq!(count_of(&db, table).await, 1);
+        Migrator::down(&db, Some(1))
+            .await
+            .expect("revert playground downloads");
+        assert_eq!(count_of(&db, table).await, 0, "playground_downloads left after down");
+        Migrator::up(&db, None)
+            .await
+            .expect("reapply playground downloads");
+        assert_eq!(count_of(&db, table).await, 1, "playground_downloads missing after up");
     }
 }

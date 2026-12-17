@@ -13,6 +13,7 @@ pub(crate) mod audio_commands;
 mod audio_job;
 mod catalog;
 mod devices;
+pub(crate) mod download_history;
 mod image_hub;
 mod image_job;
 mod input_image;
@@ -59,6 +60,7 @@ use super::attachments;
 use super::download::DownloadRegistry;
 use super::runtimes;
 use args::ImageRequest;
+use download_history::DownloadKind;
 use catalog::{ImageModel, ResolvedImage};
 use devices::SdDevice;
 use image_hub::ImageFamily;
@@ -135,6 +137,8 @@ pub async fn playground_download_model(
     .run(&model)
     .await;
     registry.release(&download_id);
+    download_history::record_if_finished(&db, DownloadKind::Image, &model.id, &model.name, &outcome)
+        .await;
     model_download::report_outcome(&app, &model.id, outcome)
 }
 
@@ -189,6 +193,7 @@ async fn delete_image_model(
 ) -> Result<ModelDeletion, String> {
     let deletion = model_delete::delete_model_files(models_root, model, others).await?;
     image_hub::forget(db, &model.id).await?;
+    download_history::forget(db, DownloadKind::Image, &model.id).await?;
     Ok(deletion)
 }
 

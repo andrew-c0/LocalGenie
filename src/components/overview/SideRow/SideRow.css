@@ -34,10 +34,14 @@
   color: var(--colorNeutralForeground2);
 }
 
-.side-row__title {
+/* One line with an ellipsis. Scoped to the row so it wins over Fluent's own truncate styles, which set the same rules. */
+.side-row .side-row__title {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .side-row__detail {
@@ -48,6 +52,8 @@
 
 .side-row__fact {
   flex-shrink: 0;
+  /* The figure sits at the right edge, so the times of a list line up whatever the title width. */
+  margin-inline-start: auto;
   color: var(--colorNeutralForeground3);
   white-space: nowrap;
 }

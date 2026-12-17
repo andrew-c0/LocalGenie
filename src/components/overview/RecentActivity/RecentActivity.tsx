@@ -31,7 +31,7 @@ export function RecentActivity({ state }: RecentActivityProps) {
   const now = Date.now();
   const groups = activityGroupsOf(state.items, now);
   return (
-    <Flex direction="column" gap="m" as="section" aria-label="Recent activity">
+    <Flex direction="column" gap="s" as="section" aria-label="Recent activity">
       <SectionTitle>Recent activity</SectionTitle>
       {groups.map((group) => (
         <Flex key={group.key} direction="column" gap="xs">

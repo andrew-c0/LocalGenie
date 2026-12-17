@@ -7,6 +7,7 @@ import type {
   OcrRequest,
   PlaygroundDeleteResult,
   PlaygroundDevice,
+  PlaygroundDownloadRecord,
   SpeechEnhanceRequest,
   SpeechHubKind,
   SpeechHubModelRequest,
@@ -34,6 +35,11 @@ export const PLAYGROUND_SPEECH_PROGRESS_EVENT = "playground-speech-progress";
 export const PLAYGROUND_SPEECH_DONE_EVENT = "playground-speech-done";
 /** Event carrying `PlaygroundOcrDone` once an OCR job ends. */
 export const PLAYGROUND_OCR_DONE_EVENT = "playground-ocr-done";
+
+/** The Playground models the app downloaded, for Recent activity. */
+export async function listPlaygroundDownloads(): Promise<PlaygroundDownloadRecord[]> {
+  return invoke("list_playground_downloads");
+}
 
 /** Every image model the Playground knows, with its download state. */
 export async function listImageModels(): Promise<ImageModel[]> {

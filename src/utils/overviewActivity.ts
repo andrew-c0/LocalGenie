@@ -1,4 +1,9 @@
-import type { BenchmarkRunSummary, RuntimeInfo } from "../types";
+import type {
+  BenchmarkRunSummary,
+  PlaygroundDownloadKind,
+  PlaygroundDownloadRecord,
+  RuntimeInfo,
+} from "../types";
 import { dayDistance } from "./conversationDates";
 import type { ConversationEntry } from "./conversationEntries";
 import { shortName } from "./format";
@@ -62,6 +67,50 @@ export function downloadActivityOf(models: readonly StoredModelRecord[]): Activi
     at: model.created_at,
     route: `/models/local/${encodeURIComponent(model.name)}`,
   }));
+}
+
+/** The name of each Playground download kind in its row, and the Playground tool the row opens. */
+const PLAYGROUND_DOWNLOAD_KINDS: Record<PlaygroundDownloadKind, { label: string; route: string }> =
+  {
+    image: { label: "Image model", route: "/playground/text-to-image" },
+    upscale: { label: "Upscaling model", route: "/playground/image-upscaling" },
+    stt: { label: "Speech to text model", route: "/playground/audio" },
+    tts: { label: "Text to speech model", route: "/playground/audio" },
+    audio: { label: "Audio to audio model", route: "/playground/audio" },
+  };
+
+/**
+ * A download time as epoch ms: a number written as text, or an ISO date. Null for anything else, so a row is left out
+ * rather than given a guessed time.
+ */
+export function downloadTimeOf(value: string): number | null {
+  const at = /^\d+$/.test(value) ? Number(value) : Date.parse(value);
+  return Number.isFinite(at) ? at : null;
+}
+
+/**
+ * A Playground model the app downloaded (image, speech and upscaling models, curated or added from Hugging Face):
+ * "Downloaded · <kind>", opening its tool. Those files are not imported into GenieX, so they are not in the
+ * downloaded models list; the backend lists them instead.
+ */
+export function playgroundDownloadActivityOf(
+  records: readonly PlaygroundDownloadRecord[],
+): ActivityItem[] {
+  return records.flatMap((record) => {
+    const at = downloadTimeOf(record.downloadedAt);
+    const kind = PLAYGROUND_DOWNLOAD_KINDS[record.kind];
+    if (at === null || !kind) return [];
+    return [
+      {
+        id: `playground:${record.kind}:${record.modelId}`,
+        kind: "download",
+        title: record.name,
+        detail: `Downloaded · ${kind.label}`,
+        at,
+        route: kind.route,
+      },
+    ];
+  });
 }
 
 /**
