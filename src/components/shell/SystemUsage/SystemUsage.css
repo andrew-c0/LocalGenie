@@ -4,6 +4,12 @@
   overflow: hidden;
 }
 
+/* Shown while the chart module loads; the size matches the chart (176 x 80, see UsageChart.tsx). */
+.system-usage__chart-placeholder {
+  width: 176px;
+  height: 80px;
+}
+
 /* The graph is display-only: no cursor, hover or legend interaction. The wrapper keeps hover for the tooltip. */
 .system-usage__chart > * {
   pointer-events: none;

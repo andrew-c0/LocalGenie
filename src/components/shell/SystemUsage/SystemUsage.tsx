@@ -1,5 +1,6 @@
-import { AreaChart, type ChartProps } from "@fluentui/react-charts";
+import type { ChartProps } from "@fluentui/react-charts";
 import { Card, Tooltip } from "@fluentui/react-components";
+import { lazy, Suspense } from "react";
 import { useModelStore } from "../../../stores/modelStore";
 import { COMPUTE_COLOR } from "../../../utils/computeColors";
 import { targetsWithReadings, USAGE_TARGET_LABEL } from "../../../utils/usageTargets";
@@ -11,8 +12,10 @@ import { USAGE_HISTORY_LENGTH, USAGE_SAMPLE_SECONDS, useSystemUsage } from "./us
 import { useModelLoaded, usePlaygroundJobRunning, useUsageTargets } from "./useUsageSources";
 import "./SystemUsage.css";
 
-const CHART_WIDTH = 176;
-const CHART_HEIGHT = 80;
+// The chart library loads with the first usage card, not at startup. The placeholder has the
+// chart's size so the footer does not jump when it arrives.
+const UsageChart = lazy(() => import("./UsageChart"));
+
 const CHART_TOOLTIP = `Last ${USAGE_HISTORY_LENGTH} s · sampled every ${USAGE_SAMPLE_SECONDS} s`;
 
 /**
@@ -58,19 +61,9 @@ function UsageCard({ modelLoaded }: { modelLoaded: boolean }) {
           ) : (
             <Tooltip content={CHART_TOOLTIP} relationship="description" withArrow>
               <div className="system-usage__chart">
-                <AreaChart
-                  data={chartData}
-                  width={CHART_WIDTH}
-                  height={CHART_HEIGHT}
-                  margins={{ top: 2, right: 2, bottom: 2, left: 2 }}
-                  yMinValue={0}
-                  yMaxValue={100}
-                  yAxisTickCount={2}
-                  yAxisTickFormat={() => ""}
-                  tickValues={[]}
-                  hideLegend
-                  hideTooltip
-                />
+                <Suspense fallback={<div className="system-usage__chart-placeholder" />}>
+                  <UsageChart data={chartData} />
+                </Suspense>
               </div>
             </Tooltip>
           )}
