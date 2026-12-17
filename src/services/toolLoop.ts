@@ -1,15 +1,14 @@
 import { messagesOf, useChatStore } from "../stores/chatStore";
 import { type ApprovalDecision, useToolApprovalStore } from "../stores/toolApprovalStore";
 import { useToolStore } from "../stores/toolStore";
-import type { ChatToolCall, ToolApproval, ToolDefinition, WatchRun } from "../types";
+import type { ChatToolCall, ToolApproval } from "../types";
 import { isAppTool } from "../utils/appTools";
 import { ASK_NOT_RUN_TEXT, ASK_SENT_TEXT, isAskTool, parseAskCall } from "../utils/askUser";
-import { attachmentGate } from "../utils/attachments";
 import { chatStateOf } from "../utils/chatTools";
 import { errorMessage } from "../utils/errorMessage";
-import { isDispatchOnlyTool, SEARCH_HISTORY_TOOL } from "../utils/searchHistory";
+import { SEARCH_HISTORY_TOOL } from "../utils/searchHistory";
 import { toast } from "../utils/toast";
-import { type ToolState, toolAccess } from "../utils/toolAccess";
+import { toolAccess } from "../utils/toolAccess";
 import { grantTargetOf } from "../utils/toolGrants";
 import {
   buildToolMessage,
@@ -19,54 +18,34 @@ import {
   MAX_ROUNDS,
   noSourceOutcome,
   notRunOutcome,
-  noVisionOutcome,
-  offeredTools,
   offOutcome,
   pendingToolCalls,
-  resultOutcome,
   skippedOutcome,
   splitCalls,
   type ToolOutcome,
   timeoutOutcome,
-  toolCallsRefused,
-  toolImageRef,
   toolsAllowedAfter,
   unknownToolOutcome,
 } from "../utils/toolLoop";
-import { activeSourceIds, isOfferable } from "../utils/webSearchSources";
+import { isOfferable } from "../utils/webSearchSources";
 import { runAppTool } from "./appToolCalls";
 import { historyFor, warnUnavailable } from "./chatHistory";
 import { type ModelRun, type SendFailure, streamReply } from "./chatRun";
-import { conversationImageResult } from "./conversationImage";
 import * as db from "./database";
 import type { ChatMessage } from "./geniex";
 import { runHistorySearch } from "./historySearchTool";
-import { loadModelCapabilities } from "./models";
 import { withRunningCall } from "./runningCall";
-import { executeTool } from "./tools";
+import { runCall } from "./toolCallRun";
+import { isStopped } from "./toolLoopStop";
+import { toolsForRun } from "./toolOffers";
+import type { RunRules } from "./toolRunRules";
+import { runRules } from "./toolRunRules";
 import { historyOptionsFor } from "./transcribeInput";
 
-/** Sessions whose tool loop the user stopped. A send clears its session's mark when it starts. */
-const stoppedSessions = new Set<string>();
-
-/** Starts a send. Clears the session's stop mark, so a Stop pressed during an earlier send does not end this one. */
-export function beginToolRun(sessionId: string): void {
-  stoppedSessions.delete(sessionId);
-}
-
-/**
- * Stops a chat's tool loop: no further request or tool call runs, and its pending approvals are
- * cancelled. Safe when no loop runs; the mark is cleared when the next send starts.
- */
-export function abortToolLoop(sessionId: string): void {
-  stoppedSessions.add(sessionId);
-  useToolApprovalStore.getState().cancelApprovalsFor(sessionId);
-}
-
-/** True once the user has stopped the chat's tool loop. A request waiting for the server checks it too. */
-export function isStopped(sessionId: string): boolean {
-  return stoppedSessions.has(sessionId);
-}
+// The stop marks, run rules and tool offers live in their own modules; re-exported so existing imports keep working.
+export * from "./toolLoopStop";
+export * from "./toolOffers";
+export * from "./toolRunRules";
 
 /**
  * Runs the tool rounds of a send. While the last reply has calls with no result, runs them (at most
@@ -187,50 +166,6 @@ export async function runCallsInOrder(
   return { kind: "completed" };
 }
 
-/**
- * Who decides the calls of one run: the session it belongs to (its grants and its approval requests use it),
- * the state each tool has in this kind of run, which tools are switched on for the session, and how the user is
- * asked about a tool set to Request approval.
- */
-interface RunRules {
-  sessionId: string;
-  /** The state of a tool in this run: the chat state for a chat, the Dispatch state for a conversation. */
-  stateOf: (name: string) => ToolState;
-  /** True when the tool is switched on for this run. A tool that is not gets an off result. */
-  switchedOn: (name: string) => boolean;
-  /** Asks the user about one call. Resolves with the answer. */
-  ask: (call: ChatToolCall) => Promise<ApprovalDecision>;
-  /** True once the user has stopped the run. An app tool job checks it while it runs. */
-  isStopped: () => boolean;
-  /** The longest a tool result may be, in characters, in this run. Undefined leaves the backend default. */
-  resultMaxChars?: number;
-  /**
-   * True when `web_fetch` in this run reads a page without checking its robots.txt. Set for a Dispatch run only; a
-   * chat run leaves it undefined, so the call goes out as before.
-   */
-  ignoreRobots?: boolean;
-  /**
-   * The scheduled Dispatch run a call belongs to, sent with every registry call so `web_fetch` can say what changed
-   * since the previous run. Undefined (not sent) for a chat and for a conversation that no schedule started.
-   */
-  watch?: WatchRun;
-}
-
-/** The rules of a run that the caller gives; `runRules` adds the session and the switched-on check. */
-type RunRuleParts = Omit<RunRules, "sessionId" | "switchedOn">;
-
-/**
- * The rules of a run in a session. The caller gives the state of each tool, how the user is asked, the stop check, and
- * the run's options (the result budget and robots.txt handling; none for a chat).
- */
-export function runRules(sessionId: string, parts: RunRuleParts): RunRules {
-  return {
-    ...parts,
-    sessionId,
-    switchedOn: (name) => useToolStore.getState().isToolEnabledInChat(sessionId, name),
-  };
-}
-
 /** The rules of a chat run: the chat states, the chat's approval dialog, and the chat's Stop. */
 function chatRunRules(sessionId: string): RunRules {
   return runRules(sessionId, {
@@ -336,53 +271,6 @@ export function requestToolApproval(
   });
 }
 
-/**
- * Runs a call with the saved folders. A `read_image` of a picture the conversation holds is read from its stored
- * path instead (see `conversationImageResult`). A thrown error becomes an error outcome, so the model still gets a
- * result. A successful image result is kept only when the model may receive images. The result is capped at
- * `resultMaxChars` when the run sets a budget (a Dispatch conversation); a chat passes none. The saved
- * "Read pages that need JavaScript" setting goes with every call, for both chats and Dispatch; only `web_fetch` reads it.
- * `ignoreRobots` and `watch` go with every call too: set by a Dispatch run, undefined (not sent) for a chat.
- */
-async function runCall(
-  call: ChatToolCall,
-  approval: ToolApproval,
-  modelId: string | null,
-  rules: RunRules,
-): Promise<ToolOutcome> {
-  try {
-    const tools = useToolStore.getState();
-    const result =
-      (await conversationImageResult(call.name, call.arguments, messagesOf(rules.sessionId))) ??
-      (await executeTool(
-        call.name,
-        call.arguments,
-        tools.allowedFolders,
-        activeSourceIds(tools.enabledSearchSources, tools.searchSources),
-        rules.resultMaxChars,
-        tools.renderPages,
-        rules.ignoreRobots,
-        rules.watch,
-      ));
-    const { attachment } = result;
-    if (!result.ok || attachment === undefined) return resultOutcome(result, approval);
-    if (!(await mayReceiveImages(modelId))) return noVisionOutcome(result, approval);
-    return {
-      ...resultOutcome(result, approval),
-      attachments: [toolImageRef(attachment, crypto.randomUUID())],
-    };
-  } catch (err) {
-    return failedOutcome(errorMessage(err), approval);
-  }
-}
-
-/** True when the model's settings scan confirms it can view images. No model, or no readable scan, means no. */
-async function mayReceiveImages(modelId: string | null): Promise<boolean> {
-  if (!modelId) return false;
-  const entries = await loadModelCapabilities(modelId).catch(() => null);
-  return attachmentGate("image", entries).allowed;
-}
-
 /** Adds a tool row to the chat and stores it at once, so a crash keeps every result already made. */
 function addToolRow(sessionId: string, call: ChatToolCall, outcome: ToolOutcome): void {
   const row = buildToolMessage(call, outcome, crypto.randomUUID(), Date.now());
@@ -430,58 +318,4 @@ async function historyNow(sessionId: string, modelId: string | null): Promise<Ch
   const built = await historyFor(messagesOf(sessionId), undefined, options);
   if (built.unavailable.length > 0) warnUnavailable(built.unavailable);
   return built.history;
-}
-
-/** True once the warning for an unloaded tool store is logged. Cleared when the settings load. */
-let warnedNotLoaded = false;
-
-/**
- * Loads the tool settings if they are not loaded, before a request offers tools. When the load fails, the request
- * goes on without the registry tools: a warning is logged, once until the settings load. The caller then offers
- * what it has. Never rejects.
- */
-export async function ensureToolsLoaded(): Promise<void> {
-  await useToolStore.getState().ensureLoaded();
-  if (useToolStore.getState().loaded) {
-    warnedNotLoaded = false;
-    return;
-  }
-  if (!warnedNotLoaded) {
-    warnedNotLoaded = true;
-    console.warn(
-      "[tools] The tool settings are not loaded, so this request offers no registry tools.",
-    );
-  }
-}
-
-/**
- * The tool definitions a request offers: every tool whose state is not off and that is not switched
- * off for this chat. Undefined when none is on, or when the model's scan says it does not call tools.
- * An unknown or untested scan allows tools. When the settings are not loaded, none are offered.
- */
-export async function toolsForRun(
-  sessionId: string,
-  run: ModelRun,
-): Promise<ToolDefinition[] | undefined> {
-  await ensureToolsLoaded();
-  const store = useToolStore.getState();
-  const { states, enabledSearchSources, searchSources, allowedFolders } = store;
-  const chatTools = store.tools.filter(
-    (spec) => !isDispatchOnlyTool(spec.name) && store.isToolEnabledInChat(sessionId, spec.name),
-  );
-  const offered = offeredTools(
-    chatTools,
-    states,
-    enabledSearchSources,
-    searchSources,
-    allowedFolders,
-  );
-  if (offered.length === 0) return undefined;
-  if (run.modelId && (await modelRefusesTools(run.modelId))) return undefined;
-  return offered;
-}
-
-export async function modelRefusesTools(modelId: string): Promise<boolean> {
-  const entries = await loadModelCapabilities(modelId).catch(() => []);
-  return toolCallsRefused(entries);
 }

@@ -176,48 +176,22 @@ pub async fn chat_completion(
         url
     );
 
-    let mut messages_json: Vec<serde_json::Value> = messages.iter().map(message_json).collect();
-
-    // Prepend system prompt if provided
-    if let Some(sp) = &settings.system_prompt {
-        if !sp.is_empty() {
-            messages_json.insert(
-                0,
-                serde_json::json!({
-                    "role": "system",
-                    "content": sp
-                }),
-            );
-        }
-    }
+    let mut messages_json = request_messages(&messages, settings.system_prompt.as_deref());
 
     // Resolve model name — strip precision if present, or auto-detect from server
-    let model_name = match resolve_model_for_server(model.as_deref()) {
-        Some(name) => Some(name),
-        None => super::server::fetch_loaded_models(&state.http_client, &resolved_base)
-            .await
-            .ok()
-            .and_then(|models| models.into_iter().next())
-            .map(|id| strip_precision(&id).to_string()),
-    };
-
+    let model_name = resolve_request_model(&state, model.as_deref(), &resolved_base).await;
     if let Some(ref m) = model_name {
         eprintln!("[chat] sending model '{}' to server", m);
     } else {
         eprintln!("[chat] WARNING: no model resolved");
     }
 
-    // A template such as Gemma 4's reads the think token in the prompt, not the `enable_think` field.
-    let token_template = match model_name.as_deref() {
-        Some(name) => super::capabilities::summary_for(name)
-            .await
-            .map(|summary| summary.think_token)
-            .unwrap_or(false),
-        None => false,
-    };
-    if token_template {
-        super::chat_helpers::set_think_token(&mut messages_json, settings.think == Some(true));
-    }
+    apply_think_token(
+        &mut messages_json,
+        model_name.as_deref(),
+        settings.think == Some(true),
+    )
+    .await;
 
     let mut body = build_chat_body(messages_json, model_name, &settings);
     apply_tools(&mut body, tools.as_deref().unwrap_or_default());
@@ -252,43 +226,138 @@ pub async fn chat_completion(
         }
     };
 
+    let response = success_response(response).await?;
+    let limit = FirstOutputLimit {
+        by: first_output_by,
+        secs: limit_secs,
+        url: &url,
+    };
+    read_reply(&app, &stream_id, &cancel_flag, response, limit).await
+}
+
+/// When a reply's first output must arrive. `secs` and `url` go into the error if it does not.
+#[derive(Clone, Copy)]
+struct FirstOutputLimit<'a> {
+    by: tokio::time::Instant,
+    secs: u64,
+    url: &'a str,
+}
+
+/// The messages as the request carries them: the chat messages, with the system prompt first when
+/// one is set and not empty.
+fn request_messages(
+    messages: &[ChatMessage],
+    system_prompt: Option<&str>,
+) -> Vec<serde_json::Value> {
+    let mut messages_json: Vec<serde_json::Value> = messages.iter().map(message_json).collect();
+    if let Some(sp) = system_prompt {
+        if !sp.is_empty() {
+            messages_json.insert(
+                0,
+                serde_json::json!({
+                    "role": "system",
+                    "content": sp
+                }),
+            );
+        }
+    }
+    messages_json
+}
+
+/// The model a request names, with its precision stripped. Without one, the first model the server
+/// has loaded. `None` when neither is known.
+async fn resolve_request_model(
+    state: &super::AppState,
+    model: Option<&str>,
+    base_url: &str,
+) -> Option<String> {
+    match resolve_model_for_server(model) {
+        Some(name) => Some(name),
+        None => super::server::fetch_loaded_models(&state.http_client, base_url)
+            .await
+            .ok()
+            .and_then(|models| models.into_iter().next())
+            .map(|id| strip_precision(&id).to_string()),
+    }
+}
+
+/// Sets the think token in the messages when the model's template reads it from the prompt, not
+/// the `enable_think` field. A template such as Gemma 4's does.
+async fn apply_think_token(
+    messages_json: &mut Vec<serde_json::Value>,
+    model_name: Option<&str>,
+    think: bool,
+) {
+    let token_template = match model_name {
+        Some(name) => super::capabilities::summary_for(name)
+            .await
+            .map(|summary| summary.think_token)
+            .unwrap_or(false),
+        None => false,
+    };
+    if token_template {
+        super::chat_helpers::set_think_token(messages_json, think);
+    }
+}
+
+/// The response when the server answered with success. Otherwise the error the webview shows, with
+/// the server's body.
+async fn success_response(response: reqwest::Response) -> Result<reqwest::Response, String> {
     let status = response.status();
     eprintln!("[chat] server response status: {}", status);
 
-    if !status.is_success() {
-        let text = response.text().await.unwrap_or_default();
-        eprintln!("[chat] server error: {} {}", status, text);
-        return Err(format!("Server returned {status}: {text}"));
+    if status.is_success() {
+        return Ok(response);
     }
+    let text = response.text().await.unwrap_or_default();
+    eprintln!("[chat] server error: {} {}", status, text);
+    Err(format!("Server returned {status}: {text}"))
+}
 
-    // Stream the SSE response
+/// What a streamed reply has gathered so far, folded in chunk by chunk.
+#[derive(Default)]
+struct ReplyState {
+    chunk_count: u32,
+    /// Set from the server's `finish_reason` ("stop", "length", ...) when it arrives.
+    finish_reason: Option<String>,
+    /// Exact token counts from the usage chunk, sent just before `[DONE]`.
+    reply_usage: Option<ReplyUsage>,
+    /// Tool calls folded from the `delta.tool_calls` of every chunk.
+    tool_calls: ToolCallAccumulator,
+    /// False until the first content, tool-call or finish_reason chunk; then the limit is lifted.
+    answered: bool,
+}
+
+/// Whether the SSE loop goes on after a line. `Stop` means the reply has ended, by `[DONE]` or a
+/// cancel, and its events are already out.
+enum LineFlow {
+    Continue,
+    Stop,
+}
+
+/// Reads the SSE body and emits its events, until `[DONE]`, a cancel, or the end of the stream.
+async fn read_reply(
+    app: &AppHandle,
+    stream_id: &str,
+    cancel_flag: &CancelFlag,
+    response: reqwest::Response,
+    limit: FirstOutputLimit<'_>,
+) -> Result<(), String> {
     use futures_util::StreamExt;
 
     let mut stream = response.bytes_stream();
     // Bytes, not text: a character split across two network chunks is decoded only once its line is complete.
     let mut buffer: Vec<u8> = Vec::new();
-    let mut chunk_count: u32 = 0;
-    // Set from the server's `finish_reason` ("stop", "length", ...) when it arrives.
-    let mut finish_reason: Option<String> = None;
-    // Exact token counts from the usage chunk, sent just before `[DONE]`.
-    let mut reply_usage: Option<ReplyUsage> = None;
-    // Tool calls folded from the `delta.tool_calls` of every chunk.
-    let mut tool_calls = ToolCallAccumulator::default();
-    // False until the first content, tool-call or finish_reason chunk; only then is the limit lifted.
-    let mut answered = false;
+    let mut reply = ReplyState::default();
 
     loop {
-        let deadline = if answered {
-            None
-        } else {
-            Some(first_output_by)
-        };
-        let next = match unless_cancelled(&cancel_flag, bounded(stream.next(), deadline)).await {
+        let deadline = if reply.answered { None } else { Some(limit.by) };
+        let next = match unless_cancelled(cancel_flag, bounded(stream.next(), deadline)).await {
             None => {
-                emit_cancelled(&app, &stream_id);
+                emit_cancelled(app, stream_id);
                 return Ok(());
             }
-            Some(Err(_elapsed)) => return Err(no_output_error(&url, limit_secs)),
+            Some(Err(_elapsed)) => return Err(no_output_error(limit.url, limit.secs)),
             Some(Ok(next)) => next,
         };
         let Some(chunk_result) = next else { break };
@@ -297,78 +366,105 @@ pub async fn chat_completion(
 
         // Process complete SSE lines
         while let Some(line) = pop_sse_line(&mut buffer) {
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-
-            if cancel_flag.load(Ordering::SeqCst) {
-                emit_cancelled(&app, &stream_id);
+            let flow = handle_sse_line(app, stream_id, cancel_flag, &line, &mut reply);
+            if matches!(flow, LineFlow::Stop) {
                 return Ok(());
-            }
-
-            if let Some(data) = trimmed.strip_prefix("data:") {
-                let data = data.trim();
-                if data == "[DONE]" {
-                    eprintln!("[chat] stream complete: {chunk_count} chunks");
-                    emit_tool_calls(&app, &stream_id, &tool_calls);
-                    let _ = app.emit(
-                        "chat-done",
-                        chat_done_payload(&stream_id, finish_reason.as_deref(), reply_usage),
-                    );
-                    return Ok(());
-                }
-
-                // Parse the SSE JSON chunk
-                if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(data) {
-                    if is_first_output(&parsed) {
-                        answered = true;
-                    }
-                    tool_calls.absorb_chunk(&parsed);
-                    if let Some(reason) = finish_reason_from_chunk(&parsed) {
-                        finish_reason = Some(reason);
-                    }
-                    if let Some(usage) = usage_from_chunk(&parsed) {
-                        reply_usage = Some(usage);
-                    }
-                    if let Some(choices) = parsed["choices"].as_array() {
-                        for choice in choices {
-                            if let Some(delta) = choice.get("delta") {
-                                if let Some(content) = delta["content"].as_str() {
-                                    if !content.is_empty() {
-                                        chunk_count += 1;
-                                        let _ = app.emit(
-                                            "chat-chunk",
-                                            serde_json::json!({
-                                                "streamId": stream_id,
-                                                "content": content,
-                                            }),
-                                        );
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
 
         // Cancel checked between network chunks too — a user stop should not
         // wait for more tokens to arrive over the wire.
         if cancel_flag.load(Ordering::SeqCst) {
-            emit_cancelled(&app, &stream_id);
+            emit_cancelled(app, stream_id);
             return Ok(());
         }
     }
 
     // Stream ended without `[DONE]`; report whatever finish reason was seen.
-    emit_tool_calls(&app, &stream_id, &tool_calls);
+    finish_reply(app, stream_id, &reply);
+    Ok(())
+}
+
+/// Handles one SSE line: skips blanks, stops on a cancel, ends the reply on `[DONE]`, and folds
+/// any JSON chunk into the reply.
+fn handle_sse_line(
+    app: &AppHandle,
+    stream_id: &str,
+    cancel_flag: &CancelFlag,
+    line: &str,
+    reply: &mut ReplyState,
+) -> LineFlow {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return LineFlow::Continue;
+    }
+
+    if cancel_flag.load(Ordering::SeqCst) {
+        emit_cancelled(app, stream_id);
+        return LineFlow::Stop;
+    }
+
+    let Some(data) = trimmed.strip_prefix("data:") else {
+        return LineFlow::Continue;
+    };
+    let data = data.trim();
+    if data == "[DONE]" {
+        eprintln!("[chat] stream complete: {} chunks", reply.chunk_count);
+        finish_reply(app, stream_id, reply);
+        return LineFlow::Stop;
+    }
+
+    // Parse the SSE JSON chunk
+    if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(data) {
+        fold_chunk(app, stream_id, &parsed, reply);
+    }
+    LineFlow::Continue
+}
+
+/// Folds one parsed SSE chunk into the reply, and emits each content delta as `chat-chunk`.
+fn fold_chunk(
+    app: &AppHandle,
+    stream_id: &str,
+    parsed: &serde_json::Value,
+    reply: &mut ReplyState,
+) {
+    if is_first_output(parsed) {
+        reply.answered = true;
+    }
+    reply.tool_calls.absorb_chunk(parsed);
+    if let Some(reason) = finish_reason_from_chunk(parsed) {
+        reply.finish_reason = Some(reason);
+    }
+    if let Some(usage) = usage_from_chunk(parsed) {
+        reply.reply_usage = Some(usage);
+    }
+    if let Some(choices) = parsed["choices"].as_array() {
+        for choice in choices {
+            if let Some(delta) = choice.get("delta") {
+                if let Some(content) = delta["content"].as_str() {
+                    if !content.is_empty() {
+                        reply.chunk_count += 1;
+                        let _ = app.emit(
+                            "chat-chunk",
+                            serde_json::json!({
+                                "streamId": stream_id,
+                                "content": content,
+                            }),
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Ends a reply: the tool calls folded so far, then `chat-done` with the finish reason and usage.
+fn finish_reply(app: &AppHandle, stream_id: &str, reply: &ReplyState) {
+    emit_tool_calls(app, stream_id, &reply.tool_calls);
     let _ = app.emit(
         "chat-done",
-        chat_done_payload(&stream_id, finish_reason.as_deref(), reply_usage),
+        chat_done_payload(stream_id, reply.finish_reason.as_deref(), reply.reply_usage),
     );
-
-    Ok(())
 }
 
 /// Emit `chat-tool-calls` for the calls streamed so far, if there are any.

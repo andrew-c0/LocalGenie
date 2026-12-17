@@ -42,7 +42,7 @@ Source: the official GenieX repo (github.com/qualcomm/GenieX, read-only), checke
 
 ## Runtimes in the AI Hub catalog (what the tab lists)
 - `src-tauri/proto/shared/runtime.proto` values: 2 `QNN_DLC`, 3 `QNN_CONTEXT_BINARY`, 6 `GENIE`, 11 `GENIEX_QAIRT`, 12 `GENIEX_LLAMACPP`.
-- The tab lists a model only with runtime 11 or 12 and a runnable asset (`commands/aihub.rs`). Runtime 11 is a QAIRT zip imported with `geniex pull ... --local-path <zip>`. Runtime 12 is a Hugging Face GGUF imported like any other GGUF.
+- The tab lists a model only with runtime 11 or 12 and a runnable asset (`commands/aihub/`). Runtime 11 is a QAIRT zip imported with `geniex pull ... --local-path <zip>`. Runtime 12 is a Hugging Face GGUF imported like any other GGUF.
 - Reported on 2026-10-28 (maintainer, live; not re-run here): GenieX runs llama.cpp GGUF and QAIRT Genie bundles (`genie_config.json` plus `ctx-bins`; the QAIRT plugin reads these, `sdk/plugins/qairt/src/llm.cpp` in the checkout). Runtime 6 Genie bundles had no `metadata.json` and failed to load. Runtimes 2 (QNN DLC) and 3 (QNN context binary) failed on import or load. These are not listed in the tab.
 
 ## Local GGUF import rejects `mtp` in weight filenames
