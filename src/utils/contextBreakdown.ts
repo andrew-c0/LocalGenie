@@ -114,6 +114,18 @@ export function requestRows(
   ];
 }
 
+/**
+ * A chat's breakdown from its request rows (`requestRows`) and its messages. The request rows depend only on the model's
+ * system blocks and tools, so a caller can keep them while those do not change and recompute only the messages.
+ */
+export function chatContextBreakdownFrom(
+  windowTokens: number | null,
+  request: readonly ContextRow[],
+  messages: Message[],
+): ContextBreakdownData {
+  return buildContextBreakdown(windowTokens, [...request, ...conversationRows(messages)]);
+}
+
 /** A chat's breakdown: its system prompt, its tools, its messages and their files, and Free. */
 export function chatContextBreakdown(input: {
   windowTokens: number | null;
@@ -121,11 +133,11 @@ export function chatContextBreakdown(input: {
   tools: readonly ToolDefinition[];
   messages: Message[];
 }): ContextBreakdownData {
-  const parts = [
-    ...requestRows(input.modelBlocks, input.tools, "System prompt"),
-    ...conversationRows(input.messages),
-  ];
-  return buildContextBreakdown(input.windowTokens, parts);
+  return chatContextBreakdownFrom(
+    input.windowTokens,
+    requestRows(input.modelBlocks, input.tools, "System prompt"),
+    input.messages,
+  );
 }
 
 /**

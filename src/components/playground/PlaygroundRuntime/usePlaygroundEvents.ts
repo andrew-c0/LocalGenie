@@ -25,6 +25,7 @@ import { formatDuration } from "../../../utils/format";
 import { networkErrorMessage, SERVICE_NAMES } from "../../../utils/networkError";
 import { ocrResultOf } from "../../../utils/ocr";
 import { OCR_DONE_TITLE, OCR_FAILED_TITLE } from "../../../utils/ocrText";
+import { createProgressWriter } from "../../../utils/progressWriter";
 import { speechResultOf } from "../../../utils/speech";
 import { speechDoneTitle, speechFailedTitle } from "../../../utils/speechText";
 import { toast } from "../../../utils/toast";
@@ -76,6 +77,11 @@ function refreshCatalogFor(modelId: string): Promise<void> {
   return Promise.resolve();
 }
 
+/** Playground download progress reaches the store at most a few times a second; the done event flushes the last one. */
+const playgroundProgress = createProgressWriter<PlaygroundDownloadProgress>((modelId, progress) =>
+  useDownloadStore.getState().setPlaygroundProgress(modelId, progress),
+);
+
 /**
  * A finished model download. The drawer item is the one state the model rows read: a cancel marks it
  * cancelled (not failed), a failure keeps the raw error, and a success stays running until the catalog
@@ -84,6 +90,8 @@ function refreshCatalogFor(modelId: string): Promise<void> {
 function handleDownloadDone(payload: PlaygroundDownloadDone) {
   const drawer = useDownloadStore.getState();
   const { modelId } = payload;
+  // The bar shows the last progress before the outcome is recorded.
+  playgroundProgress.flush(modelId);
 
   if (payload.status === "cancelled") {
     drawer.cancelPlayground(modelId);
@@ -111,7 +119,7 @@ function handleDownloadDone(payload: PlaygroundDownloadDone) {
 
 /** Progress of a model download: the drawer item's bar, byte counts, speed and file line. */
 function handleDownloadProgress(payload: PlaygroundDownloadProgress) {
-  useDownloadStore.getState().setPlaygroundProgress(payload.modelId, payload);
+  playgroundProgress.push(payload.modelId, payload);
 }
 
 /** A finished generation: store the result. Toasts only for the job the store is waiting on. */

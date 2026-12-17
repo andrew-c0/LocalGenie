@@ -1,5 +1,5 @@
-/* The search box fills the popup. Scoped so it beats Fluent's own width for an input. */
-.pick-list .pick-list__search {
+/* The search box fills the popup. The class sits on the Input root, which Fluent styles with its own width. */
+.pick-list__search {
   width: 100%;
   max-width: none;
 }

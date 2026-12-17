@@ -7,6 +7,7 @@ import {
 } from "@fluentui/react-icons";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useShallow } from "zustand/react/shallow";
 import type { HubModel, HubSort } from "../../../services/hubApi";
 import { activeFacetCount, type HubBrowseStore } from "../../../stores/hubBrowseStore";
 import { baseModelOf } from "../../../utils/hubModelInfo";
@@ -44,6 +45,29 @@ interface Props {
   initialSearch: string | null;
 }
 
+/** The browse fields this list reads. Picked as a shallow copy, so a change to fields the list does not show leaves it alone. */
+function selectBrowseView(s: ReturnType<HubBrowseStore["getState"]>) {
+  return {
+    search: s.search,
+    sort: s.sort,
+    ascending: s.ascending,
+    facets: s.facets,
+    ggufOnly: s.ggufOnly,
+    setGgufOnly: s.setGgufOnly,
+    models: s.models,
+    nextCursor: s.nextCursor,
+    isLoading: s.isLoading,
+    isFetchingMore: s.isFetchingMore,
+    error: s.error,
+    loadMoreError: s.loadMoreError,
+    setSearch: s.setSearch,
+    setSort: s.setSort,
+    toggleAscending: s.toggleAscending,
+    refresh: s.refresh,
+    fetchMore: s.fetchMore,
+  };
+}
+
 /** Hugging Face browse: a search, sorting, facet filters and cursor pagination, as a column of model rows. */
 export default function HubModelBrowser({
   useBrowse,
@@ -53,7 +77,7 @@ export default function HubModelBrowser({
   showSearch = true,
   initialSearch,
 }: Props) {
-  const s = useBrowse();
+  const s = useBrowse(useShallow(selectBrowseView));
   const navigate = useNavigate();
   const { models, isLoading, error, refresh } = s;
   const [filtersOpen, setFiltersOpen] = useState(false);

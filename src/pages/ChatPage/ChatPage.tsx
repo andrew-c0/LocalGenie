@@ -1,8 +1,12 @@
 import { type ReactNode, useEffect } from "react";
 import { useParams } from "react-router-dom";
+import { useShallow } from "zustand/react/shallow";
 import ChatArea from "../../components/ChatArea/ChatArea";
 import ChatInput from "../../components/ChatInput/ChatInput";
-import { ChatHeaderActions } from "../../components/chat/ChatHeaderActions/ChatHeaderActions";
+import {
+  ChatHeaderActions,
+  type ChatHeaderSession,
+} from "../../components/chat/ChatHeaderActions/ChatHeaderActions";
 import { ChatWelcome } from "../../components/chat/ChatWelcome/ChatWelcome";
 import MissingFileBanner from "../../components/chat/MissingFileBanner/MissingFileBanner";
 import { NewChatInput } from "../../components/chat/NewChatInput/NewChatInput";
@@ -10,7 +14,29 @@ import { ConversationCanvas } from "../../components/ui/ConversationCanvas/Conve
 import { StateBlock } from "../../components/ui/StateBlock/StateBlock";
 import { useBreadcrumbLabel } from "../../navigation/useBreadcrumbLabel";
 import { useChatStore } from "../../stores/chatStore";
-import { chatSessionsOf } from "../../utils/conversations";
+import type { ChatSession } from "../../types";
+
+/** What the page reads of the open conversation. A picked copy, so streamed message updates do not re-render the page. */
+interface OpenConversation extends ChatHeaderSession {
+  /** True while the conversation has no messages (a draft). */
+  isEmpty: boolean;
+}
+
+/** The open conversation of the route, or null when it is missing or is a Dispatch task (not a chat). */
+function openConversationOf(
+  sessions: readonly ChatSession[],
+  sessionId: string | undefined,
+): OpenConversation | null {
+  const session = sessions.find((s) => s.id === sessionId && s.kind !== "dispatch");
+  if (!session) return null;
+  return {
+    id: session.id,
+    title: session.title,
+    pinned: session.pinned,
+    settingsOverrides: session.settingsOverrides,
+    isEmpty: session.messages.length === 0,
+  };
+}
 
 /** The breadcrumb text while the conversation's title is not known: it is missing, or still loading. */
 const UNKNOWN_CONVERSATION_LABEL = "Conversation";
@@ -23,11 +49,9 @@ export default function ChatPage() {
   const { sessionId } = useParams<{ sessionId?: string }>();
   const setActiveSession = useChatStore((s) => s.setActiveSession);
   const discardEmptySessions = useChatStore((s) => s.discardEmptySessions);
-  const sessions = useChatStore((s) => s.sessions);
-
   // Sessions may still be loading when the page opens, so a missing id is shown, not redirected. A Dispatch
   // task's session is not a chat, so its id reads as a missing conversation here.
-  const activeSession = chatSessionsOf(sessions).find((s) => s.id === sessionId);
+  const activeSession = useChatStore(useShallow((s) => openConversationOf(s.sessions, sessionId)));
 
   // The last breadcrumb is the conversation's title, so a renamed chat updates the trail.
   useBreadcrumbLabel(
@@ -47,7 +71,7 @@ export default function ChatPage() {
     content = (
       <>
         <ChatArea />
-        {activeSession.messages.length === 0 && (
+        {activeSession.isEmpty && (
           <div className="conversation-canvas__dock">
             <div className="conversation-canvas__column">
               <MissingFileBanner />

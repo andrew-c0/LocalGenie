@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTauriEvent } from "../../../hooks";
 import type { LoadStatus } from "../../../hooks/useAsyncData";
 import * as geniex from "../../../services/geniex";
@@ -23,6 +23,9 @@ interface LiveServerLogs {
   /** Deletes the live view and all stored history on the backend. Rejects with the backend's message. */
   clear: () => Promise<void>;
 }
+
+/** Live lines reach the view at most this often, so a burst of output renders once instead of once per line. */
+const LIVE_FLUSH_MS = 200;
 
 /**
  * The live view of `geniex serve` output: the backlog from the backend, then each `server-log` event as it arrives.
@@ -52,8 +55,28 @@ export function useLiveServerLogs(): LiveServerLogs {
     );
   }, [attempt]);
 
+  // Lines that arrived since the last flush. They wait here, not in state, so each burst is one render.
+  const pendingLines = useRef<ServerLogLine[]>([]);
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const flushPendingLines = useCallback(() => {
+    flushTimer.current = undefined;
+    const batch = pendingLines.current;
+    if (batch.length === 0) return;
+    pendingLines.current = [];
+    setState((prev) => ({ ...prev, lines: mergeLiveLines(prev.lines, batch) }));
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (flushTimer.current !== undefined) clearTimeout(flushTimer.current);
+    },
+    [],
+  );
+
   useTauriEvent<ServerLogLine>("server-log", (line) => {
-    setState((prev) => ({ ...prev, lines: mergeLiveLines(prev.lines, [line]) }));
+    pendingLines.current.push(line);
+    flushTimer.current ??= setTimeout(flushPendingLines, LIVE_FLUSH_MS);
   });
 
   const retry = useCallback(() => {
@@ -62,6 +85,10 @@ export function useLiveServerLogs(): LiveServerLogs {
 
   const clear = useCallback(async () => {
     await geniex.clearServerLogs();
+    // Lines still waiting for a flush belong to the history just deleted.
+    pendingLines.current = [];
+    if (flushTimer.current !== undefined) clearTimeout(flushTimer.current);
+    flushTimer.current = undefined;
     setState((prev) => ({ ...prev, status: "ready", lines: [], error: null }));
   }, []);
 

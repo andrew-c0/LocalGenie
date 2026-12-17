@@ -1,3 +1,4 @@
+import { useNow } from "../../../../hooks/useNow";
 import type { ImageJob } from "../../../../types";
 import {
   formatElapsed,
@@ -7,11 +8,8 @@ import {
 import { Flex } from "../../../ui/Flex/Flex";
 import { ProgressBar } from "../../../ui/ProgressBar/ProgressBar";
 import { Meta } from "../../../ui/Typography/Typography";
-import { useNow } from "../../useNow";
 import { GenerationPhaseList } from "../GenerationProgress/GenerationPhaseList/GenerationPhaseList";
 import "./ImageJobProgress.css";
-
-const CLOCK_TICK_MS = 1000;
 
 interface ImageJobProgressProps {
   job: ImageJob;
@@ -24,7 +22,7 @@ interface ImageJobProgressProps {
  * Cancel is the composer's primary button, which holds its place while the job runs.
  */
 export function ImageJobProgress({ job, label }: ImageJobProgressProps) {
-  const now = useNow(CLOCK_TICK_MS);
+  const now = useNow();
   const eta = generationEtaLabel(job);
 
   return (

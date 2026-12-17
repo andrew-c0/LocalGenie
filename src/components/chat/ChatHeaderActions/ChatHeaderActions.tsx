@@ -11,8 +11,11 @@ import { ChatSettingsDrawer } from "../ChatSettingsDrawer/ChatSettingsDrawer";
 import { DeleteConversationDialog } from "../DeleteConversationDialog/DeleteConversationDialog";
 import "./ChatHeaderActions.css";
 
+/** The conversation fields the header reads. */
+export type ChatHeaderSession = Pick<ChatSession, "id" | "title" | "pinned" | "settingsOverrides">;
+
 interface ChatHeaderActionsProps {
-  session: ChatSession;
+  session: ChatHeaderSession;
 }
 
 /**

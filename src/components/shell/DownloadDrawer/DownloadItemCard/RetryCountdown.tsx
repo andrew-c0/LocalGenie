@@ -1,9 +1,7 @@
 import { Caption1 } from "@fluentui/react-components";
+import { useNow } from "../../../../hooks/useNow";
 import { secondsUntil } from "../../../../utils/downloadAutoRetry";
 import { retryInText } from "../../../../utils/downloadAutoRetryText";
-import { useNow } from "../../../playground/useNow";
-
-const TICK_MS = 1000;
 
 interface RetryCountdownProps {
   /** When the automatic retry starts (epoch ms). */
@@ -18,7 +16,7 @@ interface RetryCountdownProps {
  * "Retrying in N s", redrawn once a second. Only this line re-renders on a tick, not the card or the drawer.
  */
 export function RetryCountdown({ retryAt, attempt, title, className }: RetryCountdownProps) {
-  const now = useNow(TICK_MS);
+  const now = useNow();
   return (
     <Caption1 className={className} title={title}>
       {retryInText(secondsUntil(retryAt, now), attempt)}

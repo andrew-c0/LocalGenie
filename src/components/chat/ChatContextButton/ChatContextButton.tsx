@@ -1,11 +1,11 @@
 import { Button } from "@fluentui/react-components";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useChatRequestPreview } from "../../../hooks/useChatRequestPreview";
 import { useCompactNow } from "../../../hooks/useCompactNow";
 import { useContextWindow } from "../../../hooks/useContextWindow";
 import { useChatStore } from "../../../stores/chatStore";
 import type { ChatSession } from "../../../types";
-import { chatContextBreakdown } from "../../../utils/contextBreakdown";
+import { chatContextBreakdownFrom, requestRows } from "../../../utils/contextBreakdown";
 import { chatSessionsOf } from "../../../utils/conversations";
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { ContextButton } from "../../ui/ContextButton/ContextButton";
@@ -35,12 +35,13 @@ function ChatContextControl({ session }: { session: ChatSession }) {
   const preview = useChatRequestPreview(session.id);
   const compactNow = useCompactNow(session);
   const [confirming, setConfirming] = useState(false);
-  const breakdown = chatContextBreakdown({
-    windowTokens,
-    modelBlocks: preview.systemBlocks,
-    tools: preview.tools,
-    messages: session.messages,
-  });
+  // The model's blocks and tools change only with the preview, so their rows (which serialise the tools) are kept
+  // between streamed tokens. The messages are counted each render, as the send path counts them.
+  const request = useMemo(
+    () => requestRows(preview.systemBlocks, preview.tools, "System prompt"),
+    [preview.systemBlocks, preview.tools],
+  );
+  const breakdown = chatContextBreakdownFrom(windowTokens, request, session.messages);
 
   return (
     <>

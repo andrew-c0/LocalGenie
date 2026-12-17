@@ -1,6 +1,6 @@
 import { Avatar, Body1, Button, Caption1 } from "@fluentui/react-components";
 import { ArrowReplyRegular, BotRegular, DeleteRegular } from "@fluentui/react-icons";
-import { useState } from "react";
+import { memo, useState } from "react";
 import * as db from "../../services/database";
 import { useChatStore } from "../../stores/chatStore";
 import { useReplyStatsStore } from "../../stores/replyStatsStore";
@@ -45,7 +45,11 @@ interface MessageBubbleProps {
   readOnly?: boolean;
 }
 
-export default function MessageBubble({
+/**
+ * One chat message. Memoised: while a reply streams, only the live message gets a new object, so the others skip rendering.
+ * Every prop is a primitive or the message object (the store keeps untouched message objects by reference).
+ */
+function MessageBubble({
   message,
   isLastUserMessage = false,
   isStreaming = false,
@@ -158,3 +162,5 @@ export default function MessageBubble({
     </div>
   );
 }
+
+export default memo(MessageBubble);

@@ -1,6 +1,10 @@
-/** A throttled `apply` call. `push` sends a value now or at the end of the interval; `cancel` drops a pending one. */
-interface TrailingThrottle<T> {
+/**
+ * A throttled `apply` call. `push` sends a value now or at the end of the interval; `flush` sends a pending one
+ * now; `cancel` drops a pending one.
+ */
+export interface TrailingThrottle<T> {
   push: (value: T) => void;
+  flush: () => void;
   cancel: () => void;
 }
 
@@ -18,7 +22,7 @@ export function createTrailingThrottle<T>(
   let pending: { value: T } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const flush = (): void => {
+  const applyPending = (): void => {
     timer = undefined;
     if (!pending) return;
     const { value } = pending;
@@ -35,10 +39,14 @@ export function createTrailingThrottle<T>(
       if (timer !== undefined) return;
       const waitMs = lastAppliedAt === null ? 0 : lastAppliedAt + intervalMs - Date.now();
       if (waitMs > 0) {
-        timer = setTimeout(flush, waitMs);
+        timer = setTimeout(applyPending, waitMs);
       } else {
-        flush();
+        applyPending();
       }
+    },
+    flush() {
+      if (timer !== undefined) clearTimeout(timer);
+      applyPending();
     },
     cancel() {
       if (timer !== undefined) clearTimeout(timer);

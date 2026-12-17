@@ -10,6 +10,7 @@ import {
 } from "../../../stores/downloadStore";
 import type { RuntimeInstallProgress } from "../../../types";
 import { modelReadyMessage } from "../../../utils/modelReadyMessage";
+import { createProgressWriter } from "../../../utils/progressWriter";
 import { installStepOf, type SpeedSample, sampleSpeed } from "../../../utils/runtimeInstall";
 import { runtimeStageLabel } from "../../../utils/runtimeProgress";
 import { refreshModelList } from "../../../utils/runtimeUsage";
@@ -25,6 +26,18 @@ import { useDownloadAutoRetry } from "./useDownloadAutoRetry";
 /** Last speed sample per runtime entry, so each progress event gives a bytes-per-second figure. */
 const runtimeSpeeds = new Map<string, SpeedSample>();
 
+/** The bytes of one entry's download, as the store's progress fields take them. */
+interface DownloadBytes {
+  received: number;
+  total: number | null;
+  speed: number;
+}
+
+/** Download progress reaches the store at most a few times a second; the final state is written at once. */
+const progressWrites = createProgressWriter<DownloadBytes>((id, bytes) =>
+  useDownloadStore.getState().patchProgress(id, bytes.received, bytes.total, bytes.speed),
+);
+
 /**
  * Runs the download pipeline for the whole app: starts queued entries, maps backend events onto the
  * download store, and retries failed downloads that hit a network error. It is mounted once, in
@@ -33,7 +46,6 @@ const runtimeSpeeds = new Map<string, SpeedSample>();
 export function useDownloadPipeline(): void {
   const downloads = useDownloadStore((s) => s.downloads);
   const upsert = useDownloadStore((s) => s.upsert);
-  const patchProgress = useDownloadStore((s) => s.patchProgress);
   const setStatus = useDownloadStore((s) => s.setStatus);
   const setImportingProgress = useDownloadStore((s) => s.setImportingProgress);
   const online = useOnlineStatus();
@@ -101,6 +113,7 @@ export function useDownloadPipeline(): void {
     cancelled?: boolean;
   }>("download-progress", (payload) => {
     if (payload.cancelled) {
+      progressWrites.cancel(payload.id);
       setStatus(payload.id, "cancelled");
       return;
     }
@@ -109,14 +122,20 @@ export function useDownloadPipeline(): void {
       const existing = useDownloadStore.getState().downloads.find((d) => d.id === payload.id);
       if (existing && payload.total == null) {
         const finalSize = payload.received ?? existing.received;
-        patchProgress(payload.id, finalSize, finalSize, 0);
+        progressWrites.finish(payload.id, { received: finalSize, total: finalSize, speed: 0 });
+      } else {
+        progressWrites.flush(payload.id);
       }
       return;
     }
     if (!useDownloadStore.getState().downloads.some((d) => d.id === payload.id)) {
       upsert({ id: payload.id, label: payload.id, status: "downloading" });
     }
-    patchProgress(payload.id, payload.received ?? 0, payload.total ?? null, payload.speed ?? 0);
+    progressWrites.push(payload.id, {
+      received: payload.received ?? 0,
+      total: payload.total ?? null,
+      speed: payload.speed ?? 0,
+    });
   });
 
   // Runtime install or update progress, keyed by runtime id. Every runtime reports it the same way.
@@ -126,8 +145,16 @@ export function useDownloadPipeline(): void {
     if (step === "download") {
       const sample = sampleSpeed(runtimeSpeeds.get(id), payload.received, Date.now());
       runtimeSpeeds.set(id, sample);
-      patchProgress(id, payload.received, payload.total > 0 ? payload.total : null, sample.speed);
-    } else if (step === "import") {
+      progressWrites.push(id, {
+        received: payload.received,
+        total: payload.total > 0 ? payload.total : null,
+        speed: sample.speed,
+      });
+      return;
+    }
+    // The bar shows the last download bytes before the entry moves on to its next step.
+    progressWrites.flush(id);
+    if (step === "import") {
       enterImport(id, runtimeStageLabel(payload.stage));
     } else {
       // Done or error: the invoke result sets the entry's status, so only the speed state ends here.

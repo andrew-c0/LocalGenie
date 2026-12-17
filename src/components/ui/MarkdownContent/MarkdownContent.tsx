@@ -1,4 +1,4 @@
-import type { SyntheticEvent } from "react";
+import { type SyntheticEvent, useMemo } from "react";
 import ReactMarkdown, { type Options } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeRaw from "rehype-raw";
@@ -27,24 +27,33 @@ function repoPathsPlugin(repoId: string) {
   return () => (tree: HastNode) => rewriteRepoUrls(tree, bases);
 }
 
+/** Element overrides, at module level so their identity is stable between renders. */
+const MARKDOWN_COMPONENTS: Options["components"] = {
+  a: (props) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+  img: ({ alt, ...props }) => (
+    <img {...props} alt={alt ?? ""} loading="lazy" onError={hideBrokenImage} />
+  ),
+};
+
+const REMARK_PLUGINS = [remarkGfm];
+
 /** Markdown renderer with Fluent-token typography. Raw HTML is off unless `allowHtml`. */
 export function MarkdownContent({ children, allowHtml = false, repoId }: MarkdownContentProps) {
-  const rehypePlugins: RehypePlugins = [
-    ...(allowHtml ? [rehypeRaw] : []),
-    ...(repoId ? [repoPathsPlugin(repoId)] : []),
-    rehypeHighlight,
-  ];
+  // Memoised so ReactMarkdown does not re-run the plugin chain for an unchanged set of options.
+  const rehypePlugins = useMemo<RehypePlugins>(
+    () => [
+      ...(allowHtml ? [rehypeRaw] : []),
+      ...(repoId ? [repoPathsPlugin(repoId)] : []),
+      rehypeHighlight,
+    ],
+    [allowHtml, repoId],
+  );
   return (
     <div className="markdown-content__root">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={REMARK_PLUGINS}
         rehypePlugins={rehypePlugins}
-        components={{
-          a: (props) => <a {...props} target="_blank" rel="noopener noreferrer" />,
-          img: ({ alt, ...props }) => (
-            <img {...props} alt={alt ?? ""} loading="lazy" onError={hideBrokenImage} />
-          ),
-        }}
+        components={MARKDOWN_COMPONENTS}
       >
         {children}
       </ReactMarkdown>

@@ -1,5 +1,6 @@
 import { Button } from "@fluentui/react-components";
 import { MicRegular, StopRegular } from "@fluentui/react-icons";
+import { useNow } from "../../../hooks/useNow";
 import {
   RECORD_LABEL,
   SAVING_RECORDING_LABEL,
@@ -7,10 +8,7 @@ import {
 } from "../../../utils/audioText";
 import { formatElapsed } from "../../../utils/playground";
 import { Meta } from "../../ui/Typography/Typography";
-import { useNow } from "../useNow";
 import type { MicrophoneRecording } from "./useMicrophoneRecording";
-
-const CLOCK_TICK_MS = 1000;
 
 interface RecordButtonProps {
   /** A recording can start now. */
@@ -23,7 +21,7 @@ interface RecordButtonProps {
  * the way out of it, and is otherwise shown only while a recording can start.
  */
 export function RecordButton({ canStart, recording }: RecordButtonProps) {
-  const now = useNow(CLOCK_TICK_MS);
+  const now = useNow();
   const { startedAt } = recording;
 
   return (

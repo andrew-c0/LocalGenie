@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ServerLogLine } from "../../../../types";
-import { formatLogTime } from "../../../../utils/serverLogHistory";
+import ServerLogRow from "./ServerLogRow";
 import "./ServerLogLines.css";
 
 interface ServerLogLinesProps {
@@ -24,17 +24,7 @@ export default function ServerLogLines({ lines, label }: ServerLogLinesProps) {
   return (
     <div className="server-log-lines" ref={boxRef} role="log" aria-label={label}>
       {lines.map((line) => (
-        <div
-          key={line.seq}
-          className={
-            line.stream === "stderr"
-              ? "server-log-lines__row server-log-lines__row--stderr"
-              : "server-log-lines__row"
-          }
-        >
-          <span className="server-log-lines__time">{formatLogTime(line.timestamp)}</span>
-          <span className="server-log-lines__text">{line.message}</span>
-        </div>
+        <ServerLogRow key={line.seq} line={line} />
       ))}
     </div>
   );

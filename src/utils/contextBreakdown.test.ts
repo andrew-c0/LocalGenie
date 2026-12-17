@@ -3,10 +3,12 @@ import type { Message, SystemPromptBlock, ToolDefinition } from "../types";
 import {
   buildContextBreakdown,
   chatContextBreakdown,
+  chatContextBreakdownFrom,
   contextSplit,
   contextUsedLabel,
   conversationRows,
   percentOf,
+  requestRows,
 } from "./contextBreakdown";
 import { contextUsageOf, tokensOfChars } from "./contextUsage";
 
@@ -155,5 +157,17 @@ describe("contextUsedLabel", () => {
       { id: "messages", label: "Messages", tokens: 2048, detail: null },
     ]);
     expect(contextUsedLabel(breakdown)).toBe("2,048 tokens used (window not known)");
+  });
+});
+
+describe("chatContextBreakdownFrom", () => {
+  it("gives the same breakdown as chatContextBreakdown when the request rows are computed beforehand", () => {
+    const modelBlocks: SystemPromptBlock[] = [{ id: "a", kind: "text", text: "x".repeat(400) }];
+    const tools = [tool("read_text_file")];
+    const messages = [message("user", "hi")];
+    const request = requestRows(modelBlocks, tools, "System prompt");
+    expect(chatContextBreakdownFrom(8192, request, messages)).toEqual(
+      chatContextBreakdown({ windowTokens: 8192, modelBlocks, tools, messages }),
+    );
   });
 });

@@ -1,3 +1,5 @@
+import { useCallback, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useSystemMemory } from "../../../hooks/useSystemMemory";
 import type { HubModel } from "../../../services/hubApi";
 import { isDownloadActive, useDownloadStore } from "../../../stores/downloadStore";
@@ -11,19 +13,26 @@ import {
 
 /**
  * The row of a Hugging Face model as every Hub list shows it: installed on this device, downloading, or
- * loaded on the server, with its RAM fit. The system memory is read once here, not per row.
+ * loaded on the server, with its RAM fit. The system memory is read once here, not per row. The row function keeps
+ * its identity while the download progress moves, so the rows do not re-render on every progress write.
  */
 export function useHubModelRows(): (model: HubModel) => ModelListRowData {
   const systemMemory = useSystemMemory();
   const installedModels = useModelStore((st) => st.models);
   const loadedNames = useModelStore((st) => st.serverStatus.models);
-  const downloads = useDownloadStore((s) => s.downloads);
-  const activeIds = new Set(downloads.filter((d) => isDownloadActive(d.status)).map((d) => d.id));
+  // The ids of the active downloads, compared by value: a progress write leaves them unchanged.
+  const activeDownloadIds = useDownloadStore(
+    useShallow((s) => s.downloads.filter((d) => isDownloadActive(d.status)).map((d) => d.id)),
+  );
+  const downloadingIds = useMemo(() => new Set(activeDownloadIds), [activeDownloadIds]);
 
-  return (model: HubModel) =>
-    hubRowData(model, systemMemory, {
-      installed: installedModels.some((local) => isSameModel(local.name, model.id)),
-      downloading: activeIds.has(model.id),
-      loaded: isLoadedModel(loadedNames, model.id),
-    });
+  return useCallback(
+    (model: HubModel) =>
+      hubRowData(model, systemMemory, {
+        installed: installedModels.some((local) => isSameModel(local.name, model.id)),
+        downloading: downloadingIds.has(model.id),
+        loaded: isLoadedModel(loadedNames, model.id),
+      }),
+    [systemMemory, installedModels, loadedNames, downloadingIds],
+  );
 }

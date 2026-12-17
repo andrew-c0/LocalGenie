@@ -1,13 +1,11 @@
+import { useNow } from "../../../hooks/useNow";
 import type { SpeechJob } from "../../../types";
 import { formatElapsed } from "../../../utils/playground";
 import { speechJobTitle, speechPhaseLabel } from "../../../utils/speechText";
 import { Flex } from "../../ui/Flex/Flex";
 import { ProgressBar } from "../../ui/ProgressBar/ProgressBar";
 import { Body, Meta } from "../../ui/Typography/Typography";
-import { useNow } from "../useNow";
 import "./SpeechJobProgress.css";
-
-const CLOCK_TICK_MS = 1000;
 
 interface SpeechJobProgressProps {
   job: SpeechJob;
@@ -18,7 +16,7 @@ interface SpeechJobProgressProps {
  * the bar is indeterminate) and the elapsed time. Cancel is the composer's primary button, which holds its place.
  */
 export function SpeechJobProgress({ job }: SpeechJobProgressProps) {
-  const now = useNow(CLOCK_TICK_MS);
+  const now = useNow();
 
   return (
     <Flex
