@@ -45,7 +45,6 @@ const task: DispatchTask = {
   scheduleId: null,
   status: "queued",
   allowedTools: [],
-  limits: { maxSteps: 10, maxMinutes: 10 },
   notes: "",
   report: null,
   error: null,

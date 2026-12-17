@@ -26,7 +26,6 @@ export function taskOf(overrides: Partial<DispatchTask> & { id: string }): Dispa
     scheduleId: null,
     status: "done",
     allowedTools: [],
-    limits: { maxSteps: 10, maxMinutes: 30 },
     notes: "",
     report: null,
     error: null,

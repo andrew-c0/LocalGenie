@@ -21,7 +21,7 @@ use limits::{
 };
 use mcp::McpManager;
 use sea_orm::DatabaseConnection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use spec::{
     ToolSpec, LIST_DIRECTORY, READ_IMAGE, READ_TEXT_FILE, SEARCH_HISTORY, SYSTEM_INFO, WEB_FETCH,
     WEB_SEARCH, WRITE_TEXT_FILE,
@@ -91,18 +91,30 @@ pub async fn web_search_sources() -> Result<Vec<SearchSourceInfo>, String> {
     Ok(web::search::source_infos())
 }
 
+/// The optional settings of `tool_execute`. A field left out (or null) takes the default noted on it.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ToolExecuteOptions {
+    /// Source ids the user turned on for `web_search` (null or empty when none).
+    pub enabled_search_sources: Option<Vec<String>>,
+    /// Most characters of text one result carries, clamped to 1000 to 40000 (null is 8000). Applies to
+    /// file, web and MCP results.
+    pub result_max_chars: Option<usize>,
+    /// Turns `web_fetch` page rendering on or off for the call (null is on).
+    pub render_pages: Option<bool>,
+    /// Lets `web_fetch` read a page its site's robots.txt disallows (null is false: robots.txt is honoured).
+    pub ignore_robots: Option<bool>,
+    /// A schedule id. With `watch_run`, makes `web_fetch` compare the page with its text in the previous run.
+    pub watch_scope: Option<String>,
+    /// An id shared by every call of one scheduled run, and different on the next run.
+    pub watch_run: Option<String>,
+}
+
 /// Run one tool call. `arguments` is the raw JSON string the model sent. `allowed_folders` are the
-/// folders the user allowed for file tools. `enabled_search_sources` are the source ids the user
-/// turned on for `web_search` (null or empty when none). `result_max_chars` is the most characters
-/// of text one result carries, clamped to 1000 to 40000 (null is 8000); it applies to file, web and
-/// MCP results. `app` runs the hidden webview that renders a JavaScript page for `web_fetch`.
-/// `render_pages` turns that rendering on or off for the call (null is on). `ignore_robots` lets
-/// `web_fetch` read a page its site's robots.txt disallows (null is false: robots.txt is honoured).
-/// `watch_scope` (a schedule id) and `watch_run` (an id shared by every call of one scheduled run, and
-/// different on the next run) make `web_fetch` compare the page with its text in the previous run; both
-/// are needed, and without them the call is unchanged. Each call runs under its own time limit.
-// The frontend sends one key per argument (`mcp`, `db` and `app` are injected by Tauri); an options struct would change that contract.
-#[allow(clippy::too_many_arguments)]
+/// folders the user allowed for file tools. `options` holds the rest (see `ToolExecuteOptions`).
+/// `app` runs the hidden webview that renders a JavaScript page for `web_fetch`. `watch_scope` and
+/// `watch_run` are both needed for the watch; without them the call is unchanged. Each call runs under
+/// its own time limit.
 #[tauri::command]
 pub async fn tool_execute(
     mcp: State<'_, McpManager>,
@@ -111,25 +123,24 @@ pub async fn tool_execute(
     name: String,
     arguments: String,
     allowed_folders: Vec<String>,
-    enabled_search_sources: Option<Vec<String>>,
-    result_max_chars: Option<usize>,
-    render_pages: Option<bool>,
-    ignore_robots: Option<bool>,
-    watch_scope: Option<String>,
-    watch_run: Option<String>,
+    options: ToolExecuteOptions,
 ) -> Result<ToolResult, String> {
     let fetch = web::FetchOptions {
-        renderer: render_pages.unwrap_or(true).then_some(&app),
-        robots: web::RobotsPolicy::from_ignore_flag(ignore_robots),
-        watch: web::WatchRun::new(&db, watch_scope.as_deref(), watch_run.as_deref()),
+        renderer: options.render_pages.unwrap_or(true).then_some(&app),
+        robots: web::RobotsPolicy::from_ignore_flag(options.ignore_robots),
+        watch: web::WatchRun::new(
+            &db,
+            options.watch_scope.as_deref(),
+            options.watch_run.as_deref(),
+        ),
     };
     execute_tool(
         &mcp,
         name,
         arguments,
         allowed_folders,
-        enabled_search_sources,
-        result_max_chars,
+        options.enabled_search_sources,
+        options.result_max_chars,
         fetch,
     )
     .await

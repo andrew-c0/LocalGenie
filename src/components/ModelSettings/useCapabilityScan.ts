@@ -86,7 +86,7 @@ export function useCapabilityScan(modelKey: string): CapabilityScanState {
   const scanLoaded = useCallback(async (): Promise<void> => {
     // The fixed scan recipe, not the saved settings: every model is probed the same way.
     const baseUrl = serverBaseUrl(useModelStore.getState().serverPort);
-    const result = await scanModelCapabilities(modelKey, SCAN_RECIPE, baseUrl);
+    const result = await scanModelCapabilities(modelKey, baseUrl);
     setStored({ model: modelKey, entries: result.entries });
     if (result.cancelled) {
       toast.info("Scan cancelled", "Settings tested so far were saved.");

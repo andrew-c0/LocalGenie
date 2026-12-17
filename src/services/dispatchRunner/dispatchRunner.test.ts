@@ -214,7 +214,6 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     scheduleId: null,
     status: "queued",
     allowedTools: ["read_text_file"],
-    limits: { maxSteps: 0, maxMinutes: 0 },
     notes: "",
     report: null,
     error: null,

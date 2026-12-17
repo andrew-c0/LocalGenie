@@ -42,11 +42,13 @@ export async function executeTool(
     name,
     arguments: args,
     allowedFolders,
-    enabledSearchSources,
-    ...(resultMaxChars === undefined ? {} : { resultMaxChars }),
-    ...(renderPages === undefined ? {} : { renderPages }),
-    ...(ignoreRobots === undefined ? {} : { ignoreRobots }),
-    ...(watch === undefined ? {} : { watchScope: watch.scope, watchRun: watch.run }),
+    options: {
+      enabledSearchSources,
+      ...(resultMaxChars === undefined ? {} : { resultMaxChars }),
+      ...(renderPages === undefined ? {} : { renderPages }),
+      ...(ignoreRobots === undefined ? {} : { ignoreRobots }),
+      ...(watch === undefined ? {} : { watchScope: watch.scope, watchRun: watch.run }),
+    },
   });
   return toToolResult(raw);
 }

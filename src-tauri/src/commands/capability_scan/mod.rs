@@ -134,21 +134,16 @@ pub async fn load_model_capabilities(
 
 /// Probes the sampling settings of a loaded model and saves the results. The model must already
 /// be loaded; the scan does not load it. Emits `capability-scan-progress` before each setting.
-/// Settings not reached after a cancel keep their stored results.
-///
-/// `load` is the model's load parameters as chat sends them. It is accepted so the frontend call
-/// does not change, but the probes always send `probe_recipe()` instead, whatever is passed here.
+/// Settings not reached after a cancel keep their stored results. The probes always send
+/// `probe_recipe()` as their load parameters.
 #[tauri::command]
 pub async fn scan_model_capabilities(
     app: AppHandle,
     state: State<'_, AppState>,
     db: State<'_, DatabaseConnection>,
     model: String,
-    load: Option<ModelLoadParams>,
     base_url: Option<String>,
 ) -> Result<ScanResult, String> {
-    // The caller's load parameters do not reach the probes. See the doc comment above.
-    let _ = load;
     let _guard = ScanGuard::begin()?;
     let name = strip_precision(&model).to_string();
 

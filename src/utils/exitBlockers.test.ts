@@ -40,7 +40,6 @@ const task = (goal: string, status: DispatchTask["status"]): DispatchTask => ({
   goal,
   status,
   allowedTools: [],
-  limits: { maxSteps: 0, maxMinutes: 0 },
   notes: "",
   report: null,
   error: null,

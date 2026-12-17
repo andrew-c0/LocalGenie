@@ -23,12 +23,6 @@ export interface HistoryHit {
 export type DispatchStatus =
   "queued" | "running" | "needs_you" | "done" | "failed" | "stopped" | "interrupted";
 
-/** Limits an earlier version stored. The backend still returns them as zeros; nothing reads them now. */
-export interface DispatchLimits {
-  maxSteps: number;
-  maxMinutes: number;
-}
-
 /** A Dispatch conversation, as `dispatch_list` and `dispatch_create` return it. Its messages live in `sessionId`. */
 export interface DispatchTask {
   id: string;
@@ -39,7 +33,6 @@ export interface DispatchTask {
   scheduleId: string | null;
   status: DispatchStatus;
   allowedTools: string[];
-  limits: DispatchLimits;
   notes: string;
   report: string | null;
   error: string | null;

@@ -1,7 +1,6 @@
 //! Dispatch (agent mode). A task is a chat session of kind `dispatch` plus one `dispatch_tasks` row.
 //! The runner is in the frontend; this module stores a task, its status, notes, report and error. A
-//! task is a long-lived conversation with no step or time limit, so its stored limits are zeros. The
-//! messages live in the task's session.
+//! task is a long-lived conversation with no step or time limit. The messages live in the task's session.
 
 use std::str::FromStr;
 
@@ -23,11 +22,6 @@ use crate::entities::{chat_session, dispatch_task};
 const TITLE_CHARS: usize = 60;
 /// The notes a task keeps, in characters. A longer text is cut.
 const NOTES_CHARS: usize = 1500;
-/// The limits every new task stores. Zero means no limit.
-const NO_LIMITS: Limits = Limits {
-    max_steps: 0,
-    max_minutes: 0,
-};
 /// The longest schedule id a task may store, in characters.
 const SCHEDULE_ID_CHARS: usize = 100;
 /// The most memory entries one task keeps. The entries are a snapshot of the active Dispatch memory.
@@ -81,14 +75,6 @@ impl FromStr for DispatchStatus {
     }
 }
 
-/// Step and minute caps stored with a task. A zero means no limit. New tasks store zeros.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Limits {
-    pub max_steps: u32,
-    pub max_minutes: u32,
-}
-
 /// The memory a new task starts with: the entries the user sent, and whether the task uses memory at all.
 /// A task that does not use memory stores no entries, but the entries are still checked.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -106,7 +92,6 @@ pub struct DispatchTask {
     pub goal: String,
     pub status: DispatchStatus,
     pub allowed_tools: Vec<String>,
-    pub limits: Limits,
     /// The skills attached to the task, a snapshot. Replaced when a patch sends `skills`.
     pub skills: Vec<AttachedSkill>,
     /// The active Dispatch memory the task uses, a snapshot. Empty when `use_memory` is off.
@@ -283,8 +268,6 @@ fn task_from_row(row: dispatch_task::Model) -> Result<DispatchTask, String> {
         status: row.status.parse()?,
         allowed_tools: serde_json::from_str(&row.allowed_tools)
             .map_err(|e| format!("stored allowed tools are unreadable: {e}"))?,
-        limits: serde_json::from_str(&row.limits)
-            .map_err(|e| format!("stored limits are unreadable: {e}"))?,
         skills: snapshot_from_json(&row.skills),
         memory: memory_from_json(&row.memory),
         use_memory: row.use_memory,
@@ -309,7 +292,6 @@ fn row_from_task(task: &DispatchTask) -> Result<dispatch_task::Model, String> {
         goal: task.goal.clone(),
         status: task.status.as_str().to_owned(),
         allowed_tools: serde_json::to_string(&task.allowed_tools).map_err(|e| e.to_string())?,
-        limits: serde_json::to_string(&task.limits).map_err(|e| e.to_string())?,
         skills: snapshot_to_json(&task.skills)?,
         memory: memory_to_json(&task.memory)?,
         use_memory: task.use_memory,
@@ -332,7 +314,6 @@ fn active_row(row: dispatch_task::Model) -> dispatch_task::ActiveModel {
         goal: Set(row.goal),
         status: Set(row.status),
         allowed_tools: Set(row.allowed_tools),
-        limits: Set(row.limits),
         skills: Set(row.skills),
         memory: Set(row.memory),
         use_memory: Set(row.use_memory),
@@ -362,7 +343,7 @@ pub async fn list_tasks(db: &DatabaseConnection) -> Result<Vec<DispatchTask>, St
         .collect()
 }
 
-/// Creates a task and its dispatch session in one transaction. The task starts queued with no limits.
+/// Creates a task and its dispatch session in one transaction. The task starts queued.
 /// The attached skills and the memory are stored as snapshots on the task row. The memory is stored only
 /// when the task uses memory. `schedule_id` names the schedule that started the conversation, if one did.
 pub async fn create_task(
@@ -387,7 +368,6 @@ pub async fn create_task(
         goal,
         status: DispatchStatus::Queued,
         allowed_tools,
-        limits: NO_LIMITS,
         skills,
         memory,
         use_memory,
@@ -553,13 +533,6 @@ mod tests {
         DispatchStatus::Interrupted,
     ];
 
-    fn limits(max_steps: u32, max_minutes: u32) -> Limits {
-        Limits {
-            max_steps,
-            max_minutes,
-        }
-    }
-
     fn sample_task() -> DispatchTask {
         DispatchTask {
             id: "t1".into(),
@@ -567,7 +540,6 @@ mod tests {
             goal: "Read the notes".into(),
             status: DispatchStatus::Running,
             allowed_tools: vec!["read".into()],
-            limits: limits(40, 60),
             skills: vec![],
             memory: vec![],
             use_memory: true,
@@ -697,21 +669,12 @@ mod tests {
         let json = serde_json::to_value(&task).expect("serialize");
         assert_eq!(json["sessionId"], "s1");
         assert_eq!(json["allowedTools"], serde_json::json!(["read"]));
-        assert_eq!(
-            json["limits"],
-            serde_json::json!({"maxSteps": 40, "maxMinutes": 60})
-        );
+        assert!(json.get("limits").is_none());
         assert_eq!(json["status"], "running");
         assert_eq!(json["createdAt"], 1);
         assert!(json["report"].is_null());
         assert!(json["startedAt"].is_null());
         assert!(json.get("session_id").is_none());
-    }
-
-    #[test]
-    fn stored_limits_json_matches_the_frontend_shape() {
-        let text = serde_json::to_string(&limits(40, 60)).expect("serialize");
-        assert_eq!(text, r#"{"maxSteps":40,"maxMinutes":60}"#);
     }
 
     #[test]
@@ -1019,22 +982,6 @@ mod tests {
         row.skills = "{not a list".into();
         let task = task_from_row(row).expect("a bad snapshot is not an error");
         assert!(task.skills.is_empty());
-    }
-
-    #[tokio::test]
-    async fn create_needs_no_limits_and_stores_zeros() {
-        let (_tmp, db) = open("dispatch-no-limits").await;
-        let created = create_task(&db, "Tidy the notes folder", vec![], vec![], None, TaskMemory { entries: vec![], use_memory: true })
-            .await
-            .expect("create");
-        assert_eq!(created.limits, limits(0, 0));
-
-        let row = dispatch_task::Entity::find_by_id(created.id.as_str())
-            .one(&db)
-            .await
-            .expect("query")
-            .expect("task row");
-        assert_eq!(row.limits, r#"{"maxSteps":0,"maxMinutes":0}"#);
     }
 
     #[tokio::test]

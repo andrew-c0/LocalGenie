@@ -47,26 +47,25 @@ describe("executeTool", () => {
       name: "web_fetch",
       arguments: "{}",
       allowedFolders: ["C:/notes"],
-      enabledSearchSources: null,
+      options: { enabledSearchSources: null },
     });
-    expect(payload).not.toHaveProperty("resultMaxChars");
+    expect(payload.options).not.toHaveProperty("resultMaxChars");
   });
 
-  it("sends the budget as resultMaxChars when one is given", async () => {
+  it("sends the budget as resultMaxChars in options when one is given", async () => {
     await executeTool("web_fetch", "{}", [], null, 4301);
     expect(invokeMock).toHaveBeenCalledWith("tool_execute", {
       name: "web_fetch",
       arguments: "{}",
       allowedFolders: [],
-      enabledSearchSources: null,
-      resultMaxChars: 4301,
+      options: { enabledSearchSources: null, resultMaxChars: 4301 },
     });
   });
 
   it("sends no render flag when none is given, so the backend default applies", async () => {
     await executeTool("web_fetch", "{}", [], null, undefined);
-    const payload = invokeMock.mock.calls[0][1] as Record<string, unknown>;
-    expect(payload).not.toHaveProperty("renderPages");
+    const payload = invokeMock.mock.calls[0][1] as { options: Record<string, unknown> };
+    expect(payload.options).not.toHaveProperty("renderPages");
   });
 
   it("sends renderPages as given, on or off", async () => {
@@ -75,8 +74,7 @@ describe("executeTool", () => {
       name: "web_fetch",
       arguments: "{}",
       allowedFolders: [],
-      enabledSearchSources: null,
-      renderPages: false,
+      options: { enabledSearchSources: null, renderPages: false },
     });
 
     await executeTool("web_fetch", "{}", [], null, 4301, true);
@@ -84,26 +82,24 @@ describe("executeTool", () => {
       name: "web_fetch",
       arguments: "{}",
       allowedFolders: [],
-      enabledSearchSources: null,
-      resultMaxChars: 4301,
-      renderPages: true,
+      options: { enabledSearchSources: null, resultMaxChars: 4301, renderPages: true },
     });
   });
 
   it("sends no robots flag when none is given, so the backend default (respect robots.txt) applies", async () => {
     await executeTool("web_fetch", "{}", [], null, undefined, undefined, undefined);
-    const payload = invokeMock.mock.calls[0][1] as Record<string, unknown>;
-    expect(payload).not.toHaveProperty("ignoreRobots");
+    const payload = invokeMock.mock.calls[0][1] as { options: Record<string, unknown> };
+    expect(payload.options).not.toHaveProperty("ignoreRobots");
   });
 
   it("sends no watch fields when no scheduled run is given (chat and hand-started Dispatch)", async () => {
     await executeTool("web_fetch", "{}", [], null, undefined, undefined, true);
-    const payload = invokeMock.mock.calls[0][1] as Record<string, unknown>;
-    expect(payload).not.toHaveProperty("watchScope");
-    expect(payload).not.toHaveProperty("watchRun");
+    const payload = invokeMock.mock.calls[0][1] as { options: Record<string, unknown> };
+    expect(payload.options).not.toHaveProperty("watchScope");
+    expect(payload.options).not.toHaveProperty("watchRun");
   });
 
-  it("sends watchScope and watchRun when a scheduled run is given", async () => {
+  it("sends watchScope and watchRun in options when a scheduled run is given", async () => {
     await executeTool("web_fetch", "{}", [], null, undefined, undefined, true, {
       scope: "sched-1",
       run: "run-9",
@@ -112,10 +108,12 @@ describe("executeTool", () => {
       name: "web_fetch",
       arguments: "{}",
       allowedFolders: [],
-      enabledSearchSources: null,
-      ignoreRobots: true,
-      watchScope: "sched-1",
-      watchRun: "run-9",
+      options: {
+        enabledSearchSources: null,
+        ignoreRobots: true,
+        watchScope: "sched-1",
+        watchRun: "run-9",
+      },
     });
   });
 
@@ -125,8 +123,7 @@ describe("executeTool", () => {
       name: "web_fetch",
       arguments: "{}",
       allowedFolders: [],
-      enabledSearchSources: null,
-      ignoreRobots: true,
+      options: { enabledSearchSources: null, ignoreRobots: true },
     });
 
     await executeTool("web_fetch", "{}", [], null, undefined, true, false);
@@ -134,9 +131,7 @@ describe("executeTool", () => {
       name: "web_fetch",
       arguments: "{}",
       allowedFolders: [],
-      enabledSearchSources: null,
-      renderPages: true,
-      ignoreRobots: false,
+      options: { enabledSearchSources: null, renderPages: true, ignoreRobots: false },
     });
   });
 });

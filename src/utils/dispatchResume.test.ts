@@ -20,7 +20,6 @@ function task(id: string, overrides: Partial<DispatchTask> = {}): DispatchTask {
     scheduleId: null,
     status: "interrupted",
     allowedTools: [],
-    limits: { maxSteps: 0, maxMinutes: 0 },
     notes: "",
     report: null,
     error: null,

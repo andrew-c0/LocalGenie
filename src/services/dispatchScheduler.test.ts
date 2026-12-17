@@ -125,7 +125,6 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     scheduleId: null,
     status: "done",
     allowedTools: [],
-    limits: { maxSteps: 10, maxMinutes: 10 },
     notes: "",
     report: null,
     error: null,

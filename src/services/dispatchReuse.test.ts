@@ -57,7 +57,6 @@ const task: DispatchTask = {
   scheduleId: "sched",
   status: "done",
   allowedTools: [],
-  limits: { maxSteps: 0, maxMinutes: 0 },
   notes: "old notes",
   report: "old report",
   error: "old error",

@@ -28,7 +28,6 @@ function task(overrides: Partial<DispatchTask> = {}): DispatchTask {
     scheduleId: null,
     status: "queued",
     allowedTools: [],
-    limits: { maxSteps: 0, maxMinutes: 0 },
     notes: "",
     report: null,
     error: null,

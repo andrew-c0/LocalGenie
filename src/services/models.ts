@@ -1,10 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type {
-  CapabilityEntry,
-  CapabilityScanResult,
-  ModelCapabilities,
-  ModelLoadParams,
-} from "../types";
+import type { CapabilityEntry, CapabilityScanResult, ModelCapabilities } from "../types";
 
 /**
  * Bytes the KV cache reserves for `nCtx` tokens, computed from the model's GGUF header. Resolves to
@@ -33,15 +28,14 @@ export async function loadModelCapabilities(modelName: string): Promise<Capabili
 
 /**
  * Tests the sampling settings of a loaded model and saves the results. The model must already be
- * loaded; the scan does not load it. `load` is the model's load parameters, as chat sends them.
- * Rejects when the model is not loaded or a scan is already running.
+ * loaded; the scan does not load it. Rejects when the model is not loaded or a scan is already
+ * running.
  */
 export async function scanModelCapabilities(
   modelName: string,
-  load: ModelLoadParams | undefined,
   baseUrl: string,
 ): Promise<CapabilityScanResult> {
-  return invoke("scan_model_capabilities", { model: modelName, load, baseUrl });
+  return invoke("scan_model_capabilities", { model: modelName, baseUrl });
 }
 
 /** Asks the running scan to stop before its next setting. */
