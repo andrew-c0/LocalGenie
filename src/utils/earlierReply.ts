@@ -7,7 +7,7 @@ import { parseThinking } from "./thinking";
  * included, so the model still sees what it said. `historyFor` sends replies this way, and the context
  * ring counts the same text.
  */
-export interface EarlierReplyView {
+interface EarlierReplyView {
   /** The text the request carries for the reply. */
   content: string;
   /** Characters of thinking the request leaves out. Zero when the reply keeps its thinking. */

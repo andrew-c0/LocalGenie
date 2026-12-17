@@ -5,9 +5,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
  * reports OS drops this way, because the webview does not receive them as HTML drops.
  */
 export type FileDragEvent =
-  | { type: "hover" }
-  | { type: "drop"; paths: string[] }
-  | { type: "leave" };
+  { type: "hover" } | { type: "drop"; paths: string[] } | { type: "leave" };
 
 /** Subscribe to drags over the window. Resolves to the function that removes the listener. */
 export function listenFileDrag(handler: (event: FileDragEvent) => void): Promise<() => void> {

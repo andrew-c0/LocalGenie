@@ -21,7 +21,7 @@ import { PictureLimitRows } from "./PictureLimitRows";
 import { SetupLine } from "./SetupLine";
 
 /** The two image tools that pick an installed image model under their tool row. */
-export type ImageToolKind = "generate" | "edit";
+type ImageToolKind = "generate" | "edit";
 
 interface ImageToolCopy {
   /** The preference's name in a toast. */

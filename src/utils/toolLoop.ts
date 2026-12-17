@@ -238,7 +238,7 @@ export function folderNotice(folders: string[]): string {
  * A file tool's spec with the folder notice added to its description. `read_image` also names the conversation's
  * pictures. Other specs, and the registry, are left as they are.
  */
-export function withFolderNotice(spec: ToolSpec, folders: string[]): ToolSpec {
+function withFolderNotice(spec: ToolSpec, folders: string[]): ToolSpec {
   if (!FILE_TOOL_NAMES.has(spec.name)) return spec;
   const notices = [folderNotice(folders)];
   if (spec.name === READ_IMAGE_TOOL) notices.push(CONVERSATION_PICTURE_NOTICE);

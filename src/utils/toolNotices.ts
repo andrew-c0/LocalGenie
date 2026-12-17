@@ -1,5 +1,5 @@
 /** How serious a notice is. Each maps to a Fluent message bar intent of the same name. */
-export type ToolNoticeIntent = "info" | "warning" | "error";
+type ToolNoticeIntent = "info" | "warning" | "error";
 
 /** A line in a tool's one notice place. `open-runtimes` adds a button to Settings > Runtimes. */
 export interface ToolNotice {

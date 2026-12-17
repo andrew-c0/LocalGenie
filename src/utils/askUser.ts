@@ -23,7 +23,7 @@ export interface AskCall {
   options: string[];
 }
 
-export type AskParse = { ok: true; ask: AskCall } | { ok: false; error: string };
+type AskParse = { ok: true; ask: AskCall } | { ok: false; error: string };
 
 /**
  * The question of an `ask_user` call. Bad arguments are a failed result that says what is wrong, so the model can

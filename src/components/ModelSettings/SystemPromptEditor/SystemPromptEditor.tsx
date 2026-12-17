@@ -3,7 +3,8 @@ import { DeleteRegular, DocumentRegular, TextAddRegular } from "@fluentui/react-
 import { useEffect, useRef, useState } from "react";
 import * as systemService from "../../../services/system";
 import type { SystemPromptBlock } from "../../../types";
-import { estimateTokens, formatSize, removalNeedsConfirm } from "../../../utils/systemPrompt";
+import { formatBytes } from "../../../utils/format";
+import { estimateTokens, removalNeedsConfirm } from "../../../utils/systemPrompt";
 import { toast } from "../../../utils/toast";
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { DraftTextField } from "../../ui/DraftTextField/DraftTextField";
@@ -156,7 +157,7 @@ export default function SystemPromptEditor({
         const missing = fileInfo[block.id]?.error;
         const title = missing
           ? `${block.path}: could not be read.`
-          : `${block.path} (${formatSize(block.size ?? 0)})`;
+          : `${block.path} (${formatBytes(block.size ?? 0)})`;
         return (
           <div key={block.id} className="system-prompt-editor__file-row">
             <Tooltip content={title} relationship="description">

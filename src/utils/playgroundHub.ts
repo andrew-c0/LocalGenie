@@ -7,7 +7,7 @@ import type { ToolFilter } from "./playgroundModelsCatalog";
  * the three speech tools (the sherpa-onnx GitHub releases). The Hugging Face view of the Playground models page lists
  * them; every other tool shows "not available yet".
  */
-export const HUB_TOOLS = [
+const HUB_TOOLS = [
   "imageGeneration",
   "imageToImage",
   "ocr",
@@ -18,6 +18,9 @@ export const HUB_TOOLS = [
 ] as const;
 
 export type HubTool = (typeof HUB_TOOLS)[number];
+
+/** The id prefix of a Playground model added from a hub: `hub:` then the repo and file, or the release asset. */
+export const HUB_MODEL_PREFIX = "hub:";
 
 /** The reason a Hugging Face repo cannot be used before its access is approved. */
 export const NEEDS_ACCESS_REASON = "Needs access approval on Hugging Face";

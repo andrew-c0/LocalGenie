@@ -1,7 +1,7 @@
 import type { Message } from "../types";
 
 /** One answer button under a question: its text, whether it is active, and whether it is the answer the user gave. */
-export interface QuickReplyButton {
+interface QuickReplyButton {
   text: string;
   disabled: boolean;
   chosen: boolean;

@@ -13,7 +13,7 @@ import type { PlaygroundToolId } from "../../utils/playgroundReset";
 import "./PlaygroundSectionPage.css";
 
 /** The Playground tools, by route id. Each route in `Navigation.tsx` names one of them. */
-export type PlaygroundRouteId = PlaygroundToolId;
+type PlaygroundRouteId = PlaygroundToolId;
 
 interface ToolPanel {
   /** The panel shows its own notice when its runtime is missing. Without one, a locked tool goes back to the landing. */

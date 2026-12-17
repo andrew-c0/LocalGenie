@@ -98,7 +98,7 @@ async function beginTurn(task: DispatchTask, plan: StartPlan): Promise<void> {
  * Starts the first queued conversation that can run. One whose model cannot run it is failed with its reason,
  * and the next one is tried.
  */
-export async function startNextQueued(): Promise<void> {
+async function startNextQueued(): Promise<void> {
   if (isTurnRunning()) return;
   const task = nextQueuedTask();
   if (!task) return;

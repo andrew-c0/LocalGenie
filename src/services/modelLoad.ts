@@ -21,7 +21,7 @@ import { acquireShared, releaseShared, tryAcquireShared } from "./serverLease";
  */
 
 /** Who waits for a swap to end, and the conversation the wait is shown on. */
-export interface LeaseWait {
+interface LeaseWait {
   sessionId: string;
   /** True once the user stopped the conversation. The wait then ends. */
   isStopped: () => boolean;
@@ -201,7 +201,7 @@ export function reloadModel(
 }
 
 /** What `activateModel` loaded: the compute target it loaded on, or null when none was set. */
-export interface ActivatedModel {
+interface ActivatedModel {
   compute: ComputeChoice | null;
 }
 

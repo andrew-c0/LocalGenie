@@ -17,8 +17,6 @@ export const OCR_PLACEHOLDER_MESSAGE = "The recognised text appears here.";
 export const OCR_INPUT_HINT =
   "PNG or JPG, up to 2500 px on the longest side and 30 MB. The picture is read from disk and not changed.";
 
-export const OCR_LOADING_MODELS = "Reading OCR models…";
-
 export const OCR_LOAD_ERROR = "Could not read the OCR models.";
 
 export const OCR_FAILED_MESSAGE = "The text could not be read.";

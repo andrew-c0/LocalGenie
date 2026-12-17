@@ -46,7 +46,7 @@ async function modelTakesFiles(
  * The history for a prompt about to be added. Built before the input is cleared, so a missing file
  * leaves the message in the box. Null when the prompt is not to be sent (the reason is shown).
  */
-export async function historyForNewPrompt(
+async function historyForNewPrompt(
   sessionId: string,
   prompt: Message,
   files: PendingAttachment[],
@@ -105,7 +105,7 @@ export async function submitPrompt(
  * Adds a prompt to the conversation and stores it. A change of model or compute target since the last
  * reply is shown as a line before the prompt.
  */
-export async function recordPrompt(sessionId: string, prompt: Message): Promise<void> {
+async function recordPrompt(sessionId: string, prompt: Message): Promise<void> {
   const modelId = useModelStore.getState().activeModelId;
   if (modelId) {
     const line = modelChangeLine(messagesOf(sessionId), await sendTargetFor(modelId), prompt);
@@ -209,7 +209,7 @@ async function retryAfterOverflow(
  * reaches the chat's threshold, and once more if the server refuses the prompt as too long. With
  * compaction off, a send is one request and the tool rounds it starts.
  */
-export async function sendPrompt(
+async function sendPrompt(
   sessionId: string,
   prompt: Message,
   history: ChatMessage[],

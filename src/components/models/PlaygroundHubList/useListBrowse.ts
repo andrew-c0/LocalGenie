@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 
 /** The search and sort a browse list applies, and the page it shows. */
-export interface ListBrowseOptions<T, S extends string> {
+interface ListBrowseOptions<T, S extends string> {
   /** The whole list, or null until it has been read. */
   items: readonly T[] | null;
   /** The rows that pass the search, in sort order. Must be a stable function (defined outside the component). */

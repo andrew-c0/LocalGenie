@@ -43,7 +43,7 @@ export function exitBlockers(work: RunningWork): string[] {
 }
 
 /** What the tray's Exit does: quit at once when nothing runs, else confirm first. */
-export type ExitAction = "quit" | "confirm";
+type ExitAction = "quit" | "confirm";
 
 export function trayExitAction(blockers: readonly string[]): ExitAction {
   return blockers.length === 0 ? "quit" : "confirm";
@@ -53,7 +53,7 @@ export function trayExitAction(blockers: readonly string[]): ExitAction {
  * What a window close request does. With "keep running in the tray" on the window hides and nothing is asked.
  * With it off the window closes at once when nothing runs, else the user confirms first.
  */
-export type CloseAction = "close" | "hide" | "confirm";
+type CloseAction = "close" | "hide" | "confirm";
 
 export function windowCloseAction(
   keepsRunningInTray: boolean,

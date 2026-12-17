@@ -58,7 +58,7 @@ export function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-export interface TextStyle {
+interface TextStyle {
   size: number;
   weight?: number;
   fill: string;

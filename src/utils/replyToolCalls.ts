@@ -2,7 +2,7 @@ import type { ChatToolCall, Message } from "../types";
 import { isReplyMessage } from "./toolRecords";
 
 /** The reply a stream's tool calls are attached to. `isNew` is true when it has not been stored yet. */
-export interface ReplyWithCalls {
+interface ReplyWithCalls {
   message: Message;
   isNew: boolean;
 }

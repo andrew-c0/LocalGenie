@@ -7,7 +7,7 @@ import type { CapabilityBadge } from "./modelCapabilities";
  */
 
 /** The capabilities a browse card shows as icons. */
-export interface HubCapabilities {
+interface HubCapabilities {
   vision: boolean;
   tools: boolean;
   thinking: boolean;

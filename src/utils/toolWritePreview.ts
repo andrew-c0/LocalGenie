@@ -1,10 +1,10 @@
 import { parseJsonObject } from "./toolRecords";
 
 /** The first lines of the content an approval shows. The rest is counted, not shown. */
-export const WRITE_PREVIEW_LINES = 12;
+const WRITE_PREVIEW_LINES = 12;
 
 /** What an approval shows of a `write_text_file` call: its path, its size and the first lines of its content. */
-export interface WritePreview {
+interface WritePreview {
   path: string;
   characters: number;
   lines: number;

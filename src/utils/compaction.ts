@@ -119,7 +119,7 @@ function summaryItemOf(m: Message): CompactMessage | null {
  * in the transcript, never a `tool` role: it joins the reply that made the call, or starts an
  * assistant item when no reply precedes it.
  */
-export function summaryItemsOf(messages: Message[]): CompactMessage[] {
+function summaryItemsOf(messages: Message[]): CompactMessage[] {
   const items: CompactMessage[] = [];
   for (const m of messages) {
     // An error shown in the chat is not part of the conversation, so it stays out of the summary.
@@ -174,7 +174,7 @@ export function summaryInputFor(messages: Message[], newPromptId: string): Summa
   return summaryInputBefore(messagesBefore(messages, newPromptId));
 }
 
-export interface CompactionCheck {
+interface CompactionCheck {
   /** Tokens the context uses now (see `contextUsageOf`). */
   usedTokens: number;
   /** Estimated tokens of the prompt about to be sent. */
@@ -215,7 +215,7 @@ export type SummaryPlacement =
   | { kind: "beforePrompt"; prompt: Pick<Message, "id" | "timestamp"> }
   | { kind: "atEnd"; lastTimestamp: number; now: number };
 
-export interface SummaryRowInput {
+interface SummaryRowInput {
   /**
    * The session the row belongs to. A `Message` does not carry it, so the caller saves the row with
    * `saveMessage(sessionId, row)`; it is not used here.

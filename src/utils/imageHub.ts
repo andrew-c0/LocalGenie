@@ -4,7 +4,12 @@ import type { HubBrowseOptions } from "../stores/hubBrowseStore";
 import type { ImageHubFamily, ImageModel } from "../types";
 import { type GGUFParseResult, parseGGUFFilename } from "./gguf";
 import { type ModelListRowData, modelStates } from "./modelListRow";
-import { type HubTool, NEEDS_ACCESS_REASON, withSupportReason } from "./playgroundHub";
+import {
+  HUB_MODEL_PREFIX,
+  type HubTool,
+  NEEDS_ACCESS_REASON,
+  withSupportReason,
+} from "./playgroundHub";
 
 /**
  * Hugging Face models for the two image tools (text to image, image to image): the family a repo is set up as,
@@ -136,8 +141,6 @@ export function imageHubVariantReason(
   return minBytes !== undefined && sizeBytes < minBytes ? PARTIAL_MODEL_REASON : null;
 }
 
-const HUB_MODEL_PREFIX = "hub:";
-
 /** The Playground id of a Hugging Face GGUF file: `hub:<repo>:<file>`. The repo and the file may hold colons and slashes. */
 export function imageHubModelIdOf(repo: string, fileName: string): string {
   return `${HUB_MODEL_PREFIX}${repo}:${fileName}`;
@@ -157,7 +160,7 @@ export function isHubImageModel(model: Pick<ImageModel, "tested">): boolean {
 }
 
 /** The download state of a Hugging Face repo across its GGUF files. */
-export interface ImageRepoState {
+interface ImageRepoState {
   /** One of its files is downloaded. */
   installed: boolean;
   /** One of its files is downloading. */
@@ -210,7 +213,7 @@ export function imageHubRowData(
 }
 
 /** One GGUF file's state in an image tool: downloaded, downloading, and why it cannot be downloaded (null when it can). */
-export interface ImageHubVariantState {
+interface ImageHubVariantState {
   downloaded: boolean;
   downloading: boolean;
   unavailable: string | null;

@@ -34,7 +34,7 @@ export interface ToolJobResult {
 }
 
 /** A server a job runs on, started before the job and stopped after it (the OCR tool's second GenieX server). */
-export interface JobServerPlan {
+interface JobServerPlan {
   /** The phase shown while the server starts. */
   startingPhase: string;
   start: () => Promise<void>;
@@ -239,7 +239,7 @@ function timedOutResult<P extends JobEvent, D extends JobEvent>(
  * The text of a failure. A runtime that is not installed is named with where to install it; any other failure uses
  * the tool's own failure text.
  */
-export function failureContent(
+function failureContent(
   toolName: string,
   message: string,
   failedText: (message: string) => string,

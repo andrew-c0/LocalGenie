@@ -13,7 +13,7 @@ const HUB_SECTIONS = new Set(["spaces", "datasets", "models", "docs", "papers"])
 const HAS_SCHEME = /^[a-z][a-z\d+.-]*:/i;
 
 /** The two bases a repo's paths resolve against: the raw file for images, the file page for links. */
-export interface RepoFileBases {
+interface RepoFileBases {
   /** `https://huggingface.co/<repo>/resolve/main/`: the raw file. */
   fileBase: string;
   /** `https://huggingface.co/<repo>/blob/main/`: the file's page on the Hub. */

@@ -9,7 +9,7 @@ import { toast } from "../../../utils/toast";
 import type { ToolSwitches } from "../../ChatInput/ToolsChip/ToolsChipPanel/ToolsChipPanel";
 
 /** What the new-conversation pane reads and does. */
-export interface NewConversationState {
+interface NewConversationState {
   /** The draft's tool switches: the tools switched off before the conversation exists. */
   switches: ToolSwitches;
   /**

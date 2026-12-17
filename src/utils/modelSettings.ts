@@ -132,7 +132,7 @@ export function engineOf(model: Pick<ModelInfo, "source"> | undefined): ModelEng
 }
 
 /** Load settings the GenieX server ignores or rejects for this engine and compute target. */
-export type LoadSettingKey = "compute" | "nctx" | "ngl" | "spec";
+type LoadSettingKey = "compute" | "nctx" | "ngl" | "spec";
 
 const LLAMA_ONLY = "Applies to llama.cpp (GGUF) models only.";
 

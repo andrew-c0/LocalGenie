@@ -22,7 +22,7 @@ export interface ScheduleFieldErrors {
 }
 
 /** The values a schedule form checks. */
-export interface ScheduleFormValues {
+interface ScheduleFormValues {
   name: string;
   goal: string;
   recurrence: Recurrence;

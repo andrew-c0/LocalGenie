@@ -15,7 +15,7 @@ export const SKILLS_MAX_TOTAL = 30;
 export const SKILLS_MAX_ATTACHED = 8;
 
 /** The fields of a skill form that can be wrong. A null entry is a valid field. */
-export interface SkillFieldErrors {
+interface SkillFieldErrors {
   name: string | null;
   description: string | null;
   body: string | null;

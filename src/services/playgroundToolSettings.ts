@@ -10,15 +10,15 @@ import * as db from "./database";
  * the preferences.
  */
 
-export const TOOL_IMAGE_MODEL_KEY = "tool_image_model";
-export const TOOL_EDIT_IMAGE_MODEL_KEY = "tool_edit_image_model";
-export const TOOL_UPSCALE_MODEL_KEY = "tool_upscale_model";
-export const TOOL_SPEECH_MODEL_KEY = "tool_speech_model";
-export const TOOL_SPEECH_VOICE_KEY = "tool_speech_voice";
-export const TOOL_SWAP_POLICY_KEY = "tool_swap_policy";
-export const TOOL_TRANSCRIBE_MODEL_KEY = "tool_transcribe_model";
-export const TOOL_OCR_MODEL_KEY = "tool_ocr_model";
-export const TOOL_SERVER_PORT_KEY = "tool_server_port";
+const TOOL_IMAGE_MODEL_KEY = "tool_image_model";
+const TOOL_EDIT_IMAGE_MODEL_KEY = "tool_edit_image_model";
+const TOOL_UPSCALE_MODEL_KEY = "tool_upscale_model";
+const TOOL_SPEECH_MODEL_KEY = "tool_speech_model";
+const TOOL_SPEECH_VOICE_KEY = "tool_speech_voice";
+const TOOL_SWAP_POLICY_KEY = "tool_swap_policy";
+const TOOL_TRANSCRIBE_MODEL_KEY = "tool_transcribe_model";
+const TOOL_OCR_MODEL_KEY = "tool_ocr_model";
+const TOOL_SERVER_PORT_KEY = "tool_server_port";
 
 /** The saved speech to text model id, or null when none is saved. */
 export async function loadToolTranscribeModel(): Promise<string | null> {

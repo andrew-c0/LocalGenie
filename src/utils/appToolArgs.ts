@@ -37,12 +37,12 @@ export interface UpscaleImageArgs {
 }
 
 /** The arguments of `speak_text`. */
-export interface SpeakTextArgs {
+interface SpeakTextArgs {
   text: string;
 }
 
 /** The arguments of `transcribe_audio`: the path the model gave, trimmed. The path is checked later. */
-export interface TranscribeArgs {
+interface TranscribeArgs {
   path: string;
 }
 
@@ -55,7 +55,7 @@ export interface ReadTextArgs {
   mode: OcrMode | null;
 }
 
-export type ParsedArgs<T> = { ok: true; value: T } | { ok: false; error: string };
+type ParsedArgs<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /** A string argument, trimmed. Null when it is missing, not a string, or blank. */
 function trimmedText(args: Record<string, unknown>, key: string): string | null {

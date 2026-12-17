@@ -6,18 +6,12 @@ use std::time::Duration;
 use tokio::process::Command;
 use tokio::time::timeout;
 
-use super::constants::{CLI_CONFIG_SET_TIMEOUT_SECS, CLI_PROBE_TIMEOUT_SECS};
+use super::constants::CLI_PROBE_TIMEOUT_SECS;
 use super::process::hide_console_tokio;
 
 mod runtime_files;
 
 use runtime_files::{read_runtime_fallbacks, RuntimeFallbacks};
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct ConfigEntry {
-    pub key: String,
-    pub value: String,
-}
 
 // GenieX is supported only on Windows on ARM64 for this project.
 pub(super) fn platform_supported() -> bool {
@@ -169,52 +163,6 @@ pub async fn config_get(key: String) -> Result<Option<String>, String> {
     )
     .await?;
     Ok(if val.is_empty() { None } else { Some(val) })
-}
-
-#[tauri::command]
-pub async fn config_set(key: String, value: Option<String>) -> Result<(), String> {
-    if !platform_supported() {
-        return Err(platform_unsupported_err());
-    }
-    let val = value.unwrap_or_default();
-    run_config(
-        &["config", "set", &key, &val],
-        CLI_CONFIG_SET_TIMEOUT_SECS,
-        "geniex config set",
-    )
-    .await
-    .map(|_| ())
-}
-
-#[tauri::command]
-pub async fn config_list() -> Result<Vec<ConfigEntry>, String> {
-    if !platform_supported() {
-        return Err(platform_unsupported_err());
-    }
-    let stdout = run_config(
-        &["config", "list"],
-        CLI_PROBE_TIMEOUT_SECS,
-        "geniex config list",
-    )
-    .await?;
-    Ok(stdout
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| {
-            let trimmed = line.trim();
-            let (key, value) = match trimmed.find(':') {
-                Some(pos) => (trimmed[..pos].trim(), trimmed[pos + 1..].trim()),
-                None => {
-                    let first_ws = trimmed.find(char::is_whitespace).unwrap_or(trimmed.len());
-                    (&trimmed[..first_ws], trimmed[first_ws..].trim())
-                }
-            };
-            ConfigEntry {
-                key: key.to_string(),
-                value: value.to_string(),
-            }
-        })
-        .collect())
 }
 
 /// Runtime versions reported by `geniex version`. Each is None when the CLI does not report it.

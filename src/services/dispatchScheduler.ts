@@ -54,7 +54,7 @@ import {
  */
 
 /** How often the scheduler checks the schedules. */
-export const SCHEDULER_TICK_MS = 30 * 1000;
+const SCHEDULER_TICK_MS = 30 * 1000;
 
 /** The schedules whose run is starting now, so one schedule never starts two runs at once. */
 const startingIds = new Set<string>();

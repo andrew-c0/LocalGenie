@@ -13,7 +13,7 @@ import { toast } from "../../../utils/toast";
 import type { ToolSwitches } from "../../ChatInput/ToolsChip/ToolsChipPanel/ToolsChipPanel";
 
 /** What the chat landing's message field reads and does. */
-export interface NewChatInputState {
+interface NewChatInputState {
   text: string;
   setText: (text: string) => void;
   files: FileInput;

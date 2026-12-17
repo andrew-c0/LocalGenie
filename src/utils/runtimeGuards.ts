@@ -2,7 +2,7 @@ import { SD_CPP_NAME, SD_CPP_RUNTIME_ID } from "./playground";
 import { SHERPA_NAME, type SHERPA_RUNTIME_ID } from "./speech";
 
 /** What the app has installed. A null field means it has not been read yet. */
-export interface InstalledRuntimes {
+interface InstalledRuntimes {
   cliInstalled: boolean | null;
   runtimeIds: string[] | null;
 }

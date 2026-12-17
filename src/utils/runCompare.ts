@@ -11,7 +11,7 @@ export const MIN_RUNS_TO_COMPARE = 2;
 export const NOT_RECORDED = "Not recorded";
 
 /** One run's value for a setting. `key` is what two runs are compared by; `text` is what is shown. */
-export type SettingValue = { kind: "value"; text: string; key: string } | { kind: "unrecorded" };
+type SettingValue = { kind: "value"; text: string; key: string } | { kind: "unrecorded" };
 
 export interface SettingRow {
   key: string;
@@ -22,7 +22,7 @@ export interface SettingRow {
   differs: boolean;
 }
 
-export interface RunHeading {
+interface RunHeading {
   /** The model's name. */
   model: string;
   /** "NPU · 12/14/2026, 10:30:00 AM": the compute target, then when the run started. */

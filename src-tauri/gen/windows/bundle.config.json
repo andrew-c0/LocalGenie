@@ -1,0 +1,23 @@
+{
+  "identifier": "AndreiCoroeanu.LocalGenie",
+  "publisher": "CN=0841D0F1-06E1-41BB-8B58-5A7AB471D906",
+  "publisherDisplayName": "Andrei Coroeanu",
+  "capabilities": {
+    "general": [
+      "internetClient"
+    ]
+  },
+  "extensions": {
+    "shareTarget": false,
+    "fileAssociations": [],
+    "protocolHandlers": []
+  },
+  "signing": {
+    "pfx": null,
+    "pfxPassword": null
+  },
+  "resourceIndex": {
+    "enabled": false,
+    "keepConfig": false
+  }
+}

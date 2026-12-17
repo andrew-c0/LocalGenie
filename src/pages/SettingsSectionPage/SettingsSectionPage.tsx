@@ -14,7 +14,7 @@ import { routeById } from "../../navigation/routeUtils";
 import "./SettingsSectionPage.css";
 
 /** The sub-pages of Settings, by route id. Each route in `Navigation.tsx` names one of them. */
-export type SettingsRouteId =
+type SettingsRouteId =
   | "settings-app"
   | "settings-runtimes"
   | "settings-inference-all"

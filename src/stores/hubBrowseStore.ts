@@ -9,7 +9,7 @@ const REFRESH_DEBOUNCE_MS = 300;
 const CACHE_TTL_MS = 60_000;
 
 /** The facet filters of the browse panel. Every field except `baseOnly` is sent to the Hub. */
-export interface HubFacetFilters {
+interface HubFacetFilters {
   /** Pipeline id, e.g. `text-generation`. */
   task: string | null;
   library: string | null;

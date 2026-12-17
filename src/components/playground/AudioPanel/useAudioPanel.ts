@@ -29,7 +29,7 @@ import { useSynthesis } from "./useSynthesis";
 import { useTranscription } from "./useTranscription";
 
 /** What the Audio tool reads and does. */
-export interface AudioPanelState {
+interface AudioPanelState {
   runtime: { status: RuntimeStatus; error: string | null };
   /** Every speech model, or null until the catalog has been read. */
   models: SpeechModel[] | null;

@@ -2,8 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   ChatMessageContent,
   ChatSettings,
-  ChatToolCallsEvent,
-  ConfigEntry,
   ForceStopResult,
   ModelInfo,
   ModelLoadParams,
@@ -13,7 +11,6 @@ import type {
   ServerStatus,
   ToolDefinition,
 } from "../types";
-import { listenEvent } from "./events";
 
 /** A tool call inside an assistant message sent to the server (OpenAI wire shape). */
 export interface ToolCallWire {
@@ -45,10 +42,6 @@ export async function removeModel(model: string): Promise<void> {
 
 export async function cleanModels(): Promise<void> {
   return invoke("clean_models");
-}
-
-export async function setModelType(model: string, modelType: string): Promise<void> {
-  return invoke("set_model_type", { model, modelType });
 }
 
 // ─── Server Management ───────────────────────────────────────────
@@ -125,13 +118,6 @@ export async function chatCompletion(
 /** Event carrying `ChatToolCallsEvent` when the model calls tools in a streamed reply. */
 export const CHAT_TOOL_CALLS_EVENT = "chat-tool-calls";
 
-/** Subscribe to `chat-tool-calls`. Resolves to a function that removes the listener. */
-export function listenChatToolCalls(
-  handler: (payload: ChatToolCallsEvent) => void,
-): Promise<() => void> {
-  return listenEvent<ChatToolCallsEvent>(CHAT_TOOL_CALLS_EVENT, handler);
-}
-
 // ─── CLI Utilities ──────────────────────────────────────────────
 
 /** llama.cpp runtime hash and QAIRT version from `geniex version`. */
@@ -141,14 +127,6 @@ export async function getRuntimeVersions(): Promise<RuntimeVersions> {
 
 export async function configGet(key: string): Promise<string | null> {
   return invoke("config_get", { key });
-}
-
-export async function configSet(key: string, value?: string): Promise<void> {
-  return invoke("config_set", { key, value });
-}
-
-export async function configList(): Promise<ConfigEntry[]> {
-  return invoke("config_list");
 }
 
 /** Request the in-flight chat completion to stop at the next chunk boundary. */

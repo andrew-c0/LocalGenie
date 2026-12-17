@@ -6,15 +6,7 @@ import { countLabel, formatWhole } from "./format";
 
 /** The parts of a request's context, and Free: what the window has left. */
 export type ContextRowId =
-  | "rules"
-  | "model"
-  | "tools"
-  | "skills"
-  | "memory"
-  | "notes"
-  | "messages"
-  | "files"
-  | "free";
+  "rules" | "model" | "tools" | "skills" | "memory" | "notes" | "messages" | "files" | "free";
 
 /** One row of the breakdown. The tokens are estimates (4 characters per token). */
 export interface ContextRow {
@@ -38,7 +30,7 @@ export interface ContextBreakdownData {
 }
 
 /** The two arcs of the context ring: the text share of the window, then the attached files' share. */
-export interface ContextSplit {
+interface ContextSplit {
   textPercent: number;
   filePercent: number;
 }

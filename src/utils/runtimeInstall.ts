@@ -4,7 +4,7 @@ import type { RuntimeInstallStage } from "../types";
  * What a backend install stage means for its drawer entry: a byte-counted download, the import-like
  * steps after it, or the end (the invoke result decides the status then).
  */
-export type InstallStep = "download" | "import" | "end";
+type InstallStep = "download" | "import" | "end";
 
 export function installStepOf(stage: RuntimeInstallStage): InstallStep {
   if (stage === "checking" || stage === "downloading") return "download";

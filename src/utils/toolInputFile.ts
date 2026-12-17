@@ -26,7 +26,7 @@ export const PICTURE_INPUT_RULE: InputFileRule = {
 };
 
 /** The text the model reads when a picture to change or enlarge is not PNG or JPG. */
-export const NOT_EDITABLE_PICTURE_TEXT = "Only PNG or JPG pictures can be used here.";
+const NOT_EDITABLE_PICTURE_TEXT = "Only PNG or JPG pictures can be used here.";
 
 /** The pictures the edit and upscale tools change: the same types as the OCR tool, with wording for changing them. */
 export const PICTURE_EDIT_INPUT_RULE: InputFileRule = {

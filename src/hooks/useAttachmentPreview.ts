@@ -5,7 +5,7 @@ import type { AttachmentFile } from "../types";
 import { toast } from "../utils/toast";
 
 /** The file a preview shows, and what opens it: a file of a message or one waiting to be sent. */
-export interface AttachmentPreviewState {
+interface AttachmentPreviewState {
   /** The file read from disk for the preview dialog. Null keeps the dialog closed. */
   preview: AttachmentFile | null;
   /** Reads the file and opens its preview. A file no longer at its path says so and nothing opens. */

@@ -9,7 +9,7 @@ import { BodyStrong, Meta } from "../../ui/Typography/Typography";
 import { DispatchConversationMenu } from "../DispatchConversationMenu/DispatchConversationMenu";
 
 /** The runs a list shows at first, and how many more each "Show more" adds. */
-export const RUN_PAGE_SIZE = 5;
+const RUN_PAGE_SIZE = 5;
 
 interface ScheduleRunListProps {
   /** The conversations a schedule started (or the runs of deleted schedules), newest first. */

@@ -28,7 +28,7 @@ interface PendingSave {
 }
 
 /** Why a typed value is not saved, by setting. */
-export type SettingProblems = Partial<Record<keyof StoredModelSettings, string>>;
+type SettingProblems = Partial<Record<keyof StoredModelSettings, string>>;
 
 export interface ModelSettingsForm {
   /** The settings shown: the saved ones once `isReady`, the defaults before that. */

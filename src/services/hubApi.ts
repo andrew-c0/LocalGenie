@@ -24,7 +24,7 @@ const JSON_HEADERS: RequestInit = { headers: { Accept: "application/json" } };
 export type HubSort = "downloads" | "likes" | "lastModified" | "trendingScore" | "createdAt";
 
 /** Model card metadata (`cardData`). Language, licence and base model are a text or a list of texts. */
-export interface HubCardData {
+interface HubCardData {
   language?: string | string[];
   license?: string | string[];
   license_link?: string;
@@ -87,7 +87,7 @@ export interface HubQuery {
   siblings?: boolean;
 }
 
-export interface HubPage {
+interface HubPage {
   models: HubModel[];
   /** Cursor for the next page, or null when exhausted. */
   nextCursor: string | null;
@@ -282,7 +282,7 @@ async function fetchHubTags(): Promise<HubTagCatalogue> {
 // ─── Precision metadata & System RAM fit ─────────────────────────
 
 /** Human-readable metadata for a precision key (e.g. `q4_0`). */
-export interface PrecisionInfo {
+interface PrecisionInfo {
   label: string;
   description: string;
   /** Effective bits per weight; null when unknown (no size estimate). */

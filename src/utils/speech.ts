@@ -106,7 +106,7 @@ export function sortVoices(voices: SpeechVoice[]): SpeechVoice[] {
   );
 }
 
-export interface VoiceOption {
+interface VoiceOption {
   value: string;
   /** The voice's name, as the list shows it. */
   label: string;

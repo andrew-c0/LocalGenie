@@ -7,7 +7,7 @@ import { beginPlaygroundDownload } from "../shell/DownloadDrawer/playgroundDownl
 import { refreshImageCatalog } from "./refreshImageCatalog";
 
 /** One GGUF file of a Hugging Face repo, as the user picked it on the repo's page. */
-export interface ImageHubDownload {
+interface ImageHubDownload {
   repo: string;
   fileName: string;
   sizeBytes: number;

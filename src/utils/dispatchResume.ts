@@ -44,7 +44,7 @@ export function continueOrder(groups: readonly ResumeGroup[]): DispatchTask[] {
 }
 
 /** What the resume offer knows when it decides. */
-export interface ResumeState {
+interface ResumeState {
   /** How many conversations are interrupted. */
   candidates: number;
   cliInstalled: boolean;
@@ -62,7 +62,7 @@ export function shouldOfferResume(state: ResumeState): boolean {
 }
 
 /** One title the dialog lists. The id keeps the list keys unique when two conversations share a title. */
-export interface ResumeListItem {
+interface ResumeListItem {
   id: string;
   title: string;
 }
@@ -83,7 +83,7 @@ export function resumeListOf(
 }
 
 /** The dialog's text for a set of groups: the question, the titles (only for more than one), and the model line. */
-export interface ResumeCopy {
+interface ResumeCopy {
   intro: string;
   items: ResumeListItem[];
   more: number;

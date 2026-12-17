@@ -2,7 +2,7 @@ import type { Message, SystemPromptBlock, ToolDefinition } from "../types";
 import { messagesBefore, shouldCompact } from "./compaction";
 import { contextUsageOf, estimatedTokensOf, tokensOfChars } from "./contextUsage";
 
-export interface CompactionTriggerInput {
+interface CompactionTriggerInput {
   /** The compaction setting. Off means no summary is ever started by a send. */
   enabled: boolean;
   thresholdPercent: number;
@@ -17,7 +17,7 @@ export interface CompactionTriggerInput {
 }
 
 /** What a request sends with every conversation: the system prompt, the tool definitions and any extra text. */
-export interface RequestOverhead {
+interface RequestOverhead {
   systemBlocks?: SystemPromptBlock[];
   tools?: ToolDefinition[];
   /** Text added to the request as its own message, such as the Dispatch notes. */

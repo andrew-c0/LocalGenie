@@ -149,7 +149,7 @@ export function upscaleHubStateOf(
 }
 
 /** The facts of a row: size, scale and licence, on one line. */
-export function upscaleHubRowFacts(model: UpscaleHubModel): string {
+function upscaleHubRowFacts(model: UpscaleHubModel): string {
   return recommendationDetail([
     formatBytes(model.sizeBytes),
     upscaleScaleLabel(model.scale),
@@ -175,7 +175,7 @@ export function upscaleHubRowData(
 }
 
 /** One line of the detail page's facts: a label and its text. */
-export interface UpscaleHubFact {
+interface UpscaleHubFact {
   label: string;
   value: string;
 }

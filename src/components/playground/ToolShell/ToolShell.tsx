@@ -10,7 +10,7 @@ import { ToolNotices } from "../ToolNotices/ToolNotices";
 import "./ToolShell.css";
 
 /** A drop target for the content area: the files it takes, and the line the highlight shows. */
-export interface ToolDrop {
+interface ToolDrop {
   /** Off while a drop cannot be used, e.g. while a job runs. No listener is held then. */
   enabled: boolean;
   /** Shown over the content area while a drag hovers over the window, e.g. "Drop a PNG or JPG here". */
@@ -19,7 +19,7 @@ export interface ToolDrop {
 }
 
 /** A tool's advanced settings: the header's summary, and the fields the overlay panel holds. */
-export interface ToolAdvanced {
+interface ToolAdvanced {
   summary: string;
   settings: ReactNode;
   /** True while a job runs: the panel closes and its header is off. */

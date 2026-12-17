@@ -15,14 +15,14 @@ import ToolRunBlock from "../../ToolRun/ToolRunBlock/ToolRunBlock";
 import "./MessageList.css";
 
 /** How a transcript answers the questions the model asked (Dispatch quick replies). Absent: the buttons show off. */
-export interface QuickReplyAnswers {
+interface QuickReplyAnswers {
   /** The conversation can take an answer now. */
   canAnswer: boolean;
   /** Sends the answer through the conversation's send path. Resolves to true when it was accepted. */
   onAnswer: (text: string) => Promise<boolean>;
 }
 
-export interface MessageListProps {
+interface MessageListProps {
   /** Names the view. A new value (another conversation or task) starts at the newest message. */
   viewKey: string;
   messages: Message[];

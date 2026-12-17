@@ -4,7 +4,7 @@ import { OptionDropdown } from "../../../ui/OptionDropdown/OptionDropdown";
 import "./ModelBrowseToolbar.css";
 
 /** The search box of a browse list. Without `onSearch` it filters as it is typed; with it, a Search button runs it. */
-export interface BrowseSearch {
+interface BrowseSearch {
   value: string;
   placeholder: string;
   /** The accessible name of the search box. */
@@ -16,7 +16,7 @@ export interface BrowseSearch {
 }
 
 /** The sort of a browse list: its options and the one in use. */
-export interface BrowseSort<T extends string> {
+interface BrowseSort<T extends string> {
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;

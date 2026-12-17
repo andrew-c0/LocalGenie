@@ -94,7 +94,7 @@ export function freshStallState(): StallState {
 }
 
 /** The call the guard compares: its tool name and the arguments string the model sent. */
-export interface CallSignature {
+interface CallSignature {
   name: string;
   arguments: string;
 }
@@ -103,7 +103,7 @@ export interface CallSignature {
  * The guard's verdict on one call. `run`: the call runs. `repeat`: it does not run; `nudge` is the result the model
  * gets, and `stop` is set when this was the last nudge, so the turn ends with that reason.
  */
-export type CallJudgement =
+type CallJudgement =
   | { kind: "run"; state: StallState }
   | { kind: "repeat"; state: StallState; nudge: string; stop: string | null };
 
@@ -153,12 +153,12 @@ export function judgeResult(
 }
 
 /** The turn's failure when the model kept repeating one call after the nudges. */
-export function repeatStopMessage(toolName: string): string {
+function repeatStopMessage(toolName: string): string {
   return `The model kept repeating the same tool call (${toolName}). Send a message to continue.`;
 }
 
 /** The turn's failure when the calls failed in a row. The last error is quoted, shortened. */
-export function failureStopMessage(lastError: string): string {
+function failureStopMessage(lastError: string): string {
   const snippet = cutChars(lastError, ERROR_SNIPPET_CHARS) || "no message";
   return `${FAILURE_LIMIT} tool calls in a row failed. Last error: ${snippet}. Send a message to continue.`;
 }

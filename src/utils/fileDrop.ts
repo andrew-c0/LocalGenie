@@ -1,11 +1,9 @@
 /** What a file drop on a tool means: the one file to use, a refusal with its reason, or nothing dropped. */
 export type DropOutcome =
-  | { kind: "none" }
-  | { kind: "accept"; path: string }
-  | { kind: "reject"; message: string };
+  { kind: "none" } | { kind: "accept"; path: string } | { kind: "reject"; message: string };
 
 /** The refusals a tool can give a drop. */
-export interface DropCopy {
+interface DropCopy {
   /** More than one file was dropped. */
   tooMany: string;
   /** The one file is not a type the tool takes. */

@@ -15,7 +15,7 @@ export interface AutoSaver<T> {
   cancel: () => void;
 }
 
-export interface AutoSaverOptions<T> {
+interface AutoSaverOptions<T> {
   /** Writes one value. Rejects when the write fails. */
   write: (value: T) => Promise<void>;
   /** The pause after the last change before a scheduled value is written. */

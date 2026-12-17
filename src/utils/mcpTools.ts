@@ -6,13 +6,13 @@ import type { ToolSpec } from "../types";
  */
 
 /** Every MCP tool's name starts with this prefix, then the server slug. */
-export const MCP_TOOL_PREFIX = "mcp__";
+const MCP_TOOL_PREFIX = "mcp__";
 
 /** Separates the server slug from the tool's own name in `mcp__<serverSlug>__<tool>`. */
 const SEPARATOR = "__";
 
 /** The two parts of an MCP tool name. `toolName` is the name the server gave the tool. */
-export interface McpToolNameParts {
+interface McpToolNameParts {
   serverSlug: string;
   toolName: string;
 }
@@ -51,7 +51,7 @@ export interface McpServerToolGroup {
 }
 
 /** The tool list split by source: the built-in tools in registry order, then one group per server. */
-export interface ToolGroups {
+interface ToolGroups {
   native: ToolSpec[];
   servers: McpServerToolGroup[];
 }

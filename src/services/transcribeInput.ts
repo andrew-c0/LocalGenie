@@ -8,7 +8,7 @@ import { loadModelCapabilities } from "./models";
 import { checkInputFile, type InputFileCheck } from "./toolInputFile";
 
 /** The file a `transcribe_audio` call reads, or the reason the model is told instead. */
-export type TranscribeInput = InputFileCheck;
+type TranscribeInput = InputFileCheck;
 
 const NO_SWITCHES: readonly string[] = [];
 

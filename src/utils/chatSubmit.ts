@@ -17,7 +17,7 @@ export function canSubmitChat(state: ChatSubmitState): boolean {
 }
 
 /** The Send tooltip of the chat landing when the server is stopped. */
-export const SERVER_STOPPED_NOTE = "Start the server from the model selector to chat";
+const SERVER_STOPPED_NOTE = "Start the server from the model selector to chat";
 
 /**
  * The landing's message field placeholder: typing and sending starts a new conversation. A missing CLI is the one state

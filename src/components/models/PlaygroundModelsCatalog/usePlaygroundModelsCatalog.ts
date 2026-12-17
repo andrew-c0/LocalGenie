@@ -20,7 +20,7 @@ export interface CatalogFailure {
   retry: () => void;
 }
 
-export interface PlaygroundModelsCatalogState {
+interface PlaygroundModelsCatalogState {
   /** Every curated model, of all four catalogs. */
   rows: CatalogModelRow[];
   /** A catalog is still being read for the first time. */

@@ -68,11 +68,11 @@ import {
 import { setRunningSummary } from "./runningCall";
 
 /** The longest an image job may run, from the call, waiting included. */
-export const IMAGE_TIME_LIMIT_MS = 15 * 60 * 1000;
+const IMAGE_TIME_LIMIT_MS = 15 * 60 * 1000;
 /** The longest a speech job may run, from the call, waiting included. */
-export const SPEECH_TIME_LIMIT_MS = 5 * 60 * 1000;
+const SPEECH_TIME_LIMIT_MS = 5 * 60 * 1000;
 /** The longest a transcription may run, from the call, waiting included. */
-export const TRANSCRIBE_TIME_LIMIT_MS = 10 * 60 * 1000;
+const TRANSCRIBE_TIME_LIMIT_MS = 10 * 60 * 1000;
 
 /** The jobs as the requests that wait for them name them ("Waiting for image generation to finish"). */
 const IMAGE_JOB_LABEL = "image generation";
@@ -80,7 +80,7 @@ const SPEECH_JOB_LABEL = "speech";
 const TRANSCRIBE_JOB_LABEL = "transcription";
 
 /** An image job every picture tool shares: the tool, the job's model and id, and how its end and progress read. */
-export interface ImageToolJob {
+interface ImageToolJob {
   toolName: string;
   /** The job as a noun phrase, for the requests that wait for it. */
   label: string;

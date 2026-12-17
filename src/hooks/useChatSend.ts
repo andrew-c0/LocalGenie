@@ -16,7 +16,7 @@ import { type FileInput, useFileInput } from "./useFileInput";
 const NO_SWITCHES: readonly string[] = [];
 
 /** What the chat's message field reads and does: the draft, its files, Send and Stop. */
-export interface ChatSend {
+interface ChatSend {
   /** The open chat. Null when no conversation is open. */
   activeSessionId: string | null;
   text: string;

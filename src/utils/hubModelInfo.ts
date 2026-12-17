@@ -23,7 +23,7 @@ export const TASK_GROUPS = [
   { id: "other", label: "Other" },
 ] as const;
 
-export type TaskGroupId = (typeof TASK_GROUPS)[number]["id"];
+type TaskGroupId = (typeof TASK_GROUPS)[number]["id"];
 
 /** The Hub has no task grouping, so it is kept here, keyed by pipeline id. Unlisted ids are Other. */
 export const PIPELINES_BY_GROUP: Record<TaskGroupId, readonly string[]> = {
@@ -102,7 +102,7 @@ export function taskLabel(task: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export interface ParamCount {
+interface ParamCount {
   count: number;
   /** True when the count comes only from GGUF metadata, which can be wrong. */
   approximate: boolean;
@@ -130,7 +130,7 @@ export function formatParamCount(count: number): string {
 export const BASE_RELATIONS = ["quantized", "finetune", "adapter", "merge"] as const;
 export type BaseRelation = (typeof BASE_RELATIONS)[number];
 
-export interface BaseModel {
+interface BaseModel {
   relation: BaseRelation;
   repo: string;
 }

@@ -4,7 +4,7 @@ import { shortName } from "./format";
 import { modelSettingsKey } from "./modelSettings";
 
 /** Where a speed figure was measured: a finished benchmark run, or a chat reply. */
-export type PerformanceSource = "benchmark" | "chat";
+type PerformanceSource = "benchmark" | "chat";
 
 /** The measured speed and first-token time of one model, with where and when. */
 export interface PerformanceFigure {
@@ -21,9 +21,7 @@ export interface PerformanceFigure {
 
 /** State of the benchmark read: still reading, failed with a message, or read. */
 export type BenchmarkRead =
-  | { state: "reading" }
-  | { state: "failed"; message: string }
-  | { state: "ready" };
+  { state: "reading" } | { state: "failed"; message: string } | { state: "ready" };
 
 /** One stat tile's text. `needsBenchmark` offers the way to a benchmark when the figure is not from one. */
 export interface StatText {

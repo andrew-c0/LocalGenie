@@ -85,7 +85,7 @@ function clampPercent(value: number): number {
  * The warning for a load that leaves less than the headroom free. The same wording the popover has always
  * shown, so a model that does not fit reads the same everywhere.
  */
-export function ramShortfallText(
+function ramShortfallText(
   needBytes: number,
   memory: RamSnapshot["memory"],
   headroomPercent: number,

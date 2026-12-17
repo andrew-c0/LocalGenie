@@ -69,13 +69,7 @@ export function isSameModel(modelName: string, repoId: string): boolean {
 
 /** Where one recommended model's card stands. */
 export type SetupModelState =
-  | "available"
-  | "queued"
-  | "downloading"
-  | "importing"
-  | "failed"
-  | "installed"
-  | "loaded";
+  "available" | "queued" | "downloading" | "importing" | "failed" | "installed" | "loaded";
 
 /**
  * The card state from what is known: loaded and installed win (a finished download shows as installed); a

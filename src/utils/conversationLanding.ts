@@ -4,7 +4,7 @@ import type { ConversationEntry } from "./conversationEntries";
 export const LANDING_RECENT_MAX = 4;
 
 /** What a landing page shows: the last conversation, and the pinned and recent ones under it. */
-export interface LandingPicks {
+interface LandingPicks {
   /** The most recently active conversation, or null when there are none. */
   latest: ConversationEntry | null;
   /** Pinned first, then most recent first, without `latest`. At most LANDING_RECENT_MAX. */

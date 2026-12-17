@@ -22,7 +22,7 @@ export type IntervalUnit = "minutes" | "hours";
 export const LOADED_MODEL_VALUE = "__loaded__";
 
 /** The time a new schedule starts at. */
-export const DEFAULT_TIME = "08:00";
+const DEFAULT_TIME = "08:00";
 
 /** The form's fields as the user has them. A schedule is saved from a draft; the recurrence is built from it. */
 export interface ScheduleDraft {
@@ -51,7 +51,7 @@ const WEEKDAYS = [1, 2, 3, 4, 5];
 const DEFAULT_INTERVAL: { value: number; unit: IntervalUnit } = { value: 6, unit: "hours" };
 
 /** The least and most an interval's number may be in its unit. */
-export interface IntervalRange {
+interface IntervalRange {
   min: number;
   max: number;
 }

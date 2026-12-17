@@ -10,16 +10,10 @@ import type { AppUpdateInfo, AppUpdateProgress } from "../types";
 import { applyDownloadEvent, EMPTY_DOWNLOAD_PROGRESS } from "../utils/appUpdate";
 
 export type AppUpdateStatus =
-  | "idle"
-  | "checking"
-  | "available"
-  | "downloading"
-  | "installing"
-  | "error"
-  | "upToDate";
+  "idle" | "checking" | "available" | "downloading" | "installing" | "error" | "upToDate";
 
 /** Which step failed: the check for a new version, or its download and install. */
-export type AppUpdateErrorAction = "check" | "install";
+type AppUpdateErrorAction = "check" | "install";
 
 interface AppUpdateState {
   status: AppUpdateStatus;

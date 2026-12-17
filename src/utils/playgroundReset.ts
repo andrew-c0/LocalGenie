@@ -15,7 +15,7 @@ export type PlaygroundToolId = (typeof PLAYGROUND_TOOL_IDS)[number];
 export type ImageWorkKind = "text" | "edit" | "upscale";
 
 /** The work area a tool holds. Preferences (model, form, settings, modes, voice, audio task) are never part of it. */
-export type WorkPart =
+type WorkPart =
   | "textResult"
   | "editInput"
   | "editResult"

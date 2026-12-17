@@ -13,7 +13,7 @@ export type ComposerAction =
   | { kind: "send"; disabled: boolean; onSend: () => void }
   | { kind: "stop"; label: string; onStop: () => void };
 
-export interface MessageComposerProps {
+interface MessageComposerProps {
   value: string;
   onChange: (value: string) => void;
   /** Enter without Shift. The caller decides whether that sends. */

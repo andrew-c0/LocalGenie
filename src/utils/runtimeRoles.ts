@@ -3,7 +3,7 @@ import { GENIEX_RUNTIME_ID } from "./runtimeSpecifics";
 import { SHERPA_RUNTIME_ID } from "./speech";
 
 /** What an engine is for, in plain words, for the setup's engine cards. */
-export interface RuntimeRole {
+interface RuntimeRole {
   /** The role name the card leads with, e.g. "Chat engine". */
   role: string;
   /** What it runs, one line. */

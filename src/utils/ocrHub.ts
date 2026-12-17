@@ -3,10 +3,15 @@ import type { HubBrowseOptions } from "../stores/hubBrowseStore";
 import type { OcrModel } from "../types";
 import { parseGGUFFilename } from "./gguf";
 import type { ModelListRowData } from "./modelListRow";
-import { hubPlaygroundPathOf, NEEDS_ACCESS_REASON, withSupportReason } from "./playgroundHub";
+import {
+  HUB_MODEL_PREFIX,
+  hubPlaygroundPathOf,
+  NEEDS_ACCESS_REASON,
+  withSupportReason,
+} from "./playgroundHub";
 
 /** The Hugging Face pipeline of an OCR model: a vision-language model that reads a picture as text. */
-export const OCR_HUB_PIPELINE = "image-text-to-text";
+const OCR_HUB_PIPELINE = "image-text-to-text";
 
 /** The browse of Hugging Face OCR models: GGUF repos of that pipeline, searched for "ocr" while the search is empty. */
 export const OCR_HUB_BROWSE_OPTIONS: HubBrowseOptions = {
@@ -14,9 +19,6 @@ export const OCR_HUB_BROWSE_OPTIONS: HubBrowseOptions = {
   fixedTags: [OCR_HUB_PIPELINE],
   withSiblings: true,
 };
-
-/** The id prefix of an OCR model added from Hugging Face: `hub:<owner/name>`. */
-const HUB_OCR_PREFIX = "hub:";
 
 /** The reason a Hugging Face repo cannot be downloaded for OCR (the access reason is shared, see `NEEDS_ACCESS_REASON`). */
 export { NEEDS_ACCESS_REASON };
@@ -29,7 +31,7 @@ export function ocrHubPathOf(repo: string): string {
 
 /** True for the id of an OCR model added from Hugging Face. */
 export function isHubOcrId(id: string): boolean {
-  return id.startsWith(HUB_OCR_PREFIX);
+  return id.startsWith(HUB_MODEL_PREFIX);
 }
 
 /** True when a top-level file name is a vision projector (mmproj GGUF). */

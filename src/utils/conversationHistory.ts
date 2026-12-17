@@ -7,7 +7,7 @@ export const CHAT_HISTORY_FILTERS = [
   { value: "files", label: "With files" },
 ] as const;
 
-export type ChatHistoryFilter = (typeof CHAT_HISTORY_FILTERS)[number]["value"];
+type ChatHistoryFilter = (typeof CHAT_HISTORY_FILTERS)[number]["value"];
 
 /** The filters of the Dispatch history page. `running` is a turn in progress ("Working"). */
 export const DISPATCH_HISTORY_FILTERS = [
@@ -17,7 +17,7 @@ export const DISPATCH_HISTORY_FILTERS = [
   { value: "running", label: "Working" },
 ] as const;
 
-export type DispatchHistoryFilter = (typeof DISPATCH_HISTORY_FILTERS)[number]["value"];
+type DispatchHistoryFilter = (typeof DISPATCH_HISTORY_FILTERS)[number]["value"];
 
 /** True when a chat entry is shown under a history filter. */
 export function keepsChatEntry(entry: ConversationEntry, filter: ChatHistoryFilter): boolean {

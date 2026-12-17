@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { IDLE_UPDATE_CHECK, type UpdateCheck, useRuntimeStore } from "../../../stores/runtimeStore";
 import type { RuntimeInfo, RuntimeUpdateInfo } from "../../../types";
 
-export interface RuntimeCatalog {
+interface RuntimeCatalog {
   /** Null until the list has loaded. */
   runtimes: RuntimeInfo[] | null;
   /** Update status by runtime id. A runtime whose check failed has no entry. */

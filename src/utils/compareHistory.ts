@@ -10,7 +10,7 @@ import {
 } from "./scorecard";
 
 /** One run's figure, in the unit shown. */
-export interface HistoryPoint {
+interface HistoryPoint {
   runId: string;
   startedAt: number;
   value: number;
@@ -170,12 +170,12 @@ export function historyRowDetail(row: HistoryRow): string {
   return `${row.compute} · ${runCountText(row.runCount)}`;
 }
 
-export interface SparkPoint {
+interface SparkPoint {
   x: number;
   y: number;
 }
 
-export interface SparkGeometry {
+interface SparkGeometry {
   /** One point per run, evenly spaced, oldest first. */
   points: SparkPoint[];
   /** The line through the points; empty with fewer than two runs. */
@@ -217,12 +217,12 @@ export function sparklineGeometry(
   return { points, path };
 }
 
-export interface HistoryTooltipLine {
+interface HistoryTooltipLine {
   runId: string;
   text: string;
 }
 
-export interface HistoryTooltip {
+interface HistoryTooltip {
   /** "3 runs", or "Last 10 of 14 runs" when the list is cut. */
   heading: string;
   /** The latest runs, oldest first: the start time and the figure. */

@@ -36,7 +36,7 @@ function statusOf(
   }
 }
 
-export interface SetupModelCardProps extends SetupModelActionProps {
+interface SetupModelCardProps extends SetupModelActionProps {
   name: string;
   blurb: string;
   /** The file the download fetches, e.g. "Q4_0". Null when the repo has no 4-bit file. */

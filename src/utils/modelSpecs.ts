@@ -22,7 +22,7 @@ export interface SpecCell {
 }
 
 /** The range of a repo's precisions, lowest bits first: `Q2_K to Q8_0`, with the bit span. */
-export interface QuantisationRange {
+interface QuantisationRange {
   text: string;
   /** For example `2–8 bit`. Undefined when a precision has no known bit width. */
   bits?: string;

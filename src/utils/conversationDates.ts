@@ -1,5 +1,5 @@
 /** A run of list items that share a date heading. */
-export interface DateGroup<T> {
+interface DateGroup<T> {
   key: string;
   label: string;
   items: T[];

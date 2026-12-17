@@ -18,14 +18,14 @@ import { TOOL_SCOPE_ON_PHRASE, type ToolScope } from "./toolScope";
  */
 
 /** A heading in Settings > Tools and the built-in tools under it. */
-export interface ToolCategory {
+interface ToolCategory {
   id: string;
   title: string;
   toolNames: readonly string[];
 }
 
 /** The built-in tools by category, in the order the categories show. */
-export const TOOL_CATEGORIES: readonly ToolCategory[] = [
+const TOOL_CATEGORIES: readonly ToolCategory[] = [
   {
     id: "files",
     title: "Files",

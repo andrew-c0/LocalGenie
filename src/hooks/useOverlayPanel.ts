@@ -1,7 +1,7 @@
 import { type RefObject, useId, useRef, useState } from "react";
 
 /** The open state of an overlay panel and the bar that opens it. */
-export interface OverlayPanelState {
+interface OverlayPanelState {
   /** The panel is open now: it was asked to open, and nothing disables it. */
   open: boolean;
   toggle: () => void;

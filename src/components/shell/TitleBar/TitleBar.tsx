@@ -1,4 +1,3 @@
-import { SparkleRegular } from "@fluentui/react-icons";
 import { useEffect, useState } from "react";
 import {
   closeWindow,
@@ -7,6 +6,7 @@ import {
   onWindowResized,
   toggleMaximizeWindow,
 } from "../../../services/window";
+import { AppLogo } from "../../ui/AppLogo/AppLogo";
 import "./TitleBar.css";
 
 /** Caption bar height, matching the Windows 11 title bar. */
@@ -94,7 +94,7 @@ export default function TitleBar() {
     <header className="title-bar__bar">
       <div className="title-bar__drag-area" data-tauri-drag-region>
         <span className="title-bar__icon" aria-hidden="true" data-tauri-drag-region>
-          <SparkleRegular />
+          <AppLogo size={14} />
         </span>
         <span className="title-bar__title" data-tauri-drag-region>
           LocalGenie

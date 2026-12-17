@@ -114,7 +114,7 @@ export function referenceKindsFor(
 }
 
 /** Whether a model may receive a kind of file, and why not when it may not. */
-export interface AttachmentGate {
+interface AttachmentGate {
   allowed: boolean;
   /** Shown beside a disabled menu item or in the send error. */
   reason?: string;

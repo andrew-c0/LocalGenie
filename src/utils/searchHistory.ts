@@ -39,7 +39,7 @@ export const HISTORY_HEADER =
 export const HISTORY_READ_NOTE =
   "This tool reads the notes and answers of your other Dispatch conversations.";
 
-export type HistoryQueryParse = { ok: true; query: string } | { ok: false; error: string };
+type HistoryQueryParse = { ok: true; query: string } | { ok: false; error: string };
 
 /**
  * The query of a `search_history` call: the `query` text, trimmed. Missing, empty or non-text arguments are a failed

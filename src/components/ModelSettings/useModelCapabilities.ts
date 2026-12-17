@@ -3,7 +3,7 @@ import { getModelCapabilities } from "../../services/models";
 import type { ModelCapabilities } from "../../types";
 import { errorMessage } from "../../utils/errorMessage";
 
-export interface ModelCapabilitiesState {
+interface ModelCapabilitiesState {
   capabilities: ModelCapabilities | null;
   /** The read error text, shown in place of the capabilities. Null when the read did not fail. */
   error: string | null;

@@ -5,7 +5,7 @@ import { groupToolRuns } from "./toolRuns";
 import { writtenFilePath } from "./writtenFile";
 
 /** The outcome a tool call shows in the activity list. A call that did not run is "skipped". */
-export type ActivityOutcome = "ok" | "failed" | "denied" | "skipped" | "cancelled";
+type ActivityOutcome = "ok" | "failed" | "denied" | "skipped" | "cancelled";
 
 export const ACTIVITY_OUTCOME_LABEL: Record<ActivityOutcome, string> = {
   ok: "Done",

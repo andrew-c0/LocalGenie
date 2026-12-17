@@ -1,6 +1,5 @@
 import type { SelectTabData, SelectTabEvent } from "@fluentui/react-components";
 import { Button, TabList, Tooltip } from "@fluentui/react-components";
-import { SparkleRegular } from "@fluentui/react-icons";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useRuntimeLocks } from "../../../hooks/useRuntimeLocks";
 import { ROUTES } from "../../../navigation/routes";
@@ -10,6 +9,7 @@ import { useDispatchStore } from "../../../stores/dispatchStore";
 import { useModelStore } from "../../../stores/modelStore";
 import { useSidebarStore } from "../../../stores/sidebarStore";
 import { dispatchBadgeOf } from "../../../utils/dispatchBadge";
+import { AppLogo } from "../../ui/AppLogo/AppLogo";
 import { Flex } from "../../ui/Flex/Flex";
 import { SystemUsage } from "../SystemUsage/SystemUsage";
 import { SidebarNavItem } from "./SidebarNavItem";
@@ -39,7 +39,7 @@ export default function Sidebar() {
   const brand = (
     <Button
       appearance="secondary"
-      icon={<SparkleRegular />}
+      icon={<AppLogo size={20} />}
       aria-label={collapsed ? "LocalGenie" : undefined}
       // The label is only dropped in the rail; the expanded button fills the row.
       className={collapsed ? undefined : "flex-grow"}

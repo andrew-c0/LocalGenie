@@ -173,10 +173,10 @@ export const PICK_MODEL_MESSAGE = "Pick a model in the selector above";
 export const JOB_RUNNING_REASON = "Wait for the job to finish.";
 
 /** Why a result action is off before any picture exists. */
-export const NO_RESULT_REASON = "No picture to use yet. Make one first.";
+const NO_RESULT_REASON = "No picture to use yet. Make one first.";
 
 /** Why Compare is off while the result's two pictures load. */
-export const COMPARE_LOADING_REASON = "Both pictures are still loading.";
+const COMPARE_LOADING_REASON = "Both pictures are still loading.";
 
 /** The reason Compare is off, for a tool's button row. Null when it can be used. */
 export function compareReason(busy: boolean, hasResult: boolean, ready: boolean): string | null {

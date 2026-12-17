@@ -20,7 +20,7 @@ export function isModelLoaded(model: ModelInfo, loadedNames: readonly string[]):
   return loadedNames.some((loaded) => shortModelKey(loaded) === key);
 }
 
-export interface ModelGroups {
+interface ModelGroups {
   loaded: ModelInfo[];
   installed: ModelInfo[];
 }
@@ -44,7 +44,7 @@ export function groupPickerModels(
   return groups;
 }
 
-export interface SelectionInput {
+interface SelectionInput {
   models: readonly ModelInfo[];
   /** The model the user picked in this popover session, or null when none. */
   pickedName: string | null;
@@ -84,7 +84,7 @@ export interface PickerAction {
   appearance: "primary" | "secondary";
 }
 
-export interface PickerActionInput {
+interface PickerActionInput {
   /** The selected model, with whether the server has it loaded. Null when nothing is selected. */
   selected: { loaded: boolean } | null;
   /** The compute target the loaded model runs on. Null when unknown or nothing is loaded. */

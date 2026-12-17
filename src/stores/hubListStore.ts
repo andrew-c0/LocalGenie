@@ -2,7 +2,7 @@ import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { errorMessage } from "../utils/errorMessage";
 
 /** One hub list: its items, or null until the first read has finished, and the state of the last read. */
-export interface HubListState<T> {
+interface HubListState<T> {
   items: T[] | null;
   /** A read is running. */
   isLoading: boolean;

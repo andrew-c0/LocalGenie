@@ -135,7 +135,7 @@ async function runRound(
  * The outcome of an `ask_user` call: an ok result when its arguments parse, else a failed one the model can answer.
  * The app runs it, so the backend never sees the call.
  */
-export function askOutcome(call: ChatToolCall): ToolOutcome {
+function askOutcome(call: ChatToolCall): ToolOutcome {
   const parsed = parseAskCall(call);
   if (!parsed.ok) return failedOutcome(parsed.error, "auto");
   return { status: "ok", content: ASK_SENT_TEXT, approval: "auto" };
@@ -164,10 +164,7 @@ export interface CallStep {
 }
 
 /** How a batch of calls ended: every call ran, the user stopped it before a call, or a step halted it. */
-export type BatchEnd =
-  | { kind: "completed" }
-  | { kind: "stopped" }
-  | { kind: "halted"; halt: BatchHalt };
+type BatchEnd = { kind: "completed" } | { kind: "stopped" } | { kind: "halted"; halt: BatchHalt };
 
 /**
  * Runs a batch of calls in order, and writes each call's row as soon as its outcome is known. `isStopped` is checked
@@ -195,7 +192,7 @@ export async function runCallsInOrder(
  * the state each tool has in this kind of run, which tools are switched on for the session, and how the user is
  * asked about a tool set to Request approval.
  */
-export interface RunRules {
+interface RunRules {
   sessionId: string;
   /** The state of a tool in this run: the chat state for a chat, the Dispatch state for a conversation. */
   stateOf: (name: string) => ToolState;
@@ -220,7 +217,7 @@ export interface RunRules {
 }
 
 /** The rules of a run that the caller gives; `runRules` adds the session and the switched-on check. */
-export type RunRuleParts = Omit<RunRules, "sessionId" | "switchedOn">;
+type RunRuleParts = Omit<RunRules, "sessionId" | "switchedOn">;
 
 /**
  * The rules of a run in a session. The caller gives the state of each tool, how the user is asked, the stop check, and
@@ -235,7 +232,7 @@ export function runRules(sessionId: string, parts: RunRuleParts): RunRules {
 }
 
 /** The rules of a chat run: the chat states, the chat's approval dialog, and the chat's Stop. */
-export function chatRunRules(sessionId: string): RunRules {
+function chatRunRules(sessionId: string): RunRules {
   return runRules(sessionId, {
     stateOf: (name) => chatStateOf(name, useToolStore.getState().states),
     ask: (call) => requestToolApproval(sessionId, call),
@@ -387,7 +384,7 @@ async function mayReceiveImages(modelId: string | null): Promise<boolean> {
 }
 
 /** Adds a tool row to the chat and stores it at once, so a crash keeps every result already made. */
-export function addToolRow(sessionId: string, call: ChatToolCall, outcome: ToolOutcome): void {
+function addToolRow(sessionId: string, call: ChatToolCall, outcome: ToolOutcome): void {
   const row = buildToolMessage(call, outcome, crypto.randomUUID(), Date.now());
   useChatStore.getState().addMessage(sessionId, row);
   db.saveMessage(sessionId, row).catch((err: unknown) => {

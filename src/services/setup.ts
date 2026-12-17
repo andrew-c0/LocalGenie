@@ -9,10 +9,10 @@ import { convertToGGUFFiles, type GGUFGroup, groupGGUFFiles } from "./hubModels"
 import { listRuntimes } from "./runtimes";
 
 /** The preference that records the first-run setup as done. */
-export const SETUP_COMPLETED_KEY = "setup_completed";
+const SETUP_COMPLETED_KEY = "setup_completed";
 
 /** The saved setup preference: null when it was never written. */
-export async function readSetupCompleted(): Promise<boolean | null> {
+async function readSetupCompleted(): Promise<boolean | null> {
   const saved = await db.getPreference<unknown>(SETUP_COMPLETED_KEY);
   if (saved === null) return null;
   return saved === true;

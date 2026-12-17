@@ -15,9 +15,8 @@ export const LOADING_PLAYGROUND_DOWNLOADS: PlaygroundDownloadsState = {
 };
 
 /** One finished read: the records, or the error that stopped it. */
-export type PlaygroundDownloadsRead =
-  | { ok: true; records: PlaygroundDownloadRecord[] }
-  | { ok: false; error: unknown };
+type PlaygroundDownloadsRead =
+  { ok: true; records: PlaygroundDownloadRecord[] } | { ok: false; error: unknown };
 
 /**
  * The state after a read. A read that fails keeps the records of the last good read, so the list is not emptied,

@@ -6,7 +6,7 @@ import { useToolStore } from "../stores/toolStore";
 import type { SystemPromptBlock, ToolDefinition } from "../types";
 
 /** What a chat's next request sends besides its messages: the model's system blocks and the tools the chat offers. */
-export interface ChatRequestPreview {
+interface ChatRequestPreview {
   systemBlocks: SystemPromptBlock[];
   tools: ToolDefinition[];
 }

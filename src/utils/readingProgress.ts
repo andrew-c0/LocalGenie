@@ -29,7 +29,7 @@ export const READING_URL_MAX_CHARS = 200;
 /** The two tools that read a target in parts. Their names are the backend's (spec.rs). */
 const WEB_FETCH = "web_fetch";
 const READ_TEXT_FILE = "read_text_file";
-export type ReadTool = typeof WEB_FETCH | typeof READ_TEXT_FILE;
+type ReadTool = typeof WEB_FETCH | typeof READ_TEXT_FILE;
 
 /** The argument that names a read tool's target: a page's URL, a file's path. */
 const TARGET_ARGUMENT: Record<ReadTool, "url" | "path"> = {
@@ -52,20 +52,20 @@ const FIND_MORE_NOTE =
   /Note: \d+ more matches? for ".*?"\. Call again with find=".*?" and start=(\d+) to read on\.$/;
 
 /** Characters read, 1-based and inclusive: from `from` to `to`. */
-export interface CharRange {
+interface CharRange {
   from: number;
   to: number;
 }
 
 /** The newest search of one find term on a target: whether it matched, and where the unread matches start, if any. */
-export interface TermSearch {
+interface TermSearch {
   term: string;
   matched: boolean;
   moreFrom: number | null;
 }
 
 /** What the record holds for one target. */
-export interface TargetRecord {
+interface TargetRecord {
   tool: ReadTool;
   target: string;
   /** The characters read, as runs in order, merged where they touch. Empty when the target was only searched. */
@@ -253,7 +253,7 @@ function targetsOf(events: readonly ToolEvent[]): TargetRecord[] {
 }
 
 /** The messages of the run: those after the newest scheduled-run divider, or all of them when no run has one. */
-export function runMessagesOf(messages: readonly Message[]): readonly Message[] {
+function runMessagesOf(messages: readonly Message[]): readonly Message[] {
   for (let i = messages.length - 1; i >= 0; i--) {
     if (isScheduledRunLine(messages[i])) return messages.slice(i + 1);
   }

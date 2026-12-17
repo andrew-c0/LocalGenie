@@ -3,7 +3,7 @@ import type { BackgroundSettings } from "../types";
 import { listenEvent } from "./events";
 
 /** The event the tray's Exit item sends. The window is shown first; the frontend decides whether to quit. */
-export const EXIT_REQUESTED_EVENT = "exit-requested";
+const EXIT_REQUESTED_EVENT = "exit-requested";
 
 /** The saved background settings. */
 export async function getBackgroundSettings(): Promise<BackgroundSettings> {

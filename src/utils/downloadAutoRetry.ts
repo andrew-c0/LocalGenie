@@ -25,7 +25,7 @@ export type AutoRetryNotice =
   | { kind: "exhausted" };
 
 /** Automatic retries the entry has used in its current failure episode. */
-export function autoRetriesUsed(item: Pick<DownloadItem, "autoRetries">): number {
+function autoRetriesUsed(item: Pick<DownloadItem, "autoRetries">): number {
   return item.autoRetries ?? 0;
 }
 

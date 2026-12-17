@@ -30,7 +30,7 @@ import { startToolServer, stopToolServer } from "./toolServer";
  */
 
 /** The longest an OCR job may run, from the call, waiting included (the Playground's OCR limit). */
-export const OCR_TIME_LIMIT_MS = 10 * 60 * 1000;
+const OCR_TIME_LIMIT_MS = 10 * 60 * 1000;
 
 /** The job as a noun phrase, for the requests that wait for it ("Waiting for text reading to finish"). */
 const OCR_JOB_LABEL = "text reading";

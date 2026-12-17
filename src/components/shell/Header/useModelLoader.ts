@@ -8,7 +8,7 @@ import { toast } from "../../../utils/toast";
 import { reportIfToolBusy } from "../../../utils/toolBusyToast";
 
 /** Key used for `loading` while all models are being unloaded. */
-export const LOADING_UNLOAD = "__unload__";
+const LOADING_UNLOAD = "__unload__";
 
 /**
  * Owns the model lifecycle shown in the top bar: selecting a model (loading it, or starting the server it

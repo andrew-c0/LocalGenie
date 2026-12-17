@@ -11,7 +11,7 @@ import {
 } from "../utils/dispatchResume";
 
 /** The interrupted conversations the resume dialog offers, grouped by the model they used. */
-export interface ResumeOffer {
+interface ResumeOffer {
   groups: ResumeGroup[];
 }
 

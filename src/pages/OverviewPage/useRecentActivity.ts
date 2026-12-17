@@ -17,7 +17,7 @@ import {
   scheduledRunActivityOf,
 } from "../../utils/overviewActivity";
 
-export type RecentActivityStatus = "loading" | "ready" | "error";
+type RecentActivityStatus = "loading" | "ready" | "error";
 
 /** The Recent activity reads: whether they have finished, the rows they make, and the first failure. */
 export interface RecentActivityState {

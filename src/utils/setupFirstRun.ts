@@ -4,7 +4,7 @@
  */
 
 /** What the startup check does: open the setup guide, leave the app as it is, or mark the setup done silently. */
-export type FirstRunAction = "show" | "skip" | "markDone";
+type FirstRunAction = "show" | "skip" | "markDone";
 
 export interface FirstRunFacts {
   /** The saved setup preference: null when it was never written (a fresh install or an older one). */

@@ -12,7 +12,7 @@ import {
  * may set a square size instead. Every choice is capped to IMAGE_MAX_AREA. A picture over the limit is drawn smaller,
  * with its shape kept.
  */
-export interface PictureLimit {
+interface PictureLimit {
   area: number;
   /** The limit as a size for the texts: the model's usual size, or a square of the chosen side. */
   size: ImageSize;

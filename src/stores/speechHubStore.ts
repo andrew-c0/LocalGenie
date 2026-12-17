@@ -7,7 +7,7 @@ import { errorMessage } from "../utils/errorMessage";
 const RELEASES_LOAD_ERROR = "Could not read the speech models from GitHub.";
 
 /** One sherpa-onnx release list: its assets, and the state of its last read. */
-export interface SpeechHubList {
+interface SpeechHubList {
   /** Every release asset of the list, or null until the first read has finished. */
   releases: SpeechHubRelease[] | null;
   isLoading: boolean;

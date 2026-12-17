@@ -5,7 +5,7 @@ import { errorMessage } from "../../../utils/errorMessage";
 import type { BenchmarkRead } from "../../../utils/modelPerformance";
 
 /** The benchmark runs and where their read stands. The runs are local, so there is no retry. */
-export interface BenchmarkReadState {
+interface BenchmarkReadState {
   runs: BenchmarkRunSummary[];
   read: BenchmarkRead;
 }

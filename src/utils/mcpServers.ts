@@ -243,8 +243,8 @@ export function canRefresh(info: McpServerInfo): boolean {
 }
 
 /** How many lines and characters of a long text the collapsed view shows. */
-export const ERROR_PREVIEW_LINES = 3;
-export const ERROR_PREVIEW_CHARS = 280;
+const ERROR_PREVIEW_LINES = 3;
+const ERROR_PREVIEW_CHARS = 280;
 
 /**
  * The start of a long text (an error, which may carry a server's stderr) for the collapsed view. Keeps

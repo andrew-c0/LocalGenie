@@ -1,7 +1,7 @@
 import type { BenchmarkRunSummary } from "../types";
 
 /** The columns of the Runs table that can be sorted. The Details column is not one of them. */
-export const RUN_SORT_COLUMNS = [
+const RUN_SORT_COLUMNS = [
   "started",
   "suite",
   "model",
@@ -13,7 +13,7 @@ export const RUN_SORT_COLUMNS = [
   "memory",
 ] as const;
 
-export type RunSortColumn = (typeof RUN_SORT_COLUMNS)[number];
+type RunSortColumn = (typeof RUN_SORT_COLUMNS)[number];
 export type RunSortDirection = "ascending" | "descending";
 
 export interface RunSort {

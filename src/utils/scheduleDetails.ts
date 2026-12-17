@@ -4,7 +4,7 @@ import { shortName } from "./format";
 import { conversationKeepLabel } from "./scheduledRun";
 
 /** The part of a skill the details read: its id and name. */
-export interface SkillName {
+interface SkillName {
   id: string;
   name: string;
 }

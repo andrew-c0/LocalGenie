@@ -2,7 +2,7 @@ import type { BenchmarkRunSummary } from "../types";
 import { runCountText } from "./scorecard";
 
 /** A model that can be picked on the Compute view, with the compute targets and runs it has. */
-export interface ComputeModelChoice {
+interface ComputeModelChoice {
   name: string;
   /** For example "GPU, NPU · 4 runs". */
   description: string;

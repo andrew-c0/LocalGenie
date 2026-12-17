@@ -60,7 +60,7 @@ export function isRememberTool(name: string): boolean {
   return name === DISPATCH_REMEMBER;
 }
 
-export type RememberParse = { ok: true; fact: string } | { ok: false; error: string };
+type RememberParse = { ok: true; fact: string } | { ok: false; error: string };
 
 /**
  * The fact of a `remember` call. Missing, empty or too long text is a failed result that names the limit, so the
@@ -145,7 +145,7 @@ export function memoryTokens(contents: readonly string[]): number {
 }
 
 /** The characters the entries take together, as the backend counts them. */
-export function memoryCharsOf(contents: readonly string[]): number {
+function memoryCharsOf(contents: readonly string[]): number {
   return contents.reduce((sum, content) => sum + charCount(content), 0);
 }
 

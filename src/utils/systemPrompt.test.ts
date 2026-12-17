@@ -5,7 +5,6 @@ import {
   composeSystemPrompt,
   estimateTokens,
   fileSection,
-  formatSize,
   knownBlocks,
   removalNeedsConfirm,
   withSystemBlocks,
@@ -154,11 +153,6 @@ describe("helpers", () => {
   it("estimates about four characters per token", () => {
     expect(estimateTokens("abcd")).toBe(1);
     expect(estimateTokens("abcde")).toBe(2);
-  });
-
-  it("formats file sizes", () => {
-    expect(formatSize(512)).toBe("512 B");
-    expect(formatSize(1536)).toBe("1.5 KB");
   });
 
   it("builds the file section", () => {

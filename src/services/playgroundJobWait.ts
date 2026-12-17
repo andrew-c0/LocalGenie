@@ -8,14 +8,14 @@ import { listenEvent } from "./events";
  */
 
 /** How often a waiting job checks for a stop or the time limit. */
-export const STOP_POLL_MS = 500;
+const STOP_POLL_MS = 500;
 /** How long to wait before a refused start is tried again. */
-export const BUSY_RETRY_MS = 2000;
+const BUSY_RETRY_MS = 2000;
 /** How long a cancelled job may take to report its end before the wait gives up on it. */
-export const CANCEL_GRACE_MS = 20_000;
+const CANCEL_GRACE_MS = 20_000;
 
 /** Why the wait cancelled a job: the user stopped the call, or the job hit its time limit. */
-export type CancelReason = "stopped" | "timeout";
+type CancelReason = "stopped" | "timeout";
 
 /**
  * How the wait ended. `reported`: the job sent its end report, and `cancelledBy` says whether the wait had cancelled it.
@@ -31,7 +31,7 @@ export interface JobEvent {
   jobId: string;
 }
 
-export interface PlaygroundJobSpec<P extends JobEvent> {
+interface PlaygroundJobSpec<P extends JobEvent> {
   jobId: string;
   /** The event that reports progress, or null for a job that reports none (OCR). */
   progressEvent: string | null;

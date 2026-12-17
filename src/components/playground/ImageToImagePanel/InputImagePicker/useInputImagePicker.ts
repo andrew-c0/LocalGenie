@@ -6,7 +6,7 @@ import { classifyDrop } from "../../../../utils/fileDrop";
 import { inputFileName, isSupportedInputPath } from "../../../../utils/imageToImage";
 import { DROP_ONE_MESSAGE, UNSUPPORTED_INPUT_MESSAGE } from "../../../../utils/imageToImageText";
 
-export interface InputImagePickerState {
+interface InputImagePickerState {
   /** Open the file dialog. A PNG or JPG becomes the input picture; another file is refused. */
   chooseFile: () => void;
   /** Takes the paths of a drop as the input picture, under the same rule as the dialog. */

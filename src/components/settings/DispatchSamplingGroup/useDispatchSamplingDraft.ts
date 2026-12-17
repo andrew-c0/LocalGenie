@@ -21,7 +21,7 @@ const SETTLE_DELAY_MS = 400;
 /** Why a field's typed value is not saved, by field. */
 export type DispatchProblems = Partial<Record<DispatchSamplingKey, string>>;
 
-export interface DispatchSamplingDraft {
+interface DispatchSamplingDraft {
   /** The saved profile once it loads, else null. */
   profile: DispatchSampling | null;
   problems: DispatchProblems;

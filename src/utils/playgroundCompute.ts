@@ -138,7 +138,7 @@ export function ocrComputeRows(settings: OcrComputeSettings): ComputeRowView[] {
 }
 
 /** What the selector's compute section reads from the stores. */
-export interface ComputeState {
+interface ComputeState {
   devices: PlaygroundDevice[] | null;
   /** The image form's device: "auto" or a device name. */
   device: string;

@@ -18,15 +18,16 @@
     "version:bump": "node scripts/bump-version.mjs",
     "version:check": "node scripts/check-version.mjs",
     "release": "node scripts/release.mjs",
-    "release:notes": "node scripts/release-notes.mjs"
+    "release:notes": "node scripts/release-notes.mjs",
+    "tauri:windows:build": "tauri-windows-bundle build"
   },
   "dependencies": {
     "@fluentui/react-charts": "^9.3.29",
     "@fluentui/react-components": "^9.62.0",
     "@fluentui/react-datepicker-compat": "^0.6.42",
     "@fluentui/react-icons": "^2.0.296",
-    "@tauri-apps/api": "~2.12.0",
-    "@tauri-apps/plugin-notification": "~2.4.0",
+    "@tauri-apps/api": "~2.13.0",
+    "@tauri-apps/plugin-notification": "~2.8.0",
     "@tauri-apps/plugin-process": "~2.4.0",
     "@tauri-apps/plugin-shell": "^2.2.2",
     "@tauri-apps/plugin-updater": "~2.14.0",
@@ -41,7 +42,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.7",
-    "@tauri-apps/cli": "~2.12.0",
+    "@choochmeque/tauri-windows-bundle": "^0.3.0",
+    "@tauri-apps/cli": "~2.13.0",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.5.2",

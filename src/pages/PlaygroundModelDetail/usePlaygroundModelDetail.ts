@@ -30,7 +30,7 @@ import {
 const CATALOG_KINDS: PlaygroundModelKind[] = ["image", "upscale", "speech", "ocr"];
 
 /** Everything the Playground model page reads and does, for one model. */
-export interface PlaygroundModelDetailView {
+interface PlaygroundModelDetailView {
   status: PlaygroundDetailStatus;
   entry: CatalogEntry | null;
   /** The catalogs that failed to read, each with its retry. */

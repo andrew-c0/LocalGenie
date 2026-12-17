@@ -9,7 +9,7 @@ export interface AboutRow {
 }
 
 /** The text of a summary tile: the value and one line under it. */
-export interface TileText {
+interface TileText {
   value: string;
   sub: string;
 }

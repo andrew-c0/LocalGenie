@@ -10,7 +10,7 @@ import {
 } from "../../../../../utils/mcpServers";
 
 /** What the Test button and its result need. Returned by `useMcpServerTest`. */
-export interface McpServerTest {
+interface McpServerTest {
   /** True while a test runs. */
   testing: boolean;
   /** The result for the form as it is now, or null when there is none or the form changed since. */

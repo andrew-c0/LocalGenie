@@ -2,7 +2,7 @@ import type { StorageItem, StorageUninstallPolicy } from "../types";
 import { formatBytes } from "./format";
 
 /** Friendly text for one storage location, keyed by its backend id. */
-export interface StorageText {
+interface StorageText {
   label: string;
   description: string;
 }
@@ -44,10 +44,10 @@ const STORAGE_TEXT: Record<string, StorageText> = {
  * is uninstalled; "optional" rows only when the uninstaller's "Delete the application data" box is ticked. A
  * location with the "never" policy has no group: the card never shows it.
  */
-export const STORAGE_POLICIES: ReadonlyArray<StorageUninstallPolicy> = ["always", "optional"];
+const STORAGE_POLICIES: ReadonlyArray<StorageUninstallPolicy> = ["always", "optional"];
 
 /** One row of the card, ready to render. */
-export interface StorageRowView {
+interface StorageRowView {
   id: string;
   label: string;
   description: string;
@@ -57,7 +57,7 @@ export interface StorageRowView {
 }
 
 /** The rows that share one uninstall policy. Empty groups are left out. */
-export interface StorageGroupView {
+interface StorageGroupView {
   policy: StorageUninstallPolicy;
   rows: StorageRowView[];
 }
@@ -70,7 +70,7 @@ export interface StorageView {
 }
 
 /** The labels of the shown locations, split by what uninstalling does to them. */
-export interface UninstallNames {
+interface UninstallNames {
   /** Removed by uninstalling. */
   removed: string[];
   /** Kept by uninstalling, unless the uninstaller's "Delete the application data" box is ticked. */

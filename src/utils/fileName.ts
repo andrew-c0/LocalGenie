@@ -1,5 +1,5 @@
 /** A file name cut at its last dot: the part before it, and the extension with its dot ("" when there is none). */
-export interface FileNameParts {
+interface FileNameParts {
   stem: string;
   extension: string;
 }

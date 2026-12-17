@@ -20,7 +20,7 @@ interface DropdownOption<T extends string = string> {
   disabled?: boolean;
 }
 
-export interface OptionDropdownProps<T extends string = string> {
+interface OptionDropdownProps<T extends string = string> {
   options: DropdownOption<T>[];
   /** Selected option value, or null for none. */
   value: T | null;

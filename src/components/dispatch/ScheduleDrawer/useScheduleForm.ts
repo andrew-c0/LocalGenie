@@ -16,7 +16,7 @@ import {
 import { errorMessage } from "../../../utils/errorMessage";
 
 /** What the schedule form reads and does. */
-export interface ScheduleFormState {
+interface ScheduleFormState {
   draft: ScheduleDraft;
   /** Changes some of the draft's fields. */
   update: (patch: Partial<ScheduleDraft>) => void;

@@ -2,7 +2,7 @@ import type { BenchmarkRunSummary } from "../types";
 import { type CompareMetric, metricValue } from "./compare";
 
 /** The scorecard has one row per model, or one per model and compute target (for the models picked). */
-export type ScorecardGrouping = "model" | "compute";
+type ScorecardGrouping = "model" | "compute";
 
 export interface MeasureInfo {
   label: string;

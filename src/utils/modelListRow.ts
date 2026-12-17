@@ -25,13 +25,7 @@ import { diskSizeOf } from "./modelSize";
 import type { CatalogModelRow } from "./playgroundModelsCatalog";
 
 /** The states a model row can show, each one a small coloured icon. */
-export type ModelRowStateKind =
-  | "loaded"
-  | "installed"
-  | "downloading"
-  | "gated"
-  | "ramFit"
-  | "device";
+type ModelRowStateKind = "loaded" | "installed" | "downloading" | "gated" | "ramFit" | "device";
 
 /** One state of a row: its kind, the words of its tooltip, and the RAM level for a RAM fit state. */
 export interface ModelRowState {
@@ -52,13 +46,13 @@ export interface ModelListRowData {
 }
 
 /** The RAM verdict a row can show: a fit level with its words, or only the words (a stored estimate). */
-export interface RamStateInput {
+interface RamStateInput {
   label: string;
   level?: CardRamVerdict["level"];
 }
 
 /** The flags of a row's states. Each one is on only when it applies. */
-export interface ModelStateFlags {
+interface ModelStateFlags {
   loaded?: boolean;
   installed?: boolean;
   downloading?: boolean;
@@ -85,7 +79,7 @@ export function modelStates(flags: ModelStateFlags): ModelRowState[] {
 }
 
 /** The colour tone of a state's icon. Colour is never the only sign: each kind also has its own glyph. */
-export type ModelStateTone = "green" | "blue" | "amber" | "red" | "neutral";
+type ModelStateTone = "green" | "blue" | "amber" | "red" | "neutral";
 
 /** The tone of a RAM fit by its level; a RAM figure with no level (a stored estimate) is neutral. */
 const RAM_TONE: Record<CardRamVerdict["level"] | "unknown", ModelStateTone> = {
@@ -122,7 +116,7 @@ export function isLoadedModel(loadedNames: string[], name: string): boolean {
 }
 
 /** The Hub fields a browse row reads. A Hub list row and a search result both carry them. */
-export type HubRowSource = HubFacetSource &
+type HubRowSource = HubFacetSource &
   HubCapabilitySource & {
     id: string;
     gated?: boolean | string;
@@ -130,7 +124,7 @@ export type HubRowSource = HubFacetSource &
   };
 
 /** What a row is told about the model besides its data: loaded, downloading or installed on this device. */
-export interface RowFlags {
+interface RowFlags {
   loaded?: boolean;
   downloading?: boolean;
   installed?: boolean;

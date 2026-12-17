@@ -1,5 +1,5 @@
 /** The `find` argument of `web_fetch`: the term whose matching passages the result holds, instead of a sequential read. */
-export const FIND_ARGUMENT = "find";
+const FIND_ARGUMENT = "find";
 
 /**
  * The trimmed `find` term of a call's arguments, or null when there is none or it is blank. A call with a find term

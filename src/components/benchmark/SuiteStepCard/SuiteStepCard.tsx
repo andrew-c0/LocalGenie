@@ -10,7 +10,7 @@ import { LibraryFileButtons, LibraryFileList } from "../LibraryFiles/LibraryFile
 import "./SuiteStepCard.css";
 
 /** Most extra files one step can carry. Matches the backend limit. */
-export const MAX_FILES_PER_STEP = 10;
+const MAX_FILES_PER_STEP = 10;
 
 interface SuiteStepCardProps {
   /** Position of the step, from 0. */

@@ -22,7 +22,7 @@ import { fileNameOf } from "./speech";
  */
 
 /** The longest a prompt or text is in a summary line, in characters. */
-export const SUMMARY_TEXT_CHARS = 60;
+const SUMMARY_TEXT_CHARS = 60;
 
 /** A text as one line, cut to `max` characters with an ellipsis when it is longer. */
 export function shortText(text: string, max: number = SUMMARY_TEXT_CHARS): string {

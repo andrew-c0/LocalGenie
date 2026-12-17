@@ -64,7 +64,7 @@ export function estimatedTokensOf(message: Message): number {
 }
 
 /** What the chat uses now: the total and the part from text files. The total is always an estimate. */
-export interface ContextUsage {
+interface ContextUsage {
   /** Tokens in the context, as sent with the next prompt. */
   total: number;
   /** The part of `total` from attached text files. Always an estimate, capped at `total`. */

@@ -2,7 +2,7 @@ import type { SearchSourceInfo, ToolSpec } from "../types";
 import { isOfferable } from "./webSearchSources";
 
 /** Whether a tool's card is locked (its Chat and Dispatch choices disabled) and the line that says why. */
-export interface ToolCardLock {
+interface ToolCardLock {
   locked: boolean;
   /** The reason shown under the description while locked, otherwise null. */
   note: string | null;

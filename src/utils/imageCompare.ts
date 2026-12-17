@@ -2,8 +2,8 @@
 export const COMPARE_START_PERCENT = 50;
 
 /** Arrow keys move the divider by this many percent; with Shift they move by the larger step. */
-export const COMPARE_KEY_STEP = 2;
-export const COMPARE_KEY_STEP_SHIFT = 10;
+const COMPARE_KEY_STEP = 2;
+const COMPARE_KEY_STEP_SHIFT = 10;
 
 /** Keeps a percentage between 0 and 100. A value that is not a number counts as 0. */
 export function clampPercent(value: number): number {

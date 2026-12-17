@@ -13,7 +13,7 @@ interface LiveLogsState {
   error: unknown;
 }
 
-export interface LiveServerLogs {
+interface LiveServerLogs {
   status: LoadStatus;
   /** The backlog and the lines that arrived since, oldest first. */
   lines: ServerLogLine[];

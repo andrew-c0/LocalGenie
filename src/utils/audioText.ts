@@ -30,7 +30,7 @@ export const ENHANCE_TASK_LABEL = "Clean up or split";
 /** The accessible name of the info icon next to the clean up or split button. */
 export const ENHANCE_OUTPUT_INFO_LABEL = "About the saved files";
 
-export const ENHANCE_INPUT_HINT = "Choose a .wav file, or record from the microphone.";
+const ENHANCE_INPUT_HINT = "Choose a .wav file, or record from the microphone.";
 
 const ENHANCE_OUTPUT_HELP: Record<EnhanceKind, string> = {
   denoise: "Cleaned speech is saved at 16 kHz mono.",
@@ -102,8 +102,7 @@ export const NO_RESULT_YET_REASON = "Nothing to use yet. Run the task first.";
 export const DROP_ONE_WAV_MESSAGE = "Drop one .wav file at a time.";
 export const NO_AUDIO_INPUT_MESSAGE =
   "This task takes no audio. Only a model that copies a voice takes a clip.";
-export const SPEAK_EMPTY_MESSAGE =
-  "Type what the voice should say in the box below, then choose a voice.";
+const SPEAK_EMPTY_MESSAGE = "Type what the voice should say in the box below, then choose a voice.";
 
 /** The empty frame's message while the task has no input or result: the input hint, or the speak prompt. */
 export function audioEmptyMessage(task: AudioTask, needsReference: boolean): string {

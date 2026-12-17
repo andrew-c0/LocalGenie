@@ -16,7 +16,7 @@ export interface AihubCardInfo {
 }
 
 /** One technical detail of a model, the value as text (the Rust `AihubDetail`). */
-export interface AihubDetail {
+interface AihubDetail {
   key: string;
   value: string;
 }

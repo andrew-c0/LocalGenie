@@ -6,7 +6,7 @@ import type { RuntimeInfo, RuntimeUpdateInfo } from "../types";
  */
 
 /** The header button of a runtime row: Install when it is not installed, Update when a newer release exists. */
-export type RuntimePrimaryAction = "install" | "update" | "none";
+type RuntimePrimaryAction = "install" | "update" | "none";
 
 export interface RuntimeRowState {
   primaryAction: RuntimePrimaryAction;
@@ -20,7 +20,7 @@ export interface RuntimeRowState {
   actionsDisabled: boolean;
 }
 
-export interface RuntimeRowInput {
+interface RuntimeRowInput {
   installed: boolean;
   /** The latest release, when its check succeeded; undefined when the check failed or has not run. */
   update: RuntimeUpdateInfo | undefined;

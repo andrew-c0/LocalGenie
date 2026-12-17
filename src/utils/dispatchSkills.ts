@@ -7,7 +7,7 @@ import { formatCount } from "./format";
 export const DISPATCH_SKILLS_BLOCK_ID = "dispatch-skills";
 
 /** The most of the context window the attached skills may take. Above it the turn does not run. */
-export const SKILL_SHARE_LIMIT = 0.15;
+const SKILL_SHARE_LIMIT = 0.15;
 
 /** The first line of the skills block: whose instructions these are, and what they never override. */
 const SKILLS_HEADING = [

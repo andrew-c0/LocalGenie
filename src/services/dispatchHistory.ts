@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { HistoryHit } from "../types";
 
 /** What one `search_history` call asks for: the query, the conversation to leave out, and the most hits. */
-export interface HistorySearch {
+interface HistorySearch {
   query: string;
   excludeSessionId: string | null;
   limit: number;

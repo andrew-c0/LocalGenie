@@ -118,7 +118,7 @@ export function ocrResultText(result: OcrResult | null): string {
 }
 
 /** What the right half of the OCR stage shows: the running job, the recognised text, a cancelled line or the placeholder. */
-export type OcrReadout = "progress" | "text" | "cancelled" | "placeholder";
+type OcrReadout = "progress" | "text" | "cancelled" | "placeholder";
 
 export function ocrReadoutOf(job: OcrJob | null, result: OcrResult | null): OcrReadout {
   if (job !== null) return "progress";

@@ -1,7 +1,7 @@
 import type { ProgressBarProps } from "@fluentui/react-components";
 import { ProgressBar as FluentProgressBar } from "@fluentui/react-components";
 
-export type ProgressTone = "cyan" | "purple" | "green";
+type ProgressTone = "cyan" | "purple" | "green";
 
 const PROGRESS_COLOR: Record<ProgressTone, NonNullable<ProgressBarProps["color"]>> = {
   cyan: "brand",

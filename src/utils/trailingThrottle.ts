@@ -1,5 +1,5 @@
 /** A throttled `apply` call. `push` sends a value now or at the end of the interval; `cancel` drops a pending one. */
-export interface TrailingThrottle<T> {
+interface TrailingThrottle<T> {
   push: (value: T) => void;
   cancel: () => void;
 }

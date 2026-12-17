@@ -3,7 +3,7 @@ import { isDownloadActive } from "../stores/downloadStore";
 import type { RuntimeInfo, RuntimeUpdateInfo } from "../types";
 
 /** An installed runtime with a newer release than the one installed. */
-export interface RuntimeUpdateRow {
+interface RuntimeUpdateRow {
   id: string;
   name: string;
   installed: string;

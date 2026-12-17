@@ -15,7 +15,7 @@ export type StatusGlyph =
   | "off"
   | "not_run";
 
-export interface StatusIconInfo {
+interface StatusIconInfo {
   /** The word of the status: the icon's tooltip and accessible name. */
   label: string;
   /** The icon's colour. */

@@ -1,5 +1,5 @@
 /** Outcome of checking a model's RAM estimate against the RAM that is free now. */
-export interface RamCheck {
+interface RamCheck {
   /** True when the RAM left after loading is at least the headroom. */
   fits: boolean;
   /** Free RAM left after loading, in bytes. Negative when the model is bigger than the free RAM. */

@@ -8,7 +8,7 @@ import { toast } from "../utils/toast";
  * `pending` until the startup check has read the saved state; `show` opens the guide; `done` leaves the app
  * to the main shell.
  */
-export type SetupStatus = "pending" | "show" | "done";
+type SetupStatus = "pending" | "show" | "done";
 
 interface SetupState {
   status: SetupStatus;

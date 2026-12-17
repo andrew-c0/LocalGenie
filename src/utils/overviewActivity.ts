@@ -14,11 +14,7 @@ export const ACTIVITY_MAX = 8;
 
 /** What an activity row is about. Each kind has its own icon in the page. */
 export type ActivityKind =
-  | "scheduled_done"
-  | "scheduled_failed"
-  | "download"
-  | "benchmark"
-  | "runtime_install";
+  "scheduled_done" | "scheduled_failed" | "download" | "benchmark" | "runtime_install";
 
 /** One line of Recent activity: a thing that finished, and the route that opens it. */
 export interface ActivityItem {
@@ -32,7 +28,7 @@ export interface ActivityItem {
 }
 
 /** The stored fields of a downloaded model that the activity reads. */
-export interface StoredModelRecord {
+interface StoredModelRecord {
   name: string;
   precision: string | null;
   created_at: number;
@@ -167,7 +163,7 @@ export function recentActivityOf(
 }
 
 /** A run of activity rows under one day heading. */
-export interface ActivityGroup {
+interface ActivityGroup {
   key: string;
   label: string;
   items: ActivityItem[];

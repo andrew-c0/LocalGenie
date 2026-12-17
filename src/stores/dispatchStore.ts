@@ -21,7 +21,7 @@ export function dispatchTitleNow(task: DispatchTask): string {
 }
 
 /** The skills, tool record and memory a conversation keeps, as they are taken now. */
-export interface DispatchSnapshot {
+interface DispatchSnapshot {
   skills: AttachedSkill[];
   allowedTools: string[];
   memory: string[];

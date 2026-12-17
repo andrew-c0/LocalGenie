@@ -6,7 +6,7 @@ import { toast } from "../../../utils/toast";
 import { claimPlayback, releasePlayback } from "./playbackRegistry";
 
 /** What the player shows and does, over one hidden audio element. */
-export interface PlaybackState {
+interface PlaybackState {
   audioRef: RefObject<HTMLAudioElement | null>;
   playing: boolean;
   /** The playhead's time, in seconds. Follows the element while it plays. */

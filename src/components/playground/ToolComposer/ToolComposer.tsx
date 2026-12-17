@@ -6,7 +6,7 @@ import { Flex } from "../../ui/Flex/Flex";
 import "./ToolComposer.css";
 
 /** The prompt box at the top of the composer. Left out by a tool with no prompt, such as upscaling. */
-export interface ComposerPrompt {
+interface ComposerPrompt {
   label: string;
   value: string;
   placeholder: string;

@@ -7,7 +7,7 @@ import { canSubmitChat } from "../utils/chatSubmit";
 import { useCliLock } from "./useCliLock";
 
 /** The chat's quick replies: whether an answer to a question can be sent now, and the send itself. */
-export interface ChatAnswers {
+interface ChatAnswers {
   canAnswer: boolean;
   onAnswer: (text: string) => Promise<boolean>;
 }

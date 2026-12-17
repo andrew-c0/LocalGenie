@@ -2,7 +2,7 @@ import { formatBytes } from "./format";
 import { headroomBytes } from "./ramCheck";
 
 /** Total and available system RAM, in bytes. */
-export interface MemoryFigures {
+interface MemoryFigures {
   totalBytes: number;
   availableBytes: number;
 }

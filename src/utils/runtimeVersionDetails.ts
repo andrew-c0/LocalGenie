@@ -8,9 +8,7 @@ export interface RuntimeDetail {
 
 /** The read of the runtime versions: still loading, read, or failed. */
 export type VersionRead =
-  | { status: "loading" }
-  | { status: "done"; versions: RuntimeVersions }
-  | { status: "failed" };
+  { status: "loading" } | { status: "done"; versions: RuntimeVersions } | { status: "failed" };
 
 /** Shown while the versions are read. */
 const LOADING_TEXT = "…";

@@ -36,7 +36,7 @@ export function isDispatchTool(name: string): boolean {
   return name === DISPATCH_NOTES;
 }
 
-export type NotesParse = { ok: true; text: string } | { ok: false; error: string };
+type NotesParse = { ok: true; text: string } | { ok: false; error: string };
 
 /**
  * The text of a `dispatch_notes` call. Missing or wrong arguments are a failed result that names what was
@@ -116,7 +116,7 @@ export function effectiveDispatchStates(
 }
 
 /** Shown when a read tool and a network tool can both run: a page could make the conversation send what it read. */
-export const RISK_WARNING =
+const RISK_WARNING =
   "This conversation can read files or past conversations, and reach the internet. A page it opens could try to make it send what it read. Switch one off if you do not need both.";
 
 /**

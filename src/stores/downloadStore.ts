@@ -20,12 +20,7 @@ import {
  * The drawer owns the pipeline; other components only enqueue and read state.
  */
 export type DownloadStatus =
-  | "queued"
-  | "downloading"
-  | "importing"
-  | "finished"
-  | "error"
-  | "cancelled";
+  "queued" | "downloading" | "importing" | "finished" | "error" | "cancelled";
 
 /** One GGUF file to fetch from a Hugging Face repo, with its sidecars (mmproj, mtp, …). */
 export interface GGUFVariant {
@@ -77,7 +72,7 @@ export interface PlaygroundDownload {
 }
 
 /** What starting a Playground download takes: the descriptor without its progress and transfer. */
-export type PlaygroundStart = Omit<PlaygroundDownload, "progress" | "transfer">;
+type PlaygroundStart = Omit<PlaygroundDownload, "progress" | "transfer">;
 
 export interface DownloadItem {
   /** Unique key per download (repo ID for model downloads; GenieX name for AI Hub zips; `runtime:<id>` for runtimes; `playground:<id>` for Playground models). */

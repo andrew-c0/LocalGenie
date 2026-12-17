@@ -12,7 +12,7 @@ import type { ResultStageState } from "../useResultStage";
 import "./PictureStage.css";
 
 /** The input picture for a tool that takes one, with its loaded picture and its size report. */
-export interface StageInput {
+interface StageInput {
   input: InputImage;
   dataUrl: string | null;
   /** Its load error. The tool's notice place shows it; the stage shows nothing here. */

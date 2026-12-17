@@ -21,7 +21,7 @@ import {
  */
 
 /** How often a waiting caller checks whether the user stopped it. */
-export const LEASE_POLL_MS = 500;
+const LEASE_POLL_MS = 500;
 
 let state: LeaseState = IDLE_LEASE;
 /** Callers waiting for the lease to change. Each is woken by the next change, or by the poll interval. */

@@ -9,7 +9,7 @@ import type { TrayActivity } from "../../../utils/trayStatus";
  * Background work that the tray tooltip shows. `read` gives its activities now; `subscribe` calls back
  * whenever they may have changed, so the tooltip follows without polling.
  */
-export interface TrayActivitySource {
+interface TrayActivitySource {
   read: () => TrayActivity[];
   subscribe: (onChange: () => void) => () => void;
 }

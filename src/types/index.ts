@@ -385,11 +385,6 @@ export interface ServerSettings {
 /** Settings for one chat request: sampling plus the load parameters the server keys its cache on. */
 export type ChatSettings = GenerationSettings & ModelLoadParams;
 
-export interface ConfigEntry {
-  key: string;
-  value: string;
-}
-
 export interface ServerStartOptions {
   port?: number;
   compute?: string;
@@ -428,13 +423,7 @@ export interface RuntimeUpdateInfo {
  * silent GenieX setup running; it has no byte count.
  */
 export type RuntimeInstallStage =
-  | "checking"
-  | "downloading"
-  | "verifying"
-  | "extracting"
-  | "installing"
-  | "done"
-  | "error";
+  "checking" | "downloading" | "verifying" | "extracting" | "installing" | "done" | "error";
 
 /** One `runtime-install-progress` event. `total` is 0 when the size is not known. */
 export interface RuntimeInstallProgress {
@@ -446,7 +435,7 @@ export interface RuntimeInstallProgress {
 }
 
 /** The pages a curated Playground model links to, from its catalog entry. */
-export interface PlaygroundModelLinks {
+interface PlaygroundModelLinks {
   /** The Hugging Face repo whose README is the model card, or null when none is published. */
   cardRepo: string | null;
   /** The page the model's files come from. */
@@ -456,7 +445,7 @@ export interface PlaygroundModelLinks {
 }
 
 /** One file of an image model, as listed by `playground_image_models`. */
-export interface ImageModelFile {
+interface ImageModelFile {
   fileName: string;
   sizeBytes: number;
   present: boolean;
@@ -1274,7 +1263,7 @@ export interface AppUpdateProgress {
 export type ToolRisk = "read" | "network" | "external" | "write";
 
 /** Where a tool comes from: built into the app (`native`), or an MCP server the user added (`mcp`). */
-export type ToolSource = "native" | "mcp";
+type ToolSource = "native" | "mcp";
 
 /** A tool the registry offers, as `tool_list` returns it. `serverId` and `serverName` are set for an MCP tool only. */
 export interface ToolSpec {
@@ -1322,7 +1311,7 @@ export interface McpServerConfig {
 }
 
 /** One tool a test connection listed: its name and the description the server gave, if any. */
-export interface McpToolSummary {
+interface McpToolSummary {
   name: string;
   description?: string;
 }
@@ -1420,16 +1409,10 @@ export type StatusTone = "default" | "blue" | "cyan" | "purple" | "green" | "red
  * `needs_you` is a turn waiting for the user's approval of a tool call. It still holds the model.
  */
 export type DispatchStatus =
-  | "queued"
-  | "running"
-  | "needs_you"
-  | "done"
-  | "failed"
-  | "stopped"
-  | "interrupted";
+  "queued" | "running" | "needs_you" | "done" | "failed" | "stopped" | "interrupted";
 
 /** Limits an earlier version stored. The backend still returns them as zeros; nothing reads them now. */
-export interface DispatchLimits {
+interface DispatchLimits {
   maxSteps: number;
   maxMinutes: number;
 }
@@ -1461,7 +1444,7 @@ export interface DispatchTask {
 }
 
 /** Whether a Dispatch memory entry is kept (`active`) or only suggested by a conversation, waiting for the user. */
-export type DispatchMemoryStatus = "active" | "suggested";
+type DispatchMemoryStatus = "active" | "suggested";
 
 /** A fact about the user kept for Dispatch conversations. Suggestions wait until the user accepts them. */
 export interface DispatchMemory {

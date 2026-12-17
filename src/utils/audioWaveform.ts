@@ -17,8 +17,8 @@ export const BAR_GAP_PX = 2;
 export const MAX_BARS = 1200;
 
 /** Arrow keys move the playhead by this many seconds; with Shift they move by the larger step. */
-export const SEEK_STEP_SECONDS = 5;
-export const SEEK_STEP_SHIFT_SECONDS = 10;
+const SEEK_STEP_SECONDS = 5;
+const SEEK_STEP_SHIFT_SECONDS = 10;
 
 /** The back and forward buttons move by this many seconds. */
 export const SKIP_SECONDS = 10;

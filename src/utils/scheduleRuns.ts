@@ -3,10 +3,6 @@ import type { ConversationEntry } from "./conversationEntries";
 import { describeScheduleTime } from "./dispatchSchedule";
 import type { StatusKey } from "./dispatchStatus";
 
-/** The tooltip and accessible label of the mark on a run whose schedule was deleted. */
-export const DELETED_SCHEDULE_NOTE =
-  "The schedule was deleted. This conversation will not be updated again.";
-
 /** The schedule list as the store holds it: whether it has been read, and the failure of the last read, if any. */
 export interface ScheduleListState {
   loaded: boolean;

@@ -30,7 +30,7 @@ import { getSystemMemory } from "./system";
  */
 
 /** What a job's `run` is given: a way to show the job's own phase (for example its sampling step). */
-export interface ToolJobContext {
+interface ToolJobContext {
   reportPhase: (phase: string) => void;
 }
 
@@ -55,7 +55,7 @@ export interface ToolJobRequest<T> {
 }
 
 /** A chat model that could not be loaded again after a job. The job's own result is still kept. */
-export interface RestoreFailure {
+interface RestoreFailure {
   modelName: string;
   message: string;
 }
@@ -64,7 +64,7 @@ export interface RestoreFailure {
  * The chat model while a job ran: none was loaded, it was unloaded for the job, or it stayed loaded (the job ran with
  * the memory that was free).
  */
-export type ChatModelDuringRun = "none" | "unloaded" | "kept";
+type ChatModelDuringRun = "none" | "unloaded" | "kept";
 
 /**
  * How a job ended in the manager: stopped before it started, blocked by memory (no chat model to free and too little

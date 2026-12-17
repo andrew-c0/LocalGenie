@@ -9,7 +9,7 @@ import {
 import { quantisationRangeOf } from "./modelSpecs";
 
 /** One fact of a model page: its name, its value (null when the model does not have it) and a hover note. */
-export interface FactLine {
+interface FactLine {
   label: string;
   value: string | null;
   title?: string;

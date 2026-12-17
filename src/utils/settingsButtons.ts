@@ -9,7 +9,7 @@ export interface SettingsButton {
   appearance: "primary" | "secondary";
 }
 
-export interface SettingsButtonState {
+interface SettingsButtonState {
   /** The model the server has loaded, or null when none is loaded. */
   loadedModel: string | null;
   /** The model shown in the settings. */

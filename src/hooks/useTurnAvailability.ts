@@ -5,7 +5,7 @@ import { useModelStore } from "../stores/modelStore";
 import { queuedNoteFor } from "../utils/dispatchStart";
 
 /** Whether a message can be sent to a conversation now, and the note shown when it will be queued. */
-export interface TurnAvailability {
+interface TurnAvailability {
   /** Why the message cannot be sent now, or null when it can. */
   blocker: string | null;
   /** Shown in the Send tooltip when another conversation runs: the message is queued. Null otherwise. */

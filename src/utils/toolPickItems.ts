@@ -7,7 +7,7 @@ import { toolLabel } from "./toolLines";
 import type { ToolEntry } from "./toolsChip";
 
 /** The approval and risk glyphs of a tool row, from its state and its risk. Each glyph says what it means. */
-export function toolMarksOf(entry: ToolEntry): PickMark[] {
+function toolMarksOf(entry: ToolEntry): PickMark[] {
   const { tool } = entry;
   const marks: PickMark[] = [];
   if (entry.state === "ask") marks.push({ kind: "approval", text: "Asks before each use" });

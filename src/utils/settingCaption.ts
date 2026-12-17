@@ -1,5 +1,5 @@
 /** The one caption line a setting row may show, and whether it is a warning. */
-export interface SettingCaption {
+interface SettingCaption {
   text: string;
   warning: boolean;
 }

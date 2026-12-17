@@ -173,17 +173,6 @@ pub async fn clean_models() -> Result<(), String> {
         .map(|_| ())
 }
 
-/// Override the model type (llm or vlm) for a cached model.
-#[tauri::command]
-pub async fn set_model_type(model: String, model_type: String) -> Result<(), String> {
-    run_geniex(
-        &["model", "set-type", &model, &model_type],
-        "set model type",
-    )
-    .await
-    .map(|_| ())
-}
-
 /// Remove a locally downloaded model.
 #[tauri::command]
 pub async fn remove_model(model: String) -> Result<(), String> {

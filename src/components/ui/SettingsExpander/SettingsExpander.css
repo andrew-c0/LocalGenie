@@ -107,7 +107,7 @@
  * holds rows takes none, so the rows inside it are not spaced twice.
  */
 .settings-expander__panel
-> :not(.settings-row-card, .settings-expander):not(:has(.settings-row-card, .settings-expander)) {
+  > :not(.settings-row-card, .settings-expander):not(:has(.settings-row-card, .settings-expander)) {
   padding-block: var(--spacingVerticalS);
 }
 

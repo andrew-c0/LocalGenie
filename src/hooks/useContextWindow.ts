@@ -11,7 +11,7 @@ import {
 } from "../utils/modelSettings";
 
 /** Whose window: a chat's (the model's own) or a Dispatch conversation's (the Dispatch window when it is set). */
-export type ContextWindowScope = "chat" | "dispatch";
+type ContextWindowScope = "chat" | "dispatch";
 
 /**
  * The context window in tokens for the loaded model: the saved setting, else the model's own (stored with

@@ -9,7 +9,7 @@ import type { SearchSourceInfo, ToolSpec } from "../types";
 export const WEB_SEARCH_SOURCES_KEY = "web_search_sources";
 
 /** The registry name of the search tool. */
-export const WEB_SEARCH_TOOL = "web_search";
+const WEB_SEARCH_TOOL = "web_search";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

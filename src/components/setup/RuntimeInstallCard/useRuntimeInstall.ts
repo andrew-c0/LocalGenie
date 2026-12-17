@@ -9,7 +9,7 @@ import { IDLE_UPDATE_CHECK, type UpdateCheck, useRuntimeStore } from "../../../s
 import type { RuntimeInfo } from "../../../types";
 
 /** One runtime's install state, as a setup engine card shows it. */
-export interface RuntimeInstall {
+interface RuntimeInstall {
   /** The runtime's entry of the runtime list. Null until the list has been read. */
   runtime: RuntimeInfo | null;
   /** Why the runtime list could not be read, or null. */

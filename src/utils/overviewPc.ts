@@ -4,7 +4,7 @@ import { shortModelKey } from "./modelKey";
 import { computeLabel } from "./modelPerformance";
 
 /** The model the server runs now, with the facts the card shows about it. */
-export interface LoadedModel {
+interface LoadedModel {
   /** The model's short name, for the card's title. */
   name: string;
   /** The key that compares it with a model's name (no path, no `:precision`). */
@@ -64,7 +64,7 @@ export function lastReplyTokensPerSec(
 }
 
 /** The figures of the card's memory line: the bytes in use, the total and the share in use. */
-export interface MemoryUse {
+interface MemoryUse {
   usedBytes: number;
   totalBytes: number;
   percent: number;

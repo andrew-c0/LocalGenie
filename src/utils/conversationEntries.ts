@@ -72,7 +72,7 @@ function latestModelOf(messages: readonly Message[]): string | null {
 }
 
 /** The number of messages a person reads: not system lines and tool results. */
-export function visibleMessageCountOf(messages: readonly Message[]): number {
+function visibleMessageCountOf(messages: readonly Message[]): number {
   return messages.filter((message) => message.kind !== "system" && !isToolMessage(message)).length;
 }
 
@@ -127,7 +127,7 @@ export function chatEntriesOf(sessions: readonly ChatSession[]): ConversationEnt
  * The moment a Dispatch conversation last did something: its creation, the start or end of its latest turn, or its
  * session's last message, whichever is later. A run that goes into a kept conversation moves it on.
  */
-export function lastActivityOf(task: DispatchTask, session: ChatSession | undefined): number {
+function lastActivityOf(task: DispatchTask, session: ChatSession | undefined): number {
   return Math.max(
     task.createdAt,
     task.startedAt ?? 0,

@@ -143,7 +143,7 @@ export function imageSizeError(
   return null;
 }
 
-export interface SizePresetOption extends ImageSize {
+interface SizePresetOption extends ImageSize {
   label: string;
 }
 
@@ -175,7 +175,7 @@ export function sizeHintText(nativeSize: ImageSize | null): string {
   return nativeSize ? nativeSizeHint(imageSizeLabel(nativeSize)) : SIZE_HINT_WITHOUT_MODEL;
 }
 
-export interface ImageFormControls {
+interface ImageFormControls {
   /** Why the negative prompt cannot be typed, or null when it can. */
   negativePromptReason: string | null;
   /** Why the CFG scale is fixed, or null when it can be changed. */
@@ -324,7 +324,7 @@ export function imagePhaseLabel(phase: ImagePhase, step: number, steps: number):
 
 export type PhaseStatus = "done" | "active" | "pending";
 
-export interface GenerationPhaseRow {
+interface GenerationPhaseRow {
   phase: ImagePhase;
   label: string;
   status: PhaseStatus;

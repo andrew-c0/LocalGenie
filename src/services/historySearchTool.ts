@@ -6,7 +6,7 @@ import { failedOutcome, type ToolOutcome } from "../utils/toolLoop";
 import { searchDispatchHistory } from "./dispatchHistory";
 
 /** Who runs a `search_history` call: its conversation (left out of the search), the approval, and the result budget. */
-export interface HistorySearchRun {
+interface HistorySearchRun {
   sessionId: string;
   approval: ToolApproval;
   /** The longest result text in characters. Undefined leaves the default. */

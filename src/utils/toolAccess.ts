@@ -11,9 +11,9 @@ import { SEARCH_HISTORY_TOOL } from "./searchHistory";
 export type ToolState = "off" | "ask" | "on";
 
 /** What a tool call does once the model asks for it: run it, ask the user first, or leave the tool out. */
-export type ToolAccess = "run" | "ask" | "skip";
+type ToolAccess = "run" | "ask" | "skip";
 
-export const TOOL_STATES: readonly ToolState[] = ["off", "ask", "on"];
+const TOOL_STATES: readonly ToolState[] = ["off", "ask", "on"];
 
 export const TOOL_STATE_LABEL: Record<ToolState, string> = {
   off: "Off",

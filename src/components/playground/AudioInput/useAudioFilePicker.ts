@@ -7,7 +7,7 @@ import { errorMessage } from "../../../utils/errorMessage";
 import { fileNameOf, isWavPath } from "../../../utils/speech";
 import { NOT_WAV_MESSAGE } from "../../../utils/speechText";
 
-export interface AudioFilePicker {
+interface AudioFilePicker {
   /** Open the file dialog. A WAV file becomes the input clip of the task; another file is refused. Does nothing when the task takes no audio. */
   chooseFile: () => void;
   /** Takes the paths of a drop as the input clip, under the same rule as the dialog. */

@@ -1,8 +1,8 @@
 /** The share of the context window one tool result may take. */
-export const RESULT_WINDOW_SHARE = 0.15;
+const RESULT_WINDOW_SHARE = 0.15;
 
 /** Characters per token used to turn the window into characters. Low on purpose, so a result never overflows. */
-export const RESULT_CHARS_PER_TOKEN = 3.5;
+const RESULT_CHARS_PER_TOKEN = 3.5;
 
 /** The smallest budget: a result is never cut below this many characters. */
 export const RESULT_MIN_CHARS = 1500;

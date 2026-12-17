@@ -121,7 +121,7 @@ export default function ImageToImagePanel() {
     generate(request, form, inputImage.path);
   };
 
-  const useResultAsInput = (path: string) => {
+  const takeResultAsInput = (path: string) => {
     setInputImage({ path, name: inputFileName(path), sourceSize: null });
   };
 
@@ -219,7 +219,7 @@ export default function ImageToImagePanel() {
                 disabled={busy}
                 savedPath={shownResult?.path ?? null}
                 seed={shownResult?.seed ?? null}
-                onUseAsInput={useResultAsInput}
+                onUseAsInput={takeResultAsInput}
                 onUseSeed={applySeed}
               />
               {canClear && (

@@ -4,7 +4,7 @@ import { parseThinking } from "./thinking";
 import { isReplyMessage } from "./toolRecords";
 
 /** What Continue does with a stopped or interrupted conversation: run its turn, or only end it. */
-export type ContinueAction = "finished" | "run";
+type ContinueAction = "finished" | "run";
 
 /** The report a conversation keeps from its final reply: the reply's text, cut to this many characters. */
 export const FINISHED_REPORT_MAX_CHARS = 200;

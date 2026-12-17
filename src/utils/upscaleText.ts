@@ -9,7 +9,7 @@ export const UPSCALE_ACTION_LABEL = "Upscale";
 
 export const UPSCALE_PROGRESS_TITLE = "Upscaling";
 
-export const UPSCALE_ENLARGE_LABEL = "Enlarge upscaled picture";
+const UPSCALE_ENLARGE_LABEL = "Enlarge upscaled picture";
 
 /** Shown in the stage before a picture is chosen, so the empty card still says what to do. */
 export const UPSCALE_STAGE_EMPTY_MESSAGE = "Choose a picture to upscale it here.";
@@ -29,15 +29,13 @@ export function upscaledInLabel(duration: string): string {
 export const UPSCALE_INPUT_HINT =
   "PNG or JPG, up to 1024 px on the longest side and 30 MB. The picture is read from disk and not changed.";
 
-export const UPSCALE_LOADING_MODELS = "Reading upscaling models…";
-
 export const UPSCALE_LOAD_ERROR = "Could not read the upscaling models.";
 
 export const UPSCALE_FAILED_MESSAGE = "The image could not be upscaled.";
 
-export const UPSCALE_CANCELLED_MESSAGE = "Upscaling cancelled.";
+const UPSCALE_CANCELLED_MESSAGE = "Upscaling cancelled.";
 
-export const UPSCALE_NOT_SAVED_MESSAGE = "The upscaled image was not saved.";
+const UPSCALE_NOT_SAVED_MESSAGE = "The upscaled image was not saved.";
 
 export const UPSCALE_NO_MODEL_REASON = "Choose an upscaling model first.";
 
@@ -54,14 +52,14 @@ export const UPSCALE_FAILED_TITLE = "Image upscaling failed";
 
 export const UPSCALE_BEST_FOR_LABEL = "Best for";
 
-export const UPSCALE_BEFORE_LABEL = "Before";
+const UPSCALE_BEFORE_LABEL = "Before";
 
-export const UPSCALE_AFTER_LABEL = "After (4x)";
+const UPSCALE_AFTER_LABEL = "After (4x)";
 
 /** The picture's own alt text, shared by the result and the comparison. */
 export const UPSCALE_INPUT_ALT = "Input image";
 
-export const UPSCALE_OUTPUT_ALT = "Upscaled image";
+const UPSCALE_OUTPUT_ALT = "Upscaled image";
 
 /** The runtime check names the tab's job in its missing-runtime message. */
 export const UPSCALE_RUNTIME_PURPOSE = "Image upscaling";

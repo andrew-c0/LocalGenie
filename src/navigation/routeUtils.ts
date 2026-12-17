@@ -2,7 +2,7 @@ import { generatePath, matchPath } from "react-router-dom";
 import { OVERVIEW_ROUTE, ROUTES, type RouteMeta } from "./routes";
 
 /** One breadcrumb: the label shown and the path it links to. */
-export interface Crumb {
+interface Crumb {
   label: string;
   to: string;
 }

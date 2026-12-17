@@ -25,7 +25,7 @@ const RUNNERS: Record<PlaygroundModelKind, (modelId: string) => Promise<void>> =
   ocr: downloadOcrModel,
 };
 
-export interface PlaygroundDownloadRequest {
+interface PlaygroundDownloadRequest {
   kind: PlaygroundModelKind;
   modelId: string;
   name: string;

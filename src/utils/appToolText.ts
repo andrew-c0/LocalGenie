@@ -55,7 +55,7 @@ function sizeText(size: ImageSize): string {
  * The note a picture's result adds when its size was reduced to the limit (set in Settings, or the picture limit when
  * Settings gives none), with the size asked for. Empty when the size was kept.
  */
-export function sizeReductionNote(reduction: SizeReduction | null): string {
+function sizeReductionNote(reduction: SizeReduction | null): string {
   if (reduction === null) return "";
   return ` (the requested ${sizeText(reduction.requested)} was above the ${sizeText(reduction.limit)} limit)`;
 }

@@ -6,7 +6,7 @@ import { GENIEX_RUNTIME_ID } from "../utils/runtimeSpecifics";
 import { useModelStore } from "./modelStore";
 
 /** Where one runtime's update check stands: not run, running, done, or failed with the reason. */
-export type UpdateCheckStatus = "idle" | "checking" | "ok" | "failed";
+type UpdateCheckStatus = "idle" | "checking" | "ok" | "failed";
 
 export interface UpdateCheck {
   status: UpdateCheckStatus;

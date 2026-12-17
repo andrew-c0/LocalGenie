@@ -187,7 +187,7 @@ export function buildCatalogRows(
   ];
 }
 
-export interface CatalogFilter {
+interface CatalogFilter {
   tool: ToolFilter;
   installed: InstalledFilter;
   /** The name search. Matched case-insensitively; surrounding spaces are ignored. */

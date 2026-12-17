@@ -40,7 +40,7 @@ export interface PlaygroundModelFile {
 }
 
 /** Whether the model is on this machine, and whether its download is running. */
-export interface PlaygroundInstallState {
+interface PlaygroundInstallState {
   installed: boolean;
   downloading: boolean;
 }
@@ -76,7 +76,7 @@ const TOOL_OF_GROUP: Record<PlaygroundLocalGroup, PlaygroundToolId> = {
 };
 
 /** The Playground tool a model opens in, and the Audio tool's task and clean up or split kind to set first. */
-export interface ToolTarget {
+interface ToolTarget {
   toolId: PlaygroundToolId;
   /** The Audio tool's task. Null for the tools that have no task. */
   audioTask: AudioTask | null;

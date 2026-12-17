@@ -2,7 +2,7 @@ import type { SpeechHubKind, SpeechHubRelease, SpeechModel } from "../types";
 import { formatBytes, formatCount, formatDay, formatWhole } from "./format";
 import { type ModelListRowData, modelStates } from "./modelListRow";
 import { recommendationDetail } from "./modelRecommendations";
-import { withSupportReason } from "./playgroundHub";
+import { HUB_MODEL_PREFIX, withSupportReason } from "./playgroundHub";
 import type { ToolFilter } from "./playgroundModelsCatalog";
 
 /**
@@ -11,7 +11,7 @@ import type { ToolFilter } from "./playgroundModelsCatalog";
  */
 
 /** The Playground tools whose models come from a sherpa-onnx release list. */
-export const SPEECH_HUB_TOOLS = ["stt", "tts", "audioToAudio"] as const;
+const SPEECH_HUB_TOOLS = ["stt", "tts", "audioToAudio"] as const;
 
 export type SpeechHubTool = (typeof SPEECH_HUB_TOOLS)[number];
 
@@ -21,7 +21,7 @@ export function isSpeechHubTool(tool: ToolFilter): tool is SpeechHubTool {
 }
 
 /** What a tool's list shows and reads: its release kind, the release page and the one-line note above the list. */
-export interface SpeechHubToolInfo {
+interface SpeechHubToolInfo {
   kind: SpeechHubKind;
   /** The release page the list reads, for "Open on GitHub". */
   releasesUrl: string;
@@ -78,8 +78,6 @@ export const DEFAULT_SPEECH_HUB_SORT: SpeechHubSort = "downloads";
 export function speechHubEngineLabel(release: Pick<SpeechHubRelease, "engineLabel">): string {
   return release.engineLabel ?? "Unknown engine";
 }
-
-const HUB_MODEL_PREFIX = "hub:";
 
 /** The id of a speech model added from a release asset: `hub:<asset>`. */
 export function speechHubModelIdOf(assetName: string): string {
@@ -195,7 +193,7 @@ export function shapeSpeechHubReleases(
 }
 
 /** The facts of a release's row: size, engine and downloads, on one line. */
-export function speechHubRowFacts(release: SpeechHubRelease): string {
+function speechHubRowFacts(release: SpeechHubRelease): string {
   return recommendationDetail([
     formatBytes(release.sizeBytes),
     speechHubEngineLabel(release),
@@ -221,7 +219,7 @@ export function speechHubRowData(
 }
 
 /** One line of the detail page's facts: a label and its text. */
-export interface SpeechHubFact {
+interface SpeechHubFact {
   label: string;
   value: string;
 }

@@ -34,9 +34,6 @@ pub(super) const CLI_PROBE_TIMEOUT_SECS: u64 = 5;
 /// reported as not run.
 pub(super) const CAPABILITY_PROBE_TIMEOUT_SECS: u64 = 60;
 
-/// Timeout for `geniex config set`, in seconds.
-pub(super) const CLI_CONFIG_SET_TIMEOUT_SECS: u64 = 10;
-
 /// Timeout for GitHub API calls, in seconds.
 pub(super) const GITHUB_TIMEOUT_SECS: u64 = 10;
 
@@ -53,7 +50,7 @@ pub(super) const UPDATE_POLL_INTERVAL_SECS: u64 = 3;
 /// Version checks before the update is reported as not completed (5 minutes at 3 s).
 pub(super) const UPDATE_POLL_ATTEMPTS: u32 = 100;
 
-/// Upper bound for a `geniex` CLI call (list, remove, clean, model set-type), in seconds.
+/// Upper bound for a `geniex` CLI call (list, remove, clean), in seconds.
 pub(super) const GENIEX_COMMAND_TIMEOUT_SECS: u64 = 180;
 
 /// Timeout for each Qualcomm AI Hub request (manifest, model info, release assets, README), in seconds.

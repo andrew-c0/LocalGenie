@@ -90,7 +90,7 @@ export default function TextToImagePanel({ onOpenImageToImage }: TextToImagePane
     if (selected) generate(buildImageRequest(newImageJobId(), selected, form), form, null);
   };
 
-  const useResultAsInput = (path: string) => {
+  const takeResultAsInput = (path: string) => {
     setInputImage({ path, name: inputFileName(path), sourceSize: null });
     onOpenImageToImage();
   };
@@ -146,7 +146,7 @@ export default function TextToImagePanel({ onOpenImageToImage }: TextToImagePane
                 disabled={busy}
                 savedPath={shownResult?.path ?? null}
                 seed={shownResult?.seed ?? null}
-                onUseAsInput={useResultAsInput}
+                onUseAsInput={takeResultAsInput}
                 onUseSeed={applySeed}
               />
               <RunButton

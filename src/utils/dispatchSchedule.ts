@@ -23,7 +23,7 @@ export const RECURRENCE_MAX_CHARS = 500;
 export const RUN_GRACE_MS = 5 * 60 * 1000;
 
 /** What the scheduler does with a schedule's due time. */
-export type RunDisposition = "not-due" | "run" | "missed";
+type RunDisposition = "not-due" | "run" | "missed";
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

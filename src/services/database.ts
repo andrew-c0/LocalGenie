@@ -232,7 +232,7 @@ export async function saveMessage(sessionId: string, message: Message): Promise<
 }
 
 /** A chat error to persist. `messageId` is the reply it belongs to, or null if there was no reply. */
-export interface ChatErrorInput {
+interface ChatErrorInput {
   id: string;
   messageId: string | null;
   error: string;

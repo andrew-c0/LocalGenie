@@ -1,7 +1,7 @@
 import { isRuntimeInstallActive, useDownloadStore } from "../stores/downloadStore";
 import { useRuntimeStore } from "../stores/runtimeStore";
 
-export interface RuntimeBusy {
+interface RuntimeBusy {
   /** The install or update is queued or running in the Downloads drawer. */
   installing: boolean;
   /** The uninstall is running from the runtime's card. */

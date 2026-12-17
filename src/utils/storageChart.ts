@@ -13,7 +13,7 @@ export const DONUT_FILLS: readonly string[] = [
 export const DONUT_GAP = 2;
 
 /** One slice of the ring: its share of the total, where it starts (0 to 1 of the circle) and its fill. */
-export interface DonutSlice {
+interface DonutSlice {
   share: number;
   start: number;
   fill: string;

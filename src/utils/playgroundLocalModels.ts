@@ -9,13 +9,7 @@ import { deleteModelMessage } from "./playgroundText";
  * to audio are their own groups, although their models come from the image and speech catalogs.
  */
 export type PlaygroundLocalGroup =
-  | "imageGeneration"
-  | "imageToImage"
-  | "upscale"
-  | "stt"
-  | "tts"
-  | "audioToAudio"
-  | "ocr";
+  "imageGeneration" | "imageToImage" | "upscale" | "stt" | "tts" | "audioToAudio" | "ocr";
 
 /** The groups in the order the list shows them. */
 export const PLAYGROUND_LOCAL_GROUPS: readonly PlaygroundLocalGroup[] = [

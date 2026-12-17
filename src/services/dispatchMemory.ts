@@ -3,7 +3,7 @@ import type { DispatchMemory, DispatchMemoryInput } from "../types";
 import { getPreference, setPreference } from "./database";
 
 /** The saved "Use memory in Dispatch" switch. Missing reads as on, the default. */
-export const DISPATCH_MEMORY_ENABLED_KEY = "dispatch_memory_enabled";
+const DISPATCH_MEMORY_ENABLED_KEY = "dispatch_memory_enabled";
 
 /** Every memory entry and suggestion, oldest first. */
 export function listDispatchMemory(): Promise<DispatchMemory[]> {

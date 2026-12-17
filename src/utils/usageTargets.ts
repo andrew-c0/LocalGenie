@@ -9,7 +9,7 @@ import type {
 import { DEVICE_AUTO } from "./playground";
 
 /** Order of the chart lines and the legend rows. */
-export const USAGE_TARGET_ORDER: readonly ComputeTarget[] = ["cpu", "gpu", "npu"];
+const USAGE_TARGET_ORDER: readonly ComputeTarget[] = ["cpu", "gpu", "npu"];
 
 export const USAGE_TARGET_LABEL: Record<ComputeTarget, string> = {
   cpu: "CPU",
@@ -18,7 +18,7 @@ export const USAGE_TARGET_LABEL: Record<ComputeTarget, string> = {
 };
 
 /** What the usage chart can follow. A source that is not running is null. */
-export interface UsageSources {
+interface UsageSources {
   /** Compute target of the loaded GenieX model. Null when no model is loaded. Not used while an OCR job runs. */
   loadedCompute: ComputeTarget | null;
   /** The running text to image, image to image or upscaling job. */

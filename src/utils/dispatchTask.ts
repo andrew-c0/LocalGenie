@@ -8,7 +8,7 @@ export const TITLE_MAX_CHARS = 60;
 export const ANSWER_NOTICE_MAX_CHARS = 80;
 
 /** The title of the desktop notice a finished turn sends. */
-export const TURN_NOTICE_TITLE = "Dispatch replied";
+const TURN_NOTICE_TITLE = "Dispatch replied";
 
 /**
  * Compaction threshold of every Dispatch session, as a per-chat override: on, at this share of the window.
@@ -18,9 +18,7 @@ export const DISPATCH_COMPACTION_THRESHOLD = 70;
 
 /** How a turn ended. `done` carries the reply's text; `stopped` is not a failure: the user asked for it. */
 export type TurnEnd =
-  | { status: "done"; answer: string }
-  | { status: "failed"; error: string }
-  | { status: "stopped" };
+  { status: "done"; answer: string } | { status: "failed"; error: string } | { status: "stopped" };
 
 /** The first `max` characters of the trimmed text. Counts characters, not UTF-16 units. */
 export function cutChars(text: string, max: number): string {
@@ -84,7 +82,7 @@ export function turnNotice(end: TurnEnd): { title: string; body: string } | null
 }
 
 /** The title of the desktop notice that asks the user to approve a tool call. */
-export const APPROVAL_NOTICE_TITLE = "Dispatch needs your approval";
+const APPROVAL_NOTICE_TITLE = "Dispatch needs your approval";
 
 /**
  * The titles of the Dispatch conversations by session id. A conversation's title is its chat session's title: the

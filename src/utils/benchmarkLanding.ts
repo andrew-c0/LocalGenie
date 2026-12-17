@@ -5,7 +5,7 @@ import { changeOf, type HistoryChange } from "./compareHistory";
 import { SCORECARD_MEASURES } from "./scorecard";
 
 /** The three figures the landing shows, in display order. */
-export const LANDING_METRICS = ["tokensPerSec", "ttft", "ram"] as const;
+const LANDING_METRICS = ["tokensPerSec", "ttft", "ram"] as const;
 export type LandingMetric = (typeof LANDING_METRICS)[number];
 
 /** Leaders need at least this many model and compute pairs with a figure, or there is nothing to lead. */
@@ -18,7 +18,7 @@ function displayFigure(run: BenchmarkRunSummary, metric: CompareMetric): number 
 }
 
 /** Two runs are the same series when they share the model, the compute target and the suite. */
-export function isSameSeries(a: BenchmarkRunSummary, b: BenchmarkRunSummary): boolean {
+function isSameSeries(a: BenchmarkRunSummary, b: BenchmarkRunSummary): boolean {
   if (a.modelName !== b.modelName) return false;
   if (a.compute.toUpperCase() !== b.compute.toUpperCase()) return false;
   if (a.suiteId !== null && b.suiteId !== null) return a.suiteId === b.suiteId;
@@ -109,7 +109,7 @@ export function unfinishedNote(status: RunStatus): string | null {
   }
 }
 
-export const LEADER_TITLE: Record<LandingMetric, string> = {
+const LEADER_TITLE: Record<LandingMetric, string> = {
   tokensPerSec: "Fastest",
   ttft: "Quickest first token",
   ram: "Lightest",

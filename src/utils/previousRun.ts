@@ -12,7 +12,7 @@ const PREVIOUS_RESULT_LEAD = "Result of the previous run (";
 const PREVIOUS_RESULT_MARK = `\n\n${PREVIOUS_RESULT_LEAD}`;
 
 /** A previous run's result, as the next run is given it: the report and when the run finished (epoch ms). */
-export interface PreviousResult {
+interface PreviousResult {
   report: string;
   at: number;
 }

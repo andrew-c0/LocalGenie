@@ -9,7 +9,7 @@ import { Pager } from "../Pager/Pager";
 import { BodyStrong } from "../Typography/Typography";
 
 /** Conversations to a page in a history list. */
-export const HISTORY_PAGE_SIZE = 20;
+const HISTORY_PAGE_SIZE = 20;
 
 interface ConversationDateListProps {
   /** Newest first. The caller has filtered them. */

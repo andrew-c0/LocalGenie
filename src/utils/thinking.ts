@@ -30,7 +30,7 @@ const PATTERNS: ThinkingPattern[] = patternFile.patterns.filter((p) => p.open &&
 const STRIP_ONLY: string[] = patternFile.stripOnly.map((m) => m.text).filter(Boolean);
 const ALL_TAGS: string[] = [...PATTERNS.flatMap((p) => [p.open, p.close]), ...STRIP_ONLY];
 
-export interface ParsedReply {
+interface ParsedReply {
   /** Reasoning text from every thinking block, trimmed. */
   thinking: string;
   /** Visible answer text with thinking blocks removed, trimmed. */

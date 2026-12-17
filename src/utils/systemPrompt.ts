@@ -1,11 +1,11 @@
 import type { StoredModelSettings, SystemPromptBlock } from "../types";
 
 /** Inputs that change between sends. Passed in so composition stays testable. */
-export interface PromptContext {
+interface PromptContext {
   readFile: (path: string) => Promise<string>;
 }
 
-export interface ComposedPrompt {
+interface ComposedPrompt {
   /** The system prompt sent to the server. Empty when no block contributes text. */
   prompt: string;
   /** Names of attached files that could not be read. Those blocks are left out. */
@@ -18,13 +18,6 @@ const KNOWN_BLOCK_KINDS: readonly string[] = ["text", "file"];
 /** Rough token count from text length, about 4 characters per token. */
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
-}
-
-/** Human-readable file size, for example "512 B" or "1.5 KB". */
-export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /**

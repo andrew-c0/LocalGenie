@@ -1,0 +1,5 @@
+/* Block display keeps the mark from sitting on the text baseline inside Fluent buttons and the title bar. */
+.app-logo {
+  display: block;
+  flex-shrink: 0;
+}

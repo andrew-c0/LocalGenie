@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export interface DisplayedModel {
+interface DisplayedModel {
   /** The model the per-model view shows, or null when no model is downloaded. */
   displayModel: string | null;
   /** Shows another model. Loading a model never changes what is shown. */

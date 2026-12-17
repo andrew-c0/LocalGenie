@@ -1,6 +1,6 @@
 import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 
-export type BenchmarkKind = "prompt" | "suite";
+type BenchmarkKind = "prompt" | "suite";
 
 /** What deleting each kind leaves behind. Past runs keep their records in both cases. */
 const CONSEQUENCES: Record<BenchmarkKind, string> = {

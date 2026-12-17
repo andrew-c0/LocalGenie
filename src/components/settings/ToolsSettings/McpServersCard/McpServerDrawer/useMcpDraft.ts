@@ -10,7 +10,7 @@ import {
 } from "../../../../../utils/mcpServers";
 
 /** The two lists of name and value rows in the form. */
-export type RowList = "env" | "headers";
+type RowList = "env" | "headers";
 
 /** What the server form reads and changes. Returned by `useMcpDraft`. */
 export interface McpDraftForm {

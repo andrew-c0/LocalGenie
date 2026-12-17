@@ -196,10 +196,10 @@ function lastSpokenMessage(messages: Message[]): Message | undefined {
 }
 
 /** How many times an empty reply is asked for again, as the same step, before the turn fails. */
-export const EMPTY_REPLY_RETRIES = 2;
+const EMPTY_REPLY_RETRIES = 2;
 
 /** The turn's failure when the model returned an empty reply on every try of a step (the first try and each retry). */
-export const EMPTY_REPLY_FAILURE = `The model returned an empty reply ${EMPTY_REPLY_RETRIES + 1} times in a row. Send a message to continue, or try another model.`;
+const EMPTY_REPLY_FAILURE = `The model returned an empty reply ${EMPTY_REPLY_RETRIES + 1} times in a row. Send a message to continue, or try another model.`;
 
 /**
  * The turn's failure when a reply stopped at the length limit twice in a row, the step's first try and its one retry.
@@ -328,10 +328,7 @@ function requestMessagesOf(sessionId: string): Message[] {
  * for this request only. It is not stored or shown, and it comes last, so the prompt before it does not change when
  * the notes or the record do.
  */
-export function historyWithTail(
-  history: geniex.ChatMessage[],
-  tail: string | null,
-): geniex.ChatMessage[] {
+function historyWithTail(history: geniex.ChatMessage[], tail: string | null): geniex.ChatMessage[] {
   return tail === null ? history : [...history, { role: "user", content: tail }];
 }
 

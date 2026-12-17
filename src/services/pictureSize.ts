@@ -5,7 +5,7 @@ import { readInputImage } from "./playground";
  * The pixel size of a picture the webview can decode (a PNG or JPG, as a data URL). The Playground's image to image
  * tab measures its input the same way, so a tool sizes its output from the same number.
  */
-export function pictureSizeOf(dataUrl: string): Promise<ImageSize> {
+function pictureSizeOf(dataUrl: string): Promise<ImageSize> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });

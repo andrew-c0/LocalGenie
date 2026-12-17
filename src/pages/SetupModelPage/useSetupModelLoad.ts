@@ -11,7 +11,7 @@ interface LoadFailure {
   message: string;
 }
 
-export interface SetupModelLoad {
+interface SetupModelLoad {
   /** The model being loaded now, or null. Only one load runs at a time. */
   loadingName: string | null;
   /** The last failed load, or null. A new load clears it. */

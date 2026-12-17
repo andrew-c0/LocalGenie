@@ -1,10 +1,10 @@
 import type { DispatchSchedule } from "../types";
 
 /** The scheduled runs under "Coming up": at most this many. */
-export const COMING_UP_MAX = 3;
+const COMING_UP_MAX = 3;
 
 /** A schedule with the moment its next run is due (epoch ms). */
-export interface UpcomingRun {
+interface UpcomingRun {
   schedule: DispatchSchedule;
   at: number;
 }

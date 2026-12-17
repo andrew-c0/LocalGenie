@@ -265,7 +265,8 @@ pub async fn chat_completion(
     use futures_util::StreamExt;
 
     let mut stream = response.bytes_stream();
-    let mut buffer = String::new();
+    // Bytes, not text: a character split across two network chunks is decoded only once its line is complete.
+    let mut buffer: Vec<u8> = Vec::new();
     let mut chunk_count: u32 = 0;
     // Set from the server's `finish_reason` ("stop", "length", ...) when it arrives.
     let mut finish_reason: Option<String> = None;
@@ -292,11 +293,10 @@ pub async fn chat_completion(
         };
         let Some(chunk_result) = next else { break };
         let chunk = chunk_result.map_err(|e| format!("Stream error: {e}"))?;
-        buffer.push_str(&String::from_utf8_lossy(&chunk));
+        buffer.extend_from_slice(&chunk);
 
         // Process complete SSE lines
-        while let Some(newline_pos) = buffer.find('\n') {
-            let line: String = buffer.drain(..=newline_pos).collect();
+        while let Some(line) = pop_sse_line(&mut buffer) {
             let trimmed = line.trim();
             if trimmed.is_empty() {
                 continue;
@@ -387,6 +387,14 @@ fn emit_cancelled(app: &AppHandle, stream_id: &str) {
     );
 }
 
+/// Removes the first complete line (through its `\n`) from `pending` and decodes it. Bytes after
+/// the last newline stay in `pending`, so a multi-byte character split across chunks decodes intact.
+fn pop_sse_line(pending: &mut Vec<u8>) -> Option<String> {
+    let newline_pos = pending.iter().position(|b| *b == b'\n')?;
+    let line: Vec<u8> = pending.drain(..=newline_pos).collect();
+    Some(String::from_utf8_lossy(&line).into_owned())
+}
+
 /// How often a waiting request re-checks its cancel flag.
 const CANCEL_POLL: std::time::Duration = std::time::Duration::from_millis(100);
 
@@ -421,8 +429,43 @@ pub(super) async fn unless_cancelled<F: std::future::Future>(
 
 #[cfg(test)]
 mod tests {
-    use super::{bounded, unless_cancelled};
+    use super::{bounded, pop_sse_line, unless_cancelled};
     use std::sync::atomic::AtomicBool;
+
+    /// Feeds `chunks` in order and collects every line that completes.
+    fn lines_from_chunks(chunks: &[&[u8]]) -> Vec<String> {
+        let mut pending = Vec::new();
+        let mut lines = Vec::new();
+        for chunk in chunks {
+            pending.extend_from_slice(chunk);
+            while let Some(line) = pop_sse_line(&mut pending) {
+                lines.push(line);
+            }
+        }
+        lines
+    }
+
+    #[test]
+    fn multibyte_characters_split_across_chunks_decode_intact() {
+        let text = "data: {\"content\":\"café €\"}\n";
+        let bytes = text.as_bytes();
+        // Split inside the 2-byte 'é' and inside the 3-byte '€'.
+        let first_cut = text.find('é').unwrap_or(0) + 1;
+        let second_cut = text.find('€').unwrap_or(0) + 2;
+        let lines = lines_from_chunks(&[
+            &bytes[..first_cut],
+            &bytes[first_cut..second_cut],
+            &bytes[second_cut..],
+        ]);
+        assert_eq!(lines, vec![text.to_string()]);
+        assert!(!lines[0].contains('\u{FFFD}'));
+    }
+
+    #[test]
+    fn unterminated_final_line_is_not_emitted() {
+        let lines = lines_from_chunks(&[b"data: one\ndata: tw".as_slice(), b"o".as_slice()]);
+        assert_eq!(lines, vec!["data: one\n".to_string()]);
+    }
 
     #[tokio::test]
     async fn deadline_in_the_past_elapses_a_pending_wait() {

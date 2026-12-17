@@ -22,13 +22,13 @@ export interface ToolRun {
 }
 
 /** A message drawn on its own, as it always was. */
-export interface PlainMessageItem {
+interface PlainMessageItem {
   kind: "message";
   message: Message;
 }
 
 /** A question the model asked the user (an `ask_user` row). It is drawn as its own item, with its answers. */
-export interface QuestionItem {
+interface QuestionItem {
   kind: "question";
   /** The id of the row. Stable as the list grows. */
   key: string;
@@ -36,7 +36,7 @@ export interface QuestionItem {
   ask: AskCall;
 }
 
-export type MessageItem = PlainMessageItem | ToolRun | QuestionItem;
+type MessageItem = PlainMessageItem | ToolRun | QuestionItem;
 
 /** True for an assistant turn that made tool calls. Errors and system lines never count. */
 export function isCallingTurn(message: Pick<Message, "role" | "kind" | "isError" | "toolCalls">) {

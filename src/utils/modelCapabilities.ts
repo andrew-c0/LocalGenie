@@ -59,7 +59,7 @@ const ENGINE_LABEL: Record<ModelCapabilities["engine"], string> = {
   qairt: "QAIRT (AI Hub bundle)",
 };
 
-export interface CapabilityRow {
+interface CapabilityRow {
   label: string;
   value: string;
   /** Scan result that sets this row's value, when the scan tests this fact. */

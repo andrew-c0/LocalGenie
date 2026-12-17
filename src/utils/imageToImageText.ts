@@ -43,28 +43,28 @@ export const EDIT_STAGE_EMPTY_MESSAGE = "Choose a picture to edit it here.";
 
 export const EDIT_PROGRESS_LABEL = "Editing";
 
-export const EDIT_FAILED_MESSAGE = "The image could not be edited.";
+const EDIT_FAILED_MESSAGE = "The image could not be edited.";
 
-export const EDIT_CANCELLED_MESSAGE = "Editing cancelled.";
+const EDIT_CANCELLED_MESSAGE = "Editing cancelled.";
 
-export const EDIT_NOT_SAVED_MESSAGE = "The edited image was not saved.";
+const EDIT_NOT_SAVED_MESSAGE = "The edited image was not saved.";
 
-export const EDIT_ENLARGE_LABEL = "Enlarge edited picture";
+const EDIT_ENLARGE_LABEL = "Enlarge edited picture";
 
-export const EDIT_OUTPUT_ALT = "Edited image";
+const EDIT_OUTPUT_ALT = "Edited image";
 
 /** The comparison labels: the picture before the edit, and the result of it. */
-export const EDIT_BEFORE_LABEL = "Input";
+const EDIT_BEFORE_LABEL = "Input";
 
-export const EDIT_AFTER_LABEL = "Result";
+const EDIT_AFTER_LABEL = "Result";
 
 export const EDIT_TIME_INFO_LABEL = "About the edit time";
 
-export const EDIT_RESULT_TIME_LABEL = "How long it took";
+const EDIT_RESULT_TIME_LABEL = "How long it took";
 
 export const CLEAR_INPUT_LABEL = "Clear";
 
-export const EDIT_COMPARE_COPY: CompareCopy = {
+const EDIT_COMPARE_COPY: CompareCopy = {
   before: EDIT_BEFORE_LABEL,
   after: EDIT_AFTER_LABEL,
   beforeAlt: "Input image",
@@ -81,7 +81,7 @@ export const EDIT_RESULT_COPY: ResultCopy = {
 };
 
 /** The tooltip of the time icon in the result bar, e.g. "Edited in 1 min 4 s". */
-export function editedInLabel(duration: string): string {
+function editedInLabel(duration: string): string {
   return `Edited in ${duration}`;
 }
 

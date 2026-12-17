@@ -41,8 +41,6 @@ body .fui-DialogSurface {
 
 .title-bar__icon {
   display: flex;
-  font-size: 14px;
-  color: var(--colorBrandForeground1);
 }
 
 .title-bar__title {
