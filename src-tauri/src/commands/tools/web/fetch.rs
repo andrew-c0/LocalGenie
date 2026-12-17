@@ -1,4 +1,4 @@
-//! `web_fetch`: read one page or text file. Every hop is checked before it is requested (scheme,
+//! `web_fetch`: read one page, text file or PDF. Every hop is checked before it is requested (scheme,
 //! credentials, public address, and robots.txt unless the call ignores it); the body is capped; the
 //! text is read in windows by `start`, so a long page reads in parts. The first window of a page
 //! starts with the data the page declares (its price, its date), which later windows do not repeat.
@@ -11,6 +11,7 @@ use super::find::{self, Search};
 use super::links;
 use super::outline;
 use super::page_cache::{self, FetchedPage, PageKey};
+use super::pdf;
 use super::render::{self, PageText};
 use super::robots::RobotsCache;
 use super::watch::{self, Comparison};
@@ -19,7 +20,7 @@ use super::{FetchOptions, WatchRun};
 use crate::commands::database::now_millis;
 use crate::commands::tools::limits::{
     FETCH_MAX_BYTES, HEADER_EXTRA_SHARE_DIVISOR, MAX_REDIRECTS, OUTLINE_MAX_CHARS,
-    OUTLINE_SHARE_DIVISOR, PAGE_RETRY_TIMEOUT_SECS, WEB_FETCH_READ_SECS,
+    OUTLINE_SHARE_DIVISOR, PAGE_RETRY_TIMEOUT_SECS, PDF_MAX_BYTES, WEB_FETCH_READ_SECS,
 };
 use crate::commands::tools::output::{shorten_chars, text_window, NOTE_RESERVE};
 use crate::commands::tools::ToolOutput;
@@ -49,6 +50,15 @@ enum BodyKind {
     Html,
     Text,
     Feed,
+    Pdf,
+}
+
+/// What the content type of a response says its body is. A missing or generic type (`Sniffed`) is read
+/// as a PDF only when the bytes are one; otherwise the refusal it carries is returned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Declared {
+    Known(BodyKind),
+    Sniffed(String),
 }
 
 /// The retry state of one read: when the read started, and whether its one retry has been used.
@@ -227,15 +237,17 @@ async fn retried_get(
         .map_err(|error| page_error(&error, true))
 }
 
-/// The capped body of a final response. A body that times out gets the same one retry as a request:
-/// the page is requested again with the longer wait and read in full. Any other failure is returned.
+/// The body of a final response, capped at `cap` bytes. A body that times out gets the same one retry as
+/// a request: the page is requested again with the longer wait and read in full. Any other failure is
+/// returned.
 async fn read_body_retrying(
     client: &Client,
     url: &Url,
     response: Response,
     retry: &mut PageRetry,
+    cap: usize,
 ) -> Result<client::Body, String> {
-    let error = match client::read_body(response, FETCH_MAX_BYTES).await {
+    let error = match client::read_body(response, cap).await {
         Ok(body) => return Ok(body),
         Err(error) => error,
     };
@@ -246,7 +258,7 @@ async fn read_body_retrying(
     if !response.status().is_success() {
         return Err(status_refusal(response.status()));
     }
-    client::read_body(response, FETCH_MAX_BYTES)
+    client::read_body(response, cap)
         .await
         .map_err(|error| page_error(&error, true))
 }
@@ -296,13 +308,23 @@ async fn read_page(
         return Err(status_refusal(status));
     }
     let content_type = content_type(&response);
-    let kind = kind_for(content_type.as_deref())?;
-    let body = read_body_retrying(client, url, response, retry).await?;
-    let raw = decode_text(&body.bytes, content_type.as_deref());
+    let declared = declared_kind(content_type.as_deref())?;
+    let body = read_body_retrying(client, url, response, retry, body_cap(&declared)).await?;
+    let kind = resolve_kind(declared, &body.bytes)?;
     let page = match kind {
-        BodyKind::Html => render::html_page(raw, url, renderer).await,
-        BodyKind::Text => PageText::plain(plain_text(&raw)),
-        BodyKind::Feed => PageText::plain(plain_text(&feeds::feed_text(&raw))),
+        BodyKind::Pdf => return pdf_page(url, status, body).await,
+        BodyKind::Html => {
+            let raw = decode_text(&body.bytes, content_type.as_deref());
+            render::html_page(raw, url, renderer).await
+        }
+        BodyKind::Text => {
+            let raw = decode_text(&body.bytes, content_type.as_deref());
+            PageText::plain(plain_text(&raw))
+        }
+        BodyKind::Feed => {
+            let raw = decode_text(&body.bytes, content_type.as_deref());
+            PageText::plain(plain_text(&feeds::feed_text(&raw)))
+        }
     };
     Ok(FetchedPage {
         source: url.as_str().to_string(),
@@ -311,6 +333,24 @@ async fn read_page(
             cut: body.cut || page.cut,
             ..page
         },
+    })
+}
+
+/// The page of a PDF body: its text, read whole. A body that was cut at the cap is refused, because a
+/// cut PDF cannot be parsed.
+async fn pdf_page(
+    url: &Url,
+    status: StatusCode,
+    body: client::Body,
+) -> Result<FetchedPage, String> {
+    if body.cut {
+        return Err(pdf::too_large_text());
+    }
+    let page = pdf::read_pdf(body.bytes).await?;
+    Ok(FetchedPage {
+        source: url.as_str().to_string(),
+        status,
+        page,
     })
 }
 
@@ -337,8 +377,9 @@ fn status_refusal(status: StatusCode) -> String {
     }
 }
 
-/// The body kind of a content type, or the refusal that names the type. Only text and feeds are read.
-fn kind_for(content_type: Option<&str>) -> Result<BodyKind, String> {
+/// What the content type says the body is, or the refusal that names the type. Text, feeds and PDFs are
+/// read; a missing or generic type is sniffed once the body is read.
+fn declared_kind(content_type: Option<&str>) -> Result<Declared, String> {
     let mime = content_type
         .unwrap_or_default()
         .split(';')
@@ -347,15 +388,48 @@ fn kind_for(content_type: Option<&str>) -> Result<BodyKind, String> {
         .trim()
         .to_ascii_lowercase();
     match mime.as_str() {
-        "" => Err("The page has no content type, so it cannot be read as text.".into()),
-        "text/html" | "application/xhtml+xml" => Ok(BodyKind::Html),
-        "text/plain" | "text/markdown" | "application/json" | "application/xml" | "text/xml" => {
-            Ok(BodyKind::Text)
-        }
-        feed if feeds::is_feed_type(feed) => Ok(BodyKind::Feed),
-        other => Err(format!(
-            "This page is of type {other}. web_fetch reads text pages only: HTML, plain text, Markdown, JSON, XML and RSS or Atom feeds."
+        "" => Ok(Declared::Sniffed(
+            "The page has no content type, so it cannot be read as text.".into(),
         )),
+        "application/octet-stream" => Ok(Declared::Sniffed(unsupported_type(&mime))),
+        "application/pdf" => Ok(Declared::Known(BodyKind::Pdf)),
+        "text/html" | "application/xhtml+xml" => Ok(Declared::Known(BodyKind::Html)),
+        "text/plain" | "text/markdown" | "application/json" | "application/xml" | "text/xml" => {
+            Ok(Declared::Known(BodyKind::Text))
+        }
+        feed if feeds::is_feed_type(feed) => Ok(Declared::Known(BodyKind::Feed)),
+        other => Err(unsupported_type(other)),
+    }
+}
+
+/// The refusal of a content type that is not read.
+fn unsupported_type(mime: &str) -> String {
+    format!(
+        "This page is of type {mime}. web_fetch reads text pages only: HTML, plain text, Markdown, JSON, XML, RSS or Atom feeds, and PDF files."
+    )
+}
+
+/// The most bytes read for a body: a PDF, or one that may be a PDF, gets the PDF cap; any other body the
+/// page cap.
+fn body_cap(declared: &Declared) -> usize {
+    match declared {
+        Declared::Known(BodyKind::Pdf) | Declared::Sniffed(_) => PDF_MAX_BYTES,
+        Declared::Known(_) => FETCH_MAX_BYTES,
+    }
+}
+
+/// The kind of a body: the declared kind, or for a sniffed type a PDF when the bytes start as one.
+/// Otherwise the refusal the type carries.
+fn resolve_kind(declared: Declared, bytes: &[u8]) -> Result<BodyKind, String> {
+    match declared {
+        Declared::Known(kind) => Ok(kind),
+        Declared::Sniffed(refusal) => {
+            if pdf::is_pdf(bytes) {
+                Ok(BodyKind::Pdf)
+            } else {
+                Err(refusal)
+            }
+        }
     }
 }
 
@@ -650,14 +724,19 @@ mod tests {
         assert!(refusal.starts_with("The address is not a valid URL"));
     }
 
+    /// The kind a declared content type gives, for the tests that need a known one.
+    fn known(content_type: Option<&str>) -> Result<BodyKind, String> {
+        match declared_kind(content_type)? {
+            Declared::Known(kind) => Ok(kind),
+            Declared::Sniffed(refusal) => Err(refusal),
+        }
+    }
+
     #[test]
     fn html_text_and_plain_text_content_types_are_accepted() {
-        assert_eq!(
-            kind_for(Some("text/html; charset=utf-8")),
-            Ok(BodyKind::Html)
-        );
-        assert_eq!(kind_for(Some("Text/HTML")), Ok(BodyKind::Html));
-        assert_eq!(kind_for(Some("application/xhtml+xml")), Ok(BodyKind::Html));
+        assert_eq!(known(Some("text/html; charset=utf-8")), Ok(BodyKind::Html));
+        assert_eq!(known(Some("Text/HTML")), Ok(BodyKind::Html));
+        assert_eq!(known(Some("application/xhtml+xml")), Ok(BodyKind::Html));
         for mime in [
             "text/plain",
             "text/markdown",
@@ -665,24 +744,76 @@ mod tests {
             "application/xml",
             "text/xml",
         ] {
-            assert_eq!(kind_for(Some(mime)), Ok(BodyKind::Text), "{mime}");
+            assert_eq!(known(Some(mime)), Ok(BodyKind::Text), "{mime}");
         }
     }
 
     #[test]
     fn other_content_types_are_refused_by_name() {
-        let refusal = kind_for(Some("image/png")).expect_err("image");
+        let refusal = known(Some("image/png")).expect_err("image");
         assert!(refusal.contains("image/png"), "{refusal}");
-        let pdf = kind_for(Some("application/pdf; name=x.pdf")).expect_err("pdf");
-        assert!(pdf.contains("application/pdf"), "{pdf}");
+        assert!(refusal.contains("PDF files"), "{refusal}");
     }
 
     #[test]
-    fn a_missing_content_type_is_refused() {
-        assert!(kind_for(None)
-            .expect_err("missing")
-            .contains("no content type"));
-        assert!(kind_for(Some("  ; charset=x")).is_err());
+    fn a_pdf_content_type_is_read_as_a_pdf() {
+        assert_eq!(
+            known(Some("application/pdf; name=x.pdf")),
+            Ok(BodyKind::Pdf)
+        );
+        assert_eq!(known(Some("Application/PDF")), Ok(BodyKind::Pdf));
+    }
+
+    #[test]
+    fn a_missing_or_generic_content_type_is_sniffed_for_a_pdf() {
+        let missing = declared_kind(None).expect("sniffed");
+        assert_eq!(
+            missing,
+            Declared::Sniffed("The page has no content type, so it cannot be read as text.".into())
+        );
+        let generic = declared_kind(Some("application/octet-stream")).expect("sniffed");
+        assert!(
+            matches!(generic, Declared::Sniffed(ref refusal) if refusal.contains("application/octet-stream"))
+        );
+        assert!(matches!(
+            declared_kind(Some("  ; charset=x")),
+            Ok(Declared::Sniffed(_))
+        ));
+        assert_eq!(
+            resolve_kind(missing.clone(), b"%PDF-1.4\n"),
+            Ok(BodyKind::Pdf)
+        );
+        assert_eq!(
+            resolve_kind(generic.clone(), b"  %PDF-1.7"),
+            Ok(BodyKind::Pdf)
+        );
+        let refusal = resolve_kind(missing, b"<html>").expect_err("not a pdf");
+        assert!(refusal.contains("no content type"), "{refusal}");
+        let generic_refusal = resolve_kind(generic, b"\x00\x01binary").expect_err("binary");
+        assert!(
+            generic_refusal.contains("application/octet-stream"),
+            "{generic_refusal}"
+        );
+    }
+
+    #[test]
+    fn a_pdf_is_read_up_to_the_pdf_cap_and_other_bodies_up_to_the_page_cap() {
+        assert_eq!(body_cap(&Declared::Known(BodyKind::Pdf)), PDF_MAX_BYTES);
+        assert_eq!(body_cap(&Declared::Sniffed(String::new())), PDF_MAX_BYTES);
+        assert_eq!(body_cap(&Declared::Known(BodyKind::Html)), FETCH_MAX_BYTES);
+    }
+
+    #[tokio::test]
+    async fn a_pdf_body_that_was_cut_is_refused_as_too_large() {
+        let cut = client::Body {
+            bytes: b"%PDF-1.4 partial".to_vec(),
+            cut: true,
+        };
+        let url = Url::parse("https://example.com/a.pdf").expect("url");
+        let refusal = pdf_page(&url, StatusCode::OK, cut)
+            .await
+            .expect_err("too large");
+        assert_eq!(refusal, pdf::too_large_text());
     }
 
     #[test]
@@ -1599,11 +1730,11 @@ mod tests {
     #[test]
     fn feed_types_are_read_as_feeds() {
         assert_eq!(
-            kind_for(Some("application/rss+xml; charset=utf-8")),
+            known(Some("application/rss+xml; charset=utf-8")),
             Ok(BodyKind::Feed)
         );
-        assert_eq!(kind_for(Some("application/atom+xml")), Ok(BodyKind::Feed));
-        assert_eq!(kind_for(Some("text/xml")), Ok(BodyKind::Text));
+        assert_eq!(known(Some("application/atom+xml")), Ok(BodyKind::Feed));
+        assert_eq!(known(Some("text/xml")), Ok(BodyKind::Text));
     }
 
     /// A long page of `count` sections, each a level-2 heading under one level-1 heading, with its text.

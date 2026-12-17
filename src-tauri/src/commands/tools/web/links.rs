@@ -1,5 +1,5 @@
 //! Document links in the Markdown of a page, shortened for `web_fetch`. A link whose address is long
-//! and names a file the tool cannot read (a PDF, a Word or spreadsheet file, an archive) is written as
+//! and names another document (a PDF, a Word or spreadsheet file, an archive) is written as
 //! `[text](file:abc123)`. The six hex characters are the start of the SHA-256 of the address, so the
 //! same document has the same marker on every read, and a page compared from one day to the next
 //! differs only where its documents changed. The address behind each marker is kept with the page
@@ -11,7 +11,8 @@ use sha2::{Digest, Sha256};
 /// Shortest address, in characters, that is shortened. A link at or under this length is kept.
 const LONG_ADDRESS_CHARS: usize = 60;
 
-/// The file extensions `web_fetch` cannot read, in lower case.
+/// The file extensions of documents that are shortened, in lower case. `web_fetch` reads a PDF at its full
+/// address (`find` lists it); the other types it does not read.
 const DOCUMENT_EXTENSIONS: [&str; 12] = [
     "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "zip", "rar", "7z",
 ];
@@ -24,7 +25,7 @@ const ID_BYTES: usize = 3;
 
 /// The line that the header of a plain read names when it shows a marker.
 pub(super) const LINKS_NOTE: &str =
-    "Links shown as file:ID are documents; use find to get their full address.";
+    "Links shown as file:ID are documents. find lists their full addresses; web_fetch reads a PDF at its address, not the other types.";
 
 /// The heading of the block that lists the addresses behind the markers a find result shows.
 const LIST_HEADING: &str = "File links:";

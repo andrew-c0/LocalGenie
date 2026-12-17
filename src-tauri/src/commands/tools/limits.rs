@@ -60,6 +60,22 @@ pub const ROBOTS_MAX_BYTES: usize = 512 * 1024;
 /// Largest page body `web_fetch` reads. Longer bodies are cut and marked.
 pub const FETCH_MAX_BYTES: usize = 2 * 1024 * 1024;
 
+/// Largest PDF body `web_fetch` reads: a PDF is read only whole, so a body over this is refused, not cut.
+/// The cap is larger than `FETCH_MAX_BYTES` because most PDFs (papers, manuals) are bigger than 2 MiB.
+pub const PDF_MAX_BYTES: usize = 8 * 1024 * 1024;
+
+/// Most pages of a PDF `web_fetch` reads. Later pages are left out and the header says so.
+pub const PDF_MAX_PAGES: usize = 200;
+
+/// Most characters of PDF text `web_fetch` keeps. The text is cut there and the header says so.
+pub const PDF_TEXT_MAX_CHARS: usize = 400_000;
+
+/// Longest time the PDF text is extracted for; the pages read by then are kept.
+pub const PDF_READ_SECS: u64 = 12;
+
+/// Hard limit on the PDF extraction task, a little past `PDF_READ_SECS`, for one page that runs long.
+pub const PDF_READ_TIMEOUT_SECS: u64 = 15;
+
 /// Most characters of the `find` argument of `web_fetch`. A longer one is cut to this length.
 pub const FIND_MAX_CHARS: usize = 100;
 

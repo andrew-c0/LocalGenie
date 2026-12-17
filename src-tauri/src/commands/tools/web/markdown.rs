@@ -5,7 +5,7 @@
 //! tables Readability dropped are appended to the main content. Links get absolute addresses against
 //! the page's final URL. An image is never written as an address: a standalone one with a caption-like
 //! alt text becomes `(Image: alt)`, the rest are dropped. Edit links and citation markers go, empty
-//! list items go, and the text is tidied. Long links to documents the tool cannot read are shortened
+//! list items go, and the text is tidied. Long links to other documents (PDFs included) are shortened
 //! to markers (`links`). When nothing readable comes out, the plain-text reader of `html_text` is used
 //! instead. The data the page declares for search engines is read from the same HTML (`page_data`).
 use super::feeds::declared_feeds;
