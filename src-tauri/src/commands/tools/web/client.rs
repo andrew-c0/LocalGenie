@@ -484,6 +484,24 @@ mod tests {
         assert_eq!(kept, [SocketAddr::from_str("8.8.8.8:0").expect("addr")]);
     }
 
+    #[tokio::test]
+    async fn a_refused_connection_classifies_as_unreachable() {
+        // Bind to get a free port, then drop the listener: nothing answers on it.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .expect("bind")
+            .local_addr()
+            .expect("local address")
+            .port();
+        let client = Client::builder().no_proxy().build().expect("client");
+        let error = client
+            .get(format!("http://127.0.0.1:{port}/"))
+            .send()
+            .await
+            .expect_err("connection refused");
+        assert!(error.is_connect(), "{error}");
+        assert!(matches!(classify(&error), WebError::Unreachable(_)));
+    }
+
     #[test]
     fn redirects_resolve_relative_and_absolute_locations() {
         let current = Url::parse("https://example.com/a/b").expect("url");

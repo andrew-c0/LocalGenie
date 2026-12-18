@@ -24,7 +24,8 @@ async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-reqwest = { version = "0.12", features = ["json", "stream"] }
+# Native TLS (schannel on Windows, the same backend as before). 0.13 defaults to rustls, which would pull in `aws-lc-rs` (C toolchain) and change the trust store; the rest of the defaults are kept explicitly.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "charset", "http2", "system-proxy", "json", "stream"] }
 tokio = { version = "1", features = ["full"] }
 tar = "0.4"
 futures-util = "0.3"
