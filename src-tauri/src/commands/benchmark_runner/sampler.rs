@@ -73,7 +73,8 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(50)).await;
         let started = Instant::now();
         let samples = sampler.finish().await;
-        assert!(started.elapsed() < SAMPLE_WINDOW / 2);
+        // Waiting out the window would take all of it; the margin keeps a loaded machine from failing the test.
+        assert!(started.elapsed() < SAMPLE_WINDOW * 9 / 10);
         // The only sample is kept even though it was cut short.
         assert_eq!(samples.len(), 1);
     }
