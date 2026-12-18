@@ -1,6 +1,6 @@
 # Codebase map
 
-Snapshot: last verified commit: `3d4a8ef`. Re-checked in this pass: stack versions, the Tauri handler list, event names, route paths, migration list, module and folder layout, key constants. Other facts come from earlier code reads; items not re-checked are marked (unverified). Sync cursor: `.claude/knowledge-sync.state`. What was run in the app: `known-issues.md`. App checks still to do: `manual-checklist.md` (local, gitignored).
+Snapshot: last verified commit: `3d4a8ef`. Re-checked in this pass: stack versions, the Tauri handler list, event names, route paths, migration list, module and folder layout, key constants. Other facts come from earlier code reads; items not re-checked are marked (unverified). Sync cursor: `.claude/knowledge-sync.state`. Known limits: README.md (Known issues). App checks still to do: `manual-checklist.md` (local, gitignored).
 
 ## Contents
 1. [Stack](#stack)
@@ -21,10 +21,11 @@ Snapshot: last verified commit: `3d4a8ef`. Re-checked in this pass: stack versio
 16. [Invariants and gotchas](#invariants-and-gotchas)
 17. [Limits and constants](#limits-and-constants)
 18. [Tests](#tests)
-19. [Docs/agents landscape](#docsagents-landscape)
-20. [Known doc drift](#known-doc-drift)
+19. [Technical debt](#technical-debt)
+20. [Docs/agents landscape](#docsagents-landscape)
+21. [Known doc drift](#known-doc-drift)
 
-Other repo notes hold the detail: `db-architecture.md` (columns), `known-issues.md` (bugs, what was run), `geniex-server-behaviour.md`, `cli-update.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
+Other repo notes hold the detail: `db-architecture.md` (columns), `geniex-server-behaviour.md`, `cli-update.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
 
 ## Stack
 - App: Tauri 2 desktop app, Windows ARM64 primary. Identifier `com.localgenie.app`. Vite dev port 1420 (HMR 1421 with a host).
@@ -320,7 +321,7 @@ Playground name constants are in `services/playground.ts`.
 - See Background running and Exit prompt.
 
 ## Dispatch
-Background conversations on the loaded model, one turn at a time for the whole app, with the Dispatch tool set. Runs in the tray. Schedules run only while the app is open or in the tray. Design: `memories/research/dispatch-plan.md` (header is current; lower sections superseded).
+Background conversations on the loaded model, one turn at a time for the whole app, with the Dispatch tool set. Runs in the tray. Schedules run only while the app is open or in the tray. Open Dispatch items are in README.md (Roadmap).
 
 - Data: a `chat_sessions` row with `kind` `dispatch` plus a `dispatch_tasks` row (`goal`, `status`, `allowed_tools`, `notes`, `report`, `error`, `steps`, `skills` and `memory` snapshots, `use_memory`, `schedule_id`, times). Messages, tool rows and compaction are the chat's; chat lists hide dispatch sessions.
 - Statuses: `queued`, `running`, `needs_you`, `done` ("Ready"), `failed`, `stopped`, `interrupted`. `isWorking` = running or needs_you; `canContinue` = stopped or interrupted.
@@ -382,6 +383,8 @@ Tools for chat models and Dispatch. Off until turned on in Settings > Tools, exc
 - Budget: `result_max_chars` clamped to 1,000 to 40,000 (default 8,000); cut text says how to read on.
 - Frontend: `services/tools.ts`, `toolSettings.ts`, `stores/toolStore.ts`, `ToolsChip` (the count leaves out `web_search` with no source), `ToolsSettings/` (Off, Ask, On; scope switch Chat or Dispatch).
 
+Web search sources were chosen by a survey: SearXNG (Python, no Windows route), RustXNG and degoog (AGPL, and they scrape the large engines) were not used. Each source is a small adapter over a public API without a key; the DuckDuckGo adapter is the one exception, reading its HTML page (unofficial, rate limited, paused on a challenge).
+
 ### Web pipeline (`commands/tools/web/`)
 - `client.rs`: http and https only; no credentials; public addresses only, checked again on name resolution; proxies ignored (`no_proxy`, so a mandatory proxy blocks the web tools); redirects followed by hand, each hop checked.
 - `fetch/`: robots.txt (`robots.rs`, cache 600 s). HTML becomes Markdown (`markdown/`: Readability main content, else the body without script, style, nav, footer and aside; images never written as addresses; data tables appended under `## Tables`). PDFs go to `pdf.rs` (`[Page N]` headers; 8 MiB, 200 pages, 400,000 characters; scans, passwords and damage refused with a reason).
@@ -394,7 +397,7 @@ Tools for chat models and Dispatch. Off until turned on in Settings > Tools, exc
 - Live test: `live_pages_read_as_markdown` (ignored; `cargo test live_pages -- --ignored --nocapture`).
 
 ### File writes and opens
-- `write_file.rs`: absolute path; `..` and `:` in names refused; creates missing folders inside an allowed folder; result `Created …` or `Replaced … (was M characters).`. Windows reserved names are not refused (known-issues).
+- `write_file.rs`: absolute path; `..` and `:` in names refused; creates missing folders inside an allowed folder; result `Created …` or `Replaced … (was M characters).`. Windows reserved names are not refused.
 - `open_written.rs`: Open runs `explorer <path>` and refuses runnable extensions (exe, bat, ps1, js, msi, lnk and more); Reveal selects the file. Both need an existing regular file inside an allowed folder.
 
 ## Playground tools
@@ -409,7 +412,7 @@ Six app tools that the chat model and Dispatch can call (off by default): `gener
 - OCR job: `tool_server_start`, `playground_ocr_run`, `tool_server_stop`; the main server is untouched; the tool port must differ from the main port.
 - Input files (`toolInputFile.ts`): png, jpg, jpeg for images, wav for audio; the file must be a conversation file of that kind, else `tool_check_input_file` checks the allowed folders. With OCR or transcription on, an attachment adds a line `[Attached image: NAME at PATH ...]`.
 - Results: the text goes to the model; a picture or audio goes to the tool card as `displayAttachments` (never sent to the model).
-- Known gaps: `known-issues.md`, "Playground tools for the model".
+- Known gaps: see Technical debt below.
 
 ## MCP servers
 Client: `rmcp`. Transports: stdio (a program in an optional working folder; stderr kept as a bounded tail) and streamable HTTP (URL with optional headers). Not built: resources, prompts, sampling, OAuth, tool images, `tools/list_changed`.
@@ -454,7 +457,7 @@ Client: `rmcp`. Transports: stdio (a program in an optional working folder; stde
 - Rust commands return `Result<T, String>`; no panics in commands; one domain per module; never edit an applied migration.
 - IPC contract: a signature change updates `src/services/*` in the same change, and mirrors any error text the frontend classifies.
 - Offline rule: anything from the internet shows a skeleton while loading, a Try again block (`RetryBlock`) on failure, and a classifiable error from Rust (`useAsyncData`). Installed-model pages read only the database.
-- Warmup hang risk: `load_model`'s warmup and the streamed reply can hang when the server stops answering. A known risk, not a fixed one; validate this path when it changes (`known-issues.md`).
+- Warmup hang risk: `load_model`'s warmup and the streamed reply can hang when the server stops answering. A known risk, not a fixed one; validate this path when it changes (README, Known issues).
 - Benchmark lock: `ensure_no_active_run` refuses load, unload, chat and compaction during a run.
 - One main server; loading replaces the model; `unload_all_models` is the only unload.
 - Write-once capability rule (`plan_write`): a `works` result is never overwritten by a non-works result.
@@ -469,7 +472,15 @@ Client: `rmcp`. Transports: stdio (a program in an optional working folder; stde
 - Think token: `<|think|>` only with thinking on; stripped when off.
 - Matched error texts: `Failed to reach`, `Could not reach` and `OFFLINE_PREFIX` (offline); `CLI_NOT_INSTALLED`; "Port N is already in use"; "The tool '<name>' is not running"; "Start the GenieX server first".
 - Windows-only code: render, port owners, GPU and NPU counters, power plan, IP Helper; other platforms get empty values or errors.
+- Approval toast buttons (`approval_toast.rs`) work only in an installed build; dev builds use the PowerShell app id. Clicking a notification does not open the app on desktop.
 - Folder paths typed by the model are checked by Rust; the webview only supplies the allowed-folder list.
+- Migrations are forward-only: an older build cannot open a database a newer build has migrated.
+- Data locations: the app data folder (`%APPDATA%\com.localgenie.app`) holds the database, `playground-models` and `runtimes`. The app never removes Downloads or Pictures. The GenieX CLI and its model cache (`%USERPROFILE%\.cache\geniex\models`, or `GENIEX_DATADIR`) belong to GenieX; the uninstaller asks about LocalGenie's data and about GenieX separately (`uninstall_cleanup.rs`).
+- Hugging Face API quirks: `downloads` is the last 30 days (`downloadsAllTime` is the total); `siblings` gives file names without sizes (sizes come from `/api/models/{id}/tree/main`); `usedStorage` covers the whole repo, so it misleads for GGUF repos; the context length comes only from `gguf.context_length`.
+- Downloads skip MTP and DFlash draft files (`services/hubModels.ts`), which GenieX does not import with the model.
+- Dispatch tools default to On unless listed in `DISPATCH_DEFAULT_STATES` (`utils/dispatchTools.ts`): a tool with no saved setting runs without asking. File writes and long media jobs start Off.
+- Speech text: the sherpa-onnx command line cannot carry non-ASCII text, so `speech_args.rs` writes accents and typographic marks in ASCII and turns other characters into spaces.
+- Playground busy and failure detection matches the wording of Rust errors (`utils/appToolText.ts`: `isSlotBusyMessage`, `isRuntimeMissingMessage`, `isOutOfMemoryMessage`); changing a message breaks the match.
 
 ## Limits and constants
 | Item | Value | Where |
@@ -494,17 +505,38 @@ Client: `rmcp`. Transports: stdio (a program in an optional working folder; stde
 - Rust: inline `#[cfg(test)]` modules, including migrations, `database/orm_roundtrip_tests.rs`, `commands/tools/**`, `commands/dispatch/tests.rs`, `commands/aihub/*_tests.rs`, `commands/playground/**`, `runtimes/`, `capability_scan/tests.rs`, `model_settings.rs`, `model_capabilities.rs`, `chat_helpers.rs`.
 - Commands: `npm run check`, `npm run lint`, `npm test`, `npm run build`; `cargo check`, `cargo clippy`, `cargo test` in `src-tauri/`. CI runs the same on `windows-11-arm`.
 
+## Technical debt
+Open engineering items, verified in the code on 2026-12-19. Each is small unless noted.
+- Audit: `cargo audit` reports no vulnerabilities after the SeaORM 2 upgrade. Five unmaintained transitive crates remain and none can be fixed here: chrono (direct, and via sea-orm), ttf-parser (via pdf-extract), zbus_names, zvariant and zvariant_derive (via zbus 5, through tauri-plugin-notification).
+- Picture area cap `IMAGE_MAX_AREA` (1024 x 1024, `utils/imageSizeBounds.ts`) is a stopgap; remove it when large sizes work. A 2048 px CPU job ran over 9 minutes in one test.
+- OCR size gate missing: `ocrBlockedReason` (`utils/ocr.ts`) has no size check; `upscaleBlockedReason` does (the README lists this as a known issue).
+- Migration `m20261020_000001_add_repo_columns` ignores every ALTER error (`let _ =`), so a failed column add is silent. Applied migration: do not edit it.
+- `DEFAULT_BASE_URL` (`commands/constants.rs`) repeats `DEFAULT_PORT` as a literal.
+- `list_downloaded_models` (`commands/database/downloaded_models.rs`) returns the full `model_card` text the grid does not need.
+- `updateLastAssistantMessage` (`stores/chatStore.ts`) rebuilds the message and `contextChars` on each flush (once per animation frame).
+- The start sequence for a model server is repeated by hand in `components/playground/OcrPanel/startOcrServer.ts` and `shell/Header/useModelLoader.ts`; a change to one must be mirrored.
+- Typed event payloads and typed errors are not in place: the UI matches error text (`utils/chatError.ts`, `utils/appToolText.ts`), so a changed message breaks the match.
+- `aihub_list_models` drops card-info read errors (`commands/aihub/catalog.rs`, `card_info(...).ok()`): a network drop lists models without card facts and shows no error. Those rows are not cached, so the next open reads them again.
+- Playground model downloads are checked against the length the server states, not a hash; a wrong file of the same length passes.
+- GenieX install cancel: `runtimes/geniex/install.rs` leaves the silent setup running after a cancel, and the operation lock is released, so Resume or Uninstall can run beside it (README lists it as a known issue).
+- RAM estimate constants (10% compute buffer with a 256 MiB floor, 120% and 110% factors, 8192 context cap, 4096 fallback in `ram_estimate.rs` and `model_ram.rs`) are not checked against measured memory.
+- `toolStore.refreshTools` sets the tool list without `loaded`: after a failed first load, a status event can fill the list while Settings still shows its retry.
+- Benchmarks do not record bandwidth, thermals or VRAM (no source in `src/` or `src-tauri/`). Compute and power recording are not yet checked against a live model.
+- `hasAudioEncoder` (`clip.has_audio_encoder`, from `get_model_capabilities`) is unverified against a real projector file.
+- Keepalive: a long Playground job can let the main server free the chat model (`services/toolModelSwap.ts`, kept-model path). Not checked against a real server.
+- Installer: `src-tauri/windows/English.nsh` is copied from Tauri's dev branch and may drift from the bundler's pinned version. The GenieX Inno silent flags and the uninstaller name are assumed, not tested on a clean machine.
+- MCP: no `tools/list_changed` handling; a server that changes its tools keeps the old list until Refresh. Output redaction is partial (`redact.rs`, module comment).
+
 ## Docs/agents landscape
-- `memories/repo/*`: repo knowledge, maintained by `knowledge-sync`. `db-architecture.md`, `known-issues.md`, `geniex-server-behaviour.md`, `cli-update.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
-- `memories/geniex-cli-reference.md` (full `geniex` CLI flags, kept as written); `memories/external/*` (Hugging Face OpenAPI and GGUF spec, large).
-- `memories/research/*` and `plans/`: plans and decisions, not maintained by knowledge-sync (`dispatch-plan.md` header is current; `playground-unsupported-models.md` is a snapshot; `multi-model-plan.md` was scrapped and its findings kept).
+- `memories/repo/*`: repo knowledge, maintained by `knowledge-sync`. `db-architecture.md`, `geniex-server-behaviour.md`, `cli-update.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
+- `memories/geniex-cli-reference.md` (full `geniex` CLI flags, kept as written).
+- Public references, not local copies: Hugging Face Hub API docs https://huggingface.co/docs/hub/api (OpenAPI: https://huggingface.co/.well-known/openapi.json); GGUF spec https://github.com/ggml-org/ggml/blob/master/docs/gguf.md.
+- Plans and research are not kept in the repo (the record is in git history). Open items are in README.md (Roadmap); the findings are in `runtime-compatibility.md`, `geniex-server-behaviour.md` and this map. README.md also holds Known issues: `knowledge-sync` updates that section and the Technical debt list below.
 - `CLAUDE.md`: essentials and routing. `tasks.md`, `tasks-ordered.md`, `manual-checklist.md`: root, local, gitignored.
-- `.claude/agents/`: `repo-default`, `rust-expert`, `react-expert`, `geniex-specialist`, `knowledge-sync`. `.claude/skills/`: `rust-quality`, `typescript-react-quality`, `ship-main` and `release` (user-invoked). `.claude/archive/github/`: old `.github` copies (not loaded).
-- `.github/workflows/`: `ci.yml`, `release.yml`, `release-notes.yml`. `scripts/`: version, release and updater-test scripts.
+- `.claude/agents/`: `repo-default`, `rust-expert`, `react-expert`, `geniex-specialist`, `knowledge-sync`. `.claude/skills/`: `rust-quality`, `typescript-react-quality`, `ship-main` and `release` (user-invoked).- `.github/workflows/`: `ci.yml`, `release.yml`, `release-notes.yml`. `scripts/`: version, release and updater-test scripts.
 
 ## Known doc drift
 - No agent in `.claude/agents/` mentions Dispatch (grep). `geniex-specialist` does not record the runtime 11 and 12 split or the runtime 2, 3 and 6 results (unverified this pass; see `geniex-server-behaviour.md`). Agents are not edited by knowledge-sync.
-- `known-issues.md` still uses "working tree" labels on some entries; this map does not. Not checked against commits in this pass.
 - `src-tauri/src/model_settings.rs`: `SystemBlock` still has `Datetime` and `Platform` kinds (a test uses `datetime`); the frontend drops them on read (`knownBlocks`). Code in `src-tauri/`, not edited here.
 - `src-tauri/src/migrations/m20261024_000001_message_attachments.rs`: the doc comment gives the attachment JSON as `{ id, kind, name, size, ... }`; the frontend also stores `path` and `chars`. Code comment, not edited here.
 - `src-tauri/src/commands/aihub/catalog.rs` (about line 80): `card_info(...).await.ok()` hides a card read failure, so `aihub_list_models` can list models without card facts and no error during a network drop (code-read, not run). Not fixed here.
@@ -512,7 +544,7 @@ Client: `rmcp`. Transports: stdio (a program in an optional working folder; stde
 - `utils/runtimeSpecifics.ts` says the GenieX uninstall leaves model files alone; the uninstaller's effect on them is not checked.
 - `shared/thinking-patterns.json` says Gemma 4 markers are unconfirmed in a live run; work notes say verified. Owner to update (unverified this pass).
 - Two width hooks: `src/hooks/useElementWidth.ts` and `src/components/playground/AudioWaveformPlayer/useExactElementWidth.ts` differ in rounding (unverified this pass).
-- `DownloadStatusBadge` labels every cancelled entry "Paused"; a GenieX install cancelled during its silent setup may still run (see `known-issues.md`).
+- `DownloadStatusBadge` labels every cancelled entry "Paused"; a GenieX install cancelled during its silent setup may still run.
 - `tasks.md` backlog item "graph on the sidebar showing CPU/GPU/NPU history" looks implemented by `SystemUsage/`; the collapsible menu and collapsed progress bar were not found. For the user to confirm.
 - Typography: some files still use Fluent `Text`, `Caption1`, `Body1`, `Title3` or `Subtitle1` instead of `ui/Typography` (count not redone; unverified).
 - Removed from this list in this rewrite: the `dispatchStore` comment (names `services/dispatchRunner/`, correct); the `formatContextLength` doc (matches `8K`); the orphan comments in `imageToImageText.ts` (not found).

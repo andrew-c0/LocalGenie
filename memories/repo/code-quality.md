@@ -24,7 +24,7 @@
 - Hook dependency issues are fixed by reading store state via `useChatStore.getState()` inside callbacks (stable deps), or module-level constants for `useMemo`.
 - a11y: use semantic `<button>` for clickables, `role="presentation"` for modal backdrops with `role="dialog"` on the panel, `aria-labelledby` on Fluent `Slider` wrappers instead of `<label>` (labels without associated controls trigger `noLabelWithoutControl`).
 - Biome previously crashed on this machine (0xC0000005) with 2.5.7; user fixed it locally. On Windows/PowerShell, pipe output through `Out-String` or redirect to a file to read it reliably.
-- Verified commands: `npm run check`, `npx biome check src/` (2026-10-26: 9 format errors in ModelSettings, GGUFVariantList, Layouts and PageHeader files, none touched by 63f1fbc; see `known-issues.md`), `npm run build:frontend`.
+- Verified commands: `npm run check`, `npx biome check src/` (2026-10-26: 9 format errors in ModelSettings, GGUFVariantList, Layouts and PageHeader files, none touched by 63f1fbc), `npm run build:frontend`.
 
 ## Proposed hooks (not installed; no settings written)
 Claude Code hooks that would enforce the rules above. Install only after the user approves; each is a `PostToolUse` (or `PreToolUse`) hook on `Edit|Write`.

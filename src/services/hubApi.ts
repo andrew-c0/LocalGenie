@@ -1,7 +1,7 @@
 /**
  * Mapping of the Hugging Face Hub public API (`https://huggingface.co/api/models`)
  * for browsing models inside the app. Based on the Hub OpenAPI spec
- * (memories/external/huggingFace/hub-api-endpoints.json).
+ * (https://huggingface.co/.well-known/openapi.json).
  *
  */
 

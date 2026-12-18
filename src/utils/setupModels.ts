@@ -19,7 +19,7 @@ export interface RecommendedModel {
 
 /**
  * Four small chat models, smallest first, so a PC with little memory still has a first choice. The GGUF repos
- * from unsloth: the Qwen3.5 0.8B file is the one the GenieX runs were checked with (memories/repo/known-issues.md),
+ * from unsloth: the Qwen3.5 0.8B file is the one the GenieX runs were checked with,
  * the Gemma 4 repos are the ones the chat and vision tests used, and Qwen3 4B is the Q4_K_M model the Playground
  * already fetches. The RAM verdict on each card says whether it fits this PC.
  */

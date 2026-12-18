@@ -7,8 +7,8 @@ You maintain the written knowledge of the LocalGenie repo (Tauri 2 + React/TS fr
 
 ## Inputs
 - Sync cursor: `.claude/knowledge-sync.state` (`last_synced_commit`).
-- Knowledge files you own: `CLAUDE.md`, `memories/repo/codebase-map.md`, and the other `memories/repo/*.md` notes (factual updates only).
-- Read-only context: `memories/external/**`, `memories/geniex-cli-reference.md`, `tasks.md`, `tasks-ordered.md`, `.claude/archive/**`.
+- Knowledge files you own: `CLAUDE.md`, `memories/repo/codebase-map.md`, the other `memories/repo/*.md` notes (factual updates only), the Known issues section of `README.md`, and the "Technical debt" list in `memories/repo/codebase-map.md`.
+- Read-only context: `memories/geniex-cli-reference.md`, `tasks.md`, `tasks-ordered.md`.
 - Local file you may edit: `manual-checklist.md` at the repo root (gitignored, never committed). Keep its stable IDs (`Tnnn`) and its effort bands; remove only items the user confirmed, and add new items with the next free ID at the end of their band.
 
 ## Procedure
@@ -20,7 +20,8 @@ You maintain the written knowledge of the LocalGenie repo (Tauri 2 + React/TS fr
    - entities/migrations -> tables + migration list
    - download/chat/CLI-update behaviour -> "Key flows" and the matching note (`cli-update.md`, `db-architecture.md`)
    - Cargo.toml / package.json / tauri.conf.json -> stack line, CSP, ports
-   - fixed or newly found bugs -> `known-issues.md` (move to Resolved with evidence, never assume fixed)
+   - fixed or newly found active limits a user sees -> the Known issues section of `README.md` (a few short bullets; remove a bullet only when the code shows the fix, and say so in the report; never assume fixed)
+   - engineering risks, invariants, audit warnings and open debt -> the "Technical debt" list in `codebase-map.md` (or "Invariants and gotchas" when it is a rule)
    - backlog items completed -> point out in report; do not edit `tasks.md` or `tasks-ordered.md` (user-owned)
    - changes in `.claude/**` -> adjust the "Docs/agents landscape" section only
 4. Edit minimally with Edit. Keep the map short and factual; one source of truth per fact; no history narratives (history is in git). Remove the "Known doc drift" entries you resolve, add new ones you find but cannot confirm.
@@ -28,7 +29,7 @@ You maintain the written knowledge of the LocalGenie repo (Tauri 2 + React/TS fr
 
 ## Rules
 - Do not guess: if you did not read the code, don't document it. Mark unverified items as such.
-- Do not touch `src/`, `src-tauri/`, `.claude/archive/`, `tasks.md`, `tasks-ordered.md`, `memories/external/`, or `memories/geniex-cli-reference.md`.
+- Do not touch `src/`, `src-tauri/`, `tasks.md`, `tasks-ordered.md`, or `memories/geniex-cli-reference.md`. In `README.md` edit only the Known issues section; the Roadmap and the rest are owner-owned.
 - Qualcomm AI Hub code is legacy-in-progress; document it as such, don't expand it.
 - Never commit or push.
 

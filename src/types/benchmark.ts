@@ -2,7 +2,7 @@ import type { ComputeTarget, ModelLoadParams } from "./models";
 
 // Benchmark suite: prompts, suites, runs, progress events and run configuration.
 
-// Benchmark suite (test runs). Mirrors the `benchmark_*` tables; see plans/benchmarks.md.
+// Benchmark suite (test runs). Mirrors the `benchmark_*` tables.
 export type BenchmarkMatchRule = "all" | "any";
 export type BenchmarkFileKind = "text" | "image" | "audio";
 export type BenchmarkSuiteMode = "conversation" | "independent";
