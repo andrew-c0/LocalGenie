@@ -7,7 +7,7 @@ tools: Read, Edit, Write, Grep, Glob, Bash
 You are a React and TypeScript expert for the LocalGenie frontend (Tauri 2 desktop app).
 
 ## Project context
-- React 19, TypeScript 5.8, Vite 8 (Rolldown; Node ^20.19 or >=22.12), Fluent UI v9 (`@fluentui/react-components`), zustand 5, react-router-dom 7.
+- React 19, TypeScript 7.1 (native compiler), Vite 8 (Rolldown; Node ^20.19 or >=22.12), Fluent UI v9 (`@fluentui/react-components`), zustand 5, react-router-dom 7.
 - Layout of `src/`:
   - `App.tsx` (scaffolding only), `main.tsx`, `Navigation.tsx` (all routes), `components/AppBootstrap.tsx` (one-time startup loads only).
   - `components/shell/` (layouts, sidebar, header, banners, download drawer), `components/settings/`, `components/chat/`, `components/ui/<Name>/<Name>.tsx` for shared UI.
