@@ -31,7 +31,7 @@ use tauri::{AppHandle, Emitter, State};
 use super::chat_helpers::with_think_token;
 
 use super::capabilities::{self, model_folder, scan_folder};
-use super::chat::unless_cancelled;
+use super::sse::unless_cancelled;
 use super::chat_helpers::{apply_load_params, strip_precision, ModelLoadParams};
 use super::cli::get_installed_version_timeout;
 use super::constants::{CAPABILITY_PROBE_TIMEOUT_SECS, CLI_PROBE_TIMEOUT_SECS, DEFAULT_BASE_URL};

@@ -10,6 +10,7 @@ use super::stream::{StepOutput, StreamReader};
 use super::StartRunRequest;
 use crate::commands::attachments::AttachmentKind;
 use crate::commands::chat_helpers::{build_chat_body, strip_precision, GenerationSettings};
+use crate::commands::sse::unless_cancelled;
 use crate::commands::AppState;
 use sea_orm::DatabaseConnection;
 use serde_json::{json, Value};
@@ -17,8 +18,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
-/// How often a waiting request checks whether the user cancelled.
-const CANCEL_POLL: Duration = Duration::from_millis(200);
 /// Longest one prompt may take before it is recorded as failed.
 const STEP_TIMEOUT: Duration = Duration::from_secs(600);
 
@@ -262,11 +261,11 @@ async fn run_request(
         if cancel.load(Ordering::SeqCst) {
             return Err(StepError::Cancelled);
         }
-        match tokio::time::timeout(CANCEL_POLL, response.chunk()).await {
-            Err(_) => continue,
-            Ok(Err(e)) => return Err(StepError::Failed(format!("stream failed: {e}"))),
-            Ok(Ok(None)) => break,
-            Ok(Ok(Some(bytes))) => reader.push(&bytes),
+        match unless_cancelled(cancel, response.chunk()).await {
+            None => return Err(StepError::Cancelled),
+            Some(Err(e)) => return Err(StepError::Failed(format!("stream failed: {e}"))),
+            Some(Ok(None)) => break,
+            Some(Ok(Some(bytes))) => reader.push(&bytes),
         }
     }
     Ok(reader.finish())

@@ -13,9 +13,9 @@ use serde_json::{json, Value};
 use tauri::State;
 
 use super::benchmark_runner::{ensure_no_active_run, BenchmarkRunState};
-use super::chat::unless_cancelled;
 use super::chat_helpers::{apply_load_params, strip_precision, strip_think, ModelLoadParams};
 use super::constants::HTTP_TIMEOUT_SECS;
+use super::sse::unless_cancelled;
 use super::AppState;
 
 /// Passes allowed to fold one conversation into one summary.

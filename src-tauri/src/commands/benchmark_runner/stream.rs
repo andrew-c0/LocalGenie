@@ -1,6 +1,7 @@
 //! The server-sent events of one streamed reply: its text, the time to the first token and the token counts.
 
 use crate::commands::chat_helpers::usage_from_chunk;
+use crate::commands::sse::{SseLines, MAX_LINE_BYTES};
 use serde_json::Value;
 use std::time::Instant;
 
@@ -18,7 +19,7 @@ pub(super) struct StepOutput {
 /// Reads the server-sent events of one reply: the text, the time to the first token, and the exact
 /// token counts from the usage chunk.
 pub(super) struct StreamReader {
-    pending: Vec<u8>,
+    lines: SseLines,
     output: String,
     usage: Option<crate::commands::chat_helpers::ReplyUsage>,
     chunks: i64,
@@ -29,7 +30,7 @@ pub(super) struct StreamReader {
 impl StreamReader {
     pub(super) fn new(started: Instant) -> Self {
         Self {
-            pending: Vec::new(),
+            lines: SseLines::new(MAX_LINE_BYTES),
             output: String::new(),
             usage: None,
             chunks: 0,
@@ -39,15 +40,18 @@ impl StreamReader {
     }
 
     pub(super) fn push(&mut self, bytes: &[u8]) {
-        self.pending.extend_from_slice(bytes);
-        while let Some(pos) = self.pending.iter().position(|b| *b == b'\n') {
-            let line: Vec<u8> = self.pending.drain(..=pos).collect();
-            self.line(&line);
+        self.lines.push(bytes);
+        loop {
+            match self.lines.next_line() {
+                Ok(Some(line)) => self.line(&line),
+                Ok(None) => break,
+                // An over-long line cannot be read as an event. It is dropped, and the lines after it read.
+                Err(_) => {}
+            }
         }
     }
 
-    fn line(&mut self, raw: &[u8]) {
-        let text = String::from_utf8_lossy(raw);
+    fn line(&mut self, text: &str) {
         let Some(data) = text.trim().strip_prefix("data:") else {
             return;
         };
@@ -74,8 +78,10 @@ impl StreamReader {
     }
 
     pub(super) fn finish(mut self) -> StepOutput {
-        let rest = std::mem::take(&mut self.pending);
-        self.line(&rest);
+        // A stream may end on a line with no newline; that line still counts.
+        if let Some(rest) = self.lines.take_unterminated() {
+            self.line(&rest);
+        }
         let total_ms = self.started.elapsed().as_millis() as i64;
         let completion_tokens = self.usage.map(|u| u.completion_tokens as i64);
         // Without a usage chunk (a stream the server cut short) count the text chunks instead.

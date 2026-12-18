@@ -1,6 +1,7 @@
 //! HTTP transport for probes: request bodies, sending, reading streamed replies, and reply classification.
 
 use super::*;
+use crate::commands::sse::SseLines;
 
 /// Error text that names the value itself, so a refusal with a 5xx status still counts as rejected.
 pub(super) const VALUE_ERROR_PATTERNS: [&str; 8] = [
@@ -239,14 +240,16 @@ pub(super) fn silence_message(what: &str, wait: Duration) -> String {
 }
 
 /// What a streamed reply has gathered so far, rebuilt into the shape of a whole reply.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(super) struct StreamedReply {
     /// Bytes received before the first event, kept for a server that answers with one JSON body and
     /// no events. Capped at `MAX_REPLY_BYTES`; `raw_truncated` says the cap was hit.
     pub(super) raw: Vec<u8>,
     pub(super) raw_truncated: bool,
-    /// Bytes of the line still being received.
-    pub(super) pending: Vec<u8>,
+    /// The lines of the stream, with the bytes of the line still being received.
+    lines: SseLines,
+    /// A line went over `MAX_REPLY_BYTES` before its newline, so the reply is refused.
+    line_too_long: bool,
     pub(super) content: String,
     pub(super) reasoning: String,
     pub(super) finish_reason: Option<String>,
@@ -256,21 +259,44 @@ pub(super) struct StreamedReply {
     pub(super) error: Option<String>,
 }
 
+impl Default for StreamedReply {
+    fn default() -> Self {
+        Self {
+            raw: Vec::new(),
+            raw_truncated: false,
+            lines: SseLines::new(MAX_REPLY_BYTES),
+            line_too_long: false,
+            content: String::new(),
+            reasoning: String::new(),
+            finish_reason: None,
+            events: 0,
+            error: None,
+        }
+    }
+}
+
 impl StreamedReply {
-    /// Takes the next bytes of the stream. True when the thinking block has closed, so no more
-    /// need to be read.
+    /// Takes the next bytes of the stream. True when the thinking block has closed, or a line was
+    /// too long, so no more need to be read.
     pub(super) fn push(&mut self, bytes: &[u8]) -> bool {
         if self.events == 0 {
             self.keep_raw(bytes);
         }
-        self.pending.extend_from_slice(bytes);
-        while let Some(at) = self.pending.iter().position(|b| *b == b'\n') {
-            let line: Vec<u8> = self.pending.drain(..=at).collect();
-            if self.take_line(&String::from_utf8_lossy(&line)) {
-                return true;
+        self.lines.push(bytes);
+        loop {
+            match self.lines.next_line() {
+                Ok(Some(line)) => {
+                    if self.take_line(&line) {
+                        return true;
+                    }
+                }
+                Ok(None) => return false,
+                Err(_) => {
+                    self.line_too_long = true;
+                    return true;
+                }
             }
         }
-        false
     }
 
     /// Keeps as much of `bytes` as fits under the cap. Only used before the first event.
@@ -312,6 +338,11 @@ impl StreamedReply {
     pub(super) fn into_reply(self) -> Reply {
         if let Some(error) = self.error {
             return Reply::Inconclusive(format!("stream error: {error}"));
+        }
+        if self.line_too_long {
+            return Reply::Inconclusive(format!(
+                "reply could not be read: larger than {MAX_REPLY_BYTES} bytes"
+            ));
         }
         if self.events == 0 {
             if self.raw_truncated {

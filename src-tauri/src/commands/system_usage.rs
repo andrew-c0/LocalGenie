@@ -1,13 +1,51 @@
 use super::port_owners;
 use super::AppState;
 use serde::Serialize;
+use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 use sysinfo::{Pid, Process, ProcessesToUpdate, System};
 use tauri::State;
 
 /// Length of one sample. Rate counters need two readings, so each call takes this long and the
 /// UI polls it back to back, which gives Task Manager's one-second update rate.
-const SAMPLE_WINDOW: Duration = Duration::from_secs(1);
+pub(super) const SAMPLE_WINDOW: Duration = Duration::from_secs(1);
+
+/// Ends a sample window early. A sampler requests a stop when its step finishes, so waiting for its
+/// last sample does not hold the step up for the rest of the window.
+#[derive(Debug, Default)]
+pub(super) struct SampleStop {
+    requested: Mutex<bool>,
+    woke: Condvar,
+}
+
+impl SampleStop {
+    pub(super) fn request(&self) {
+        if let Ok(mut requested) = self.requested.lock() {
+            *requested = true;
+        }
+        self.woke.notify_all();
+    }
+
+    /// True once a stop was requested. A poisoned lock counts as requested, so no loop spins on it.
+    pub(super) fn is_requested(&self) -> bool {
+        match self.requested.lock() {
+            Ok(requested) => *requested,
+            Err(_) => true,
+        }
+    }
+
+    /// Waits out the sample window, or until a stop is requested.
+    fn wait_window(&self) {
+        match self.requested.lock() {
+            Ok(requested) => {
+                let _ = self
+                    .woke
+                    .wait_timeout_while(requested, SAMPLE_WINDOW, |requested| !*requested);
+            }
+            Err(_) => std::thread::sleep(SAMPLE_WINDOW),
+        }
+    }
+}
 
 /// Utilization in percent for the hardware the UI charts. `gpu` and `npu` are None when the host
 /// has no such device or the counters could not be read.
@@ -46,6 +84,16 @@ pub async fn get_system_usage(
 
 /// The server process: the owner of the listener on `port`, else the one the app started.
 pub(super) fn sample_usage(tracked_pid: Option<u32>, port: u16) -> SystemUsage {
+    sample_usage_until(tracked_pid, port, &SampleStop::default())
+}
+
+/// `sample_usage`, but the window ends early once `stop` is requested. The sample then covers
+/// the time that passed, so its averages are over a shorter window.
+pub(super) fn sample_usage_until(
+    tracked_pid: Option<u32>,
+    port: u16,
+    stop: &SampleStop,
+) -> SystemUsage {
     // The process listening on the port is the server that answers requests. The pid the app
     // started can be a launcher that is not in the server's process tree, so it is only the fallback.
     let listener_pid = port_owners::listening_pids(port)
@@ -55,7 +103,7 @@ pub(super) fn sample_usage(tracked_pid: Option<u32>, port: u16) -> SystemUsage {
     let mut sys = sysinfo::System::new();
     sys.refresh_cpu_usage();
     let engines = engines::EngineSample::begin();
-    std::thread::sleep(SAMPLE_WINDOW);
+    stop.wait_window();
     sys.refresh_cpu_usage();
     let (gpu, npu) = engines.map_or((None, None), |sample| sample.finish());
     sys.refresh_memory();
@@ -280,6 +328,18 @@ mod tests {
         assert!(usage.npu.is_none_or(|v| (0.0..=100.0).contains(&v)));
         assert!(usage.memory_used_bytes <= usage.memory_total_bytes);
         assert_eq!(usage.model_memory_bytes, None);
+    }
+
+    #[tokio::test]
+    async fn a_requested_stop_ends_the_sample_window_early() {
+        let stop = SampleStop::default();
+        stop.request();
+        let started = std::time::Instant::now();
+        let usage = tokio::task::spawn_blocking(move || sample_usage_until(None, 0, &stop))
+            .await
+            .expect("sample");
+        assert!(started.elapsed() < SAMPLE_WINDOW);
+        assert!((0.0..=100.0).contains(&usage.cpu));
     }
 
     #[tokio::test]

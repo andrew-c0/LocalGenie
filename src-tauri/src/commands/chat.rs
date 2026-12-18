@@ -6,6 +6,7 @@ use super::chat_helpers::{
     usage_from_chunk, ChatMessage, GenerationSettings, ModelLoadParams, ReplyUsage,
     ToolCallAccumulator,
 };
+use super::sse::{unless_cancelled, SseLines, MAX_LINE_BYTES};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 use tauri::Manager;
@@ -346,8 +347,7 @@ async fn read_reply(
     use futures_util::StreamExt;
 
     let mut stream = response.bytes_stream();
-    // Bytes, not text: a character split across two network chunks is decoded only once its line is complete.
-    let mut buffer: Vec<u8> = Vec::new();
+    let mut lines = SseLines::new(MAX_LINE_BYTES);
     let mut reply = ReplyState::default();
 
     loop {
@@ -362,10 +362,13 @@ async fn read_reply(
         };
         let Some(chunk_result) = next else { break };
         let chunk = chunk_result.map_err(|e| format!("Stream error: {e}"))?;
-        buffer.extend_from_slice(&chunk);
+        lines.push(&chunk);
 
         // Process complete SSE lines
-        while let Some(line) = pop_sse_line(&mut buffer) {
+        while let Some(line) = lines
+            .next_line()
+            .map_err(|e| format!("Stream error: {e}"))?
+        {
             let flow = handle_sse_line(app, stream_id, cancel_flag, &line, &mut reply);
             if matches!(flow, LineFlow::Stop) {
                 return Ok(());
@@ -483,17 +486,6 @@ fn emit_cancelled(app: &AppHandle, stream_id: &str) {
     );
 }
 
-/// Removes the first complete line (through its `\n`) from `pending` and decodes it. Bytes after
-/// the last newline stay in `pending`, so a multi-byte character split across chunks decodes intact.
-fn pop_sse_line(pending: &mut Vec<u8>) -> Option<String> {
-    let newline_pos = pending.iter().position(|b| *b == b'\n')?;
-    let line: Vec<u8> = pending.drain(..=newline_pos).collect();
-    Some(String::from_utf8_lossy(&line).into_owned())
-}
-
-/// How often a waiting request re-checks its cancel flag.
-const CANCEL_POLL: std::time::Duration = std::time::Duration::from_millis(100);
-
 /// Await `fut`, failing with `Elapsed` if `deadline` passes first. `None` means no limit.
 async fn bounded<F: std::future::Future>(
     fut: F,
@@ -505,63 +497,9 @@ async fn bounded<F: std::future::Future>(
     }
 }
 
-/// Await `fut`, returning `None` as soon as the cancel flag is set.
-pub(super) async fn unless_cancelled<F: std::future::Future>(
-    cancel: &AtomicBool,
-    fut: F,
-) -> Option<F::Output> {
-    tokio::pin!(fut);
-    loop {
-        tokio::select! {
-            out = &mut fut => return Some(out),
-            _ = tokio::time::sleep(CANCEL_POLL) => {
-                if cancel.load(Ordering::SeqCst) {
-                    return None;
-                }
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{bounded, pop_sse_line, unless_cancelled};
-    use std::sync::atomic::AtomicBool;
-
-    /// Feeds `chunks` in order and collects every line that completes.
-    fn lines_from_chunks(chunks: &[&[u8]]) -> Vec<String> {
-        let mut pending = Vec::new();
-        let mut lines = Vec::new();
-        for chunk in chunks {
-            pending.extend_from_slice(chunk);
-            while let Some(line) = pop_sse_line(&mut pending) {
-                lines.push(line);
-            }
-        }
-        lines
-    }
-
-    #[test]
-    fn multibyte_characters_split_across_chunks_decode_intact() {
-        let text = "data: {\"content\":\"café €\"}\n";
-        let bytes = text.as_bytes();
-        // Split inside the 2-byte 'é' and inside the 3-byte '€'.
-        let first_cut = text.find('é').unwrap_or(0) + 1;
-        let second_cut = text.find('€').unwrap_or(0) + 2;
-        let lines = lines_from_chunks(&[
-            &bytes[..first_cut],
-            &bytes[first_cut..second_cut],
-            &bytes[second_cut..],
-        ]);
-        assert_eq!(lines, vec![text.to_string()]);
-        assert!(!lines[0].contains('\u{FFFD}'));
-    }
-
-    #[test]
-    fn unterminated_final_line_is_not_emitted() {
-        let lines = lines_from_chunks(&[b"data: one\ndata: tw".as_slice(), b"o".as_slice()]);
-        assert_eq!(lines, vec!["data: one\n".to_string()]);
-    }
+    use super::bounded;
 
     #[tokio::test]
     async fn deadline_in_the_past_elapses_a_pending_wait() {
@@ -576,18 +514,5 @@ mod tests {
     #[tokio::test]
     async fn no_deadline_waits_for_the_value() {
         assert_eq!(bounded(async { 7 }, None).await.ok(), Some(7));
-    }
-
-    #[tokio::test]
-    async fn cancel_flag_interrupts_a_pending_wait() {
-        let flag = AtomicBool::new(true);
-        let out = unless_cancelled(&flag, std::future::pending::<()>()).await;
-        assert!(out.is_none());
-    }
-
-    #[tokio::test]
-    async fn completed_wait_is_returned_when_not_cancelled() {
-        let flag = AtomicBool::new(false);
-        assert_eq!(unless_cancelled(&flag, async { 3 }).await, Some(3));
     }
 }

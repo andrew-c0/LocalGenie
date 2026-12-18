@@ -79,6 +79,7 @@ fn read_html(html: &str, base: &Url) -> HtmlPage {
     prepare_forms(&document);
     let markdown =
         page_markdown(&document.html(), base, scope).unwrap_or_else(|| html_to_text(html));
+    // `html_to_text` scans the raw text, not a parsed tree, so it is not a second parse of the page.
     // The document links are shortened here, once, so every read, `start` offset, `find` and watch
     // comparison of the page works on the same text.
     let (text, files) = links::compact(&markdown);
@@ -104,10 +105,13 @@ fn prepare_forms(document: &Document) {
 /// page has no readable text, so the caller can fall back to the plain-text reader. The page's address
 /// is not repeated here: the tool output names it in its own header.
 fn page_markdown(html: &str, base: &Url, scope: ContentScope) -> Option<String> {
-    let mut readability = Readability::new(html, Some(base.as_str()), None).ok()?;
+    // One parse serves both readers: the whole-page reader gets a copy of the tree, which Readability
+    // is free to change while it parses.
+    let document = Document::from(html);
+    let page = whole_page(document.clone());
+    let mut readability = Readability::with_document(document, Some(base.as_str()), None).ok()?;
     let raw_title = collapse_whitespace(&readability.get_article_title());
     let title = without_site_name(&raw_title);
-    let page = whole_page(html);
     let article = match scope {
         ContentScope::Article => readability.parse().ok(),
         ContentScope::WholePage => None,
@@ -138,8 +142,7 @@ pub(super) fn non_space_chars(text: &str) -> usize {
 }
 
 /// The whole page as a document, without its scripts, styles and page furniture.
-fn whole_page(html: &str) -> Document {
-    let document = Document::from(html);
+fn whole_page(document: Document) -> Document {
     for name in FURNITURE {
         document.select(name).remove();
     }

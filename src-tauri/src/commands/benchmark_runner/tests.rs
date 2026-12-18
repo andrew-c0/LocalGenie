@@ -467,6 +467,23 @@ fn stream_without_usage_falls_back_to_chunk_count() {
 }
 
 #[test]
+fn stream_reader_reads_crlf_lines_and_a_final_line_without_newline() {
+    let mut reader = StreamReader::new(Instant::now());
+    reader.push(b"data: {\"choices\":[{\"delta\":{\"content\":\"A\"}}]}\r\n");
+    reader.push(b"data: {\"choices\":[{\"delta\":{\"content\":\"B\"}}]}");
+    assert_eq!(reader.finish().output, "AB");
+}
+
+#[test]
+fn stream_reader_drops_a_line_over_the_cap_and_reads_the_next() {
+    let mut reader = StreamReader::new(Instant::now());
+    let huge = vec![b'x'; crate::commands::sse::MAX_LINE_BYTES + 1];
+    reader.push(&huge);
+    reader.push(b"\ndata: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n");
+    assert_eq!(reader.finish().output, "ok");
+}
+
+#[test]
 fn user_message_inlines_text_and_wraps_media_as_parts() {
     let step = PlanStep {
         prompt_name: "P".into(),

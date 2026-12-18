@@ -698,7 +698,8 @@ fn a_body_without_events_past_the_cap_is_refused_not_buffered() {
     let mut streamed = StreamedReply::default();
     let chunk = vec![b' '; 600 * 1024];
     assert!(!streamed.push(&chunk));
-    assert!(!streamed.push(&chunk));
+    // The second chunk makes the unfinished line larger than the cap, so reading stops there.
+    assert!(streamed.push(&chunk));
     assert_eq!(streamed.raw.len(), MAX_REPLY_BYTES);
     assert!(matches!(streamed.into_reply(), Reply::Inconclusive(text) if text.contains("larger")));
 }
