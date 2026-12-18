@@ -229,7 +229,7 @@ mod delete_guard_tests {
         let tmp = TempDb::new("delete-guard");
         let url = tmp.url();
         let db = Database::connect(&url).await.expect("connect");
-        db.execute(Statement::from_string(
+        db.execute_raw(Statement::from_string(
             DatabaseBackend::Sqlite,
             "PRAGMA foreign_keys = ON".to_owned(),
         ))

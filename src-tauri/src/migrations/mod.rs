@@ -199,7 +199,7 @@ mod tests {
 
         let columns = |db: sea_orm::DatabaseConnection| async move {
             let rows = db
-                .query_all(sea_orm::Statement::from_string(
+                .query_all_raw(sea_orm::Statement::from_string(
                     sea_orm::DatabaseBackend::Sqlite,
                     "PRAGMA table_info(messages)".to_owned(),
                 ))
@@ -307,7 +307,7 @@ mod tests {
         Migrator::down(&db, Some(37))
             .await
             .expect("revert settings migration");
-        db.execute(Statement::from_string(
+        db.execute_raw(Statement::from_string(
             DatabaseBackend::Sqlite,
             r#"INSERT INTO model_settings (model_id, settings, updated_at) VALUES ('org/model',
             '{"temperature":0.2,"think":false,"compute":"npu","nctx":4096,"systemPrompt":"Be brief.",
@@ -600,7 +600,7 @@ mod tests {
 
         let columns = |db: sea_orm::DatabaseConnection| async move {
             let rows = db
-                .query_all(sea_orm::Statement::from_string(
+                .query_all_raw(sea_orm::Statement::from_string(
                     sea_orm::DatabaseBackend::Sqlite,
                     "PRAGMA table_info(downloaded_models)".to_owned(),
                 ))
@@ -756,7 +756,7 @@ mod tests {
 
         let columns = |db: sea_orm::DatabaseConnection| async move {
             let rows = db
-                .query_all(sea_orm::Statement::from_string(
+                .query_all_raw(sea_orm::Statement::from_string(
                     sea_orm::DatabaseBackend::Sqlite,
                     "PRAGMA table_info(downloaded_models)".to_owned(),
                 ))
@@ -827,7 +827,7 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
         let rows = db
-            .query_all(Statement::from_string(
+            .query_all_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 "PRAGMA table_info(messages)".to_owned(),
             ))
@@ -917,7 +917,7 @@ mod tests {
             .await
             .expect("revert tool fields");
         // Raw SQL: the session entity now has the `kind` column, which this older schema does not.
-        db.execute(Statement::from_string(
+        db.execute_raw(Statement::from_string(
             DatabaseBackend::Sqlite,
             "INSERT INTO chat_sessions (id, title, context_chars, created_at, updated_at, pinned) \
              VALUES ('s1', 't', 0, 1, 1, 0)"
@@ -925,7 +925,7 @@ mod tests {
         ))
         .await
         .expect("insert session");
-        db.execute(Statement::from_string(
+        db.execute_raw(Statement::from_string(
             DatabaseBackend::Sqlite,
             "INSERT INTO messages (id, session_id, role, content, created_at, kind) \
              VALUES ('old1', 's1', 'assistant', 'hi', 2, 'text')"
@@ -965,7 +965,7 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
         let table_exists = |db: sea_orm::DatabaseConnection| async move {
-            !db.query_all(Statement::from_string(
+            !db.query_all_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'dispatch_skills'"
                     .to_owned(),
@@ -975,7 +975,7 @@ mod tests {
             .is_empty()
         };
         let task_columns = |db: sea_orm::DatabaseConnection| async move {
-            db.query_all(Statement::from_string(
+            db.query_all_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 "PRAGMA table_info(dispatch_tasks)".to_owned(),
             ))
@@ -1006,7 +1006,7 @@ mod tests {
         .insert(&db)
         .await
         .expect("insert session");
-        db.execute(Statement::from_string(
+        db.execute_raw(Statement::from_string(
             DatabaseBackend::Sqlite,
             "INSERT INTO dispatch_tasks (id, session_id, goal, status, allowed_tools, notes, steps, created_at) \
              VALUES ('t1', 's1', 'goal', 'queued', '[]', '', 0, 1)"
@@ -1063,7 +1063,7 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
         let table_exists = |db: sea_orm::DatabaseConnection| async move {
-            !db.query_all(Statement::from_string(
+            !db.query_all_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'dispatch_schedules'"
                     .to_owned(),
@@ -1113,7 +1113,7 @@ mod tests {
             .expect("reapply the slug migration");
 
         let rows = db
-            .query_all(Statement::from_string(
+            .query_all_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 "SELECT id, slug, cwd FROM mcp_server ORDER BY id".to_owned(),
             ))
@@ -1147,7 +1147,7 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
         let task_columns = |db: sea_orm::DatabaseConnection| async move {
-            db.query_all(Statement::from_string(
+            db.query_all_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 "PRAGMA table_info(dispatch_tasks)".to_owned(),
             ))
@@ -1185,7 +1185,7 @@ mod tests {
             "INSERT INTO dispatch_schedules (id, name, goal, recurrence, enabled, created_at, updated_at, last_task_id) VALUES ('sch2', 'Weekly', 'goal', '{}', 1, 1, 1, 'missing')",
         ];
         for sql in legacy_rows {
-            db.execute(Statement::from_string(
+            db.execute_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 sql.to_owned(),
             ))
@@ -1220,7 +1220,7 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
         let schedule_columns = |db: sea_orm::DatabaseConnection| async move {
-            db.query_all(Statement::from_string(
+            db.query_all_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 "PRAGMA table_info(dispatch_schedules)".to_owned(),
             ))
@@ -1276,7 +1276,7 @@ mod tests {
 
     /// Column names of `table`, read from SQLite.
     async fn column_names(db: &sea_orm::DatabaseConnection, table: &str) -> Vec<String> {
-        db.query_all(Statement::from_string(
+        db.query_all_raw(Statement::from_string(
             DatabaseBackend::Sqlite,
             format!("PRAGMA table_info({table})"),
         ))
@@ -1295,7 +1295,7 @@ mod tests {
         let db = init_database(&tmp.url()).await.expect("migrations apply");
 
         let table_exists = |db: sea_orm::DatabaseConnection| async move {
-            !db.query_all(Statement::from_string(
+            !db.query_all_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'dispatch_memories'"
                     .to_owned(),
@@ -1393,7 +1393,7 @@ mod tests {
     /// The number in the `n` column of the one row `sql` returns.
     async fn count_of(db: &sea_orm::DatabaseConnection, sql: &str) -> i64 {
         let row = db
-            .query_one(Statement::from_string(
+            .query_one_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 sql.to_owned(),
             ))
@@ -1470,7 +1470,7 @@ mod tests {
             .await
             .expect("reapply message search");
         let indexed = db
-            .query_all(Statement::from_string(
+            .query_all_raw(Statement::from_string(
                 DatabaseBackend::Sqlite,
                 "SELECT message_id FROM message_search ORDER BY message_id".to_owned(),
             ))
@@ -1546,7 +1546,7 @@ mod tests {
         }
 
         // A run written before the configuration was saved has no value for the new columns.
-        db.execute(Statement::from_string(
+        db.execute_raw(Statement::from_string(
             DatabaseBackend::Sqlite,
             "INSERT INTO benchmark_runs (id, suite_name, model_name, model_key, compute, mode, \
              warmup_runs, repetitions, status, started_at) VALUES ('old', 'Old', 'org/model', \

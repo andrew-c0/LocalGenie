@@ -59,7 +59,7 @@ pub async fn dispatch_history_search(
 
 /// The search behind the command: the query's words, then the best matching message of each Dispatch
 /// conversation, best first, at most `limit` conversations.
-async fn search_query(
+pub(in crate::commands) async fn search_query(
     db: &DatabaseConnection,
     query: &str,
     exclude: Option<&str>,
@@ -76,7 +76,10 @@ async fn search_query(
             limit_param.into(),
         ],
     );
-    let rows = db.query_all(statement).await.map_err(|e| e.to_string())?;
+    let rows = db
+        .query_all_raw(statement)
+        .await
+        .map_err(|e| e.to_string())?;
 
     let mut hits = Vec::with_capacity(rows.len());
     for row in &rows {
@@ -177,7 +180,11 @@ async fn latest_answer(
         LATEST_ANSWER_SQL,
         [session_id.into()],
     );
-    let Some(row) = db.query_one(statement).await.map_err(|e| e.to_string())? else {
+    let Some(row) = db
+        .query_one_raw(statement)
+        .await
+        .map_err(|e| e.to_string())?
+    else {
         return Ok(None);
     };
     let content: String = read_column(&row, "content")?;

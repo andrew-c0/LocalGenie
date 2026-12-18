@@ -90,7 +90,9 @@ const LATEST_MODELS_SQL: &str = "SELECT session_id, model_id FROM ( \
 
 /// Every session with its summary, pinned first and then newest first. The summary takes four grouped
 /// queries however many sessions there are.
-async fn session_summaries(db: &DatabaseConnection) -> Result<Vec<ChatSessionSummary>, String> {
+pub(super) async fn session_summaries(
+    db: &DatabaseConnection,
+) -> Result<Vec<ChatSessionSummary>, String> {
     let sessions = chat_session::Entity::find()
         .order_by_desc(chat_session::Column::Pinned)
         .order_by_desc(chat_session::Column::UpdatedAt)
@@ -159,7 +161,7 @@ pub async fn load_session_messages(
 
 /// Runs a raw query with no parameters and returns its rows.
 async fn query_rows(db: &DatabaseConnection, sql: &str) -> Result<Vec<QueryResult>, String> {
-    db.query_all(Statement::from_string(
+    db.query_all_raw(Statement::from_string(
         DatabaseBackend::Sqlite,
         sql.to_owned(),
     ))

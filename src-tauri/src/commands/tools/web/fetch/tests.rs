@@ -1009,7 +1009,7 @@ async fn a_read_that_watches_nothing_stores_nothing() {
 #[tokio::test]
 async fn a_storage_failure_leaves_the_change_out_and_keeps_the_read() {
     let (_tmp, db) = open_db("fetch-watch-broken").await;
-    db.execute(Statement::from_string(
+    db.execute_raw(Statement::from_string(
         DatabaseBackend::Sqlite,
         "DROP TABLE web_watches".to_owned(),
     ))

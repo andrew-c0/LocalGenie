@@ -1,7 +1,8 @@
 # Database architecture
 
 ## Summary
-- SQLite database is managed with sea-orm and migrations.
+- SQLite database is managed with sea-orm 2 (sqlx 0.9; bundled SQLite via libsqlite3-sys) and migrations.
+- sea-orm 2 API: `query_all`, `query_one` and `execute` take a SeaQuery statement; raw SQL (`Statement`) goes through `query_all_raw`, `query_one_raw` and `execute_raw`.
 - Startup runs pending migrations automatically.
 - Database access is through Tauri command handlers and typed service wrappers.
 

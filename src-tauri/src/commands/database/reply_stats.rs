@@ -59,10 +59,15 @@ pub async fn reply_stat_rows(
     read_reply_stat_rows(&db).await
 }
 
-async fn read_reply_stat_rows(db: &DatabaseConnection) -> Result<Vec<ReplyStatRow>, String> {
+pub(super) async fn read_reply_stat_rows(
+    db: &DatabaseConnection,
+) -> Result<Vec<ReplyStatRow>, String> {
     let statement =
         Statement::from_string(DatabaseBackend::Sqlite, NEWEST_TIMED_REPLIES_SQL.to_owned());
-    let rows = db.query_all(statement).await.map_err(|e| e.to_string())?;
+    let rows = db
+        .query_all_raw(statement)
+        .await
+        .map_err(|e| e.to_string())?;
     rows.iter().map(row_of).collect()
 }
 

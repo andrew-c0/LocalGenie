@@ -86,7 +86,7 @@ async fn indexed_rows(db: &DatabaseConnection, column: &str, value: &str) -> i64
         [value.into()],
     );
     let row = db
-        .query_one(statement)
+        .query_one_raw(statement)
         .await
         .expect("count rows")
         .expect("count row");

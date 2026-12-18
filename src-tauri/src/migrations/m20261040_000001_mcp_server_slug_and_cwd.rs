@@ -84,7 +84,7 @@ async fn backfill_slugs_of_existing_rows(manager: &SchemaManager<'_>) -> Result<
     let connection = manager.get_connection();
     let backend = manager.get_database_backend();
     let rows = connection
-        .query_all(Statement::from_string(
+        .query_all_raw(Statement::from_string(
             backend,
             "SELECT id, name FROM mcp_server ORDER BY created_at, id".to_owned(),
         ))
@@ -99,7 +99,7 @@ async fn backfill_slugs_of_existing_rows(manager: &SchemaManager<'_>) -> Result<
     let slugs = backfill_slugs(servers.iter().map(|(_, name)| name.as_str()));
     for ((id, _), slug) in servers.iter().zip(slugs) {
         connection
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 backend,
                 "UPDATE mcp_server SET slug = ? WHERE id = ?",
                 [slug.into(), id.clone().into()],

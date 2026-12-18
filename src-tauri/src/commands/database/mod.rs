@@ -7,6 +7,8 @@ mod facets;
 pub(crate) mod message_delete;
 pub(crate) mod message_search;
 pub(crate) mod messages;
+#[cfg(test)]
+mod orm_roundtrip_tests;
 pub(crate) mod preferences;
 pub(crate) mod reply_stats;
 pub(crate) mod sessions;
@@ -38,7 +40,7 @@ pub async fn init_database(db_path: &str) -> Result<DatabaseConnection, String> 
         .map_err(|e| format!("Failed to open database: {e}"))?;
 
     // Enable foreign keys for SQLite (per-connection).
-    db.execute(Statement::from_string(
+    db.execute_raw(Statement::from_string(
         DatabaseBackend::Sqlite,
         "PRAGMA foreign_keys = ON".to_owned(),
     ))

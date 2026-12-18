@@ -24,7 +24,10 @@ pub async fn search_conversation_ids(
     search_session_ids(&db, &query).await
 }
 
-async fn search_session_ids(db: &DatabaseConnection, query: &str) -> Result<Vec<String>, String> {
+pub(super) async fn search_session_ids(
+    db: &DatabaseConnection,
+    query: &str,
+) -> Result<Vec<String>, String> {
     let needle = query.trim();
     if needle.is_empty() {
         return Ok(Vec::new());
@@ -34,7 +37,10 @@ async fn search_session_ids(db: &DatabaseConnection, query: &str) -> Result<Vec<
         MATCHING_SESSIONS_SQL,
         [needle.into()],
     );
-    let rows = db.query_all(statement).await.map_err(|e| e.to_string())?;
+    let rows = db
+        .query_all_raw(statement)
+        .await
+        .map_err(|e| e.to_string())?;
     rows.iter()
         .map(|row| {
             row.try_get::<String>("", "session_id")
