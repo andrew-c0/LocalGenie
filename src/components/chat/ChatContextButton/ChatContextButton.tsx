@@ -21,7 +21,8 @@ export function ChatContextButton({ sessionId }: ChatContextButtonProps) {
   const session = useChatStore((s) =>
     chatSessionsOf(s.sessions).find((item) => item.id === sessionId),
   );
-  if (!session) return null;
+  // Its breakdown counts the messages, so it is shown once they are read. Before that it would show a wrong size.
+  if (!session?.messagesLoaded) return null;
   return <ChatContextControl session={session} />;
 }
 

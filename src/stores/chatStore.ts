@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import * as db from "../services/database";
 import type {
   ActiveStream,
   ChatSession,
@@ -15,12 +16,21 @@ import { isReplyMessage } from "../utils/toolRecords";
 /** Max characters used for auto-generated session titles from the first message. */
 const AUTO_TITLE_MAX_LENGTH = 50;
 
+/** A conversation's messages as the store tracks their read: in progress, or failed with the raw error. */
+export type MessageLoad = { status: "loading" } | { status: "failed"; error: unknown };
+
+/** Reads in flight, by session id. A second request for the same conversation awaits the first. Not in the state: a promise is not data. */
+const pendingLoads = new Map<string, Promise<void>>();
+
 /** Calculate total characters across all messages in a session. */
 function calcContextChars(messages: Message[]): number {
   return messages.reduce((sum, m) => sum + m.content.length, 0);
 }
 
-/** The messages of a conversation, or none when it is not in the store. */
+/**
+ * The messages of a conversation, or none when it is not in the store. A conversation whose messages are not read yet
+ * holds none: call `ensureMessagesLoaded` before reading or writing them.
+ */
 export function messagesOf(sessionId: string): Message[] {
   return useChatStore.getState().sessions.find((s) => s.id === sessionId)?.messages ?? [];
 }
@@ -35,12 +45,76 @@ export function overridesOf(sessionId: string): ChatSettingsOverrides | undefine
   return useChatStore.getState().sessions.find((s) => s.id === sessionId)?.settingsOverrides;
 }
 
+/**
+ * True when a session has at least one message. Once its messages are loaded that is what they hold. Before that,
+ * the stored count says so (a listed conversation with messages is never empty), and a message added in memory counts
+ * too. A draft has neither.
+ */
+export function hasMessages(session: ChatSession): boolean {
+  if (session.messages.length > 0) return true;
+  return !session.messagesLoaded && session.messageCount > 0;
+}
+
+/**
+ * The loaded messages with the local ones that are not among them. A message added while the read ran is kept; a
+ * message with the same id as a loaded one takes the loaded copy. Sorted by time, so the order is the conversation's.
+ */
+export function mergeLoadedMessages(
+  loaded: readonly Message[],
+  local: readonly Message[],
+): Message[] {
+  const loadedIds = new Set(loaded.map((m) => m.id));
+  const added = local.filter((m) => !loadedIds.has(m.id));
+  return [...loaded, ...added].sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/** A session with its messages read: the merged messages, and the context size they give. */
+function withLoadedMessages(session: ChatSession, loaded: Message[]): ChatSession {
+  const messages = mergeLoadedMessages(loaded, session.messages);
+  return {
+    ...session,
+    messages,
+    messagesLoaded: true,
+    contextChars: calcContextChars(messages),
+  };
+}
+
+/**
+ * A session with its messages replaced. The context size is counted from them only once they are all loaded: before
+ * that the stored value stays, since the list holds only the messages added in memory.
+ */
+function withMessages(session: ChatSession, messages: Message[]): ChatSession {
+  return {
+    ...session,
+    messages,
+    contextChars: session.messagesLoaded ? calcContextChars(messages) : session.contextChars,
+  };
+}
+
+/** A copy of a record without one key. */
+function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+}
+
+/**
+ * Reads a conversation's messages when they are not in memory yet. Every caller that reads or writes a conversation's
+ * messages awaits this first, so a write never lands on an unloaded conversation. Rejects when the read fails.
+ */
+export function ensureMessagesLoaded(sessionId: string): Promise<void> {
+  return useChatStore.getState().loadMessages(sessionId);
+}
+
 interface ChatState {
   sessions: ChatSession[];
   /** True once the saved conversations were read. Until then a list of them is loading, not empty. */
   sessionsLoaded: boolean;
   /** The failure of the saved conversations' read, or null. Shown where they are listed. */
   sessionsLoadError: unknown;
+  /**
+   * Per conversation, the read of its messages while it runs or after it failed. Absent once the messages are loaded.
+   * The conversation page shows its skeleton or its Try again block from this.
+   */
+  messageLoads: Record<string, MessageLoad>;
   activeSessionId: string | null;
   isStreaming: boolean;
   /** Stream in flight. Events are matched by its id and written to its session. */
@@ -65,6 +139,12 @@ interface ChatState {
   addSession: (session: ChatSession) => void;
   deleteSession: (id: string) => void;
   setActiveSession: (id: string | null) => void;
+  /**
+   * Reads a listed conversation's messages into the store. Resolves at once when it is unknown or already loaded, and
+   * shares a read already in flight. Rejects when the read fails; the failure stays in `messageLoads`, and a later call
+   * reads again. Writes to the messages (below) need this loaded first: they act on the messages in memory.
+   */
+  loadMessages: (sessionId: string) => Promise<void>;
   addMessage: (sessionId: string, message: Message) => void;
   /** Inserts a message just before the message with `beforeId`. Does nothing when that message is not there. */
   insertMessageBefore: (sessionId: string, beforeId: string, message: Message) => void;
@@ -102,6 +182,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   sessions: [],
   sessionsLoaded: false,
   sessionsLoadError: null,
+  messageLoads: {},
   activeSessionId: null,
   isStreaming: false,
   activeStream: null,
@@ -114,7 +195,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   createSession: (modelId?: string) => {
     // One empty draft at a time: a new conversation opens the existing empty one.
-    const draft = chatSessionsOf(get().sessions).find((s) => s.messages.length === 0);
+    const draft = chatSessionsOf(get().sessions).find((s) => !hasMessages(s));
     if (draft) return draft.id;
 
     const id = crypto.randomUUID();
@@ -123,6 +204,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
       id,
       title: "New Chat",
       messages: [],
+      messagesLoaded: true,
+      messageCount: 0,
+      hasFiles: false,
+      latestReply: "",
+      latestModelId: null,
       modelId,
       contextChars: 0,
       createdAt: now,
@@ -150,6 +236,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const filtered = state.sessions.filter((s) => s.id !== id);
       return {
         sessions: filtered,
+        messageLoads: withoutKey(state.messageLoads, id),
         activeSessionId:
           state.activeSessionId === id
             ? (chatSessionsOf(filtered)[0]?.id ?? null)
@@ -162,16 +249,48 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ activeSessionId: id });
   },
 
+  loadMessages: (sessionId: string) => {
+    const session = get().sessions.find((s) => s.id === sessionId);
+    if (!session || session.messagesLoaded) return Promise.resolve();
+    const pending = pendingLoads.get(sessionId);
+    if (pending) return pending;
+
+    set((state) => ({
+      messageLoads: { ...state.messageLoads, [sessionId]: { status: "loading" } },
+    }));
+    const load = db.loadSessionMessages(sessionId).then(
+      (loaded) => {
+        pendingLoads.delete(sessionId);
+        set((state) => ({
+          sessions: state.sessions.map((s) =>
+            s.id === sessionId ? withLoadedMessages(s, loaded) : s,
+          ),
+          messageLoads: withoutKey(state.messageLoads, sessionId),
+        }));
+      },
+      (error: unknown) => {
+        pendingLoads.delete(sessionId);
+        set((state) => ({
+          messageLoads: { ...state.messageLoads, [sessionId]: { status: "failed", error } },
+        }));
+        throw error;
+      },
+    );
+    pendingLoads.set(sessionId, load);
+    return load;
+  },
+
   insertMessageBefore: (sessionId: string, beforeId: string, message: Message) => {
     set((state) => ({
       sessions: state.sessions.map((s) => {
         if (s.id !== sessionId) return s;
         const index = s.messages.findIndex((m) => m.id === beforeId);
         if (index < 0) return s;
-        return {
-          ...s,
-          messages: [...s.messages.slice(0, index), message, ...s.messages.slice(index)],
-        };
+        return withMessages(s, [
+          ...s.messages.slice(0, index),
+          message,
+          ...s.messages.slice(index),
+        ]);
       }),
     }));
   },
@@ -180,11 +299,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set((state) => ({
       sessions: state.sessions.map((s) => {
         if (s.id !== sessionId) return s;
-        const newMessages = [...s.messages, message];
         return {
-          ...s,
-          messages: newMessages,
-          contextChars: calcContextChars(newMessages),
+          ...withMessages(s, [...s.messages, message]),
           updatedAt: Date.now(),
           // Auto-title from first user message
           title:
@@ -208,9 +324,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           msgs[msgs.length - 1] = { ...last, content };
         }
         return {
-          ...s,
-          messages: msgs,
-          contextChars: calcContextChars(msgs),
+          ...withMessages(s, msgs),
           updatedAt: Date.now(),
         };
       }),
@@ -272,11 +386,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const idx = s.messages.findIndex((m) => m.id === messageId);
         // A covered message or a summary row is never removed, so the store refuses the whole range.
         if (idx < 0 || !canRemoveFrom(s.messages, idx)) return s;
-        const kept = s.messages.slice(0, idx);
         return {
-          ...s,
-          messages: kept,
-          contextChars: calcContextChars(kept),
+          ...withMessages(s, s.messages.slice(0, idx)),
           updatedAt: Date.now(),
         };
       }),
@@ -290,11 +401,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const idx = s.messages.findIndex((m) => m.id === messageId);
         // Removes the messages after `messageId`, so the same guard applies to the range it removes.
         if (idx < 0 || !canRemoveFrom(s.messages, idx)) return s;
-        const trimmed = s.messages.slice(0, idx + 1);
         return {
-          ...s,
-          messages: trimmed,
-          contextChars: calcContextChars(trimmed),
+          ...withMessages(s, s.messages.slice(0, idx + 1)),
           updatedAt: Date.now(),
         };
       }),
@@ -370,9 +478,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   discardEmptySessions: (keepId: string | null) => {
     // A Dispatch task's session stays even while it is empty: the task is stored without messages until it starts.
+    // A stored conversation whose messages are not read yet has messages (see `hasMessages`), so it stays too.
     set((state) => ({
       sessions: state.sessions.filter(
-        (s) => s.kind === "dispatch" || s.messages.length > 0 || s.id === keepId,
+        (s) => s.kind === "dispatch" || hasMessages(s) || s.id === keepId,
       ),
     }));
   },

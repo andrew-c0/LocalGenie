@@ -1,4 +1,4 @@
-import { messagesOf, useChatStore } from "../stores/chatStore";
+import { ensureMessagesLoaded, messagesOf, useChatStore } from "../stores/chatStore";
 import { type ApprovalDecision, useToolApprovalStore } from "../stores/toolApprovalStore";
 import { useToolStore } from "../stores/toolStore";
 import type { ChatToolCall, ToolApproval } from "../types";
@@ -57,6 +57,8 @@ export async function runToolRounds(sessionId: string, run: ModelRun): Promise<S
   // The run owns the model between its requests too, when no stream is open (see `replyBelongsTo`).
   useChatStore.getState().setToolRunSessionId(sessionId);
   try {
+    // The rounds read and write the conversation's messages, so they are read first (a no-op once they are).
+    await ensureMessagesLoaded(sessionId);
     return await loopRounds(sessionId, run);
   } finally {
     const chat = useChatStore.getState();

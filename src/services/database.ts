@@ -4,6 +4,7 @@ import type {
   ChatSession,
   GenerationStats,
   Message,
+  ReplyStat,
   ReplyUsage,
   ServerSettings,
   SessionKind,
@@ -40,8 +41,8 @@ function toKind(raw: string): NonNullable<Message["kind"]> {
 
 // ─── Sessions ────────────────────────────────────────────────────
 
-/** Shape returned by the Rust backend. */
-interface DbSessionWithMessages {
+/** A session as `load_sessions` returns it: its row, plus values the backend computes. No messages. */
+interface DbSessionSummary {
   id: string;
   title: string;
   model_id: string | null;
@@ -52,6 +53,16 @@ interface DbSessionWithMessages {
   settings_overrides: string | null;
   /** `chat` or `dispatch`. A row that predates the column reads as `chat`. */
   kind: string;
+  /** The messages a person reads (not system lines, not tool rows) plus the session's chat errors. */
+  message_count: number;
+  has_files: boolean;
+  /** Latest non-blank assistant reply, cut to 2000 characters. Empty when there is none. */
+  latest_reply: string;
+  latest_model_id: string | null;
+}
+
+/** What `load_session_messages` returns for one conversation. */
+interface DbSessionMessages {
   messages: DbMessageRow[];
   errors: DbChatErrorRow[];
 }
@@ -131,48 +142,106 @@ interface DbChatErrorRow {
   created_at: number;
 }
 
+/**
+ * The messages of a conversation as the chat shows them: its stored messages and its chat errors, in time order.
+ * Errors come back as their own rows; each one sits after the reply it belongs to. Array sort is stable, so on equal
+ * timestamps the stored message stays first.
+ */
+export function messagesFromRows(
+  rows: readonly DbMessageRow[],
+  errorRows: readonly DbChatErrorRow[],
+): Message[] {
+  const messages: Message[] = rows.map((m) => ({
+    id: m.id,
+    role: toValidRole(m.role),
+    content: m.content,
+    modelId: m.model_id ?? undefined,
+    timestamp: m.created_at,
+    finishReason: m.finish_reason ?? undefined,
+    stats: toGenerationStats(m),
+    attachments: toAttachments(m.attachments),
+    usage: toUsage(m),
+    kind: toKind(m.kind),
+    systemType: m.system_type ?? undefined,
+    compute: m.compute ?? undefined,
+    coversThroughId: m.covers_through_id ?? undefined,
+    toolCalls: parseToolCalls(m.toolCalls),
+    toolRecord: parseToolRecord(m.toolRecord),
+  }));
+  const errors: Message[] = errorRows.map((e) => ({
+    id: e.id,
+    role: "assistant",
+    content: chatErrorContent(e.error),
+    timestamp: e.created_at,
+    isError: true,
+  }));
+  return [...messages, ...errors].sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/**
+ * A listed session as the store holds it before its messages are read: the row, the summary values, and no messages
+ * (`messagesLoaded` is false until `loadSessionMessages` runs for it).
+ */
+export function sessionFromSummary(row: DbSessionSummary): ChatSession {
+  return {
+    id: row.id,
+    title: row.title,
+    messages: [],
+    messagesLoaded: false,
+    messageCount: row.message_count,
+    hasFiles: row.has_files,
+    latestReply: row.latest_reply,
+    latestModelId: row.latest_model_id,
+    modelId: row.model_id ?? undefined,
+    contextChars: row.context_chars,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    pinned: row.pinned,
+    settingsOverrides: parseStoredOverrides(row.settings_overrides),
+    kind: toSessionKind(row.kind),
+  };
+}
+
+/** Every saved conversation, without its messages. Their messages are read with `loadSessionMessages`. */
 export async function loadSessions(): Promise<ChatSession[]> {
-  const rows: DbSessionWithMessages[] = await invoke("load_sessions");
-  return rows.map((row) => {
-    const messages: Message[] = row.messages.map((m) => ({
-      id: m.id,
-      role: toValidRole(m.role),
-      content: m.content,
-      modelId: m.model_id ?? undefined,
-      timestamp: m.created_at,
-      finishReason: m.finish_reason ?? undefined,
-      stats: toGenerationStats(m),
-      attachments: toAttachments(m.attachments),
-      usage: toUsage(m),
-      kind: toKind(m.kind),
-      systemType: m.system_type ?? undefined,
-      compute: m.compute ?? undefined,
-      coversThroughId: m.covers_through_id ?? undefined,
-      toolCalls: parseToolCalls(m.toolCalls),
-      toolRecord: parseToolRecord(m.toolRecord),
-    }));
-    // Errors come back as their own rows; show them in time order, after the reply they belong to.
-    const errors: Message[] = row.errors.map((e) => ({
-      id: e.id,
-      role: "assistant",
-      content: chatErrorContent(e.error),
-      timestamp: e.created_at,
-      isError: true,
-    }));
-    return {
-      id: row.id,
-      title: row.title,
-      modelId: row.model_id ?? undefined,
-      contextChars: row.context_chars,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      pinned: row.pinned,
-      settingsOverrides: parseStoredOverrides(row.settings_overrides),
-      kind: toSessionKind(row.kind),
-      // Array sort is stable, so on equal timestamps the stored message stays first.
-      messages: [...messages, ...errors].sort((a, b) => a.timestamp - b.timestamp),
-    };
-  });
+  const rows: DbSessionSummary[] = await invoke("load_sessions");
+  return rows.map(sessionFromSummary);
+}
+
+/** The messages of one saved conversation, in time order (errors included). An unknown id reads as none. */
+export async function loadSessionMessages(sessionId: string): Promise<Message[]> {
+  const stored: DbSessionMessages = await invoke("load_session_messages", { sessionId });
+  return messagesFromRows(stored.messages, stored.errors);
+}
+
+/** The ids of the conversations with a chat message that contains the query (see `message_search.rs`). */
+export async function searchConversationIds(query: string): Promise<string[]> {
+  return invoke("search_conversation_ids", { query });
+}
+
+/** A row of `reply_stat_rows`: the newest timed reply of a model in one kind of conversation. */
+interface DbReplyStatRow {
+  model_id: string;
+  is_dispatch: boolean;
+  created_at: number;
+  time_to_first_token_ms: number | null;
+  total_time_ms: number;
+  token_count: number;
+  compute: string | null;
+}
+
+/** The speed rows of the stored replies, for the model figures. Each row is one model in one kind of conversation. */
+export async function loadReplyStats(): Promise<ReplyStat[]> {
+  const rows: DbReplyStatRow[] = await invoke("reply_stat_rows");
+  return rows.map((row) => ({
+    modelId: row.model_id,
+    isDispatch: row.is_dispatch,
+    createdAt: row.created_at,
+    timeToFirstTokenMs: row.time_to_first_token_ms,
+    totalTimeMs: row.total_time_ms,
+    tokenCount: row.token_count,
+    compute: row.compute,
+  }));
 }
 
 export async function saveSession(session: ChatSession): Promise<void> {

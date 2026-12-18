@@ -55,15 +55,21 @@ export function normalizeQuery(query: string): string {
 
 /**
  * The entries a history page lists: those the filter keeps and whose title or text contains the query, in their order.
- * An empty query keeps every entry the filter keeps.
+ * An entry also matches when its session is in `matchedSessionIds`, the backend's search over the messages that are
+ * not loaded. An empty query keeps every entry the filter keeps.
  */
 export function filterConversations(
   entries: readonly ConversationEntry[],
   query: string,
   keeps: (entry: ConversationEntry) => boolean,
+  matchedSessionIds: ReadonlySet<string> = new Set(),
 ): ConversationEntry[] {
   const needle = normalizeQuery(query);
   return entries.filter(
-    (entry) => keeps(entry) && (needle === "" || entry.searchText.includes(needle)),
+    (entry) =>
+      keeps(entry) &&
+      (needle === "" ||
+        entry.searchText.includes(needle) ||
+        matchedSessionIds.has(entry.sessionId)),
   );
 }

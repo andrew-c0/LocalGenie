@@ -8,17 +8,19 @@ import {
   type ChatHeaderSession,
 } from "../../components/chat/ChatHeaderActions/ChatHeaderActions";
 import { ChatWelcome } from "../../components/chat/ChatWelcome/ChatWelcome";
+import { ConversationMessagesState } from "../../components/chat/ConversationMessagesState/ConversationMessagesState";
 import MissingFileBanner from "../../components/chat/MissingFileBanner/MissingFileBanner";
 import { NewChatInput } from "../../components/chat/NewChatInput/NewChatInput";
 import { ConversationCanvas } from "../../components/ui/ConversationCanvas/ConversationCanvas";
 import { StateBlock } from "../../components/ui/StateBlock/StateBlock";
+import { useConversationMessages } from "../../hooks/useConversationMessages";
 import { useBreadcrumbLabel } from "../../navigation/useBreadcrumbLabel";
-import { useChatStore } from "../../stores/chatStore";
+import { hasMessages, useChatStore } from "../../stores/chatStore";
 import type { ChatSession } from "../../types";
 
 /** What the page reads of the open conversation. A picked copy, so streamed message updates do not re-render the page. */
 interface OpenConversation extends ChatHeaderSession {
-  /** True while the conversation has no messages (a draft). */
+  /** True while the conversation has no messages (a draft). A stored conversation that is not read yet is not empty. */
   isEmpty: boolean;
 }
 
@@ -34,7 +36,7 @@ function openConversationOf(
     title: session.title,
     pinned: session.pinned,
     settingsOverrides: session.settingsOverrides,
-    isEmpty: session.messages.length === 0,
+    isEmpty: !hasMessages(session),
   };
 }
 
@@ -52,6 +54,8 @@ export default function ChatPage() {
   // Sessions may still be loading when the page opens, so a missing id is shown, not redirected. A Dispatch
   // task's session is not a chat, so its id reads as a missing conversation here.
   const activeSession = useChatStore(useShallow((s) => openConversationOf(s.sessions, sessionId)));
+  // The open conversation's messages are read when it opens; the transcript waits for them.
+  const messageLoad = useConversationMessages(activeSession?.id ?? null);
 
   // The last breadcrumb is the conversation's title, so a renamed chat updates the trail.
   useBreadcrumbLabel(
@@ -70,7 +74,11 @@ export default function ChatPage() {
   if (activeSession) {
     content = (
       <>
-        <ChatArea />
+        {messageLoad.status === "loaded" ? (
+          <ChatArea />
+        ) : (
+          <ConversationMessagesState load={messageLoad} />
+        )}
         {activeSession.isEmpty && (
           <div className="conversation-canvas__dock">
             <div className="conversation-canvas__column">

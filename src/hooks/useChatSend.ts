@@ -8,9 +8,10 @@ import { useChatStore } from "../stores/chatStore";
 import { useDispatchStore } from "../stores/dispatchStore";
 import { useModelStore } from "../stores/modelStore";
 import { useToolStore } from "../stores/toolStore";
-import { canSubmitChat } from "../utils/chatSubmit";
+import { canSubmitChat, messagesNote } from "../utils/chatSubmit";
 import { replyBelongsTo, summaryBelongsTo } from "../utils/streamOwner";
 import { useCliLock } from "./useCliLock";
+import { useConversationMessages } from "./useConversationMessages";
 import { type FileInput, useFileInput } from "./useFileInput";
 
 const NO_SWITCHES: readonly string[] = [];
@@ -44,6 +45,8 @@ interface ChatSend {
   serverRunning: boolean;
   /** Send is allowed now: there is text or a file, and nothing locks the field. */
   canSend: boolean;
+  /** Why the messages are not ready (loading, or the read failed). Null once they are loaded. */
+  loadNote: string | null;
 }
 
 /**
@@ -74,6 +77,9 @@ export function useChatSend(): ChatSend {
   };
   const files = useFileInput("chat", switchedOff);
   const { pending, clearPending } = files;
+  /** Nothing is sent before the conversation's messages are read: a send writes onto them. */
+  const messageLoad = useConversationMessages(activeSessionId);
+  const messagesReady = messageLoad.status === "loaded";
   /** Without the GenieX CLI nothing can be sent. The reason is shown in the Send tooltip. */
   const cliLock = useCliLock();
   /** A reply or a summary is in progress, in this chat or another. The input waits. */
@@ -92,16 +98,18 @@ export function useChatSend(): ChatSend {
   const ownsSummary =
     activeSessionId !== null && summaryBelongsTo(compactingSessionId, activeSessionId);
   const showStop = ownsReply || ownsSummary;
-  const canSend = (text.trim() !== "" || pending.length > 0) && submitReady;
+  const canSend = (text.trim() !== "" || pending.length > 0) && submitReady && messagesReady;
 
   const send = useCallback(async () => {
     const content = text.trim();
-    if ((!content && pending.length === 0) || !activeSessionId || !submitReady) return;
+    if ((!content && pending.length === 0) || !activeSessionId || !submitReady || !messagesReady) {
+      return;
+    }
     await submitPrompt(activeSessionId, userPrompt(content, pending), pending, () => {
       setText("");
       clearPending();
     });
-  }, [text, pending, clearPending, activeSessionId, submitReady]);
+  }, [text, pending, clearPending, activeSessionId, submitReady, messagesReady]);
 
   /**
    * The ownership is read from the store now, so a stream of another conversation (a Dispatch turn, or another
@@ -147,5 +155,6 @@ export function useChatSend(): ChatSend {
     cliLock,
     serverRunning: serverStatus.running,
     canSend,
+    loadNote: messagesNote(messageLoad.status),
   };
 }

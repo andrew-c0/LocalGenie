@@ -1,4 +1,4 @@
-import { messagesOf } from "../../stores/chatStore";
+import { ensureMessagesLoaded, messagesOf } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useModelStore } from "../../stores/modelStore";
 import type { DispatchTask, Message } from "../../types";
@@ -40,6 +40,9 @@ interface StartPlan {
  * (its model cannot load) rejects, and the conversation keeps its status.
  */
 export async function startOrQueue(task: DispatchTask, plan: StartPlan): Promise<void> {
+  // The turn reads and writes the conversation's messages. The check below runs after the read, and the turn is set
+  // in the same tick as that check, so two starts cannot both pass it.
+  await ensureMessagesLoaded(task.sessionId);
   if (!isTurnRunning() && !hasQueued()) {
     await beginTurn(task, plan);
     return;

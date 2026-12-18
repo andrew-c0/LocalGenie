@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import * as db from "../../../services/database";
-import { useChatStore } from "../../../stores/chatStore";
+import { hasMessages, useChatStore } from "../../../stores/chatStore";
 
 /** Delay before sessions that changed are written to the DB. */
 const SESSION_SAVE_DELAY_MS = 500;
@@ -17,8 +17,9 @@ export function useSessionPersistence() {
     const flush = () => {
       timer = undefined;
       for (const session of useChatStore.getState().sessions) {
-        // A conversation is stored once it has a message; an empty new chat stays in memory only.
-        if (dirty.has(session.id) && session.messages.length > 0) {
+        // A conversation is stored once it has a message; an empty new chat stays in memory only. A saved
+        // conversation whose messages are not read is stored, and only its session row is written here.
+        if (dirty.has(session.id) && hasMessages(session)) {
           db.saveSession(session).catch(() => undefined);
         }
       }

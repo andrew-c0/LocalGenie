@@ -1,5 +1,4 @@
-import type { BenchmarkRunSummary, ChatSession, Message } from "../types";
-import { chatSessionsOf } from "./conversations";
+import type { BenchmarkRunSummary, ReplyStat } from "../types";
 import { shortName } from "./format";
 import { modelSettingsKey } from "./modelSettings";
 
@@ -63,33 +62,30 @@ function baseNameOf(model: string): string {
   return shortName(modelSettingsKey(model));
 }
 
-/** The newest chat reply of a model that has a time and a token count. Dispatch conversations are left out. */
-export function chatFigure(sessions: ChatSession[], settingsKey: string): PerformanceFigure | null {
+/**
+ * The newest chat reply of a model that has a time and a token count, from the stored reply rows. Dispatch replies are
+ * left out.
+ */
+export function chatFigure(
+  replies: readonly ReplyStat[],
+  settingsKey: string,
+): PerformanceFigure | null {
   const target = baseNameOf(settingsKey);
-  let newest: Message | null = null;
-  for (const session of chatSessionsOf(sessions)) {
-    for (const message of session.messages) {
-      if (
-        message.role === "assistant" &&
-        message.modelId !== undefined &&
-        baseNameOf(message.modelId) === target &&
-        message.stats !== undefined &&
-        message.stats.totalTime > 0 &&
-        message.stats.tokenCount > 0 &&
-        (newest === null || message.timestamp > newest.timestamp)
-      ) {
-        newest = message;
-      }
-    }
+  let newest: ReplyStat | null = null;
+  for (const reply of replies) {
+    if (reply.isDispatch || baseNameOf(reply.modelId) !== target) continue;
+    if (newest === null || reply.createdAt > newest.createdAt) newest = reply;
   }
-  if (!newest?.stats) return null;
+  if (!newest) return null;
   return {
     source: "chat",
-    tokensPerSec: newest.stats.tokenCount / (newest.stats.totalTime / 1000),
+    tokensPerSec: newest.tokenCount / (newest.totalTimeMs / 1000),
     firstTokenSeconds:
-      newest.stats.timeToFirstToken > 0 ? newest.stats.timeToFirstToken / 1000 : null,
-    compute: newest.compute ?? null,
-    measuredAt: newest.timestamp,
+      newest.timeToFirstTokenMs !== null && newest.timeToFirstTokenMs > 0
+        ? newest.timeToFirstTokenMs / 1000
+        : null,
+    compute: newest.compute,
+    measuredAt: newest.createdAt,
   };
 }
 

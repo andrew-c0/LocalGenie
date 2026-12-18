@@ -1,6 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatSession, Message } from "../types";
-import { messagesOf, useChatStore } from "./chatStore";
+import {
+  ensureMessagesLoaded,
+  hasMessages,
+  mergeLoadedMessages,
+  messagesOf,
+  useChatStore,
+} from "./chatStore";
+
+const dbMock = vi.hoisted(() => ({ loadSessionMessages: vi.fn() }));
+vi.mock("../services/database", () => dbMock);
 
 function msg(id: string, role: Message["role"] = "user"): Message {
   return { id, role, content: id, timestamp: 1 };
@@ -24,6 +33,12 @@ function sessionWith(messages: Message[]): ChatSession {
     title: "Chat",
     messages,
     contextChars: 0,
+
+    messagesLoaded: true,
+    messageCount: 0,
+    hasFiles: false,
+    latestReply: "",
+    latestModelId: null,
     createdAt: 1,
     updatedAt: 1,
     pinned: false,
@@ -157,5 +172,174 @@ describe("Dispatch sessions", () => {
     const sessions = useChatStore.getState().sessions;
     expect(sessions).toHaveLength(1);
     expect(sessions[0].title).toBe("Renamed");
+  });
+});
+
+/** A conversation the list has, whose messages are not read yet. */
+function unloadedSession(id: string, messageCount: number): ChatSession {
+  return { ...sessionWith([]), id, messagesLoaded: false, messageCount };
+}
+
+/** A message with a given time, for the order of a merged conversation. */
+function timed(id: string, timestamp: number): Message {
+  return { id, role: "user", content: id, timestamp };
+}
+
+function sessionNow(id: string): ChatSession | undefined {
+  return useChatStore.getState().sessions.find((s) => s.id === id);
+}
+
+describe("hasMessages", () => {
+  it("is true for a loaded conversation with messages, and false for an empty one", () => {
+    expect(hasMessages(sessionWith([msg("a")]))).toBe(true);
+    expect(hasMessages(sessionWith([]))).toBe(false);
+  });
+
+  it("is true for a stored conversation whose messages are not read yet", () => {
+    expect(hasMessages(unloadedSession("u", 4))).toBe(true);
+  });
+
+  it("is false for an unloaded conversation with no stored message", () => {
+    expect(hasMessages(unloadedSession("u", 0))).toBe(false);
+  });
+
+  it("is true for an unloaded conversation that has a message added in memory", () => {
+    const session = { ...unloadedSession("u", 0), messages: [msg("new")] };
+    expect(hasMessages(session)).toBe(true);
+  });
+});
+
+describe("mergeLoadedMessages", () => {
+  it("keeps the loaded messages and the local ones not among them, in time order", () => {
+    const merged = mergeLoadedMessages(
+      [timed("a", 1), timed("b", 2)],
+      [timed("new", 3), timed("a", 1)],
+    );
+    expect(merged.map((m) => m.id)).toEqual(["a", "b", "new"]);
+  });
+
+  it("takes the loaded copy of a message that is in both", () => {
+    const loaded = { ...timed("a", 1), content: "stored" };
+    const local = { ...timed("a", 1), content: "in memory" };
+    expect(mergeLoadedMessages([loaded], [local])[0].content).toBe("stored");
+  });
+});
+
+describe("loadMessages", () => {
+  beforeEach(() => {
+    dbMock.loadSessionMessages.mockReset();
+    useChatStore.setState({ sessions: [unloadedSession("u", 2)], messageLoads: {} });
+  });
+
+  it("reads the messages of an unloaded conversation and marks it loaded", async () => {
+    dbMock.loadSessionMessages.mockResolvedValue([timed("a", 1), timed("b", 2)]);
+    await useChatStore.getState().loadMessages("u");
+    expect(dbMock.loadSessionMessages).toHaveBeenCalledWith("u");
+    expect(sessionNow("u")).toMatchObject({ messagesLoaded: true });
+    expect(messagesOf("u").map((m) => m.id)).toEqual(["a", "b"]);
+    expect(useChatStore.getState().messageLoads.u).toBeUndefined();
+  });
+
+  it("reports a loading state while the read runs", async () => {
+    let finish: (messages: Message[]) => void = () => undefined;
+    dbMock.loadSessionMessages.mockReturnValue(
+      new Promise<Message[]>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const load = useChatStore.getState().loadMessages("u");
+    expect(useChatStore.getState().messageLoads.u).toEqual({ status: "loading" });
+    finish([]);
+    await load;
+    expect(useChatStore.getState().messageLoads.u).toBeUndefined();
+  });
+
+  it("shares one read between two calls", async () => {
+    let finish: (messages: Message[]) => void = () => undefined;
+    dbMock.loadSessionMessages.mockReturnValue(
+      new Promise<Message[]>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const first = useChatStore.getState().loadMessages("u");
+    const second = useChatStore.getState().loadMessages("u");
+    finish([timed("a", 1)]);
+    await Promise.all([first, second]);
+    expect(dbMock.loadSessionMessages).toHaveBeenCalledTimes(1);
+    expect(messagesOf("u")).toHaveLength(1);
+  });
+
+  it("keeps a message added while the read runs, in time order", async () => {
+    let finish: (messages: Message[]) => void = () => undefined;
+    dbMock.loadSessionMessages.mockReturnValue(
+      new Promise<Message[]>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const load = useChatStore.getState().loadMessages("u");
+    useChatStore.getState().addMessage("u", timed("added", 9));
+    finish([timed("a", 1), timed("b", 2)]);
+    await load;
+    expect(messagesOf("u").map((m) => m.id)).toEqual(["a", "b", "added"]);
+    expect(sessionNow("u")).toMatchObject({ messagesLoaded: true });
+  });
+
+  it("records a failure, and reads again on the next call", async () => {
+    dbMock.loadSessionMessages.mockRejectedValueOnce("database is locked");
+    await expect(useChatStore.getState().loadMessages("u")).rejects.toBe("database is locked");
+    expect(useChatStore.getState().messageLoads.u).toEqual({
+      status: "failed",
+      error: "database is locked",
+    });
+    expect(sessionNow("u")).toMatchObject({ messagesLoaded: false });
+
+    dbMock.loadSessionMessages.mockResolvedValueOnce([timed("a", 1)]);
+    await useChatStore.getState().loadMessages("u");
+    expect(dbMock.loadSessionMessages).toHaveBeenCalledTimes(2);
+    expect(sessionNow("u")).toMatchObject({ messagesLoaded: true });
+    expect(useChatStore.getState().messageLoads.u).toBeUndefined();
+  });
+
+  it("does nothing for a loaded conversation or one that is not in the store", async () => {
+    await useChatStore.getState().loadMessages("chat");
+    await useChatStore.getState().loadMessages("missing");
+    expect(dbMock.loadSessionMessages).not.toHaveBeenCalled();
+  });
+
+  it("is what ensureMessagesLoaded runs for a non-React caller", async () => {
+    dbMock.loadSessionMessages.mockResolvedValue([]);
+    await ensureMessagesLoaded("u");
+    expect(dbMock.loadSessionMessages).toHaveBeenCalledWith("u");
+  });
+});
+
+describe("writes to a loaded conversation", () => {
+  it("keeps the context size of a loaded conversation counted from its messages", () => {
+    useChatStore.setState({ sessions: [sessionWith([])] });
+    useChatStore.getState().addMessage("chat", { ...msg("a"), content: "12345" });
+    expect(sessionNow("chat")).toMatchObject({ contextChars: 5 });
+  });
+});
+
+describe("discardEmptySessions with stored conversations", () => {
+  it("keeps a stored conversation whose messages are not read, and drops an empty draft", () => {
+    useChatStore.setState({
+      sessions: [unloadedSession("stored", 3), { ...sessionWith([]), id: "draft" }],
+    });
+    useChatStore.getState().discardEmptySessions(null);
+    expect(useChatStore.getState().sessions.map((s) => s.id)).toEqual(["stored"]);
+  });
+});
+
+describe("createSession with stored conversations", () => {
+  it("does not reuse a stored conversation as the new-chat draft", () => {
+    useChatStore.setState({ sessions: [unloadedSession("stored", 3)], activeSessionId: null });
+    const id = useChatStore.getState().createSession();
+    expect(id).not.toBe("stored");
+  });
+
+  it("reuses an empty draft", () => {
+    useChatStore.setState({ sessions: [{ ...sessionWith([]), id: "draft" }] });
+    expect(useChatStore.getState().createSession()).toBe("draft");
   });
 });

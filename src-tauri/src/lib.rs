@@ -269,6 +269,9 @@ pub fn run() {
             files::file_exists,
             // Database
             database::sessions::load_sessions,
+            database::sessions::load_session_messages,
+            database::message_search::search_conversation_ids,
+            database::reply_stats::reply_stat_rows,
             database::sessions::save_session,
             database::sessions::delete_session,
             // Dispatch (agent mode tasks)

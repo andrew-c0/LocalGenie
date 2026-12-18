@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RECORDED_CONFIG } from "../test/benchmarkFixtures";
-import type { BenchmarkRunSummary, ChatSession, Message } from "../types";
+import type { BenchmarkRunSummary, ReplyStat } from "../types";
 import {
   benchmarkFigure,
   chatFigure,
@@ -45,29 +45,17 @@ function run(overrides: Partial<BenchmarkRunSummary> = {}): BenchmarkRunSummary 
   };
 }
 
-function reply(overrides: Partial<Message> = {}): Message {
+/** A stored reply's speed row: 20 tokens in 2 s (10 tokens/s), first token at 0.3 s, on the GPU. */
+function replyStat(overrides: Partial<ReplyStat> = {}): ReplyStat {
   return {
-    id: "m1",
-    role: "assistant",
-    content: "hi",
-    timestamp: DAY,
     modelId: "org/model",
-    stats: { timeToFirstToken: 300, totalTime: 2000, tokenCount: 20, promptChars: 5 },
+    isDispatch: false,
+    createdAt: DAY,
+    timeToFirstTokenMs: 300,
+    totalTimeMs: 2000,
+    tokenCount: 20,
     compute: "gpu",
     ...overrides,
-  };
-}
-
-function session(messages: Message[], kind: ChatSession["kind"] = "chat"): ChatSession {
-  return {
-    id: `s-${messages.length}`,
-    title: "Chat",
-    messages,
-    contextChars: 0,
-    createdAt: DAY,
-    updatedAt: DAY,
-    pinned: false,
-    kind,
   };
 }
 
@@ -116,13 +104,11 @@ describe("benchmarkFigure", () => {
 
 describe("chatFigure", () => {
   it("reads the newest reply of this model", () => {
-    const sessions = [
-      session([
-        reply({ id: "old", timestamp: DAY }),
-        reply({ id: "new", timestamp: DAY + 9000, compute: "npu" }),
-      ]),
+    const replies = [
+      replyStat({ createdAt: DAY }),
+      replyStat({ createdAt: DAY + 9000, compute: "npu" }),
     ];
-    const figure = chatFigure(sessions, "org/model");
+    const figure = chatFigure(replies, "org/model");
     expect(figure?.source).toBe("chat");
     expect(figure?.tokensPerSec).toBe(10);
     expect(figure?.firstTokenSeconds).toBe(0.3);
@@ -131,19 +117,30 @@ describe("chatFigure", () => {
   });
 
   it("matches the short name a chat reply may hold", () => {
-    expect(chatFigure([session([reply({ modelId: "model" })])], "org/model")).not.toBeNull();
+    expect(chatFigure([replyStat({ modelId: "model" })], "org/model")).not.toBeNull();
   });
 
   it("ignores another model and Dispatch conversations", () => {
-    expect(chatFigure([session([reply({ modelId: "org/other" })])], "org/model")).toBeNull();
-    expect(chatFigure([session([reply()], "dispatch")], "org/model")).toBeNull();
+    expect(chatFigure([replyStat({ modelId: "org/other" })], "org/model")).toBeNull();
+    expect(chatFigure([replyStat({ isDispatch: true })], "org/model")).toBeNull();
   });
 
-  it("ignores replies with no time or no tokens", () => {
-    const empty = reply({
-      stats: { timeToFirstToken: 0, totalTime: 0, tokenCount: 0, promptChars: 0 },
-    });
-    expect(chatFigure([session([empty])], "org/model")).toBeNull();
+  it("reads a dispatch reply as nothing even when it is newer than the chat replies", () => {
+    const replies = [
+      replyStat({ createdAt: DAY }),
+      replyStat({ createdAt: DAY + 9000, isDispatch: true, compute: "npu" }),
+    ];
+    expect(chatFigure(replies, "org/model")?.measuredAt).toBe(DAY);
+  });
+
+  it("reads no first token time when the reply has none", () => {
+    const figure = chatFigure([replyStat({ timeToFirstTokenMs: null })], "org/model");
+    expect(figure?.firstTokenSeconds).toBeNull();
+    expect(figure?.tokensPerSec).toBe(10);
+  });
+
+  it("gives null when there are no replies", () => {
+    expect(chatFigure([], "org/model")).toBeNull();
   });
 });
 

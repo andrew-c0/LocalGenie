@@ -1,12 +1,15 @@
+import { useConversationMessages } from "../../../hooks/useConversationMessages";
 import { useOverlayPanel } from "../../../hooks/useOverlayPanel";
 import { useSessionMessages } from "../../../hooks/useSessionMessages";
 import { useTurnAvailability } from "../../../hooks/useTurnAvailability";
 import { useChatStore } from "../../../stores/chatStore";
 import { useToolJobStore } from "../../../stores/toolJobStore";
 import type { DispatchTask } from "../../../types";
+import { messagesNote } from "../../../utils/chatSubmit";
 import { toolCallsLabel } from "../../../utils/conversationActivity";
 import { isBusy } from "../../../utils/dispatchTask";
 import { streamBelongsTo, summaryBelongsTo } from "../../../utils/streamOwner";
+import { ConversationMessagesState } from "../../chat/ConversationMessagesState/ConversationMessagesState";
 import MessageList from "../../chat/MessageList/MessageList";
 import { OverlayBar } from "../../ui/OverlayBar/OverlayBar";
 import { OverlayPanel } from "../../ui/OverlayPanel/OverlayPanel";
@@ -31,12 +34,15 @@ interface ConversationViewProps {
  * tool calls open over the transcript from a bar above the box, so nothing below them moves.
  */
 export function ConversationView({ task }: ConversationViewProps) {
+  const messageLoad = useConversationMessages(task.sessionId);
   const messages = useSessionMessages(task.sessionId);
   const isStreaming = useChatStore((s) => s.isStreaming);
   const compacting = useChatStore((s) => s.compacting);
   const activeStream = useChatStore((s) => s.activeStream);
   const compactingSessionId = useChatStore((s) => s.compactingSessionId);
-  const { blocker, queuedNote } = useTurnAvailability(task.id);
+  const { blocker: turnBlocker, queuedNote } = useTurnAvailability(task.id);
+  // The message box waits for the conversation's messages too: a send writes onto them.
+  const blocker = messagesNote(messageLoad.status) ?? turnBlocker;
   const actions = useConversationActions(task.id);
   const switches = useSessionToolSwitches(task.sessionId);
   const toolActivity = useToolActivity(messages);
@@ -61,20 +67,24 @@ export function ConversationView({ task }: ConversationViewProps) {
       )}
 
       <div className="conversation-view__body">
-        <MessageList
-          viewKey={task.sessionId}
-          messages={messages}
-          isStreaming={isStreaming}
-          compacting={compacting}
-          replyOwned={streamBelongsTo(activeStream, task.sessionId)}
-          summaryOwned={summaryBelongsTo(compactingSessionId, task.sessionId)}
-          toolPhase={toolPhase}
-          runningCall={runningCall}
-          readOnly
-          inDispatch
-          quickReplies={{ canAnswer: blocker === null, onAnswer: actions.send }}
-          className="conversation-canvas__transcript"
-        />
+        {messageLoad.status === "loaded" ? (
+          <MessageList
+            viewKey={task.sessionId}
+            messages={messages}
+            isStreaming={isStreaming}
+            compacting={compacting}
+            replyOwned={streamBelongsTo(activeStream, task.sessionId)}
+            summaryOwned={summaryBelongsTo(compactingSessionId, task.sessionId)}
+            toolPhase={toolPhase}
+            runningCall={runningCall}
+            readOnly
+            inDispatch
+            quickReplies={{ canAnswer: blocker === null, onAnswer: actions.send }}
+            className="conversation-canvas__transcript"
+          />
+        ) : (
+          <ConversationMessagesState load={messageLoad} />
+        )}
         {activityPanel.open && (
           <div className="conversation-view__overlay conversation-canvas__dock">
             <div className="conversation-canvas__column conversation-view__overlay-column">

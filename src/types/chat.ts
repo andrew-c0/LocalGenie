@@ -136,7 +136,21 @@ export interface GenerationStats {
 export interface ChatSession {
   id: string;
   title: string;
+  /**
+   * The conversation's messages, in order. Empty until `messagesLoaded`: a listed conversation reads its messages
+   * when it opens (`loadMessages` in the chat store). Writes to them need the messages loaded first.
+   */
   messages: Message[];
+  /** True once `messages` holds the stored messages. A conversation from the list starts unloaded. */
+  messagesLoaded: boolean;
+  /** The messages a person reads (not system lines or tool rows), as stored. Used until the messages are loaded. */
+  messageCount: number;
+  /** True when a stored message has a file attached. Used until the messages are loaded. */
+  hasFiles: boolean;
+  /** Text of the latest assistant reply, as stored (cut to 2000 characters). Used until the messages are loaded. */
+  latestReply: string;
+  /** The model of the latest assistant reply that names one, as stored. Null when none. Used until loaded. */
+  latestModelId: string | null;
   modelId?: string;
   contextChars: number;
   createdAt: number;
@@ -148,6 +162,26 @@ export interface ChatSession {
   /** What the session is. Absent means `chat`. A Dispatch task's session is `dispatch` and is not listed as a chat. */
   kind?: SessionKind;
 }
+
+/**
+ * The speed of one stored assistant reply that has a time and a token count. Rows are the newest reply of a model in
+ * one kind of conversation (Dispatch or not); see `loadReplyStats`.
+ */
+export interface ReplyStat {
+  modelId: string;
+  /** True when the reply is in a Dispatch session. */
+  isDispatch: boolean;
+  /** Epoch ms when the reply was written. */
+  createdAt: number;
+  timeToFirstTokenMs: number | null;
+  totalTimeMs: number;
+  tokenCount: number;
+  /** The compute target the reply was generated on, or null when not kept. */
+  compute: string | null;
+}
+
+/** Where a conversation's messages stand in memory: not read yet (or reading), read, or the read failed. */
+export type MessagesStatus = "loading" | "loaded" | "error";
 
 /** A conversation (`chat`) or the session of a Dispatch task (`dispatch`). */
 export type SessionKind = "chat" | "dispatch";

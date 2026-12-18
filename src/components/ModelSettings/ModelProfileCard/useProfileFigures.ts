@@ -1,5 +1,5 @@
 import { useAppDetails } from "../../../hooks/useAppDetails";
-import { useChatStore } from "../../../stores/chatStore";
+import { useReplyStats } from "../../../hooks/useReplyStats";
 import { useRamEstimateStore } from "../../../stores/ramEstimateStore";
 import {
   benchmarkFigure,
@@ -34,14 +34,14 @@ export function useProfileFigures(
   windowTokens: number | null,
 ): ProfileFigures {
   const { runs, read } = useBenchmarkRead();
-  const sessions = useChatStore((s) => s.sessions);
+  const replies = useReplyStats();
   const stored = useRamEstimateStore((s) => s.ramByModel[settingsKey]);
   // A QAIRT bundle's window is fixed, so only the stored share is used for it.
   const kvBytes = useContextMemory(engine === "qairt" ? null : modelName, windowTokens, true);
   const totalBytes = useAppDetails().data?.platform.totalMemoryBytes ?? null;
 
   // Until the runs are read, the benchmark side is empty, so a chat reply can still show.
-  const figure = benchmarkFigure(runs, settingsKey, compute) ?? chatFigure(sessions, settingsKey);
+  const figure = benchmarkFigure(runs, settingsKey, compute) ?? chatFigure(replies, settingsKey);
 
   return {
     speed: speedText(figure, read),

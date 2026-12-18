@@ -1,4 +1,4 @@
-import { messagesOf, useChatStore } from "../stores/chatStore";
+import { ensureMessagesLoaded, messagesOf, useChatStore } from "../stores/chatStore";
 import { useModelStore } from "../stores/modelStore";
 import type { CompactRequest, CompactResult, Message } from "../types";
 import {
@@ -161,6 +161,7 @@ export function summariseConversation(sessionId: string, run: ModelRun): Promise
  */
 export async function compactConversationNow(sessionId: string): Promise<void> {
   try {
+    await ensureMessagesLoaded(sessionId);
     const run = await resolveModelRun(sessionId);
     // Read after the await: the conversation is what it is when the summary starts.
     const chat = useChatStore.getState();

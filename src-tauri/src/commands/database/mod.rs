@@ -5,8 +5,10 @@ pub(crate) mod chat_errors;
 pub(crate) mod downloaded_models;
 mod facets;
 pub(crate) mod message_delete;
+pub(crate) mod message_search;
 pub(crate) mod messages;
 pub(crate) mod preferences;
+pub(crate) mod reply_stats;
 pub(crate) mod sessions;
 pub(crate) mod settings;
 #[cfg(test)]

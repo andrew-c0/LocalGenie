@@ -8,6 +8,12 @@ function session(id: string): ChatSession {
     title: id,
     messages: [],
     contextChars: 0,
+
+    messagesLoaded: true,
+    messageCount: 0,
+    hasFiles: false,
+    latestReply: "",
+    latestModelId: null,
     createdAt: 0,
     updatedAt: 0,
     pinned: false,

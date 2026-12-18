@@ -2,12 +2,14 @@ import { Avatar, Body1, Button, Caption1 } from "@fluentui/react-components";
 import { ArrowReplyRegular, BotRegular, DeleteRegular } from "@fluentui/react-icons";
 import { memo, useState } from "react";
 import * as db from "../../services/database";
-import { useChatStore } from "../../stores/chatStore";
+import { ensureMessagesLoaded, useChatStore } from "../../stores/chatStore";
 import { useReplyStatsStore } from "../../stores/replyStatsStore";
 import type { Message } from "../../types";
 import { canRemoveFrom } from "../../utils/compaction";
+import { errorMessage } from "../../utils/errorMessage";
 import { formatDuration, formatTokPerSec } from "../../utils/format";
 import { parseThinking } from "../../utils/thinking";
+import { toast } from "../../utils/toast";
 import { AttachmentList } from "../chat/AttachmentList/AttachmentList";
 import { ThinkingBlock } from "../chat/ThinkingBlock/ThinkingBlock";
 import { ConfirmDialog } from "../ui/ConfirmDialog/ConfirmDialog";
@@ -19,7 +21,14 @@ import "./MessageBubble.css";
  * stop being sent with later turns. Nothing is removed when a summary covers the message or the
  * range holds a summary row; the store refuses the same range.
  */
-function removeFrom(sessionId: string, messageId: string) {
+async function removeFrom(sessionId: string, messageId: string) {
+  // The removal works on the messages in memory, so they are read first (a no-op once they are).
+  try {
+    await ensureMessagesLoaded(sessionId);
+  } catch (err) {
+    toast.error("Message not deleted", errorMessage(err));
+    return;
+  }
   const store = useChatStore.getState();
   const session = store.sessions.find((s) => s.id === sessionId);
   const idx = session?.messages.findIndex((m) => m.id === messageId) ?? -1;
@@ -154,7 +163,7 @@ function MessageBubble({
           confirmLabel="Delete"
           onConfirm={() => {
             setConfirmingDelete(false);
-            removeFrom(activeSessionId, message.id);
+            void removeFrom(activeSessionId, message.id);
           }}
           onCancel={() => setConfirmingDelete(false)}
         />

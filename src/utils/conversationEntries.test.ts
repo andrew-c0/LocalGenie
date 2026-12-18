@@ -136,6 +136,64 @@ describe("chatEntryOf", () => {
   });
 });
 
+/** A listed conversation: its messages are not read, and the summary values stand for them. */
+function listedOf(
+  overrides: Partial<ChatSession> & { id: string; messageCount: number },
+): ChatSession {
+  return sessionOf({
+    messagesLoaded: false,
+    hasFiles: false,
+    latestReply: "",
+    latestModelId: null,
+    ...overrides,
+  });
+}
+
+describe("chatEntryOf for a conversation whose messages are not read", () => {
+  const messages: Message[] = [
+    messageOf({
+      id: "1",
+      role: "user",
+      content: "hello",
+      attachments: [{ name: "a.txt" } as NonNullable<Message["attachments"]>[number]],
+    }),
+    messageOf({ id: "2", role: "assistant", content: "hi there", modelId: "llama" }),
+    messageOf({ id: "3", role: "system", content: "model changed", kind: "system" }),
+  ];
+
+  it("gives the same entry as the loaded messages, except the text a search reads", () => {
+    const loaded = sessionOf({ id: "chat", title: "Plans", updatedAt: 500, messages });
+    const listed = listedOf({
+      id: "chat",
+      title: "Plans",
+      updatedAt: 500,
+      messageCount: 2,
+      hasFiles: true,
+      latestReply: "hi there",
+      latestModelId: "llama",
+    });
+    const fromLoaded = chatEntryOf(loaded);
+    expect(fromLoaded).not.toBeNull();
+    expect(chatEntryOf(listed)).toEqual({ ...fromLoaded, searchText: "plans" });
+  });
+
+  it("searches only the title until the messages are read", () => {
+    const listed = listedOf({ id: "chat", title: "Plans", messageCount: 2 });
+    expect(chatEntryOf(listed)?.searchText).toBe("plans");
+  });
+
+  it("has no entry for a stored count of zero", () => {
+    expect(chatEntryOf(listedOf({ id: "empty", messageCount: 0 }))).toBeNull();
+  });
+
+  it("keeps the same entry object while its session is unchanged", () => {
+    const session = sessionOf({ id: "chat", messages });
+    expect(chatEntryOf(session)).toBe(chatEntryOf(session));
+    const [first] = chatEntriesOf([session]);
+    expect(chatEntriesOf([session])[0]).toBe(first);
+  });
+});
+
 describe("chatEntriesOf", () => {
   it("leaves out Dispatch sessions and drafts, and sorts the rest newest first", () => {
     const sessions: ChatSession[] = [
@@ -211,5 +269,33 @@ describe("conversationMetaOf", () => {
     const withModel = { ...entry, updatedAt: 0, messageCount: 2, modelId: "org/Llama-3" };
     expect(conversationMetaOf(withModel, 0)).toBe("just now · 2 messages");
     expect(conversationMetaOf(withModel, 0, true)).toBe("just now · 2 messages · Llama-3");
+  });
+});
+
+describe("dispatchEntryOf for a session whose messages are not read", () => {
+  it("reads the reply, the count and the files from the stored summary", () => {
+    const task = taskOf({ id: "t1", sessionId: "s1", goal: "Check disks", report: "fallback" });
+    const listed = listedOf({
+      id: "s1",
+      kind: "dispatch",
+      title: "Check disks",
+      messageCount: 4,
+      hasFiles: true,
+      latestReply: "Disks are fine.",
+      latestModelId: "qwen",
+    });
+    expect(dispatchEntryOf(task, listed, {})).toMatchObject({
+      snippet: "Disks are fine.",
+      messageCount: 4,
+      hasFiles: true,
+      modelId: "qwen",
+      searchText: "check disks\ncheck disks",
+    });
+  });
+
+  it("falls back to the report when the stored summary has no reply", () => {
+    const task = taskOf({ id: "t1", sessionId: "s1", goal: "Check disks", report: "All done." });
+    const listed = listedOf({ id: "s1", kind: "dispatch", messageCount: 0 });
+    expect(dispatchEntryOf(task, listed, {}).snippet).toBe("All done.");
   });
 });

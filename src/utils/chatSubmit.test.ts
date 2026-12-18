@@ -4,6 +4,7 @@ import {
   canSubmitChat,
   chatBusyNote,
   chatPlaceholder,
+  messagesNote,
   newChatNote,
   newChatPlaceholder,
 } from "./chatSubmit";
@@ -83,5 +84,16 @@ describe("chatBusyNote", () => {
     expect(chatBusyNote(true, true)).toBe("Dispatch is using the model");
     expect(chatBusyNote(false, true)).toBe("Another chat is using the model.");
     expect(chatBusyNote(false, false)).toBeNull();
+  });
+});
+
+describe("messagesNote", () => {
+  it("says nothing once the messages are loaded", () => {
+    expect(messagesNote("loaded")).toBeNull();
+  });
+
+  it("says the conversation is loading, or that it could not be loaded", () => {
+    expect(messagesNote("loading")).toBe("Loading the conversation…");
+    expect(messagesNote("error")).toBe("The conversation could not be loaded. Try again above.");
   });
 });

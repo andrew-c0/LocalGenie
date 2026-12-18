@@ -2,7 +2,7 @@ import { Button, Spinner } from "@fluentui/react-components";
 import { PlugConnectedRegular } from "@fluentui/react-icons";
 import { useMemo } from "react";
 import { useLiveSystemMemory } from "../../../hooks/useLiveSystemMemory";
-import { useChatStore } from "../../../stores/chatStore";
+import { useReplyStats } from "../../../hooks/useReplyStats";
 import { useModelStore } from "../../../stores/modelStore";
 import { formatGigabytes } from "../../../utils/format";
 import {
@@ -30,15 +30,14 @@ export function ThisPcCard() {
   const activeModelId = useModelStore((s) => s.activeModelId);
   const loadedCompute = useModelStore((s) => s.loadedCompute);
   const compute = useModelStore((s) => s.compute);
-  const sessions = useChatStore((s) => s.sessions);
+  const replies = useReplyStats();
   const memory = memoryUseOf(useLiveSystemMemory());
 
   const model = loadedModelOf(loaded, activeModelId, models);
   const modelKey = model?.key ?? null;
-  // The reply scan reads every message, so it runs again only when the conversations or the model change.
   const tokensPerSec = useMemo(
-    () => (modelKey === null ? null : lastReplyTokensPerSec(sessions, modelKey)),
-    [sessions, modelKey],
+    () => (modelKey === null ? null : lastReplyTokensPerSec(replies, modelKey)),
+    [replies, modelKey],
   );
   const facts = model
     ? loadedFactsLineOf(loadedCompute ?? compute, model.precision, tokensPerSec)

@@ -8,7 +8,10 @@ import { ChatToolsChip } from "./ToolsChip/ChatToolsChip";
 export default function ChatInput() {
   const chat = useChatSend();
   const stopLabel = chat.ownsSummary ? "Stop summarising" : "Stop generation";
-  const note = chat.cliLock ?? chatBusyNote(chat.dispatchRunning, chat.busy && !chat.showStop);
+  const note =
+    chat.cliLock ??
+    chat.loadNote ??
+    chatBusyNote(chat.dispatchRunning, chat.busy && !chat.showStop);
 
   return (
     <FileComposer

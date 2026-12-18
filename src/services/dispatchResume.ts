@@ -1,4 +1,4 @@
-import { messagesOf, useChatStore } from "../stores/chatStore";
+import { ensureMessagesLoaded, messagesOf, useChatStore } from "../stores/chatStore";
 import { dispatchTitleNow, useDispatchStore } from "../stores/dispatchStore";
 import { useModelStore } from "../stores/modelStore";
 import type { DispatchTask } from "../types";
@@ -19,10 +19,7 @@ import { continueTask } from "./dispatchRunner";
  */
 export async function continueInterrupted(tasks: readonly DispatchTask[]): Promise<void> {
   const first = tasks[0];
-  const model =
-    first && continueAction(contextMessagesOf(messagesOf(first.sessionId))) === "run"
-      ? recordedModelOf(first)
-      : null;
+  const model = first ? await modelToLoadFor(first) : null;
   if (model !== null && !isActive(model)) toast.info("Loading model", model);
   for (const task of tasks) {
     try {
@@ -48,6 +45,21 @@ export async function stopInterrupted(tasks: readonly DispatchTask[]): Promise<v
       toast.error(`Could not update "${titleOf(task)}"`, errorMessage(err));
     }
   }
+}
+
+/**
+ * The model the first conversation loads before it continues: its recorded model, when its last reply does not answer
+ * it already. Its messages are read first. A read that fails gives null here; `continueTask` reads them again and
+ * reports the failure for that conversation.
+ */
+async function modelToLoadFor(task: DispatchTask): Promise<string | null> {
+  try {
+    await ensureMessagesLoaded(task.sessionId);
+  } catch {
+    return null;
+  }
+  const messages = contextMessagesOf(messagesOf(task.sessionId));
+  return continueAction(messages) === "run" ? recordedModelOf(task) : null;
 }
 
 function titleOf(task: DispatchTask): string {

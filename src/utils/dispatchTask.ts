@@ -57,6 +57,12 @@ export function newDispatchSession(task: DispatchTask): ChatSession {
     id: task.sessionId,
     title: cutChars(task.goal, TITLE_MAX_CHARS),
     messages: [],
+    // A session made here is new, so its (empty) messages are all there is.
+    messagesLoaded: true,
+    messageCount: 0,
+    hasFiles: false,
+    latestReply: "",
+    latestModelId: null,
     contextChars: 0,
     createdAt: task.createdAt,
     updatedAt: task.createdAt,

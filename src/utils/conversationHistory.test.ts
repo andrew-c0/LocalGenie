@@ -88,4 +88,19 @@ describe("filterConversations", () => {
     expect(filterConversations(entries, "", pinnedOnly).map((e) => e.id)).toEqual(["b"]);
     expect(filterConversations(entries, "jacket", pinnedOnly)).toEqual([]);
   });
+
+  it("also matches an entry whose session the backend search found, by its session id", () => {
+    const unloaded = [entryOf({ id: "d", sessionId: "session-d", searchText: "title only" })];
+    const found = new Set(["session-d"]);
+    expect(filterConversations(unloaded, "rent", () => true, found).map((e) => e.id)).toEqual([
+      "d",
+    ]);
+    expect(filterConversations(unloaded, "rent", () => true).map((e) => e.id)).toEqual([]);
+  });
+
+  it("keeps the filter over the backend matches", () => {
+    const pinnedOnly = (entry: ConversationEntry) => keepsChatEntry(entry, "pinned");
+    const found = new Set(["a", "c"]);
+    expect(filterConversations(entries, "zzz", pinnedOnly, found)).toEqual([]);
+  });
 });

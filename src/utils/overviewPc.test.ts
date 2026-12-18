@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChatSession, Message, ModelInfo } from "../types";
+import type { ModelInfo, ReplyStat } from "../types";
 import { lastReplyTokensPerSec, loadedFactsLineOf, loadedModelOf, memoryUseOf } from "./overviewPc";
 
 const GB = 1_073_741_824;
@@ -9,32 +9,22 @@ const MODELS: ModelInfo[] = [
   { name: "other/llama-GGUF", size: "1 GB", source: "hf", precisions: [] },
 ];
 
+/** A stored reply's speed row: `tokens` generated in `ms` milliseconds. */
 function reply(
-  id: string,
-  timestamp: number,
   modelId: string,
+  createdAt: number,
   tokens: number,
   ms: number,
-): Message {
+  isDispatch = false,
+): ReplyStat {
   return {
-    id,
-    role: "assistant",
-    content: "hi",
-    timestamp,
     modelId,
-    stats: { timeToFirstToken: 100, totalTime: ms, tokenCount: tokens, promptChars: 4 },
-  };
-}
-
-function session(messages: Message[]): ChatSession {
-  return {
-    id: "s",
-    title: "t",
-    messages,
-    contextChars: 0,
-    createdAt: 0,
-    updatedAt: 0,
-    pinned: false,
+    isDispatch,
+    createdAt,
+    timeToFirstTokenMs: 100,
+    totalTimeMs: ms,
+    tokenCount: tokens,
+    compute: null,
   };
 }
 
@@ -61,21 +51,28 @@ describe("loadedModelOf", () => {
 
 describe("lastReplyTokensPerSec", () => {
   it("reads the newest reply of the loaded model across conversations", () => {
-    const sessions = [
-      session([reply("old", 100, "org/gemma-4-E4B-it-GGUF", 100, 10_000)]),
-      session([reply("new", 200, "gemma-4-E4B-it-GGUF:Q4_0", 380, 10_000)]),
+    const replies = [
+      reply("org/gemma-4-E4B-it-GGUF", 100, 100, 10_000),
+      reply("gemma-4-E4B-it-GGUF:Q4_0", 200, 380, 10_000),
     ];
-    expect(lastReplyTokensPerSec(sessions, "gemma-4-E4B-it-GGUF")).toBeCloseTo(38);
+    expect(lastReplyTokensPerSec(replies, "gemma-4-E4B-it-GGUF")).toBeCloseTo(38);
   });
 
-  it("ignores replies of another model and replies without stats", () => {
-    const sessions = [
-      session([
-        reply("other", 300, "other/llama-GGUF", 500, 1000),
-        { ...reply("bare", 400, "gemma-4-E4B-it-GGUF", 1, 1000), stats: undefined },
-      ]),
+  it("counts a Dispatch reply too", () => {
+    const replies = [
+      reply("gemma-4-E4B-it-GGUF", 100, 100, 10_000),
+      reply("gemma-4-E4B-it-GGUF", 300, 50, 1000, true),
     ];
-    expect(lastReplyTokensPerSec(sessions, "gemma-4-E4B-it-GGUF")).toBeNull();
+    expect(lastReplyTokensPerSec(replies, "gemma-4-E4B-it-GGUF")).toBeCloseTo(50);
+  });
+
+  it("ignores replies of another model", () => {
+    const replies = [reply("other/llama-GGUF", 300, 500, 1000)];
+    expect(lastReplyTokensPerSec(replies, "gemma-4-E4B-it-GGUF")).toBeNull();
+  });
+
+  it("is null when there are no replies", () => {
+    expect(lastReplyTokensPerSec([], "gemma-4-E4B-it-GGUF")).toBeNull();
   });
 });
 

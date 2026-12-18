@@ -1,5 +1,6 @@
 import { Button } from "@fluentui/react-components";
 import { useNavigate } from "react-router-dom";
+import { useConversationMessages } from "../../../hooks/useConversationMessages";
 import { useSessionMessages } from "../../../hooks/useSessionMessages";
 import { useTurnAvailability } from "../../../hooks/useTurnAvailability";
 import type { ConversationEntry } from "../../../utils/conversationEntries";
@@ -25,10 +26,12 @@ interface NeedsYouCardProps {
  */
 export function NeedsYouCard({ entry, now }: NeedsYouCardProps) {
   const navigate = useNavigate();
+  const messageLoad = useConversationMessages(entry.sessionId);
   const messages = useSessionMessages(entry.sessionId);
   const { blocker } = useTurnAvailability(entry.id);
   const { send } = useConversationActions(entry.id);
-  const ask = pendingQuestionOf(messages);
+  // A question is answered here once its messages are read; until then the card only opens the conversation.
+  const ask = messageLoad.status === "loaded" ? pendingQuestionOf(messages) : null;
   const inPlace = ask !== null && answerInPlaceOf(ask);
 
   return (

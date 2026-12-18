@@ -1,3 +1,5 @@
+import type { MessagesStatus } from "../types";
+
 /** What a chat's message field waits for before it can send: a reply or summary, a Dispatch turn, the CLI and the server. */
 export interface ChatSubmitState {
   /** A reply or a summary is in progress, in any chat. */
@@ -50,4 +52,19 @@ export function chatPlaceholder(cliLock: string | null, serverRunning: boolean):
 export function chatBusyNote(dispatchRunning: boolean, otherChatBusy: boolean): string | null {
   if (dispatchRunning) return "Dispatch is using the model";
   return otherChatBusy ? "Another chat is using the model." : null;
+}
+
+/**
+ * The note under a conversation's field while its messages are not in memory: that they are loading, or that the read
+ * failed. Null once they are loaded, so nothing is said then.
+ */
+export function messagesNote(status: MessagesStatus): string | null {
+  switch (status) {
+    case "loaded":
+      return null;
+    case "loading":
+      return "Loading the conversation…";
+    case "error":
+      return "The conversation could not be loaded. Try again above.";
+  }
 }

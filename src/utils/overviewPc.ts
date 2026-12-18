@@ -1,4 +1,4 @@
-import type { ChatSession, ModelInfo } from "../types";
+import type { ModelInfo, ReplyStat } from "../types";
 import { shortName } from "./format";
 import { shortModelKey } from "./modelKey";
 import { computeLabel } from "./modelPerformance";
@@ -41,26 +41,20 @@ export function loadedModelOf(
 }
 
 /**
- * The tokens per second of the newest reply the loaded model wrote, in any conversation, or null when no such reply has
- * a time and a token count. Replies of another model do not count: the figure is the loaded model's.
+ * The tokens per second of the newest reply the loaded model wrote, in any conversation (Dispatch included), or null
+ * when no such reply has a time and a token count. Replies of another model do not count: the figure is the loaded
+ * model's.
  */
 export function lastReplyTokensPerSec(
-  sessions: readonly ChatSession[],
+  replies: readonly ReplyStat[],
   modelKey: string,
 ): number | null {
-  let newest: { at: number; tps: number } | null = null;
-  for (const session of sessions) {
-    for (const message of session.messages) {
-      const stats = message.stats;
-      if (message.role !== "assistant" || !stats || !message.modelId) continue;
-      if (stats.totalTime <= 0 || stats.tokenCount <= 0) continue;
-      if (shortModelKey(message.modelId) !== modelKey) continue;
-      if (newest === null || message.timestamp > newest.at) {
-        newest = { at: message.timestamp, tps: stats.tokenCount / (stats.totalTime / 1000) };
-      }
-    }
+  let newest: ReplyStat | null = null;
+  for (const reply of replies) {
+    if (shortModelKey(reply.modelId) !== modelKey) continue;
+    if (newest === null || reply.createdAt > newest.createdAt) newest = reply;
   }
-  return newest?.tps ?? null;
+  return newest ? newest.tokenCount / (newest.totalTimeMs / 1000) : null;
 }
 
 /** The figures of the card's memory line: the bytes in use, the total and the share in use. */

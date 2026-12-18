@@ -1,4 +1,4 @@
-import { messagesOf, overridesOf, useChatStore } from "../stores/chatStore";
+import { ensureMessagesLoaded, messagesOf, overridesOf, useChatStore } from "../stores/chatStore";
 import { useModelStore } from "../stores/modelStore";
 import type { AttachmentKind, Message, ToolDefinition } from "../types";
 import type { PendingAttachment } from "../utils/attachments";
@@ -7,6 +7,7 @@ import { isContextOverflow } from "../utils/chatError";
 import { canRemoveFrom } from "../utils/compaction";
 import { effectiveCompaction } from "../utils/compactionSettings";
 import { compactionDue, requestOverheadTokens } from "../utils/compactionTrigger";
+import { errorMessage } from "../utils/errorMessage";
 import { toast } from "../utils/toast";
 import { type SummaryOutcome, summariseBeforePrompt } from "./chatCompaction";
 import { modelChangeLine, saveSystemLine, sendTargetFor } from "./chatEvents";
@@ -40,6 +41,20 @@ async function modelTakesFiles(
   if (reasons.length === 0) return true;
   toast.error("The model cannot take these files", reasons.join(" "));
   return false;
+}
+
+/**
+ * Reads the conversation's messages before a send or a retry works on them. A read that fails is shown as a toast, and
+ * nothing is sent.
+ */
+async function messagesReadyFor(sessionId: string): Promise<boolean> {
+  try {
+    await ensureMessagesLoaded(sessionId);
+    return true;
+  } catch (err) {
+    toast.error("Message not sent", errorMessage(err));
+    return false;
+  }
 }
 
 /**
@@ -93,6 +108,7 @@ export async function submitPrompt(
   files: PendingAttachment[],
   onAccepted?: () => void,
 ): Promise<boolean> {
+  if (!(await messagesReadyFor(sessionId))) return false;
   const history = await historyForNewPrompt(sessionId, prompt, files);
   if (!history) return false;
   onAccepted?.();
@@ -261,6 +277,7 @@ async function sendPrompt(
  * removed, unless a summary covers it: then the retry stops with the chat unchanged.
  */
 export async function retryPrompt(sessionId: string, messageId: string): Promise<void> {
+  if (!(await messagesReadyFor(sessionId))) return;
   const upToRetry = messagesUpTo(sessionId, messageId);
   if (upToRetry.length === 0) return;
   if (

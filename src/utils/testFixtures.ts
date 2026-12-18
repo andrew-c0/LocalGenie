@@ -5,6 +5,11 @@ export function sessionOf(overrides: Partial<ChatSession> & { id: string }): Cha
   return {
     title: overrides.id,
     messages: [],
+    messagesLoaded: true,
+    messageCount: 0,
+    hasFiles: false,
+    latestReply: "",
+    latestModelId: null,
     contextChars: 0,
     createdAt: 0,
     updatedAt: 0,

@@ -7,7 +7,7 @@
  * `state.ts`. The other modules: `turnLoop` (the steps), `toolCalls` (a reply's calls), `queue` (start, queue
  * and end), `modelSwitch` (the model a conversation recorded), `records` (writes), `notices` and `chatGate`.
  */
-import { messagesOf, useChatStore } from "../../stores/chatStore";
+import { ensureMessagesLoaded, messagesOf, useChatStore } from "../../stores/chatStore";
 import { useDispatchStore } from "../../stores/dispatchStore";
 import { useToolApprovalStore } from "../../stores/toolApprovalStore";
 import type { PendingAttachment } from "../../utils/attachments";
@@ -102,6 +102,7 @@ export async function continueTask(taskId: string): Promise<void> {
     );
   }
   // Only what the model sees decides whether a turn is still needed (see contextMessagesOf).
+  await ensureMessagesLoaded(task.sessionId);
   const messages = contextMessagesOf(messagesOf(task.sessionId));
   if (continueAction(messages) === "finished") {
     await recordEnd(taskId, {

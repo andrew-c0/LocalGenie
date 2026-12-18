@@ -1,6 +1,7 @@
 import { Button, SearchBox } from "@fluentui/react-components";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { useMessageSearchIds } from "../../../hooks/useMessageSearchIds";
 import type { ConversationEntry } from "../../../utils/conversationEntries";
 import { filterConversations, normalizeQuery } from "../../../utils/conversationHistory";
 import { ConversationDateList } from "../ConversationDateList/ConversationDateList";
@@ -8,7 +9,7 @@ import { Flex } from "../Flex/Flex";
 import type { SegmentedOption } from "../SegmentedControl/SegmentedControl";
 import { SegmentedControl } from "../SegmentedControl/SegmentedControl";
 import { StateBlock } from "../StateBlock/StateBlock";
-import { Body } from "../Typography/Typography";
+import { Body, Meta } from "../Typography/Typography";
 import "./ConversationHistory.css";
 
 /** The search found nothing: the query, and a button that clears it. */
@@ -54,7 +55,13 @@ export function ConversationHistory<F extends string>({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<F>(filters[0].value);
   const needle = normalizeQuery(query);
-  const shown = filterConversations(entries, query, (entry) => keeps(entry, filter));
+  const messageSearch = useMessageSearchIds(query);
+  const shown = filterConversations(
+    entries,
+    query,
+    (entry) => keeps(entry, filter),
+    messageSearch.sessionIds,
+  );
 
   let content: ReactNode;
   if (entries.length === 0) {
@@ -94,6 +101,11 @@ export function ConversationHistory<F extends string>({
           aria-label="Filter conversations"
         />
       </Flex>
+      {messageSearch.failed && needle !== "" && (
+        <Meta>
+          Message text could not be searched. Titles and loaded messages are still matched.
+        </Meta>
+      )}
       {content}
     </Flex>
   );
