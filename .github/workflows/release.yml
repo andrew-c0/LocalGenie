@@ -33,7 +33,7 @@ jobs:
           [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] && missing+=("TAURI_SIGNING_PRIVATE_KEY")
           [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ] && missing+=("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error title=Missing secrets::Add these repository secrets (Settings > Secrets and variables > Actions): ${missing[*]}. See memories/repo/release.md."
+            echo "::error title=Missing secrets::Add these repository secrets (Settings > Secrets and variables > Actions): ${missing[*]}. See docs/repo/release.md."
             exit 1
           fi
           echo "Updater signing secrets are present."

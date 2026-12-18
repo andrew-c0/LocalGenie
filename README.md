@@ -64,11 +64,11 @@ The CI workflow runs the same checks on a Windows ARM runner.
 | `scripts/` | Version bump and check, release and release-notes scripts, and a local updater test feed |
 | `shared/` | Data read by both sides (the thinking-token patterns and their test cases) |
 | `public/` | Static files served with the app (icon, boot script) |
-| `memories/` | Project knowledge: `repo/` notes on the architecture, runtimes and the GenieX server, and the GenieX CLI reference |
+| `docs/` | Project knowledge: `repo/` notes on the architecture, runtimes and the GenieX server, and the GenieX CLI reference |
 | `.claude/` | Rules, agent and skill definitions for Claude Code |
 | `.github/workflows/` | CI on every push and pull request, and the release workflows for version tags |
 
-Start with `memories/repo/codebase-map.md`.
+Start with `docs/repo/codebase-map.md`.
 
 ## Privacy
 
@@ -97,7 +97,7 @@ These items are planned, not promised:
 - **Vision projector repair:** download only the missing projector for a model that was imported without one.
 - **Load-time settings scan:** an opt-in scan of settings that only apply when a model loads. It reloads the model, so it is kept separate from the sampling scan.
 - **Documents and audio in chat:** reading Word documents and audio files as text.
-- **More speech and upscaling models:** 2x upscalers and streaming speech recognition (see `memories/repo/runtime-compatibility.md`).
+- **More speech and upscaling models:** 2x upscalers and streaming speech recognition (see `docs/repo/runtime-compatibility.md`).
 - **Installer signing:** a code-signed installer, so Windows does not show a warning. Not decided.
 - **Dispatch channels and agents:** a chat-app channel for Dispatch, and an external agent runner. Not decided.
 
@@ -137,7 +137,7 @@ Models are downloaded from Hugging Face, Qualcomm AI Hub and the release lists n
 
 ## Contributing
 
-LocalGenie is a work in progress and has no formal contribution guide yet. Read `CLAUDE.md` and `memories/repo/codebase-map.md` first, and run the checks listed under Build from source before you propose a change.
+LocalGenie is a work in progress and has no formal contribution guide yet. Read `CLAUDE.md` and `docs/repo/codebase-map.md` first, and run the checks listed under Build from source before you propose a change.
 
 ## License
 

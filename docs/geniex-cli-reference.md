@@ -199,7 +199,7 @@ Run the GenieX server — an **OpenAI-compatible** local server (see the officia
 
 **Chat request fields beyond the OpenAI set** (`cli/server/handler/chat.go`): `enable_think`, `reasoning_format` (`none` keeps thinking inline; `deepseek` (default) moves it to `reasoning_content`; also `deepseek-legacy`, `auto`), `nctx`, `ngl`, `compute`, `vit_compute`, `power_mode`, `top_k`, `min_p`, `repetition_penalty`, `presence_penalty`, `frequency_penalty`, `seed`, `grammar_string`, `spec_type`, `spec_draft_model`, `spec_n_max`, `spec_n_min`, `spec_p_min`. Chat accepts `image_url` and `input_audio` content parts and `tools`. Chat ignores `stop` (only `/v1/completions` honours it).
 
-Model cache, keepalive and gaps: see `memories/repo/geniex-server-behaviour.md`.
+Model cache, keepalive and gaps: see `docs/repo/geniex-server-behaviour.md`.
 
 ---
 

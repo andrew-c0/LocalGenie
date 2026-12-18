@@ -17,7 +17,7 @@ You are a React and TypeScript expert for the LocalGenie frontend (Tauri 2 deskt
   - `services/` is the only place that calls `invoke()` or Tauri's event API (`services/events.ts` has `listenEvent`). `services/aihub.ts` wraps the AI Hub commands.
   - `stores/` (zustand, domain-scoped), `hooks/index.ts`, `types/index.ts`, `utils/` (`utils/aihub.ts` holds AI Hub names, folders and facets).
 - Styling: a stylesheet beside each component (`Name/Name.tsx` + `Name/Name.css`), used only by that component. No `makeStyles`, no inline `style` props except for data-driven values. Use Fluent tokens as CSS variables (`var(--spacingVerticalS)`).
-- Before building or changing UI, follow `memories/repo/ui-guidelines.md`.
+- Before building or changing UI, follow `docs/repo/ui-guidelines.md`.
 - Backend commands are in `src-tauri/`. Do not edit it. If a backend change is needed, say so and hand it to `rust-expert`.
 
 ## Rules

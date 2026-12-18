@@ -19,7 +19,7 @@ You are a Rust and Tauri 2 expert for the LocalGenie backend (`src-tauri/`).
   - `database`: `SOURCE_HF` and `SOURCE_AIHUB`, `facets_with_source`. Every downloaded-model row carries its source.
   - `capability_scan/`: folder module. `mod.rs` holds the Tauri commands and scan state; `probes.rs`, `transport.rs`, `thinking.rs`, `outcomes.rs` and `entries.rs` hold the phases; `tests.rs` holds the unit tests.
   - `benchmark_runner`, `benchmark_prompts`, `benchmark_suites`, `benchmark_runs`, `benchmark_files`: benchmark runs, prompt library, suites, stored runs and imported files.
-  - `cli`: install detection, version, `config get`. The GenieX CLI install, update and removal is the `geniex` runtime in `runtimes/` (installer kind; see `memories/repo/cli-update.md`).
+  - `cli`: install detection, version, `config get`. The GenieX CLI install, update and removal is the `geniex` runtime in `runtimes/` (installer kind; see `docs/repo/cli-update.md`).
   - `system`, `constants`.
 - AI Hub protobuf schemas are in `src-tauri/proto/`. `build.rs` compiles them with `protox` and `prost-build` into `OUT_DIR`. Change the `.proto` files, not the generated code.
 - Registration is in `src-tauri/src/lib.rs`. Shared state is `AppState` (server PID, HTTP client) and `DownloadRegistry`.
@@ -39,7 +39,7 @@ You are a Rust and Tauri 2 expert for the LocalGenie backend (`src-tauri/`).
 - Commands that call the internet (reqwest) must handle being offline: put a timeout on every request; when the request itself fails (connect, DNS, timeout) return an `Err` that starts with `Failed to reach <service>` (or `Could not reach <service>. Check your internet connection.`) and keeps the cause after it, so the frontend can tell offline from other errors (`src/utils/networkError.ts` matches these); keep HTTP status errors distinct (`HTTP <code>`); never cache a failed read or a result resolved while unreachable, so a retry really goes back to the network; stop early when nothing answers instead of running every probe to its timeout; a 404 that means "not there" is `Ok(None)`, not an error. Tell the user which frontend areas need an offline state when a new command goes online.
 - Downloads and file paths from the webview are untrusted: validate names with `validate_file_name` and keep every path inside the Downloads folder.
 - Do not edit `src/`. Do not add heavy dependencies without a reason.
-- For CLI discovery, invocation or update work, read `memories/repo/cli-update.md` first.
+- For CLI discovery, invocation or update work, read `docs/repo/cli-update.md` first.
 - Known risk: model load and chat warmup can hang when the server does not answer. Validate that path whenever you change server or chat code.
 
 ## Verification

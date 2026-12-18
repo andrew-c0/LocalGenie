@@ -445,7 +445,7 @@ Client: `rmcp`. Transports: stdio (a program in an optional working folder; stde
 - Frontend: `services/appUpdate.ts` (only plugin importer); `useAppUpdate` in `AppUpdateRuntime` checks 10 s after start, then hourly, and again once 6 h have passed. A failed check keeps the last known update and shows Try again. One notice per new version (`notified_app_update`).
 - Install: `AppUpdateRows` > `ConfirmDialog` (only when `useRunningWork` lists work a restart would cut off) > `downloadAndInstallAppUpdate` > `relaunchApp` (best effort).
 - Release: `ci.yml` runs on every PR and push to `main` on `windows-11-arm`. `release.yml` runs on tags `v*`: checks secrets and that the tag matches the version files, builds the NSIS installer with `tauri-apps/tauri-action`, creates a draft with installer, `.sig` and `latest.json`; publishing is manual. `release-notes.yml` copies the release notes into `latest.json`.
-- Scripts: `scripts/version-files.mjs`, `npm run version:bump -- <x.y.z|patch|minor|major>`, `npm run version:check`, `npm run release -- <bump> [--dry-run]`; the `/release` skill wraps it. Steps and gotchas: `memories/repo/release.md`. Local feed: `scripts/updater-test/` (`serve-feed.mjs` on `127.0.0.1:8765`).
+- Scripts: `scripts/version-files.mjs`, `npm run version:bump -- <x.y.z|patch|minor|major>`, `npm run version:check`, `npm run release -- <bump> [--dry-run]`; the `/release` skill wraps it. Steps and gotchas: `docs/repo/release.md`. Local feed: `scripts/updater-test/` (`serve-feed.mjs` on `127.0.0.1:8765`).
 
 ## Setup guide
 - Trigger: `readFirstRunFacts` (preference `setup_completed`, GenieX installed, a downloaded chat model) -> `firstRunAction`: a saved preference decides; with GenieX installed and a model downloaded the guide is marked done silently; otherwise it shows. `SetupGuard` redirects to `/setup/welcome` when due. Finish and Skip write the preference and go to `/`.
@@ -528,8 +528,8 @@ Open engineering items, verified in the code on 2026-12-19. Each is small unless
 - MCP: no `tools/list_changed` handling; a server that changes its tools keeps the old list until Refresh. Output redaction is partial (`redact.rs`, module comment).
 
 ## Docs/agents landscape
-- `memories/repo/*`: repo knowledge, maintained by `knowledge-sync`. `db-architecture.md`, `geniex-server-behaviour.md`, `cli-update.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
-- `memories/geniex-cli-reference.md` (full `geniex` CLI flags, kept as written).
+- `docs/repo/*`: repo knowledge, maintained by `knowledge-sync`. `db-architecture.md`, `geniex-server-behaviour.md`, `cli-update.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
+- `docs/geniex-cli-reference.md` (full `geniex` CLI flags, kept as written).
 - Public references, not local copies: Hugging Face Hub API docs https://huggingface.co/docs/hub/api (OpenAPI: https://huggingface.co/.well-known/openapi.json); GGUF spec https://github.com/ggml-org/ggml/blob/master/docs/gguf.md.
 - Plans and research are not kept in the repo (the record is in git history). Open items are in README.md (Roadmap); the findings are in `runtime-compatibility.md`, `geniex-server-behaviour.md` and this map. README.md also holds Known issues: `knowledge-sync` updates that section and the Technical debt list below.
 - `CLAUDE.md`: essentials and routing. `tasks.md`, `tasks-ordered.md`, `manual-checklist.md`: root, local, gitignored.
