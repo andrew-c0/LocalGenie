@@ -12,14 +12,14 @@ You are a Rust and Tauri 2 expert for the LocalGenie backend (`src-tauri/`).
   - `chat`, `chat_helpers`: streaming completions, cancel registry, warmup (`load_model`).
   - `compaction`: `compact_conversation` (one non-streamed summary call through the loaded model, chunked when the input does not fit the window) and `cancel_compaction`. The summary prompt is `SUMMARY_PROMPT`. A summary is stored as a `messages` row (`kind "system"`, `system_type "summary"`, `covers_through_id`); `save_message` checks that only summary rows carry `covers_through_id`. `chat_helpers::strip_think` removes thinking from text sent to or received from the model.
   - `server`: `geniex serve` process lifecycle and `/v1/models` status.
-  - `models`: local model list, remove, clean, set-type (all via `geniex` CLI). `hub`: Hugging Face search.
+  - `models`: local model list, remove, clean (all via `geniex` CLI).
   - `aihub`: Qualcomm AI Hub catalog from the public S3 bucket. Version probing (`highest_available`, fallback `0.65.0`), protobuf reads, and the chipset allowlist (`asset_allowed`, `device_chipset`).
   - `download`: resumable `download_file` (`.part` files), `cancel_download`, `DownloadRegistry`, shared path helpers. `AIHUB_DOWNLOAD_PREFIX` and `is_allowed_download_url` limit downloads to Hugging Face and the AI Hub bucket.
   - `import`: `import_gguf` (Hugging Face GGUF) and `import_aihub_zip` (AI Hub zip). Both call `pull_local` and set the row's source; the download folder is removed after the import.
   - `database`: `SOURCE_HF` and `SOURCE_AIHUB`, `facets_with_source`. Every downloaded-model row carries its source.
   - `capability_scan/`: folder module. `mod.rs` holds the Tauri commands and scan state; `probes.rs`, `transport.rs`, `thinking.rs`, `outcomes.rs` and `entries.rs` hold the phases; `tests.rs` holds the unit tests.
   - `benchmark_runner`, `benchmark_prompts`, `benchmark_suites`, `benchmark_runs`, `benchmark_files`: benchmark runs, prompt library, suites, stored runs and imported files.
-  - `cli`: install detection, version, `config get/set/list`. The GenieX CLI install, update and removal is the `geniex` runtime in `runtimes/` (installer kind; see `memories/repo/cli-update.md`).
+  - `cli`: install detection, version, `config get`. The GenieX CLI install, update and removal is the `geniex` runtime in `runtimes/` (installer kind; see `memories/repo/cli-update.md`).
   - `system`, `constants`.
 - AI Hub protobuf schemas are in `src-tauri/proto/`. `build.rs` compiles them with `protox` and `prost-build` into `OUT_DIR`. Change the `.proto` files, not the generated code.
 - Registration is in `src-tauri/src/lib.rs`. Shared state is `AppState` (server PID, HTTP client) and `DownloadRegistry`.
