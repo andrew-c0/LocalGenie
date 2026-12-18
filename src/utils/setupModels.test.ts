@@ -3,7 +3,7 @@ import type { GGUFFile, GGUFGroup } from "../services/hubModels";
 import type { DownloadItem } from "../stores/downloadStore";
 import {
   installedOutsideRecommended,
-  isSameModel,
+  isSameRepoModel,
   pickSetupVariant,
   RECOMMENDED_CHAT_MODELS,
   setupDownloadBytes,
@@ -60,15 +60,15 @@ describe("setupDownloadBytes", () => {
   });
 });
 
-describe("isSameModel", () => {
+describe("isSameRepoModel", () => {
   it("matches the repo with or without the org and the precision", () => {
-    expect(isSameModel("unsloth/Qwen3-4B-GGUF", "unsloth/Qwen3-4B-GGUF")).toBe(true);
-    expect(isSameModel("unsloth/Qwen3-4B-GGUF:Q4_K_M", "unsloth/Qwen3-4B-GGUF")).toBe(true);
-    expect(isSameModel("Qwen3-4B-GGUF", "unsloth/Qwen3-4B-GGUF")).toBe(true);
+    expect(isSameRepoModel("unsloth/Qwen3-4B-GGUF", "unsloth/Qwen3-4B-GGUF")).toBe(true);
+    expect(isSameRepoModel("unsloth/Qwen3-4B-GGUF:Q4_K_M", "unsloth/Qwen3-4B-GGUF")).toBe(true);
+    expect(isSameRepoModel("Qwen3-4B-GGUF", "unsloth/Qwen3-4B-GGUF")).toBe(true);
   });
 
   it("does not match a different repo", () => {
-    expect(isSameModel("unsloth/Qwen3-GGUF", "unsloth/Qwen3-4B-GGUF")).toBe(false);
+    expect(isSameRepoModel("unsloth/Qwen3-GGUF", "unsloth/Qwen3-4B-GGUF")).toBe(false);
   });
 });
 

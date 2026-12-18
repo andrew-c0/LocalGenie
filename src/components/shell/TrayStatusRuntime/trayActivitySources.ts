@@ -2,7 +2,7 @@ import { useChatStore } from "../../../stores/chatStore";
 import { useDispatchStore } from "../../../stores/dispatchStore";
 import { useDownloadStore } from "../../../stores/downloadStore";
 import { dispatchActivityOf, dispatchTitlesOf, sameTitles } from "../../../utils/dispatchTask";
-import { downloadActivityOf } from "../../../utils/downloadActivity";
+import { trayActivityOfDownload } from "../../../utils/downloadActivity";
 import type { TrayActivity } from "../../../utils/trayStatus";
 
 /**
@@ -18,7 +18,7 @@ const downloadSource: TrayActivitySource = {
   read: () =>
     useDownloadStore
       .getState()
-      .downloads.map(downloadActivityOf)
+      .downloads.map(trayActivityOfDownload)
       .filter((activity): activity is TrayActivity => activity !== null),
   subscribe: (onChange) => useDownloadStore.subscribe(onChange),
 };

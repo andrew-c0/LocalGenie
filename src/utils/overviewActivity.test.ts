@@ -7,7 +7,7 @@ import {
   activityGroupsOf,
   benchmarkActivityOf,
   dayHeadingOf,
-  downloadActivityOf,
+  downloadedModelActivityOf,
   downloadTimeOf,
   playgroundDownloadActivityOf,
   recentActivityOf,
@@ -115,9 +115,9 @@ describe("scheduledRunActivityOf", () => {
   });
 });
 
-describe("downloadActivityOf", () => {
+describe("downloadedModelActivityOf", () => {
   it("names each stored model as downloaded, with its precision", () => {
-    const [item] = downloadActivityOf([
+    const [item] = downloadedModelActivityOf([
       { name: "microsoft/Phi-4-mini-GGUF:Q4_K_M", precision: "Q4_K_M", created_at: NOW },
     ]);
     expect(item).toMatchObject({
@@ -130,7 +130,7 @@ describe("downloadActivityOf", () => {
   });
 
   it("says Downloaded alone when no precision is stored", () => {
-    const [item] = downloadActivityOf([{ name: "m", precision: null, created_at: NOW }]);
+    const [item] = downloadedModelActivityOf([{ name: "m", precision: null, created_at: NOW }]);
     expect(item?.detail).toBe("Downloaded");
   });
 });
@@ -227,7 +227,7 @@ describe("runtimeInstallActivityOf", () => {
   it("sorts runtime installs with the other activity by time", () => {
     const items = recentActivityOf([
       ...runtimeInstallActivityOf([runtime("a", "1.0", NOW - 2 * DAY)]),
-      ...downloadActivityOf([{ name: "m", precision: null, created_at: NOW - DAY }]),
+      ...downloadedModelActivityOf([{ name: "m", precision: null, created_at: NOW - DAY }]),
     ]);
     expect(items.map((item) => item.kind)).toEqual(["download", "runtime_install"]);
   });

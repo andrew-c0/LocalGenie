@@ -3,7 +3,8 @@ import {
   baseModelOf,
   facetSummaryFromModel,
   formatParamCount,
-  libraryOf,
+  hfLibraryOf,
+  hfTaskOf,
   licenseOf,
   paramCountOf,
   parseFacets,
@@ -12,7 +13,6 @@ import {
   sizeLabelOf,
   taskGroupOf,
   taskLabel,
-  taskOf,
 } from "./hubModelInfo";
 
 describe("taskGroupOf", () => {
@@ -192,19 +192,19 @@ describe("sizeLabelOf", () => {
 
 describe("task and library from the tags", () => {
   it("uses the pipeline tag when the response has it", () => {
-    expect(taskOf({ pipeline_tag: "image-text-to-text", tags: ["text-generation"] })).toBe(
+    expect(hfTaskOf({ pipeline_tag: "image-text-to-text", tags: ["text-generation"] })).toBe(
       "image-text-to-text",
     );
   });
 
   it("falls back to the first known task among the tags", () => {
     const model = { tags: ["gguf", "conversational", "text-generation", "license:mit"] };
-    expect(taskOf(model)).toBe("text-generation");
-    expect(libraryOf(model)).toBe("gguf");
+    expect(hfTaskOf(model)).toBe("text-generation");
+    expect(hfLibraryOf(model)).toBe("gguf");
   });
 
   it("is null when the tags name no task or library", () => {
-    expect(taskOf({ tags: ["region:us"] })).toBeNull();
-    expect(libraryOf({ tags: ["region:us"] })).toBeNull();
+    expect(hfTaskOf({ tags: ["region:us"] })).toBeNull();
+    expect(hfLibraryOf({ tags: ["region:us"] })).toBeNull();
   });
 });

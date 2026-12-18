@@ -1,5 +1,5 @@
 import * as db from "../../../services/database";
-import { startServer } from "../../../services/modelLoad";
+import { startConfiguredServer } from "../../../services/modelLoad";
 import { useModelStore } from "../../../stores/modelStore";
 import { useOcrStore } from "../../../stores/ocrStore";
 import { errorMessage } from "../../../utils/errorMessage";
@@ -20,7 +20,7 @@ export async function startOcrServer(): Promise<void> {
   ocr.setServerStarting(true);
   try {
     const serverSettings = await db.getServerSettings();
-    await startServer(serverSettings);
+    await startConfiguredServer(serverSettings);
   } catch (err) {
     if (reportIfToolBusy(err)) return;
     toast.error(OCR_SERVER_START_FAILED, errorMessage(err));

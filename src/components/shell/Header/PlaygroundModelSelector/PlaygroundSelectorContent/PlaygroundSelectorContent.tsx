@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { routeById } from "../../../../../navigation/routeUtils";
 import type { PlaygroundModelKind } from "../../../../../types";
 import { installedGroups, type ToolModels } from "../../../../../utils/playgroundSelector";
-import type { PlaygroundCatalogs } from "../../../../playground/usePlaygroundCatalogs";
+import type { PlaygroundCatalogLoads } from "../../../../playground/usePlaygroundCatalogs";
 import { RetryBlock } from "../../../../ui/RetryBlock/RetryBlock";
 import { SkeletonRows } from "../../../../ui/Skeletons/SkeletonRows";
 import { ModelPickerShell } from "../../ModelPicker/ModelPickerShell/ModelPickerShell";
@@ -28,7 +28,7 @@ function catalogsOf(tools: ToolModels[]): PlaygroundModelKind[] {
 }
 
 /** The catalogs the listed tools read that failed, with the retry for each. */
-function failuresOf(tools: ToolModels[], catalogs: PlaygroundCatalogs): CatalogFailure[] {
+function failuresOf(tools: ToolModels[], catalogs: PlaygroundCatalogLoads): CatalogFailure[] {
   return catalogsOf(tools).flatMap((catalog) => {
     const load = catalogs[catalog];
     return load.loadError === null ? [] : [{ catalog, message: load.loadError, retry: load.retry }];

@@ -1,6 +1,6 @@
 import { useNow } from "../../../../hooks/useNow";
 import type { ImageJob } from "../../../../types";
-import { formatElapsed, jobProgressPercent } from "../../../../utils/playground";
+import { formatElapsedClock, jobProgressPercent } from "../../../../utils/playground";
 import { upscalePhaseLabel } from "../../../../utils/upscale";
 import { UPSCALE_PROGRESS_TITLE } from "../../../../utils/upscaleText";
 import { Flex } from "../../../ui/Flex/Flex";
@@ -29,7 +29,7 @@ export function UpscaleProgress({ job }: UpscaleProgressProps) {
         <Flex direction="column" gap="s">
           <Body>{upscalePhaseLabel(job)}</Body>
           <ProgressBar value={jobProgressPercent(job)} />
-          <Meta>Elapsed {formatElapsed(now - job.startedAt)}</Meta>
+          <Meta>Elapsed {formatElapsedClock(now - job.startedAt)}</Meta>
         </Flex>
       </div>
     </Flex>

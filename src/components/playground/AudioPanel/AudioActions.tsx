@@ -1,10 +1,10 @@
 import { Button } from "@fluentui/react-components";
 import type { AudioTask, EnhanceKind } from "../../../types";
 import {
+  AUDIO_USE_AS_INPUT_LABEL,
   audioActionLabel,
   COPY_TRANSCRIPT_LABEL,
   NO_RESULT_YET_REASON,
-  USE_AS_INPUT_LABEL,
 } from "../../../utils/audioText";
 import { resultActionReason, SHOW_IN_FOLDER_LABEL } from "../../../utils/playgroundText";
 import { RunButton } from "../RunButton/RunButton";
@@ -63,7 +63,7 @@ export function AudioActions({
       )}
       {task === "speak" && canUseFile && savedPath !== null && (
         <Button appearance="secondary" onClick={() => onUseAsInput(savedPath)}>
-          {USE_AS_INPUT_LABEL}
+          {AUDIO_USE_AS_INPUT_LABEL}
         </Button>
       )}
       <RunButton

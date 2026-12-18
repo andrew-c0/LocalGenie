@@ -2,7 +2,7 @@ import { Spinner } from "@fluentui/react-components";
 import { useNow } from "../../../../hooks/useNow";
 import type { OcrJob } from "../../../../types";
 import { OCR_PROGRESS_TITLE } from "../../../../utils/ocrText";
-import { formatElapsed } from "../../../../utils/playground";
+import { formatElapsedClock } from "../../../../utils/playground";
 import { Flex } from "../../../ui/Flex/Flex";
 import { Meta } from "../../../ui/Typography/Typography";
 
@@ -20,7 +20,7 @@ export function OcrProgress({ job }: OcrProgressProps) {
   return (
     <Flex direction="column" gap="s" align="center" justify="center" grow>
       <Spinner size="large" label={OCR_PROGRESS_TITLE} />
-      <Meta>Elapsed {formatElapsed(now - job.startedAt)}</Meta>
+      <Meta>Elapsed {formatElapsedClock(now - job.startedAt)}</Meta>
     </Flex>
   );
 }

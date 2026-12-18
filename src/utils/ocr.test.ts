@@ -6,12 +6,12 @@ import {
   defaultOcrMode,
   effectiveOcrMode,
   ocrBlockedReason,
+  ocrCopyableText,
   ocrFailureMessage,
   ocrModeChoices,
   ocrOversizedWarning,
   ocrReadoutOf,
   ocrResultOf,
-  ocrResultText,
   ocrSaveName,
 } from "./ocr";
 
@@ -135,10 +135,10 @@ describe("ocr stage and notices", () => {
   });
 
   it("returns the text only for a finished job", () => {
-    expect(ocrResultText(result({ text: "abc" }))).toBe("abc");
-    expect(ocrResultText(result({ text: null }))).toBe("");
-    expect(ocrResultText(result({ status: "cancelled", text: "abc" }))).toBe("");
-    expect(ocrResultText(null)).toBe("");
+    expect(ocrCopyableText(result({ text: "abc" }))).toBe("abc");
+    expect(ocrCopyableText(result({ text: null }))).toBe("");
+    expect(ocrCopyableText(result({ status: "cancelled", text: "abc" }))).toBe("");
+    expect(ocrCopyableText(null)).toBe("");
   });
 
   it("picks the readout: progress while a job runs, then the text, the cancelled line or the placeholder", () => {

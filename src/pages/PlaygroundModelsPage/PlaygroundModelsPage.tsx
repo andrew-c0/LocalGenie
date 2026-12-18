@@ -31,7 +31,7 @@ import {
 import {
   hubSourceLabelOf,
   type PlaygroundModelsSource,
-  playgroundSourceOf,
+  playgroundModelsSourceOf,
   playgroundSubtitleOf,
   playgroundViewParams,
 } from "../../utils/playgroundModelsView";
@@ -55,7 +55,7 @@ function sourceOptionsOf(tool: ToolFilter): SegmentedOption<PlaygroundModelsSour
 export default function PlaygroundModelsPage() {
   const route = routeById("models-playground");
   const [params, setParams] = useSearchParams();
-  const source = playgroundSourceOf(params.get("source"));
+  const source = playgroundModelsSourceOf(params.get("source"));
   const tool = toolFilterOf(params.get("tool"));
   const [installed, setInstalled] = useState<InstalledFilter>("all");
   const [query, setQuery] = useState("");

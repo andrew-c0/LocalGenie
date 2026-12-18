@@ -85,6 +85,7 @@ pub fn cancel_download(
 ) -> Result<(), String> {
     let map = registry.lock_cancels()?;
     if let Some(flag) = map.get(&download_id) {
+        // Relaxed: a lone cancel flag polled by the transfer loop; it publishes no other data.
         flag.store(true, Ordering::Relaxed);
     }
     Ok(())
@@ -213,6 +214,7 @@ pub(super) async fn stream_to_partial(
     let mut speed_bps: f64 = 0.0;
 
     loop {
+        // Relaxed: a lone cancel flag read for polling; no other data depends on it.
         if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
             return Ok(Transfer::Cancelled);
         }

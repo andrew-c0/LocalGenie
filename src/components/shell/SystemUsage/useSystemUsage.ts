@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getSystemUsage, type SystemUsage } from "../../../services/system";
+import { getSystemUsage, type SystemUsageSample } from "../../../services/system";
 
 /** Seconds between samples. The native probe waits one second per reading. */
 export const USAGE_SAMPLE_SECONDS = 1;
@@ -19,8 +19,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * call starts when the last one returns, but never less than `MIN_POLL_INTERVAL_MS` after the last one started.
  * Returns the latest samples, oldest first.
  */
-export function useSystemUsage(port: number): SystemUsage[] {
-  const [samples, setSamples] = useState<SystemUsage[]>([]);
+export function useSystemUsage(port: number): SystemUsageSample[] {
+  const [samples, setSamples] = useState<SystemUsageSample[]>([]);
 
   useEffect(() => {
     let active = true;

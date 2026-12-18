@@ -2,7 +2,7 @@ import { Button, MenuGroup, MenuGroupHeader, MenuList } from "@fluentui/react-co
 import type { SelectorGroup, ToolModels } from "../../../../../../utils/playgroundSelector";
 import { Flex } from "../../../../../ui/Flex/Flex";
 import { Meta } from "../../../../../ui/Typography/Typography";
-import { InstalledModelRow } from "../InstalledModelRow/InstalledModelRow";
+import { SelectorInstalledModelRow } from "../SelectorInstalledModelRow/SelectorInstalledModelRow";
 import "./InstalledModelsView.css";
 
 const EMPTY_TEXT = "No models installed yet.";
@@ -54,7 +54,7 @@ export function InstalledModelsView({
           <MenuGroup key={group.toolId}>
             <MenuGroupHeader>{showToolNames ? group.title : "Installed"}</MenuGroupHeader>
             {group.rows.map((row) => (
-              <InstalledModelRow key={row.model.id} row={row} />
+              <SelectorInstalledModelRow key={row.model.id} row={row} />
             ))}
           </MenuGroup>
         ))}

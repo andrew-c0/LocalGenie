@@ -1,6 +1,6 @@
 import type { ImageJobKind } from "../types";
 
-/** The Playground tools, by route id. Each route in `Navigation.tsx` names one of them. */
+/** The Playground tools, by route id, in sidebar order. Each route in `Navigation.tsx` names one of them. The Audio tool covers speech to text, text to speech and clean up or split. */
 export const PLAYGROUND_TOOL_IDS = [
   "playground-text-to-image",
   "playground-image-to-image",

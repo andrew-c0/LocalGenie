@@ -12,8 +12,8 @@ export const PREVIOUS_WORKING_OUTCOME = "Skipped: the previous run is still work
 /** No model is loaded, and the schedule runs on the loaded model. */
 export const NO_MODEL_OUTCOME = "Skipped: no model is loaded";
 
-/** A run skipped for the reason the runner gave (busy chat, no server, and so on). */
-export function skippedOutcome(reason: string): string {
+/** A schedule run skipped for the reason the runner gave (busy chat, no server, and so on). A tool call's skip is `skippedCallOutcome`. */
+export function skippedRunOutcome(reason: string): string {
   return `Skipped: ${reason}`;
 }
 
@@ -22,8 +22,8 @@ export function modelMissingOutcome(modelId: string): string {
   return `Skipped: ${modelId} is no longer installed`;
 }
 
-/** The conversation could not be created or its goal could not be sent. */
-export function failedOutcome(message: string): string {
+/** The schedule run could not start: the conversation could not be created or its goal could not be sent. A failed tool call is `failedCallOutcome`. */
+export function failedRunOutcome(message: string): string {
   return `Could not start: ${message}`;
 }
 

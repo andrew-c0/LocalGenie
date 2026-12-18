@@ -45,7 +45,8 @@ export interface HistoryRow {
   cells: Partial<Record<CompareMetric, HistoryCell>>;
 }
 
-export interface History {
+/** The benchmark compare table: the measure columns, and one row per model and compute target. */
+export interface CompareHistoryTable {
   /** Columns: the scorecard measures that have a figure in at least one row. */
   measures: CompareMetric[];
   /** By model name, then compute target. */
@@ -69,7 +70,7 @@ const TOOLTIP_RUNS = 10;
  * Build the history: one row per model and compute target, each measure as the latest figure, its change and
  * the runs in start order. Columns are the scorecard measures that have a figure somewhere.
  */
-export function buildHistory(runs: BenchmarkRunSummary[]): History {
+export function buildHistory(runs: BenchmarkRunSummary[]): CompareHistoryTable {
   const groups = new Map<string, BenchmarkRunSummary[]>();
   const ordered = [...runs].sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id));
   for (const run of ordered) {

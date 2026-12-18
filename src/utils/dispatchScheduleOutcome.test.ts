@@ -7,10 +7,10 @@ import {
   scheduleFieldErrors,
 } from "./dispatchScheduleLimits";
 import {
-  failedOutcome,
+  failedRunOutcome,
   MISSED_OUTCOME,
   modelMissingOutcome,
-  skippedOutcome,
+  skippedRunOutcome,
   startedOutcome,
 } from "./dispatchScheduleOutcome";
 
@@ -38,11 +38,11 @@ describe("startedOutcome", () => {
 describe("the other outcomes", () => {
   it("say what happened in full sentences", () => {
     expect(MISSED_OUTCOME).toBe("Missed: the app was closed or asleep at the due time");
-    expect(skippedOutcome("Load a model to run a conversation.")).toBe(
+    expect(skippedRunOutcome("Load a model to run a conversation.")).toBe(
       "Skipped: Load a model to run a conversation.",
     );
     expect(modelMissingOutcome("gemma")).toBe("Skipped: gemma is no longer installed");
-    expect(failedOutcome("database locked")).toBe("Could not start: database locked");
+    expect(failedRunOutcome("database locked")).toBe("Could not start: database locked");
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AihubCardInfo, AihubModelDetail } from "../services/aihub";
+import type { AihubCardInfo, AihubModelWithAssets } from "../services/aihub";
 import {
   aihubCapabilityBadges,
   aihubContextLength,
@@ -117,8 +117,8 @@ const CARD: AihubCardInfo = {
 
 describe("aihubDetailCapabilityBadges", () => {
   const detailWith = (
-    technicalDetails: AihubModelDetail["technicalDetails"],
-  ): AihubModelDetail => ({
+    technicalDetails: AihubModelWithAssets["technicalDetails"],
+  ): AihubModelWithAssets => ({
     id: "qwen3_0_6b",
     name: "Qwen3",
     headline: "",

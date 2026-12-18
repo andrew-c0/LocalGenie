@@ -23,8 +23,10 @@ export function messageOf(overrides: Partial<Message> = {}): Message {
   return { id: "m", role: "user", content: "", timestamp: 0, ...overrides };
 }
 
-/** A Dispatch conversation for tests. Its fields a list does not read are fixed values. */
-export function taskOf(overrides: Partial<DispatchTask> & { id: string }): DispatchTask {
+/** A Dispatch task (background conversation) for tests, not a Hugging Face task (`hfTaskOf`). Its fields a list does not read are fixed values. */
+export function dispatchTaskFixture(
+  overrides: Partial<DispatchTask> & { id: string },
+): DispatchTask {
   return {
     sessionId: `session-${overrides.id}`,
     goal: "goal",
@@ -46,7 +48,7 @@ export function taskOf(overrides: Partial<DispatchTask> & { id: string }): Dispa
 }
 
 /** A Dispatch schedule for tests. */
-export function scheduleOf(
+export function scheduleFixture(
   overrides: Partial<DispatchSchedule> & { id: string },
 ): DispatchSchedule {
   return {

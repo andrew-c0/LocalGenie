@@ -16,8 +16,8 @@ import * as systemService from "./system";
 /** How a request sends the files of its user messages. Nothing set sends them as they are. */
 export type HistoryOptions = AttachmentTextOptions;
 
-/** Chat history for the server, and the names of stored files it had to leave out. */
-export interface History {
+/** The history a chat request sends to the server (`historyFor` builds it), and the names of stored files it had to leave out. */
+export interface RequestHistory {
   history: ChatMessage[];
   unavailable: string[];
 }
@@ -141,7 +141,7 @@ export async function historyFor(
   messages: Message[],
   fresh?: { messageId: string; files: PendingAttachment[] },
   options: HistoryOptions = {},
-): Promise<History> {
+): Promise<RequestHistory> {
   const history: ChatMessage[] = [];
   const unavailable: string[] = [];
   let toolImages: AttachmentRef[] = [];

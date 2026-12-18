@@ -143,10 +143,10 @@ async function startServerWith(port: number, settings: ServerSettings): Promise<
 }
 
 /**
- * Starts the server on the configured port with `settings`, and records its status. Used by the OCR tab, which needs
+ * Starts the server on the configured port with `settings`, and records its status. Unlike the bare command `startServer` in geniex.ts, it also holds the server lease. Used by the OCR tab, which needs
  * the server the same way a model load does. Rejects with `ToolBusyError` while a tool swap holds the server.
  */
-export function startServer(
+export function startConfiguredServer(
   settings: ServerSettings,
   options: ServerCallOptions = {},
 ): Promise<void> {

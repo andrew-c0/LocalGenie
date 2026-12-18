@@ -1,12 +1,12 @@
 import { ModelSpecSection } from "../../../../components/models/ModelSpecSection/ModelSpecSection";
 import { Flex } from "../../../../components/ui/Flex/Flex";
 import { Body, Meta } from "../../../../components/ui/Typography/Typography";
-import type { AihubModelDetail } from "../../../../services/aihub";
+import type { AihubModelWithAssets } from "../../../../services/aihub";
 import type { SpecCell } from "../../../../utils/modelSpecs";
 import "./AihubAboutSection.css";
 
 interface Props {
-  detail: AihubModelDetail;
+  detail: AihubModelWithAssets;
 }
 
 /**

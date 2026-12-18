@@ -182,10 +182,10 @@ export function isRuntimeMissingMessage(message: string): boolean {
 }
 
 /**
- * The result the model reads for a picture's text: one line naming the file, then the text. The text is cut to the
+ * The result the model reads for a picture's text (the tool's form; copy and save use `ocrCopyableText`): one line naming the file, then the text. The text is cut to the
  * result budget by the caller.
  */
-export function ocrResultText(fileName: string, text: string): string {
+export function ocrToolResultText(fileName: string, text: string): string {
   return `Text in ${fileName}:\n${text}`;
 }
 

@@ -1,6 +1,6 @@
 import { Textarea } from "@fluentui/react-components";
 import type { OcrResult } from "../../../../types";
-import { ocrResultText } from "../../../../utils/ocr";
+import { ocrCopyableText } from "../../../../utils/ocr";
 import { OCR_EMPTY_MESSAGE, OCR_RESULT_TITLE } from "../../../../utils/ocrText";
 import { Flex } from "../../../ui/Flex/Flex";
 import { MarkdownContent } from "../../../ui/MarkdownContent/MarkdownContent";
@@ -18,7 +18,7 @@ interface OcrResultViewProps {
  * the raw text, whichever view is shown.
  */
 export function OcrResultView({ result, showMarkdown }: OcrResultViewProps) {
-  const text = ocrResultText(result);
+  const text = ocrCopyableText(result);
 
   return (
     <Flex direction="column" gap="xs" grow className="ocr-result-view">

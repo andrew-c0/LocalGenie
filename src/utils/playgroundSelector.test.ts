@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { childrenOf } from "../navigation/routeUtils";
 import type { ImageModel, OcrModel, SpeechKind, SpeechModel, UpscaleModel } from "../types";
+import { PLAYGROUND_TOOL_IDS, type PlaygroundToolId } from "./playgroundReset";
 import {
   buildToolModels,
   installedGroups,
-  PLAYGROUND_TOOL_IDS,
   type PlaygroundSelectorInput,
-  type PlaygroundToolId,
   selectorLabelOf,
   type ToolModels,
   toolIdOf,

@@ -295,7 +295,7 @@ export function playgroundPercent(progress: PlaygroundDownloadProgress | null): 
  * The service a Playground model's files come from, named in a failure. Speech and upscaling models
  * come from GitHub releases; image and OCR models come from Hugging Face.
  */
-export function playgroundSourceOf(kind: PlaygroundModelKind): string {
+export function playgroundDownloadServiceOf(kind: PlaygroundModelKind): string {
   return kind === "speech" || kind === "upscale" ? SERVICE_NAMES.github : SERVICE_NAMES.huggingFace;
 }
 
@@ -361,8 +361,8 @@ export function generationEtaLabel(progress: GenerationProgressState): string | 
   return `about ${progress.secondsPerStep.toFixed(1)} s per step, ~${Math.round(secondsLeft)} s left`;
 }
 
-/** Elapsed time as minutes and seconds, e.g. 65 000 ms is "1:05". */
-export function formatElapsed(ms: number): string {
+/** Elapsed time as m:ss, e.g. 65 000 ms is "1:05". Minutes are not padded, unlike `formatElapsedPaddedClock`. */
+export function formatElapsedClock(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = String(totalSeconds % 60).padStart(2, "0");

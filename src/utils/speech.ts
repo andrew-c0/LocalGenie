@@ -11,7 +11,7 @@ import type {
   SpeechVoice,
 } from "../types";
 import type { RuntimeStatus } from "./playground";
-import { formatElapsed, keepInstalledSelection, runtimeBlockedReason } from "./playground";
+import { formatElapsedClock, keepInstalledSelection, runtimeBlockedReason } from "./playground";
 import { REFERENCE_REQUIRED_MESSAGE } from "./speechText";
 
 /** Runtime id of sherpa-onnx in the runtime registry. Speech to text and text to speech both run on it. */
@@ -166,7 +166,7 @@ export function recordingSampleRate(task: AudioTask, captureRate: number): numbe
 
 /** The name of a recording in the panel: "Recording (0:12)" for a recording of 12 seconds. */
 export function recordingName(seconds: number): string {
-  return `Recording (${formatElapsed(seconds * 1000)})`;
+  return `Recording (${formatElapsedClock(seconds * 1000)})`;
 }
 
 interface AudioJobGate {

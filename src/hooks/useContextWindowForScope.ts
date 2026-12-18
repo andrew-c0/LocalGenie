@@ -14,13 +14,13 @@ import {
 type ContextWindowScope = "chat" | "dispatch";
 
 /**
- * The context window in tokens for the loaded model: the saved setting, else the model's own (stored with
+ * Takes a scope and reads the loaded model; `useContextWindowForModel` takes a model name instead. The context window in tokens for the loaded model: the saved setting, else the model's own (stored with
  * the downloaded-model row). The Dispatch scope uses the Dispatch window, the same way a Dispatch request does (see
  * `withDispatchWindow`: the profile's window, never below the minimum, clamped to the model). Null when neither is
  * known. Re-read when the model,
  * the list or the server changes, since a reload can change the setting.
  */
-export function useContextWindow(scope: ContextWindowScope = "chat"): number | null {
+export function useContextWindowForScope(scope: ContextWindowScope = "chat"): number | null {
   const activeModelId = useModelStore((s) => s.activeModelId);
   const models = useModelStore((s) => s.models);
   const serverStatus = useModelStore((s) => s.serverStatus);

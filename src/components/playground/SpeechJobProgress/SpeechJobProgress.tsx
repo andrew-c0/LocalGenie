@@ -1,6 +1,6 @@
 import { useNow } from "../../../hooks/useNow";
 import type { SpeechJob } from "../../../types";
-import { formatElapsed } from "../../../utils/playground";
+import { formatElapsedClock } from "../../../utils/playground";
 import { speechJobTitle, speechPhaseLabel } from "../../../utils/speechText";
 import { Flex } from "../../ui/Flex/Flex";
 import { ProgressBar } from "../../ui/ProgressBar/ProgressBar";
@@ -31,7 +31,7 @@ export function SpeechJobProgress({ job }: SpeechJobProgressProps) {
         <Flex direction="column" gap="m">
           <Body>{speechPhaseLabel(job.kind, job.phase)}</Body>
           <ProgressBar value={null} />
-          <Meta>Elapsed {formatElapsed(now - job.startedAt)}</Meta>
+          <Meta>Elapsed {formatElapsedClock(now - job.startedAt)}</Meta>
         </Flex>
       </div>
     </Flex>

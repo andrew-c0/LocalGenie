@@ -4,7 +4,7 @@ import { formatBytes } from "./format";
 import {
   collectInstalledPlaygroundModels,
   deleteBodyOf,
-  type PlaygroundCatalogs,
+  type PlaygroundCatalogModels,
   speechGroupOf,
 } from "./playgroundLocalModels";
 
@@ -76,7 +76,7 @@ const ocr = (overrides: Partial<OcrModel>): OcrModel => ({
   ...overrides,
 });
 
-const EMPTY: PlaygroundCatalogs = { image: null, upscale: null, speech: null, ocr: null };
+const EMPTY: PlaygroundCatalogModels = { image: null, upscale: null, speech: null, ocr: null };
 
 describe("speechGroupOf", () => {
   it("maps each speech kind to its tool", () => {

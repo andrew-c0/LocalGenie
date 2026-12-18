@@ -8,7 +8,7 @@ import { isSpeechHubTool, SPEECH_TOOLS_SUBTITLE } from "./speechHub";
 export type PlaygroundModelsSource = "recommended" | "huggingface";
 
 /** The view a `?source=` value names. Anything but `huggingface` is Recommended. */
-export function playgroundSourceOf(value: string | null): PlaygroundModelsSource {
+export function playgroundModelsSourceOf(value: string | null): PlaygroundModelsSource {
   return value === "huggingface" ? "huggingface" : "recommended";
 }
 

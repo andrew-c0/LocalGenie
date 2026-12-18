@@ -7,8 +7,8 @@ import {
   TableRow,
 } from "@fluentui/react-components";
 import {
+  type CompareHistoryTable,
   HISTORY_NAME_HEADING,
-  type History,
   historyRowDetail,
 } from "../../../utils/compareHistory";
 import { directionText, measureHeading, SCORECARD_MEASURES } from "../../../utils/scorecard";
@@ -22,7 +22,7 @@ const NAME_MIN_REM = 15;
 const MEASURE_MIN_REM = 13;
 
 interface CompareHistoryProps {
-  history: History;
+  history: CompareHistoryTable;
   /** Accessible name of the table. */
   ariaLabel: string;
 }

@@ -1,4 +1,4 @@
-import type { AihubCardInfo, AihubModelDetail } from "../services/aihub";
+import type { AihubCardInfo, AihubModelWithAssets } from "../services/aihub";
 import type { HubFacetSummary } from "./hubModelInfo";
 import type { CapabilityBadge } from "./modelCapabilities";
 
@@ -43,7 +43,7 @@ export function aihubCapabilityBadges(
  * The capability icons of an AI Hub detail page. The detail carries no card summary, so the input
  * modalities come from the technical detail that lists them (`text, image`).
  */
-export function aihubDetailCapabilityBadges(detail: AihubModelDetail): CapabilityBadge[] {
+export function aihubDetailCapabilityBadges(detail: AihubModelWithAssets): CapabilityBadge[] {
   const listed = detail.technicalDetails.find((d) => d.key === "Supported Input Modalities");
   const inputModalities = (listed?.value ?? "")
     .split(",")

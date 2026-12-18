@@ -16,7 +16,7 @@ import { useModelSettingsForm } from "../useModelSettingsForm";
 import AdvancedSection from "./AdvancedSection";
 import GenerationSection from "./GenerationSection";
 import LoadSection from "./LoadSection";
-import ModelPickerRow from "./ModelPickerRow";
+import ModelPickerDropdown from "./ModelPickerDropdown";
 import ModelSettingsReset from "./ModelSettingsReset";
 import SamplerSection from "./SamplerSection";
 import SystemPromptSection from "./SystemPromptSection";
@@ -81,7 +81,7 @@ export default function PerModelSettings({
 
   return (
     <Flex direction="column" gap="m">
-      <ModelPickerRow
+      <ModelPickerDropdown
         modelNames={modelNames}
         displayModel={modelName}
         onSelectModel={onSelectModel}

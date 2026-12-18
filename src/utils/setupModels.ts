@@ -62,8 +62,8 @@ export function pickSetupVariant(groups: readonly GGUFGroup[]): GGUFGroup | null
   return groups.find((group) => /^I?Q4/.test(precisionOf(group))) ?? null;
 }
 
-/** True when a GenieX model name is the repo: the same id, with or without a precision suffix. */
-export function isSameModel(modelName: string, repoId: string): boolean {
+/** Whether an installed model name is this Hugging Face repo id, comparing short keys (with or without a precision suffix). Compares against a repo id; `isSameInstalledName` compares two installed names. */
+export function isSameRepoModel(modelName: string, repoId: string): boolean {
   return shortModelKey(modelName) === shortModelKey(repoId);
 }
 
@@ -124,6 +124,6 @@ export function installedOutsideRecommended(
   recommended: readonly RecommendedModel[],
 ): string[] {
   return installedNames.filter(
-    (name) => !recommended.some((model) => isSameModel(name, model.repoId)),
+    (name) => !recommended.some((model) => isSameRepoModel(name, model.repoId)),
   );
 }

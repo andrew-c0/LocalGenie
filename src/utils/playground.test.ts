@@ -13,7 +13,7 @@ import {
   deviceOptionLabel,
   deviceSummaryLabel,
   downloadProgressLabel,
-  formatElapsed,
+  formatElapsedClock,
   generateBlockedReason,
   generationEtaLabel,
   generationPhaseRows,
@@ -26,8 +26,8 @@ import {
   keepDeviceSelection,
   keepInstalledSelection,
   overallDownloadPercent,
+  playgroundDownloadServiceOf,
   playgroundPercent,
-  playgroundSourceOf,
   sizeHintText,
   sizePresetOptions,
   snapImageSize,
@@ -94,15 +94,15 @@ describe("playgroundPercent", () => {
   });
 });
 
-describe("playgroundSourceOf", () => {
+describe("playgroundDownloadServiceOf", () => {
   it("names GitHub for speech and upscaling models, which come from GitHub releases", () => {
-    expect(playgroundSourceOf("speech")).toBe("GitHub");
-    expect(playgroundSourceOf("upscale")).toBe("GitHub");
+    expect(playgroundDownloadServiceOf("speech")).toBe("GitHub");
+    expect(playgroundDownloadServiceOf("upscale")).toBe("GitHub");
   });
 
   it("names Hugging Face for image and OCR models", () => {
-    expect(playgroundSourceOf("image")).toBe("Hugging Face");
-    expect(playgroundSourceOf("ocr")).toBe("Hugging Face");
+    expect(playgroundDownloadServiceOf("image")).toBe("Hugging Face");
+    expect(playgroundDownloadServiceOf("ocr")).toBe("Hugging Face");
   });
 });
 
@@ -250,11 +250,11 @@ describe("generation eta", () => {
   });
 });
 
-describe("formatElapsed", () => {
+describe("formatElapsedClock", () => {
   it("formats elapsed time as minutes and seconds", () => {
-    expect(formatElapsed(65_000)).toBe("1:05");
-    expect(formatElapsed(9_999)).toBe("0:09");
-    expect(formatElapsed(-500)).toBe("0:00");
+    expect(formatElapsedClock(65_000)).toBe("1:05");
+    expect(formatElapsedClock(9_999)).toBe("0:09");
+    expect(formatElapsedClock(-500)).toBe("0:00");
   });
 });
 

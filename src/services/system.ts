@@ -13,8 +13,8 @@ export async function getSystemMemory(): Promise<SystemMemoryInfo> {
   return invoke("get_system_memory");
 }
 
-/** Utilization in percent over the last sample. `gpu` and `npu` are null when the host has no such device. */
-export interface SystemUsage {
+/** One sample from `getSystemUsage`; the usage card is the `SystemUsage` component. Utilization in percent over the last sample. `gpu` and `npu` are null when the host has no such device. */
+export interface SystemUsageSample {
   cpu: number;
   gpu: number | null;
   npu: number | null;
@@ -30,7 +30,7 @@ export interface SystemUsage {
  * Sample CPU, GPU, NPU and memory. Takes about one second, which paces a polling loop. `port` is the
  * GenieX server port, used to find the server when the app did not start it.
  */
-export async function getSystemUsage(port: number): Promise<SystemUsage> {
+export async function getSystemUsage(port: number): Promise<SystemUsageSample> {
   return invoke("get_system_usage", { port });
 }
 

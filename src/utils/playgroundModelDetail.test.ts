@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ImageModel, OcrModel, SpeechModel, UpscaleModel } from "../types";
 import { formatBytes } from "./format";
 import type { SpecCell } from "./modelSpecs";
-import type { PlaygroundCatalogs } from "./playgroundLocalModels";
+import type { PlaygroundCatalogModels } from "./playgroundLocalModels";
 import {
   type CatalogEntry,
   detailStatusOf,
@@ -93,7 +93,7 @@ const ocr = (overrides: Partial<OcrModel> = {}): OcrModel => ({
   ...overrides,
 });
 
-const emptyCatalogs: PlaygroundCatalogs = { image: [], upscale: [], speech: [], ocr: [] };
+const emptyCatalogs: PlaygroundCatalogModels = { image: [], upscale: [], speech: [], ocr: [] };
 
 /** The value of the cell with this label, or undefined when the page leaves it out. */
 function cellValue(cells: SpecCell[], label: string): string | null | undefined {
@@ -130,7 +130,7 @@ describe("groupOfEntry", () => {
 
 describe("findCatalogEntry", () => {
   it("picks the catalog by group when two catalogs share an id", () => {
-    const catalogs: PlaygroundCatalogs = {
+    const catalogs: PlaygroundCatalogModels = {
       image: [image({ id: "shared" })],
       upscale: [upscale({ id: "shared" })],
       speech: [],
@@ -141,7 +141,7 @@ describe("findCatalogEntry", () => {
   });
 
   it("returns null when the model is in another group or no catalog", () => {
-    const catalogs: PlaygroundCatalogs = { ...emptyCatalogs, image: [image()] };
+    const catalogs: PlaygroundCatalogModels = { ...emptyCatalogs, image: [image()] };
     expect(findCatalogEntry(catalogs, "imageToImage", "sdxl-turbo")).toBeNull();
     expect(findCatalogEntry(catalogs, "imageGeneration", "missing")).toBeNull();
     expect(findCatalogEntry(emptyCatalogs, "imageGeneration", "sdxl-turbo")).toBeNull();
@@ -189,7 +189,7 @@ describe("toolTargetOf", () => {
 });
 
 describe("detailStatusOf", () => {
-  const loaded: PlaygroundCatalogs = { image: [], upscale: [], speech: [], ocr: [] };
+  const loaded: PlaygroundCatalogModels = { image: [], upscale: [], speech: [], ocr: [] };
   const entry: CatalogEntry = { kind: "image", model: image() };
 
   it("is ready when the model is found", () => {

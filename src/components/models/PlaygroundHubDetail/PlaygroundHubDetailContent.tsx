@@ -86,7 +86,7 @@ export function PlaygroundHubDetailContent<T extends PlaygroundHubItem>({
         title={installed ? "Installed on this device" : "Not installed"}
         description={installed ? toolTitle : "Download it to use it in the Playground."}
       />
-      {kind.showListError && view.error && (
+      {view.error && (
         <RetryBlock compact error={view.error} subject={kind.subject} onRetry={view.retry} />
       )}
       {item.unsupportedReason && (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scheduleDetailRowsOf, scheduleModelOf, skillNamesOf } from "./scheduleDetails";
-import { scheduleOf } from "./testFixtures";
+import { scheduleFixture } from "./testFixtures";
 
 describe("skillNamesOf", () => {
   const skills = [
@@ -36,7 +36,7 @@ describe("scheduleDetailRowsOf", () => {
   }
 
   it("lists the details in the order the expanded schedule shows them", () => {
-    const rows = scheduleDetailRowsOf(scheduleOf({ id: "s" }), [], now);
+    const rows = scheduleDetailRowsOf(scheduleFixture({ id: "s" }), [], now);
     expect(rows.map((row) => row.label)).toEqual([
       "Repeats",
       "Next run",
@@ -50,14 +50,14 @@ describe("scheduleDetailRowsOf", () => {
   });
 
   it("reads the repeat, the memory and the conversation setting in words", () => {
-    const rows = scheduleDetailRowsOf(scheduleOf({ id: "s", useMemory: false }), [], now);
+    const rows = scheduleDetailRowsOf(scheduleFixture({ id: "s", useMemory: false }), [], now);
     expect(rowValue(rows, "Repeats")).toBe("Every day at 08:00");
     expect(rowValue(rows, "Memory")).toBe("Not used");
     expect(rowValue(rows, "Conversations")).toBe("New conversation each run");
   });
 
   it("shows Off for the next run of a disabled schedule, and No run yet before the first run", () => {
-    const rows = scheduleDetailRowsOf(scheduleOf({ id: "s", enabled: false }), [], now);
+    const rows = scheduleDetailRowsOf(scheduleFixture({ id: "s", enabled: false }), [], now);
     expect(rowValue(rows, "Next run")).toBe("Off");
     expect(rowValue(rows, "Last run")).toBe("No run yet");
   });
@@ -65,7 +65,7 @@ describe("scheduleDetailRowsOf", () => {
   it("gives the last run's time with its outcome", () => {
     const lastRunAt = new Date(2026, 11, 14, 8, 5).getTime();
     const rows = scheduleDetailRowsOf(
-      scheduleOf({ id: "s", lastRunAt, lastOutcome: "Started a conversation." }),
+      scheduleFixture({ id: "s", lastRunAt, lastOutcome: "Started a conversation." }),
       [],
       now,
     );

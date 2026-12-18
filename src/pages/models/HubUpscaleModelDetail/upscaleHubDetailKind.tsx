@@ -37,6 +37,5 @@ export function upscaleHubDetailKind(): PlaygroundHubKind<UpscaleHubModel> {
         value: <ExternalLink url={UPSCALE_HUB_URL}>Open on Hugging Face</ExternalLink>,
       },
     ],
-    showListError: true,
   };
 }

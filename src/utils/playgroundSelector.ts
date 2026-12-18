@@ -15,21 +15,11 @@ import { imageToImageModels, inputBadgeLabel } from "./imageToImage";
 import { recommendationDetail } from "./modelRecommendations";
 import { OCR_BEST_FOR_LABEL } from "./ocrText";
 import { type PlaygroundLocalGroup, speechGroupOf } from "./playgroundLocalModels";
+import { PLAYGROUND_TOOL_IDS, type PlaygroundToolId } from "./playgroundReset";
 import { type SpeechSelection, speechModelsOfKind } from "./speech";
 import { isSelectableSpeechModel } from "./speechHub";
 import { isSelectableUpscaleModel } from "./upscaleHub";
 import { UPSCALE_BEST_FOR_LABEL } from "./upscaleText";
-
-/** The five Playground tools, by route id, in sidebar order. The Audio tool covers speech to text, text to speech and clean up or split. */
-export const PLAYGROUND_TOOL_IDS = [
-  "playground-text-to-image",
-  "playground-image-to-image",
-  "playground-image-upscaling",
-  "playground-ocr",
-  "playground-audio",
-] as const;
-
-export type PlaygroundToolId = (typeof PLAYGROUND_TOOL_IDS)[number];
 
 /** The tool a route id names, or null when the id is not a Playground tool. */
 export function toolIdOf(routeId: string): PlaygroundToolId | null {

@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   hubSourceLabelOf,
-  playgroundSourceOf,
+  playgroundModelsSourceOf,
   playgroundSubtitleOf,
   playgroundViewParams,
 } from "./playgroundModelsView";
 
-describe("playgroundSourceOf", () => {
+describe("playgroundModelsSourceOf", () => {
   it("reads huggingface as the Hugging Face view", () => {
-    expect(playgroundSourceOf("huggingface")).toBe("huggingface");
+    expect(playgroundModelsSourceOf("huggingface")).toBe("huggingface");
   });
 
   it("falls back to Recommended for no value or any other value", () => {
-    expect(playgroundSourceOf(null)).toBe("recommended");
-    expect(playgroundSourceOf("recommended")).toBe("recommended");
-    expect(playgroundSourceOf("hub")).toBe("recommended");
+    expect(playgroundModelsSourceOf(null)).toBe("recommended");
+    expect(playgroundModelsSourceOf("recommended")).toBe("recommended");
+    expect(playgroundModelsSourceOf("hub")).toBe("recommended");
   });
 });
 

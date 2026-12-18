@@ -15,7 +15,7 @@ import {
   useComputeDevices,
 } from "../../../playground/ImageGeneration/useComputeDevices";
 import {
-  type PlaygroundCatalogs,
+  type PlaygroundCatalogLoads,
   usePlaygroundCatalogs,
 } from "../../../playground/usePlaygroundCatalogs";
 import { useRuntimeCheck } from "../../../playground/useRuntimeCheck";
@@ -27,7 +27,7 @@ export interface PlaygroundSelectorData {
   /** The tool the page shows, with the model it uses. Null on the landing. */
   currentTool: ToolModels | null;
   /** Each catalog's read state. */
-  catalogs: PlaygroundCatalogs;
+  catalogs: PlaygroundCatalogLoads;
   /** The "Run on" rows of the page's tool. Empty on the landing. */
   computeRows: ComputeRowView[];
   /** The compute devices, for the image tools' refresh and error. */

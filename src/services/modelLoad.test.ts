@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useModelStore } from "../stores/modelStore";
 import { ServerWaitStoppedError, ToolBusyError } from "../utils/serverLease";
 import * as geniex from "./geniex";
-import { forceStopServerAndReset, startServer, unloadModels } from "./modelLoad";
+import { forceStopServerAndReset, startConfiguredServer, unloadModels } from "./modelLoad";
 import { acquireExclusive, releaseExclusive, releaseShared } from "./serverLease";
 
 vi.mock("./geniex", () => ({
@@ -21,7 +21,7 @@ vi.mock("./database", () => ({
 }));
 
 const STOPPED = { running: false, port: 0, models: [] };
-const SETTINGS = {} as Parameters<typeof startServer>[0];
+const SETTINGS = {} as Parameters<typeof startConfiguredServer>[0];
 
 /** A promise that settles after `ms`, so a test can check what is still waiting. */
 function settledWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
@@ -54,7 +54,7 @@ describe("the model-layer server guard", () => {
     expect(await acquireExclusive("speech", () => false)).toBe(true);
 
     await expect(forceStopServerAndReset()).rejects.toBeInstanceOf(ToolBusyError);
-    await expect(startServer(SETTINGS)).rejects.toBeInstanceOf(ToolBusyError);
+    await expect(startConfiguredServer(SETTINGS)).rejects.toBeInstanceOf(ToolBusyError);
     expect(geniex.forceStopServer).not.toHaveBeenCalled();
     expect(geniex.startServer).not.toHaveBeenCalled();
 
@@ -73,7 +73,7 @@ describe("the model-layer server guard", () => {
   it("makes an automated call wait for the swap, then run", async () => {
     expect(await acquireExclusive("speech", () => false)).toBe(true);
 
-    const waiting = startServer(SETTINGS, {
+    const waiting = startConfiguredServer(SETTINGS, {
       waitFor: { sessionId: "conversation", isStopped: () => false },
     });
     expect(await settledWithin(waiting, 50)).toBe(false);

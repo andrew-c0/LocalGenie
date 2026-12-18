@@ -1,9 +1,9 @@
 import type { CompareMetric } from "./compare";
 import {
+  type CompareHistoryTable,
   changeText,
   changeTone,
   HISTORY_NAME_HEADING,
-  type History,
   type HistoryCell,
   type HistoryChange,
   type HistoryRow,
@@ -113,7 +113,7 @@ function measureCellSvg(
  * The history table as an SVG image, with the same rows and figures as the table on screen. Pure: the theme
  * colours come in through `palette`, and every name is escaped.
  */
-export function buildHistorySvg(history: History, palette: ImagePalette): SvgImage {
+export function buildHistorySvg(history: CompareHistoryTable, palette: ImagePalette): SvgImage {
   const { measures, rows } = history;
   const width = 2 * PAD + NAME_WIDTH + measures.length * MEASURE_WIDTH;
   const height = 2 * PAD + HEADER_HEIGHT + rows.length * ROW_HEIGHT;

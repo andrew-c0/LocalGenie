@@ -1,4 +1,4 @@
-import { useContextWindow } from "../../../hooks/useContextWindow";
+import { useContextWindowForScope } from "../../../hooks/useContextWindowForScope";
 import { useMessagesLoaded } from "../../../hooks/useConversationMessages";
 import { useDispatchToolDefinitions } from "../../../hooks/useDispatchToolDefinitions";
 import { useSessionMessages } from "../../../hooks/useSessionMessages";
@@ -23,7 +23,7 @@ interface DispatchContextButtonProps {
 export function DispatchContextButton({ task }: DispatchContextButtonProps) {
   const messages = useSessionMessages(task.sessionId);
   const messagesLoaded = useMessagesLoaded(task.sessionId);
-  const windowTokens = useContextWindow("dispatch");
+  const windowTokens = useContextWindowForScope("dispatch");
   const modelBlocks = useModelPromptBlocks(task.sessionId);
   const switches = useSessionToolSwitches(task.sessionId);
   const memoryEnabled = useDispatchMemoryStore((s) => s.enabled);

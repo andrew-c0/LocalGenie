@@ -2,7 +2,7 @@ import type { ChatToolCall, ToolApproval } from "../types";
 import { errorMessage } from "../utils/errorMessage";
 import { DEFAULT_RESULT_CHARS } from "../utils/resultBudget";
 import { HISTORY_HIT_LIMIT, historyResultText, parseHistoryQuery } from "../utils/searchHistory";
-import { failedOutcome, type ToolOutcome } from "../utils/toolLoop";
+import { failedCallOutcome, type ToolOutcome } from "../utils/toolLoop";
 import { searchDispatchHistory } from "./dispatchHistory";
 
 /** Who runs a `search_history` call: its conversation (left out of the search), the approval, and the result budget. */
@@ -22,7 +22,7 @@ export async function runHistorySearch(
   run: HistorySearchRun,
 ): Promise<ToolOutcome> {
   const parsed = parseHistoryQuery(call.arguments);
-  if (!parsed.ok) return failedOutcome(parsed.error, run.approval);
+  if (!parsed.ok) return failedCallOutcome(parsed.error, run.approval);
   try {
     const hits = await searchDispatchHistory({
       query: parsed.query,
@@ -34,6 +34,6 @@ export async function runHistorySearch(
     if (text.truncated) outcome.truncated = true;
     return outcome;
   } catch (err) {
-    return failedOutcome(errorMessage(err), run.approval);
+    return failedCallOutcome(errorMessage(err), run.approval);
   }
 }

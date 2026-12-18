@@ -35,6 +35,5 @@ export function speechHubDetailKindOf(tool: SpeechHubTool): PlaygroundHubKind<Sp
         value: <ExternalLink url={releasesUrl}>Open on GitHub</ExternalLink>,
       },
     ],
-    showListError: false,
   };
 }

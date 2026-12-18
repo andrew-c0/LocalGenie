@@ -1,6 +1,6 @@
 import { Button } from "@fluentui/react-components";
 import type { SpeechOutputFile } from "../../../types";
-import { USE_AS_INPUT_LABEL } from "../../../utils/audioText";
+import { AUDIO_USE_AS_INPUT_LABEL } from "../../../utils/audioText";
 import { Flex } from "../../ui/Flex/Flex";
 import { BodyStrong } from "../../ui/Typography/Typography";
 import { AudioWaveformPlayer } from "../AudioWaveformPlayer/AudioWaveformPlayer";
@@ -18,7 +18,7 @@ export function AudioOutputPlayer({ output, onUseAsInput }: AudioOutputPlayerPro
       <Flex justify="between" align="center" gap="m" wrap>
         <BodyStrong>{output.label}</BodyStrong>
         <Button appearance="secondary" onClick={() => onUseAsInput(output.path)}>
-          {USE_AS_INPUT_LABEL}
+          {AUDIO_USE_AS_INPUT_LABEL}
         </Button>
       </Flex>
       <AudioWaveformPlayer path={output.path} />

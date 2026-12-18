@@ -43,8 +43,8 @@ export interface PlaygroundLocalModel {
   sizeBytes?: number;
 }
 
-/** The four Playground catalogs as their stores hold them. Null until the catalog has been read. */
-export interface PlaygroundCatalogs {
+/** The models of the four Playground catalogs as their stores hold them, null until read. The read state is `PlaygroundCatalogLoads`. */
+export interface PlaygroundCatalogModels {
   image: ImageModel[] | null;
   upscale: UpscaleModel[] | null;
   speech: SpeechModel[] | null;
@@ -70,7 +70,7 @@ export function speechGroupOf(kind: SpeechKind): PlaygroundLocalGroup {
  * appears once.
  */
 export function collectInstalledPlaygroundModels(
-  catalogs: PlaygroundCatalogs,
+  catalogs: PlaygroundCatalogModels,
 ): PlaygroundLocalModel[] {
   const image = (catalogs.image ?? [])
     .filter((model) => model.downloaded)

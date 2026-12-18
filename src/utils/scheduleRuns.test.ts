@@ -10,7 +10,7 @@ import {
   scheduleStateOf,
   waitingRunOf,
 } from "./scheduleRuns";
-import { scheduleOf } from "./testFixtures";
+import { scheduleFixture } from "./testFixtures";
 
 const LOADED = { loaded: true, loadError: null };
 
@@ -37,7 +37,7 @@ function runOf(
 }
 
 describe("scheduleDeletedOf", () => {
-  const schedules = [scheduleOf({ id: "s1" })];
+  const schedules = [scheduleFixture({ id: "s1" })];
 
   it("flags a run whose schedule is gone, once the list has loaded", () => {
     expect(scheduleDeletedOf("gone", schedules, LOADED)).toBe(true);
@@ -66,7 +66,7 @@ describe("runsOfSchedule and deletedScheduleRunsOf", () => {
   });
 
   it("lists the runs whose schedule was deleted", () => {
-    const deleted = deletedScheduleRunsOf(entries, [scheduleOf({ id: "s1" })], LOADED);
+    const deleted = deletedScheduleRunsOf(entries, [scheduleFixture({ id: "s1" })], LOADED);
     expect(deleted.map((run) => run.id)).toEqual(["orphan"]);
   });
 });
@@ -84,7 +84,7 @@ describe("waitingRunOf", () => {
 });
 
 describe("scheduleStateOf", () => {
-  const schedule = scheduleOf({ id: "s1" });
+  const schedule = scheduleFixture({ id: "s1" });
 
   it("shows Needs you in amber with the waiting run, even on an off schedule", () => {
     const state = scheduleStateOf({ ...schedule, enabled: false }, [runOf("w", "needs_you", "s1")]);
@@ -133,7 +133,7 @@ describe("scheduleOpenPathOf", () => {
 });
 
 describe("landingSchedulesOf", () => {
-  const schedule = (id: string) => scheduleOf({ id, name: id });
+  const schedule = (id: string) => scheduleFixture({ id, name: id });
   const ids = (list: readonly { id: string }[]) => list.map((item) => item.id);
 
   it("puts a schedule with a run that waits for the user first", () => {

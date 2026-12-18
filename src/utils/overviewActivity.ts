@@ -54,7 +54,7 @@ export function scheduledRunActivityOf(entries: readonly ConversationEntry[]): A
 }
 
 /** A model kept on this device: "Downloaded", with its precision when known. */
-export function downloadActivityOf(models: readonly StoredModelRecord[]): ActivityItem[] {
+export function downloadedModelActivityOf(models: readonly StoredModelRecord[]): ActivityItem[] {
   return models.map((model) => ({
     id: `model:${model.name}`,
     kind: "download",

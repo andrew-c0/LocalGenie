@@ -1,7 +1,7 @@
 import { useNow } from "../../../../hooks/useNow";
 import type { ImageJob } from "../../../../types";
 import {
-  formatElapsed,
+  formatElapsedClock,
   generationEtaLabel,
   jobProgressPercent,
 } from "../../../../utils/playground";
@@ -39,7 +39,7 @@ export function ImageJobProgress({ job, label }: ImageJobProgressProps) {
           <GenerationPhaseList progress={job} />
           <ProgressBar value={jobProgressPercent(job)} />
           <Flex justify="between" gap="m" wrap>
-            <Meta>Elapsed {formatElapsed(now - job.startedAt)}</Meta>
+            <Meta>Elapsed {formatElapsedClock(now - job.startedAt)}</Meta>
             {eta && <Meta>{eta}</Meta>}
           </Flex>
         </Flex>

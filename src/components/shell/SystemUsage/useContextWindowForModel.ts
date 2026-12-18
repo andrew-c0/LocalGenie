@@ -14,12 +14,13 @@ interface Resolved {
 }
 
 /**
- * Context window of the model shown in the usage card. A model loaded by this app session uses the
+ * Context window of the named model (the usage card's model). `useContextWindowForScope` takes a scope instead.
+ * A model loaded by this app session uses the
  * window recorded at load time. A model loaded before this session has no record, so the window is
  * worked out the same way a load would: saved setting, then the native window, then the default.
  * Returns null while that is being read, or when no model is active.
  */
-export function useContextWindow(modelName: string | null): number | null {
+export function useContextWindowForModel(modelName: string | null): number | null {
   const loadedContext = useModelStore((s) => s.loadedContext);
   const [resolved, setResolved] = useState<Resolved | null>(null);
 

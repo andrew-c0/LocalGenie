@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DownloadItem, DownloadStatus } from "../stores/downloadStore";
-import { downloadActivityOf, downloadFinishedNotice } from "./downloadActivity";
+import { downloadFinishedNotice, trayActivityOfDownload } from "./downloadActivity";
 
 const entry = (overrides: Partial<DownloadItem> & { id: string }): DownloadItem => ({
   label: overrides.id,
@@ -15,16 +15,16 @@ const entry = (overrides: Partial<DownloadItem> & { id: string }): DownloadItem 
 const withStatus = (status: DownloadStatus, overrides: Partial<DownloadItem> = {}) =>
   entry({ id: "org/model", label: "Qwen3 4B", status, ...overrides });
 
-describe("downloadActivityOf", () => {
+describe("trayActivityOfDownload", () => {
   it("is null for a finished, failed or cancelled download", () => {
-    expect(downloadActivityOf(withStatus("finished"))).toBeNull();
-    expect(downloadActivityOf(withStatus("error"))).toBeNull();
-    expect(downloadActivityOf(withStatus("cancelled"))).toBeNull();
+    expect(trayActivityOfDownload(withStatus("finished"))).toBeNull();
+    expect(trayActivityOfDownload(withStatus("error"))).toBeNull();
+    expect(trayActivityOfDownload(withStatus("cancelled"))).toBeNull();
   });
 
   it("gives a transfer its percent", () => {
     const download = withStatus("downloading", { received: 42, total: 100 });
-    expect(downloadActivityOf(download)).toEqual({
+    expect(trayActivityOfDownload(download)).toEqual({
       id: "org/model",
       label: "Downloading Qwen3 4B",
       percent: 42,
@@ -33,12 +33,12 @@ describe("downloadActivityOf", () => {
 
   it("has no percent while the size is not known", () => {
     const download = withStatus("downloading", { received: 42, total: null });
-    expect(downloadActivityOf(download)?.percent).toBeUndefined();
+    expect(trayActivityOfDownload(download)?.percent).toBeUndefined();
   });
 
   it("says importing with no percent", () => {
     const download = withStatus("importing", { received: 100, total: 100 });
-    expect(downloadActivityOf(download)).toEqual({
+    expect(trayActivityOfDownload(download)).toEqual({
       id: "org/model",
       label: "Importing Qwen3 4B",
       percent: undefined,
@@ -46,7 +46,9 @@ describe("downloadActivityOf", () => {
   });
 
   it("says waiting for a queued download", () => {
-    expect(downloadActivityOf(withStatus("queued"))?.label).toBe("Waiting to download Qwen3 4B");
+    expect(trayActivityOfDownload(withStatus("queued"))?.label).toBe(
+      "Waiting to download Qwen3 4B",
+    );
   });
 
   it("names a runtime install by its display name", () => {
@@ -59,7 +61,7 @@ describe("downloadActivityOf", () => {
       received: 1,
       total: 4,
     });
-    expect(downloadActivityOf(download)).toEqual({
+    expect(trayActivityOfDownload(download)).toEqual({
       id: "runtime:geniex",
       label: "Installing GenieX CLI",
       percent: 25,
@@ -74,7 +76,7 @@ describe("downloadActivityOf", () => {
       runtime,
       status: "queued",
     });
-    expect(downloadActivityOf(download)?.label).toBe("Waiting to install GenieX CLI");
+    expect(trayActivityOfDownload(download)?.label).toBe("Waiting to install GenieX CLI");
   });
 
   it("names a Playground download by its model name", () => {
@@ -92,7 +94,7 @@ describe("downloadActivityOf", () => {
       playground,
       status: "downloading",
     });
-    expect(downloadActivityOf(download)?.label).toBe("Downloading SD Turbo");
+    expect(trayActivityOfDownload(download)?.label).toBe("Downloading SD Turbo");
   });
 });
 

@@ -56,9 +56,4 @@ export interface PlaygroundHubKind<T extends PlaygroundHubItem> {
   openSource: { label: string; open: () => void };
   /** The item's facts, shown after the install state. */
   factsOf: (item: T) => ModelFact[];
-  /**
-   * Whether a failed refresh of the list shows above the page while the item stays on it. The upscaling page shows
-   * it; the speech page does not.
-   */
-  showListError: boolean;
 }

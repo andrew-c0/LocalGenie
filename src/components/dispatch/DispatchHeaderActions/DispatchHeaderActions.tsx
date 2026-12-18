@@ -8,7 +8,7 @@ import { useChatStore } from "../../../stores/chatStore";
 import type { DispatchTask } from "../../../types";
 import { conversationActionsOf } from "../../../utils/dispatchStatus";
 import { dispatchTitle, isWorking } from "../../../utils/dispatchTask";
-import { elapsedMsOf, formatElapsed } from "../../../utils/dispatchTime";
+import { elapsedMsOf, formatElapsedUnits } from "../../../utils/dispatchTime";
 import { DeleteConversationDialog } from "../../chat/DeleteConversationDialog/DeleteConversationDialog";
 import { BreadcrumbActions } from "../../ui/Breadcrumbs/BreadcrumbActions";
 import { ConversationMenu } from "../../ui/ConversationMenu/ConversationMenu";
@@ -46,7 +46,7 @@ export function DispatchHeaderActions({ task, actions }: DispatchHeaderActionsPr
     <>
       <BreadcrumbActions>
         <StatusIcon status={task.status} />
-        {elapsedMs !== null && <Meta>{`Elapsed ${formatElapsed(elapsedMs)}`}</Meta>}
+        {elapsedMs !== null && <Meta>{`Elapsed ${formatElapsedUnits(elapsedMs)}`}</Meta>}
         {offered.includes("continue") && (
           <Button
             appearance="secondary"

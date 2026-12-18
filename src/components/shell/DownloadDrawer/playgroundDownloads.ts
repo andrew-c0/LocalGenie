@@ -12,7 +12,7 @@ import {
 import type { PlaygroundModelKind } from "../../../types";
 import type { RetryTrigger } from "../../../utils/downloadAutoRetry";
 import { errorMessage } from "../../../utils/errorMessage";
-import { playgroundSourceOf } from "../../../utils/playground";
+import { playgroundDownloadServiceOf } from "../../../utils/playground";
 
 /**
  * The backend download each Playground kind runs. The model rows and the drawer's Retry both start a
@@ -50,7 +50,7 @@ export function beginPlaygroundDownload(
       kind,
       modelId,
       name,
-      source: playgroundSourceOf(kind),
+      source: playgroundDownloadServiceOf(kind),
     },
     trigger,
   );

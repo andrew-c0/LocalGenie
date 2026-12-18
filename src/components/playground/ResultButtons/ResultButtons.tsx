@@ -1,5 +1,5 @@
 import { Button } from "@fluentui/react-components";
-import { USE_AS_INPUT_LABEL } from "../../../utils/imageToImageText";
+import { IMAGE_USE_AS_INPUT_LABEL } from "../../../utils/imageToImageText";
 import { SHOW_IN_FOLDER_LABEL, USE_SEED_LABEL } from "../../../utils/playgroundText";
 import { revealSavedImage } from "../revealSavedImage";
 
@@ -36,7 +36,7 @@ export function ResultButtons({
       )}
       {!disabled && savedPath !== null && onUseAsInput && (
         <Button appearance="secondary" onClick={() => onUseAsInput(savedPath)}>
-          {USE_AS_INPUT_LABEL}
+          {IMAGE_USE_AS_INPUT_LABEL}
         </Button>
       )}
       {!disabled && seed !== null && onUseSeed && (

@@ -14,7 +14,7 @@ import {
   imageHubVariantsOf,
   SHARED_FILES_NOTE,
 } from "../../../utils/imageHub";
-import type { PlaygroundToolId } from "../../../utils/playgroundSelector";
+import type { PlaygroundToolId } from "../../../utils/playgroundReset";
 import type { HubDetailInput, HubPlaygroundDetail } from "./hubPlaygroundDetail";
 
 /** The tool each image group opens in after "Open", and its page. */

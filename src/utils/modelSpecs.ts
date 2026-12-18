@@ -4,7 +4,7 @@
  * builder returns a null value for a fact the model does not have.
  */
 
-import type { AihubModelDetail } from "../services/aihub";
+import type { AihubModelWithAssets } from "../services/aihub";
 import type { DbDownloadedModel } from "../services/database";
 import { type HubModel, hubModelPageUrl, precisionInfo } from "../services/hubApi";
 import { humanLabel } from "./aihub";
@@ -72,7 +72,7 @@ function yesNoCell(label: string, flag: boolean | null): SpecCell {
 }
 
 /** The GenieX runtimes an AI Hub model runs on, as Yes/No cells. */
-export function aihubCompatibilityCells(detail: AihubModelDetail): SpecCell[] {
+export function aihubCompatibilityCells(detail: AihubModelWithAssets): SpecCell[] {
   return [
     yesNoCell("QAIRT runtime", detail.genieCompatible),
     yesNoCell("llama.cpp runtime", detail.geniexLlamacppCompatible),
@@ -80,7 +80,7 @@ export function aihubCompatibilityCells(detail: AihubModelDetail): SpecCell[] {
 }
 
 /** The domain, the use case, then each technical detail under its own label. */
-export function aihubSpecCells(detail: AihubModelDetail): SpecCell[] {
+export function aihubSpecCells(detail: AihubModelWithAssets): SpecCell[] {
   return [
     { label: "Domain", value: detail.domain ? humanLabel(detail.domain) : null },
     { label: "Use case", value: detail.useCase ? humanLabel(detail.useCase) : null },

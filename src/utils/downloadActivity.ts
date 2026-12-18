@@ -27,7 +27,7 @@ function transferPercentOf(download: DownloadItem): number | undefined {
  * The tray activity of a download entry, or null when it is not active. The label is the entry's own
  * name, as the drawer shows it. Only a transfer has a percent; queued and importing downloads have none.
  */
-export function downloadActivityOf(download: DownloadItem): TrayActivity | null {
+export function trayActivityOfDownload(download: DownloadItem): TrayActivity | null {
   if (!isDownloadActive(download.status)) return null;
   return {
     id: download.id,

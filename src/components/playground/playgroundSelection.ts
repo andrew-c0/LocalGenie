@@ -5,7 +5,8 @@ import type { PlaygroundModelKind } from "../../types";
 import { speechKindOfTask } from "../../utils/audioTask";
 import type { ComputeSetting, RunOnValue } from "../../utils/playgroundCompute";
 import { imageDeviceForRunOn } from "../../utils/playgroundCompute";
-import type { PlaygroundToolId, SelectorModel } from "../../utils/playgroundSelector";
+import type { PlaygroundToolId } from "../../utils/playgroundReset";
+import type { SelectorModel } from "../../utils/playgroundSelector";
 import { beginPlaygroundDownload } from "../shell/DownloadDrawer/playgroundDownloads";
 import { startOcrServer } from "./OcrPanel/startOcrServer";
 

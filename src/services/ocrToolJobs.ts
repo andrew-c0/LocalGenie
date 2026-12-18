@@ -6,7 +6,12 @@ import { pickOcrModel } from "../utils/appToolModels";
 import { READING_TEXT_PHASE, STARTING_OCR_SERVER_PHASE } from "../utils/appToolPhase";
 import { ocrToolMode, outputRef } from "../utils/appToolRequests";
 import { READ_TEXT_IMAGE_TOOL } from "../utils/appTools";
-import { noModelText, noTextFoundText, ocrFailedText, ocrResultText } from "../utils/appToolText";
+import {
+  noModelText,
+  noTextFoundText,
+  ocrFailedText,
+  ocrToolResultText,
+} from "../utils/appToolText";
 import { errorMessage } from "../utils/errorMessage";
 import { buildOcrRequest, newOcrJobId } from "../utils/ocr";
 import { capResultText, DEFAULT_RESULT_CHARS } from "../utils/resultBudget";
@@ -61,7 +66,7 @@ export function ocrResult(
     const capped = capResultText(text, budget);
     return {
       status: "ok",
-      content: ocrResultText(fileName, capped.content),
+      content: ocrToolResultText(fileName, capped.content),
       truncated: capped.truncated,
       displayAttachments: shown,
     };

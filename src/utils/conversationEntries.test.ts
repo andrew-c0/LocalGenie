@@ -11,7 +11,7 @@ import {
   SNIPPET_MAX_CHARS,
   snippetOf,
 } from "./conversationEntries";
-import { messageOf, sessionOf, taskOf } from "./testFixtures";
+import { dispatchTaskFixture, messageOf, sessionOf } from "./testFixtures";
 
 const DAY = 86_400_000;
 
@@ -208,7 +208,7 @@ describe("chatEntriesOf", () => {
 
 describe("dispatchEntryOf", () => {
   it("takes the latest reply of the session, else the report", () => {
-    const task = taskOf({ id: "t", goal: "Plan the week", report: "Final report" });
+    const task = dispatchTaskFixture({ id: "t", goal: "Plan the week", report: "Final report" });
     const withReply = sessionOf({
       id: task.sessionId,
       messages: [messageOf({ role: "assistant", content: "Halfway there" })],
@@ -218,7 +218,12 @@ describe("dispatchEntryOf", () => {
   });
 
   it("uses the title from the titles map, and carries the status and schedule", () => {
-    const task = taskOf({ id: "t", goal: "goal text", status: "needs_you", scheduleId: "s1" });
+    const task = dispatchTaskFixture({
+      id: "t",
+      goal: "goal text",
+      status: "needs_you",
+      scheduleId: "s1",
+    });
     const entry = dispatchEntryOf(task, undefined, { [task.sessionId]: "Renamed" });
     expect(entry).toMatchObject({
       id: "t",
@@ -231,13 +236,13 @@ describe("dispatchEntryOf", () => {
   });
 
   it("reads the pin from the task's session", () => {
-    const task = taskOf({ id: "t" });
+    const task = dispatchTaskFixture({ id: "t" });
     const session = sessionOf({ id: task.sessionId, pinned: true });
     expect(dispatchEntryOf(task, session, {}).pinned).toBe(true);
   });
 
   it("is active from its latest run or its session, whichever is later", () => {
-    const task = taskOf({ id: "t", createdAt: 10, startedAt: 20, finishedAt: 30 });
+    const task = dispatchTaskFixture({ id: "t", createdAt: 10, startedAt: 20, finishedAt: 30 });
     expect(dispatchEntryOf(task, undefined, {}).updatedAt).toBe(30);
     const session = sessionOf({ id: task.sessionId, updatedAt: 99 });
     expect(dispatchEntryOf(task, session, {}).updatedAt).toBe(99);
@@ -247,8 +252,8 @@ describe("dispatchEntryOf", () => {
 describe("dispatchEntriesOf", () => {
   it("lists every task newest first", () => {
     const tasks: DispatchTask[] = [
-      taskOf({ id: "a", createdAt: 1 }),
-      taskOf({ id: "b", createdAt: 7 }),
+      dispatchTaskFixture({ id: "a", createdAt: 1 }),
+      dispatchTaskFixture({ id: "b", createdAt: 7 }),
     ];
     const entries = dispatchEntriesOf(tasks, []);
     expect(entries.map((entry) => entry.id)).toEqual(["b", "a"]);
@@ -256,7 +261,7 @@ describe("dispatchEntriesOf", () => {
 });
 
 describe("conversationMetaOf", () => {
-  const entry = dispatchEntryOf(taskOf({ id: "t", createdAt: 0 }), undefined, {});
+  const entry = dispatchEntryOf(dispatchTaskFixture({ id: "t", createdAt: 0 }), undefined, {});
 
   it("says how long ago, and the message count in words", () => {
     const now = 3 * DAY;
@@ -274,7 +279,12 @@ describe("conversationMetaOf", () => {
 
 describe("dispatchEntryOf for a session whose messages are not read", () => {
   it("reads the reply, the count and the files from the stored summary", () => {
-    const task = taskOf({ id: "t1", sessionId: "s1", goal: "Check disks", report: "fallback" });
+    const task = dispatchTaskFixture({
+      id: "t1",
+      sessionId: "s1",
+      goal: "Check disks",
+      report: "fallback",
+    });
     const listed = listedOf({
       id: "s1",
       kind: "dispatch",
@@ -294,7 +304,12 @@ describe("dispatchEntryOf for a session whose messages are not read", () => {
   });
 
   it("falls back to the report when the stored summary has no reply", () => {
-    const task = taskOf({ id: "t1", sessionId: "s1", goal: "Check disks", report: "All done." });
+    const task = dispatchTaskFixture({
+      id: "t1",
+      sessionId: "s1",
+      goal: "Check disks",
+      report: "All done.",
+    });
     const listed = listedOf({ id: "s1", kind: "dispatch", messageCount: 0 });
     expect(dispatchEntryOf(task, listed, {}).snippet).toBe("All done.");
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AihubModelDetail } from "../services/aihub";
+import type { AihubModelWithAssets } from "../services/aihub";
 import type { DbDownloadedModel } from "../services/database";
 import type { HubModel } from "../services/hubApi";
 import type { CardRamVerdict } from "./cardRam";
@@ -210,7 +210,7 @@ describe("installedSpecCells", () => {
 });
 
 describe("aihub cells", () => {
-  const detail: AihubModelDetail = {
+  const detail: AihubModelWithAssets = {
     id: "qwen3_0_6b",
     name: "Qwen3",
     headline: "",

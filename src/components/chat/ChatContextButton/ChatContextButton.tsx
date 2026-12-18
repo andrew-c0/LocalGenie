@@ -2,7 +2,7 @@ import { Button } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { useChatRequestPreview } from "../../../hooks/useChatRequestPreview";
 import { useCompactNow } from "../../../hooks/useCompactNow";
-import { useContextWindow } from "../../../hooks/useContextWindow";
+import { useContextWindowForScope } from "../../../hooks/useContextWindowForScope";
 import { useChatStore } from "../../../stores/chatStore";
 import type { ChatSession } from "../../../types";
 import { chatContextBreakdownFrom, requestRows } from "../../../utils/contextBreakdown";
@@ -32,7 +32,7 @@ export function ChatContextButton({ sessionId }: ChatContextButtonProps) {
  * among them. Every figure is an estimate.
  */
 function ChatContextControl({ session }: { session: ChatSession }) {
-  const windowTokens = useContextWindow();
+  const windowTokens = useContextWindowForScope();
   const preview = useChatRequestPreview(session.id);
   const compactNow = useCompactNow(session);
   const [confirming, setConfirming] = useState(false);

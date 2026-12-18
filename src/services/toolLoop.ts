@@ -14,13 +14,13 @@ import {
   buildToolMessage,
   cancelledOutcome,
   deniedOutcome,
-  failedOutcome,
+  failedCallOutcome,
   MAX_ROUNDS,
   noSourceOutcome,
   notRunOutcome,
   offOutcome,
   pendingToolCalls,
-  skippedOutcome,
+  skippedCallOutcome,
   splitCalls,
   type ToolOutcome,
   timeoutOutcome,
@@ -108,7 +108,7 @@ async function runRound(
     answerPendingCalls(sessionId, notRunOutcome(ASK_NOT_RUN_TEXT));
     return end;
   }
-  for (const call of split.skipped) addToolRow(sessionId, call, skippedOutcome());
+  for (const call of split.skipped) addToolRow(sessionId, call, skippedCallOutcome());
   return end;
 }
 
@@ -118,7 +118,7 @@ async function runRound(
  */
 function askOutcome(call: ChatToolCall): ToolOutcome {
   const parsed = parseAskCall(call);
-  if (!parsed.ok) return failedOutcome(parsed.error, "auto");
+  if (!parsed.ok) return failedCallOutcome(parsed.error, "auto");
   return { status: "ok", content: ASK_SENT_TEXT, approval: "auto" };
 }
 

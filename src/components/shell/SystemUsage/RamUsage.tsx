@@ -1,5 +1,5 @@
 import { Divider } from "@fluentui/react-components";
-import type { SystemUsage as UsageSample } from "../../../services/system";
+import type { SystemUsageSample as UsageSample } from "../../../services/system";
 import { formatGigabytes } from "../../../utils/format";
 import { Flex } from "../../ui/Flex/Flex";
 import { ProgressBar } from "../../ui/ProgressBar/ProgressBar";

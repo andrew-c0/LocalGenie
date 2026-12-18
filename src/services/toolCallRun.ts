@@ -4,7 +4,7 @@ import type { ChatToolCall, ToolApproval } from "../types";
 import { attachmentGate } from "../utils/attachments";
 import { errorMessage } from "../utils/errorMessage";
 import {
-  failedOutcome,
+  failedCallOutcome,
   noVisionOutcome,
   resultOutcome,
   type ToolOutcome,
@@ -54,7 +54,7 @@ export async function runCall(
       attachments: [toolImageRef(attachment, crypto.randomUUID())],
     };
   } catch (err) {
-    return failedOutcome(errorMessage(err), approval);
+    return failedCallOutcome(errorMessage(err), approval);
   }
 }
 

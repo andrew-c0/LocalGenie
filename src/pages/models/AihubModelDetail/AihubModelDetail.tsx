@@ -36,8 +36,8 @@ export default function AihubModelDetail() {
   return <AihubModelDetailView key={id} id={id} />;
 }
 
-/** The runtime libraries among a model's assets: QAIRT for zips, GGUF for Hugging Face files. */
-function libraryOf(assets: AihubAsset[]): string | null {
+/** The AI Hub runtime label of a model's assets: QAIRT for zips, GGUF for Hugging Face files. Not the Hugging Face library (`hfLibraryOf`). */
+function assetLibraryLabelOf(assets: AihubAsset[]): string | null {
   const gguf = assets.some((a) => hfFileOf(a.downloadUrl) !== null);
   const zip = assets.some((a) => hfFileOf(a.downloadUrl) === null);
   if (gguf && zip) return "QAIRT, GGUF";
@@ -145,7 +145,7 @@ function AihubModelDetailView({ id }: { id: string }) {
 
       <ModelFacts
         facts={[
-          { label: "Library", value: libraryOf(assets) },
+          { label: "Library", value: assetLibraryLabelOf(assets) },
           { label: "Licence", value: detail.licenseType },
           { label: "Quantisation", value: quantisation },
         ]}

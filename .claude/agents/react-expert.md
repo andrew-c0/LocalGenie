@@ -47,7 +47,7 @@ You are a React and TypeScript expert for the LocalGenie frontend (Tauri 2 deskt
 - Chat input: send and stop are squares the height of the input (grid in `ChatInput.css`). Retry keeps its natural width. The thought-process toggle is full width.
 - Chat header actions (`components/chat/ChatHeaderActions/`): portaled by `BreadcrumbActions` into the end of the breadcrumb row of an open conversation (the crumb reads `Chat > title`). They hold the context ring (`ContextRing`, with an "x out of y tokens used" label), then rename, chat settings and the conversation menu. The chat page shows no model name and no page title. With no open conversation it shows the `ChatWelcome` view (status hero, feature tiles, recent conversations).
 - Local models browser: the search box fills the toolbar.
-- Variant picker (`GGUFVariantList`): options show a bit-width badge, a coloured fit badge, a Downloaded badge and a size/sidecar line. The field shows the variant and fit after selection. No detail row below the picker.
+- Variant picker (`GGUFVariantList`): options show the quantisation label (for example `Q4_K_M`, no separate bit-width badge), a coloured fit badge, a Downloaded badge and a size/sidecar line. The field shows the variant and fit after selection. No detail row below the picker.
 
 ## Verification
 From the repo root: `npx tsc --noEmit` and `node_modules/.bin/biome check src` must both pass. Use `node_modules/.bin/biome check --write src` to format.

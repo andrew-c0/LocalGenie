@@ -9,6 +9,7 @@
 ## Project rules
 - Keep components small and split extraction when they exceed practical limits.
 - Put shared UI in `src/components/` and domain logic in stores or services.
+- An exported name means one thing across `src`: grep for it before adding a helper, then share the existing one or give the difference in the name (for example `formatElapsedClock` vs `formatElapsedPaddedClock`).
 - Keep Rust command files domain-focused.
 - Do not add unrelated dependencies or broad refactors without explicit need.
 

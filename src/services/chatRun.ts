@@ -225,9 +225,14 @@ async function streamOnServer(
     // The reply in progress, if this send produced one. Its partial text is saved so the error has a stored parent.
     const last = lastMessageOf(sessionId);
     const reply = last && isReplyMessage(last) && last.id !== priorLastId ? last : undefined;
-    if (reply) db.saveMessage(sessionId, reply).catch(() => {});
-    useChatStore.getState().setActiveStream(null);
-    useChatStore.getState().setStreaming(false);
+    // The partial reply is stored before the stream ends, as a final reply is (see `useChatStream`). The flags
+    // clear in the finally, so a failed save still ends the stream.
+    try {
+      if (reply) await db.saveMessage(sessionId, reply).catch(() => {});
+    } finally {
+      useChatStore.getState().setActiveStream(null);
+      useChatStore.getState().setStreaming(false);
+    }
     return { error, reply };
   }
 }

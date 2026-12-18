@@ -5,7 +5,7 @@ import {
   aihubRowData,
   hubRowData,
   isLoadedModel,
-  isSameModel,
+  isSameInstalledName,
   localRowData,
   modelStates,
   playgroundRowData,
@@ -60,15 +60,15 @@ describe("stateToneOf", () => {
   });
 });
 
-describe("isSameModel and isLoadedModel", () => {
+describe("isSameInstalledName and isLoadedModel", () => {
   it("matches the same id, or one with a precision suffix", () => {
-    expect(isSameModel("org/repo", "org/repo")).toBe(true);
-    expect(isSameModel("org/repo:Q4_K_M", "org/repo")).toBe(true);
-    expect(isSameModel("org/repo", "org/repo:Q4_K_M")).toBe(true);
+    expect(isSameInstalledName("org/repo", "org/repo")).toBe(true);
+    expect(isSameInstalledName("org/repo:Q4_K_M", "org/repo")).toBe(true);
+    expect(isSameInstalledName("org/repo", "org/repo:Q4_K_M")).toBe(true);
   });
 
   it("does not match a different repo that shares a prefix", () => {
-    expect(isSameModel("org/repo-2", "org/repo")).toBe(false);
+    expect(isSameInstalledName("org/repo-2", "org/repo")).toBe(false);
   });
 
   it("finds a model in the server's loaded list", () => {

@@ -69,7 +69,8 @@ export const TRANSCRIBE_RESULT_TITLE = "Transcript";
 export const SPEAK_RESULT_TITLE = "Speech";
 export const ENHANCE_RESULT_TITLE = "Result";
 
-export const USE_AS_INPUT_LABEL = "Use as input";
+/** The Audio tab's button that sends an output back as the input. Its text differs from the image tab's. */
+export const AUDIO_USE_AS_INPUT_LABEL = "Use as input";
 export const AUDIO_TIME_INFO_LABEL = "About the time";
 export const AUDIO_SAVED_PATH_LABEL = "Where the audio was saved";
 

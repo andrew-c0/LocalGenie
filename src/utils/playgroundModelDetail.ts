@@ -15,11 +15,11 @@ import { OCR_MODE_LABEL } from "./ocrText";
 import {
   PLAYGROUND_GROUP_LABELS,
   PLAYGROUND_LOCAL_GROUPS,
-  type PlaygroundCatalogs,
+  type PlaygroundCatalogModels,
   type PlaygroundLocalGroup,
   speechGroupOf,
 } from "./playgroundLocalModels";
-import type { PlaygroundToolId } from "./playgroundSelector";
+import type { PlaygroundToolId } from "./playgroundReset";
 import { sizeLabel } from "./playgroundText";
 import { UPSCALE_FACTOR, UPSCALE_INPUT_MAX_SIDE } from "./upscale";
 
@@ -45,8 +45,8 @@ interface PlaygroundInstallState {
   downloading: boolean;
 }
 
-/** The sections of a Playground model's detail page, built from its catalog entry. */
-export interface PlaygroundModelDetail {
+/** The sections of a Playground model's detail page, built from its catalog entry. This is the view model; the page is `PlaygroundModelDetail`. */
+export interface PlaygroundModelDetailView {
   name: string;
   description: string;
   /** The facts card: the tool, size, licence, the key fact of the kind, and the install status. */
@@ -108,7 +108,7 @@ export function groupOfEntry(entry: CatalogEntry): PlaygroundLocalGroup {
  * as well. Null when no loaded catalog lists the model there.
  */
 export function findCatalogEntry(
-  catalogs: PlaygroundCatalogs,
+  catalogs: PlaygroundCatalogModels,
   group: PlaygroundLocalGroup,
   modelId: string,
 ): CatalogEntry | null {
@@ -150,7 +150,7 @@ export function toolTargetOf(entry: CatalogEntry): ToolTarget {
  */
 export function detailStatusOf(
   entry: CatalogEntry | null,
-  catalogs: PlaygroundCatalogs,
+  catalogs: PlaygroundCatalogModels,
   failureCount: number,
 ): PlaygroundDetailStatus {
   if (entry) return "ready";
@@ -377,7 +377,7 @@ function filesOf(entry: CatalogEntry): PlaygroundModelFile[] {
 export function playgroundModelDetailOf(
   entry: CatalogEntry,
   state: PlaygroundInstallState,
-): PlaygroundModelDetail {
+): PlaygroundModelDetailView {
   const { model } = entry;
   return {
     name: model.name,

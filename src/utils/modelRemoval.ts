@@ -1,4 +1,4 @@
-import { isSameModel } from "./modelListRow";
+import { isSameInstalledName } from "./modelListRow";
 
 /** The confirmation of removing one installed model: what goes, what stays, and that it cannot be undone. */
 export function removeInstalledCopy(name: string): { title: string; body: string } {
@@ -17,6 +17,6 @@ export const CLEAN_CACHE_COPY = {
 /** The download records whose model GenieX no longer lists, so they can be forgotten. */
 export function staleDownloadNames(recordNames: string[], installedNames: string[]): string[] {
   return recordNames.filter(
-    (record) => !installedNames.some((installed) => isSameModel(installed, record)),
+    (record) => !installedNames.some((installed) => isSameInstalledName(installed, record)),
   );
 }

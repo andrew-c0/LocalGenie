@@ -14,7 +14,7 @@ import {
   collectInstalledPlaygroundModels,
   PLAYGROUND_GROUP_LABELS,
   PLAYGROUND_LOCAL_GROUPS,
-  type PlaygroundCatalogs,
+  type PlaygroundCatalogModels,
   type PlaygroundLocalGroup,
   speechGroupOf,
 } from "./playgroundLocalModels";
@@ -176,7 +176,7 @@ function ocrRows(models: OcrModel[]): CatalogModelRow[] {
  * `downloadingIds` are the Playground downloads running now, which keep an added image model listed.
  */
 export function buildCatalogRows(
-  catalogs: PlaygroundCatalogs,
+  catalogs: PlaygroundCatalogModels,
   downloadingIds: ReadonlySet<string> = new Set(),
 ): CatalogModelRow[] {
   return [
@@ -232,7 +232,7 @@ export function toolFilterOf(value: string | null): ToolFilter {
 }
 
 /** The number of curated models across the four catalogs, or null while any of them has not loaded. */
-export function curatedCountOf(catalogs: PlaygroundCatalogs): number | null {
+export function curatedCountOf(catalogs: PlaygroundCatalogModels): number | null {
   const { image, upscale, speech, ocr } = catalogs;
   if (!image || !upscale || !speech || !ocr) return null;
   // An added image model that is not downloaded is not listed on the page, so it is not counted either.
@@ -248,7 +248,7 @@ export function curatedCountOf(catalogs: PlaygroundCatalogs): number | null {
  * The Playground models row's fact on the Models landing: "N installed of M", where N counts every
  * installed Playground model (OCR included) and M the curated ones. Only N is shown until M is known.
  */
-export function playgroundModelsFactOf(catalogs: PlaygroundCatalogs): string {
+export function playgroundModelsFactOf(catalogs: PlaygroundCatalogModels): string {
   const installed = collectInstalledPlaygroundModels(catalogs).length;
   const curated = curatedCountOf(catalogs);
   return curated === null ? `${installed} installed` : `${installed} installed of ${curated}`;

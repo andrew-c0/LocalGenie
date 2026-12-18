@@ -11,7 +11,7 @@ import { errorMessage } from "../utils/errorMessage";
 import { toast } from "../utils/toast";
 import { type SummaryOutcome, summariseBeforePrompt } from "./chatCompaction";
 import { modelChangeLine, saveSystemLine, sendTargetFor } from "./chatEvents";
-import { type History, historyFor, warnUnavailable } from "./chatHistory";
+import { historyFor, type RequestHistory, warnUnavailable } from "./chatHistory";
 import {
   type ModelRun,
   resolveModelRun,
@@ -288,7 +288,7 @@ export async function retryPrompt(sessionId: string, messageId: string): Promise
   )
     return;
 
-  let built: History;
+  let built: RequestHistory;
   try {
     const options = await historyOptionsFor(sessionId, useModelStore.getState().activeModelId);
     built = await historyFor(upToRetry, undefined, options);

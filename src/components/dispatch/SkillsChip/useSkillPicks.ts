@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useContextWindow } from "../../../hooks/useContextWindow";
+import { useContextWindowForScope } from "../../../hooks/useContextWindowForScope";
 import { useDispatchSkillStore } from "../../../stores/dispatchSkillStore";
 import type { AttachedSkill, DispatchSkill } from "../../../types";
 import { SKILLS_MAX_ATTACHED } from "../../../utils/dispatchSkillLimits";
@@ -35,7 +35,7 @@ export function useSkillPicks(): SkillPicks {
   const loaded = useDispatchSkillStore((s) => s.loaded);
   const loadError = useDispatchSkillStore((s) => s.loadError);
   const load = useDispatchSkillStore((s) => s.load);
-  const windowTokens = useContextWindow("dispatch");
+  const windowTokens = useContextWindowForScope("dispatch");
   const [pickedIds, setDraftIds] = useState<string[]>([]);
 
   const available = skills.filter((skill) => skill.enabled);

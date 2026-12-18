@@ -26,7 +26,7 @@ import { errorMessage } from "../../utils/errorMessage";
 import type { ToolState } from "../../utils/toolAccess";
 import {
   cancelledOutcome,
-  failedOutcome,
+  failedCallOutcome,
   NO_CALL_LIMIT,
   notRunOutcome,
   offeredTools,
@@ -190,12 +190,12 @@ function registryOutcome(
 /** The notes tool: replaces the conversation's notes with the text. Bad arguments are a failed result. */
 async function notesOutcome(turn: Turn, call: ChatToolCall): Promise<ToolOutcome> {
   const parsed = parseNotesCall(call);
-  if (!parsed.ok) return failedOutcome(parsed.error, "auto");
+  if (!parsed.ok) return failedCallOutcome(parsed.error, "auto");
   try {
     await useDispatchStore.getState().update(turn.taskId, { notes: cutNotes(parsed.text) });
     return { status: "ok", content: NOTES_SAVED_TEXT, approval: "auto" };
   } catch (err) {
-    return failedOutcome(errorMessage(err), "auto");
+    return failedCallOutcome(errorMessage(err), "auto");
   }
 }
 
@@ -207,17 +207,17 @@ async function notesOutcome(turn: Turn, call: ChatToolCall): Promise<ToolOutcome
 async function rememberOutcome(turn: Turn, call: ChatToolCall): Promise<ToolOutcome> {
   const task = taskNamed(turn.taskId);
   if (!memoryOnFor(task, useDispatchMemoryStore.getState().enabled)) {
-    return failedOutcome(
+    return failedCallOutcome(
       "Memory is not used in this conversation, so this tool is not available.",
       "auto",
     );
   }
   const parsed = parseRememberCall(call);
-  if (!parsed.ok) return failedOutcome(parsed.error, "auto");
+  if (!parsed.ok) return failedCallOutcome(parsed.error, "auto");
   try {
     await useDispatchMemoryStore.getState().suggest(parsed.fact, turn.taskId);
     return { status: "ok", content: REMEMBER_SAVED_TEXT, approval: "auto" };
   } catch (err) {
-    return failedOutcome(errorMessage(err), "auto");
+    return failedCallOutcome(errorMessage(err), "auto");
   }
 }

@@ -16,7 +16,7 @@ import { cardRamVerdictFromBytes } from "../../utils/cardRam";
 import { networkErrorMessage, SERVICE_NAMES } from "../../utils/networkError";
 import {
   installedOutsideRecommended,
-  isSameModel,
+  isSameRepoModel,
   RECOMMENDED_CHAT_MODELS,
   type RecommendedModel,
   setupDownloadBytes,
@@ -65,11 +65,12 @@ export default function SetupModelPage() {
 
   const renderCard = (meta: RecommendedModel, info: SetupModelInfo) => {
     const entry = downloadOf(meta.repoId);
-    const installedName = models.find((m) => isSameModel(m.name, meta.repoId))?.name ?? meta.repoId;
+    const installedName =
+      models.find((m) => isSameRepoModel(m.name, meta.repoId))?.name ?? meta.repoId;
     const bytes = info.variant ? setupDownloadBytes(info.variant) : null;
-    const loadingHere = load.loadingName !== null && isSameModel(load.loadingName, meta.repoId);
+    const loadingHere = load.loadingName !== null && isSameRepoModel(load.loadingName, meta.repoId);
     const loadFailure =
-      load.failure && isSameModel(load.failure.name, meta.repoId) ? load.failure.message : null;
+      load.failure && isSameRepoModel(load.failure.name, meta.repoId) ? load.failure.message : null;
     const downloadFailure =
       entry?.status === "error"
         ? networkErrorMessage(entry.error, SERVICE_NAMES.huggingFace)
@@ -84,8 +85,8 @@ export default function SetupModelPage() {
         bytes={bytes}
         verdict={cardRamVerdictFromBytes(bytes, memory)}
         state={setupModelState({
-          installed: models.some((m) => isSameModel(m.name, meta.repoId)),
-          loaded: activeModelId !== null && isSameModel(activeModelId, meta.repoId),
+          installed: models.some((m) => isSameRepoModel(m.name, meta.repoId)),
+          loaded: activeModelId !== null && isSameRepoModel(activeModelId, meta.repoId),
           downloadStatus: entry?.status,
         })}
         percent={entry ? setupDownloadPercent(entry.received, entry.total) : null}

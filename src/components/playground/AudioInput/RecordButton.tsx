@@ -6,7 +6,7 @@ import {
   SAVING_RECORDING_LABEL,
   STOP_RECORDING_LABEL,
 } from "../../../utils/audioText";
-import { formatElapsed } from "../../../utils/playground";
+import { formatElapsedClock } from "../../../utils/playground";
 import { Meta } from "../../ui/Typography/Typography";
 import type { MicrophoneRecording } from "./useMicrophoneRecording";
 
@@ -28,7 +28,7 @@ export function RecordButton({ canStart, recording }: RecordButtonProps) {
     <>
       {startedAt !== null ? (
         <Button appearance="secondary" icon={<StopRegular />} onClick={recording.stopRecording}>
-          {`${STOP_RECORDING_LABEL} (${formatElapsed(now - startedAt)})`}
+          {`${STOP_RECORDING_LABEL} (${formatElapsedClock(now - startedAt)})`}
         </Button>
       ) : (
         canStart && (

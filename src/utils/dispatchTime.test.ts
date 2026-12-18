@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageLabel, elapsedMsOf, formatElapsed, type TurnTimes } from "./dispatchTime";
+import { ageLabel, elapsedMsOf, formatElapsedUnits, type TurnTimes } from "./dispatchTime";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -45,16 +45,16 @@ describe("elapsedMsOf", () => {
   });
 });
 
-describe("formatElapsed", () => {
+describe("formatElapsedUnits", () => {
   it("shows seconds, then minutes and seconds, then hours and minutes", () => {
-    expect(formatElapsed(0)).toBe("0s");
-    expect(formatElapsed(45_900)).toBe("45s");
-    expect(formatElapsed(3 * MIN + 12_000)).toBe("3m 12s");
-    expect(formatElapsed(HOUR + 5 * MIN + 30_000)).toBe("1h 5m");
+    expect(formatElapsedUnits(0)).toBe("0s");
+    expect(formatElapsedUnits(45_900)).toBe("45s");
+    expect(formatElapsedUnits(3 * MIN + 12_000)).toBe("3m 12s");
+    expect(formatElapsedUnits(HOUR + 5 * MIN + 30_000)).toBe("1h 5m");
   });
 
   it("treats a negative duration as zero", () => {
-    expect(formatElapsed(-500)).toBe("0s");
+    expect(formatElapsedUnits(-500)).toBe("0s");
   });
 });
 

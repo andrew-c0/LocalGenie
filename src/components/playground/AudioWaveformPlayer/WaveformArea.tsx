@@ -15,7 +15,7 @@ import {
 } from "../../../utils/audioWaveform";
 import { percentFromPointer } from "../../../utils/imageCompare";
 import { Meta } from "../../ui/Typography/Typography";
-import { useElementWidth } from "./useElementWidth";
+import { useExactElementWidth } from "./useExactElementWidth";
 import "./WaveformArea.css";
 
 /** The bars' drawn height. The panel is taller, leaving room above and below them. */
@@ -46,7 +46,7 @@ function tickEdgeClass(index: number, count: number): string {
  */
 export function WaveformArea({ samples, duration, currentTime, onSeek }: WaveformAreaProps) {
   const barsRef = useRef<HTMLDivElement>(null);
-  const width = useElementWidth(barsRef);
+  const width = useExactElementWidth(barsRef);
   const peaks = useMemo(() => bucketPeaks(samples, barCountFor(width)), [samples, width]);
   const playedPercent = timeToPercent(currentTime, duration);
   const playedBars = (playedPercent / 100) * peaks.length;

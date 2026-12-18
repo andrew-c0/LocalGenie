@@ -10,8 +10,8 @@ import {
   speechHubToolInfoOf,
 } from "../../../utils/speechHub";
 
-/** The speech list on screen: its rows, the search, sort and paging that pick them, and the read state. */
-export interface SpeechHubBrowse {
+/** The speech list on screen: its rows, the search, sort and paging that pick them, and the read state. This is what `useSpeechHubBrowse` returns. */
+export interface SpeechHubBrowseState {
   /** The rows of the pages shown: the matches of the search, in sort order. */
   shown: SpeechHubRelease[];
   /** More matches are behind "Load more". */
@@ -33,7 +33,7 @@ export interface SpeechHubBrowse {
  * One speech tool's list. The whole list is read once (the store keeps it, and reads it when it is not read yet);
  * the search, the sort and the paging happen here. A new search or sort starts again at the first page.
  */
-export function useSpeechHubBrowse(tool: SpeechHubTool): SpeechHubBrowse {
+export function useSpeechHubBrowse(tool: SpeechHubTool): SpeechHubBrowseState {
   const kind = speechHubToolInfoOf(tool).kind;
   const list = useSpeechHubStore((s) => s.lists[kind]);
   const load = useSpeechHubStore((s) => s.load);

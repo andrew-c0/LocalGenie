@@ -9,8 +9,8 @@ interface Props {
   onSelectModel: (name: string) => void;
 }
 
-/** The model picker. The scan buttons and the model's profile sit in the card below it. */
-export default function ModelPickerRow({ modelNames, displayModel, onSelectModel }: Props) {
+/** The model picker dropdown of the per-model settings (a dropdown, not the selector's list row). The scan buttons and the model's profile sit in the card below it. */
+export default function ModelPickerDropdown({ modelNames, displayModel, onSelectModel }: Props) {
   const options = modelPickerNames(modelNames, displayModel).map((name) => ({
     value: name,
     label: name,

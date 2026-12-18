@@ -10,7 +10,7 @@ import { useRuntimeStore } from "../../stores/runtimeStore";
 import {
   type ActivityItem,
   benchmarkActivityOf,
-  downloadActivityOf,
+  downloadedModelActivityOf,
   playgroundDownloadActivityOf,
   recentActivityOf,
   runtimeInstallActivityOf,
@@ -46,7 +46,7 @@ export function useRecentActivity(): RecentActivityState {
     () =>
       recentActivityOf([
         ...scheduledRunActivityOf(dispatchEntries),
-        ...downloadActivityOf(models.data ?? []),
+        ...downloadedModelActivityOf(models.data ?? []),
         ...playgroundDownloadActivityOf(playground.records),
         ...benchmarkActivityOf(runs.data ?? []),
         ...runtimeInstallActivityOf(runtimes ?? []),

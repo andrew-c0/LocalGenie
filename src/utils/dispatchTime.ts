@@ -23,8 +23,8 @@ export function elapsedMsOf(task: TurnTimes, now: number): number | null {
   return Math.max(0, end - task.startedAt);
 }
 
-/** A duration as `45s`, `3m 12s` or `1h 5m`. */
-export function formatElapsed(ms: number): string {
+/** A duration in units: `45s`, `3m 12s` or `1h 5m`. The clock forms are `formatElapsedClock` and `formatElapsedPaddedClock`. */
+export function formatElapsedUnits(ms: number): string {
   const totalSeconds = Math.floor(Math.max(0, ms) / 1000);
   if (totalSeconds < 60) return `${totalSeconds}s`;
   if (totalSeconds < 3600) {

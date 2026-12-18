@@ -140,8 +140,8 @@ export function resultOutcome(result: ToolResult, approval: ToolApproval): ToolO
   };
 }
 
-/** The outcome of a call that threw before it could report a result. */
-export function failedOutcome(message: string, approval: ToolApproval): ToolOutcome {
+/** The outcome of a tool call that threw before it could report a result. A schedule run's failure is `failedRunOutcome`. */
+export function failedCallOutcome(message: string, approval: ToolApproval): ToolOutcome {
   return { status: "error", content: message, approval };
 }
 
@@ -185,7 +185,8 @@ export function notRunOutcome(content: string): ToolOutcome {
   return { status: "denied", content, approval: "auto" };
 }
 
-export function skippedOutcome(): ToolOutcome {
+/** A tool call the batch skipped, denied with the text the model reads. A schedule run's skip is `skippedRunOutcome`. */
+export function skippedCallOutcome(): ToolOutcome {
   return { status: "denied", content: TOOL_TEXT.skipped, approval: "once" };
 }
 

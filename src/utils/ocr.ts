@@ -111,8 +111,8 @@ export function ocrFailureMessage(result: OcrResult | null, jobRunning: boolean)
   return result.error ?? OCR_FAILED_MESSAGE;
 }
 
-/** The text of a finished OCR job, or an empty string when there is none to copy or save. */
-export function ocrResultText(result: OcrResult | null): string {
+/** The text of a finished OCR job to copy or save, or an empty string when there is none. The model's form is `ocrToolResultText`. */
+export function ocrCopyableText(result: OcrResult | null): string {
   if (result === null || result.status !== "done") return "";
   return result.text ?? "";
 }

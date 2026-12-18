@@ -11,7 +11,8 @@ export const UNSUPPORTED_INPUT_MESSAGE = "Pick a PNG or JPG image.";
 
 export const NO_INPUT_REASON = "Choose an input image first.";
 
-export const USE_AS_INPUT_LABEL = "Use this image as input";
+/** The image to image tab's button that uses a result as the next input. Its text differs from the Audio tab's. */
+export const IMAGE_USE_AS_INPUT_LABEL = "Use this image as input";
 
 /** The prompt box label for a model that re-draws the picture from a prompt. */
 export const PROMPT_LABEL_INIT = "Describe the new picture";

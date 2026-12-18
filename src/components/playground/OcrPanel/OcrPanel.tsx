@@ -8,10 +8,10 @@ import { INPUT_DROP_LABEL, INPUT_PICK_LABEL } from "../../../utils/imageToImageT
 import {
   effectiveOcrMode,
   ocrBlockedReason,
+  ocrCopyableText,
   ocrFailureMessage,
   ocrModeChoices,
   ocrOversizedWarning,
-  ocrResultText,
 } from "../../../utils/ocr";
 import {
   OCR_ACTION_LABEL,
@@ -60,7 +60,7 @@ export default function OcrPanel() {
   const selected = models?.find((m) => m.id === selectedModelId) ?? null;
   const mode = effectiveOcrMode(selected, chosenMode);
   const busy = job !== null;
-  const text = ocrResultText(result);
+  const text = ocrCopyableText(result);
   const hasText = text !== "";
   const blockedReason = ocrBlockedReason({
     model: selected,

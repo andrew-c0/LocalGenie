@@ -19,7 +19,7 @@ import {
   noTextFoundText,
   notEnoughMemoryText,
   ocrFailedText,
-  ocrResultText,
+  ocrToolResultText,
   outOfMemoryAfterUnloadText,
   outOfMemoryNoChatModelText,
   restoreFailedNote,
@@ -51,7 +51,7 @@ describe("the transcription result the model reads", () => {
 
 describe("the result the model reads for a picture's text", () => {
   it("gives one line naming the file, then the text", () => {
-    expect(ocrResultText("receipt.png", "Total 4.20")).toBe("Text in receipt.png:\nTotal 4.20");
+    expect(ocrToolResultText("receipt.png", "Total 4.20")).toBe("Text in receipt.png:\nTotal 4.20");
   });
 
   it("says no text was found in a picture with none", () => {

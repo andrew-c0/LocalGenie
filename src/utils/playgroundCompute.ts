@@ -1,7 +1,7 @@
 import type { OcrComputeSettings, PlaygroundDevice } from "../types";
 import { OCR_COMPUTE_HELP, OCR_LANGUAGE_MODEL_LABEL, OCR_VISION_LABEL } from "./ocrText";
 import { autoComputeLabel, DEVICE_AUTO, isCpuOnlyBuild, isGpuSelection } from "./playground";
-import type { PlaygroundToolId } from "./playgroundSelector";
+import type { PlaygroundToolId } from "./playgroundReset";
 import { COMPUTE_HELP, CPU_ONLY_BUILD_HINT, GPU_EXPERIMENTAL_HINT } from "./playgroundText";
 
 /**

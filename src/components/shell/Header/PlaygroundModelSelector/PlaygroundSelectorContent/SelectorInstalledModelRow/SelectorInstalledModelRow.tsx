@@ -2,17 +2,17 @@ import { MenuItem } from "@fluentui/react-components";
 import { CheckmarkRegular } from "@fluentui/react-icons";
 import type { SelectorRow } from "../../../../../../utils/playgroundSelector";
 import { toggleToolModel } from "../../../../../playground/playgroundSelection";
-import "./InstalledModelRow.css";
+import "./SelectorInstalledModelRow.css";
 
-interface InstalledModelRowProps {
+interface SelectorInstalledModelRowProps {
   row: SelectorRow;
 }
 
 /**
- * A downloaded model as one line: its name, its detail and a check mark when the tool uses it. A click selects the
+ * The Playground selector's row for a downloaded model (the Models page has `InstalledModelRow`): its name, its detail and a check mark when the tool uses it. A click selects the its name, its detail and a check mark when the tool uses it. A click selects the
  * model for the tool, or clears it when the tool already uses it.
  */
-export function InstalledModelRow({ row }: InstalledModelRowProps) {
+export function SelectorInstalledModelRow({ row }: SelectorInstalledModelRowProps) {
   const handleClick = () => toggleToolModel(row.toolId, row.model.id, row.selected);
 
   return (

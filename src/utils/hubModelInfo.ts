@@ -191,16 +191,16 @@ const LIBRARY_TAGS = [
 ];
 
 /**
- * The task: the pipeline tag, else the first tag that is a known task. The list endpoint does not
+ * The Hugging Face pipeline task (e.g. text-generation), not a Dispatch task. Uses the pipeline tag, else the first tag that is a known task. The list endpoint does not
  * return the pipeline tag when fields are expanded, so the tags are the fallback.
  */
-export function taskOf(model: HubFacetSource): string | null {
+export function hfTaskOf(model: HubFacetSource): string | null {
   if (model.pipeline_tag) return model.pipeline_tag;
   return (model.tags ?? []).find((t) => GROUP_BY_PIPELINE.has(t)) ?? null;
 }
 
-/** The library: the library name, else the first library id among the tags. */
-export function libraryOf(model: HubFacetSource): string | null {
+/** The Hugging Face library (e.g. gguf), not the AI Hub runtime label (`assetLibraryLabelOf`). Uses the library name, else the first library id among the tags. */
+export function hfLibraryOf(model: HubFacetSource): string | null {
   if (model.library_name) return model.library_name;
   return (model.tags ?? []).find((t) => LIBRARY_TAGS.includes(t)) ?? null;
 }
@@ -209,8 +209,8 @@ export function facetSummaryFromModel(model: HubFacetSource): HubFacetSummary {
   const params = paramCountOf(model);
   const base = baseModelOf(model.tags);
   return {
-    task: taskOf(model),
-    library: libraryOf(model),
+    task: hfTaskOf(model),
+    library: hfLibraryOf(model),
     license: licenseOf(model.tags),
     paramCount: params?.count ?? null,
     paramCountApproximate: params?.approximate ?? false,

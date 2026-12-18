@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ImageModel, OcrModel, SpeechModel, UpscaleModel } from "../types";
 import { formatBytes } from "./format";
 import { SD_CPP_RUNTIME_ID } from "./playground";
-import type { PlaygroundCatalogs } from "./playgroundLocalModels";
+import type { PlaygroundCatalogModels } from "./playgroundLocalModels";
 import {
   buildCatalogRows,
   type CatalogModelRow,
@@ -85,7 +85,7 @@ const ocr = (overrides: Partial<OcrModel> = {}): OcrModel => ({
   ...overrides,
 });
 
-const catalogs = (overrides: Partial<PlaygroundCatalogs> = {}): PlaygroundCatalogs => ({
+const catalogs = (overrides: Partial<PlaygroundCatalogModels> = {}): PlaygroundCatalogModels => ({
   image: [],
   upscale: [],
   speech: [],

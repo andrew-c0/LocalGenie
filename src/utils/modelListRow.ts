@@ -105,14 +105,14 @@ export function stateToneOf(state: ModelRowState): ModelStateTone {
   }
 }
 
-/** Two model ids name the same model when they are equal, or one is the other with a precision suffix (`org/repo:Q4_K_M`). */
-export function isSameModel(a: string, b: string): boolean {
+/** Whether two installed model names are the same model: equal, or one is the other with a `:` precision suffix (`org/repo:Q4_K_M`). Compares two installed names; `isSameRepoModel` compares one against a repo id. */
+export function isSameInstalledName(a: string, b: string): boolean {
   return a === b || a.startsWith(`${b}:`) || b.startsWith(`${a}:`);
 }
 
 /** Whether a loaded-model name (the server's list) is the model with this name. */
 export function isLoadedModel(loadedNames: string[], name: string): boolean {
-  return loadedNames.some((loaded) => isSameModel(loaded, name));
+  return loadedNames.some((loaded) => isSameInstalledName(loaded, name));
 }
 
 /** The Hub fields a browse row reads. A Hub list row and a search result both carry them. */

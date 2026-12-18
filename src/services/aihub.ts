@@ -45,7 +45,7 @@ export interface AihubAsset {
 
 /** Model info plus its QAIRT assets (the Rust `AihubModelDetail`). `assets` is null when the release
  *  assets could not be read; the model info is still there. */
-export interface AihubModelDetail {
+export interface AihubModelWithAssets {
   id: string;
   name: string;
   headline: string;
@@ -76,7 +76,7 @@ export async function aihubListModels(): Promise<AihubCatalogEntry[]> {
 }
 
 /** Detail and QAIRT assets for one model id. */
-export async function aihubModelDetail(id: string): Promise<AihubModelDetail> {
+export async function aihubModelDetail(id: string): Promise<AihubModelWithAssets> {
   return invoke("aihub_model_detail", { id });
 }
 

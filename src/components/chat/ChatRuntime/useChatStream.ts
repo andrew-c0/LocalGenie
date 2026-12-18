@@ -11,6 +11,7 @@ import type {
   Message,
   ReplyUsage,
 } from "../../../types";
+import { clearAfterSave } from "../../../utils/clearAfterSave";
 import { replyWithToolCalls } from "../../../utils/replyToolCalls";
 import { isReplyMessage } from "../../../utils/toolRecords";
 
@@ -160,29 +161,26 @@ export function useChatStream() {
     toolCallsRef.current = { streamId: payload.streamId, calls: payload.toolCalls };
   });
 
-  useTauriEvent<ChatDonePayload>("chat-done", (payload) => {
-    // Write everything received so far, so the final message holds the whole reply.
-    flush();
-    const calls = takeToolCalls(payload.streamId);
-
+  /**
+   * Sets the reply's finish reason, usage and stats, and stores the reply. Returns the save, or null when there is
+   * nothing to store (no session, no message, or an empty reply with no calls).
+   */
+  const saveFinalReply = (
+    activeId: string,
+    payload: ChatDonePayload,
+    lastSendTime: number,
+  ): Promise<void> | null => {
     const store = useChatStore.getState();
-    const stream = store.activeStream;
-    if (!stream || stream.streamId !== payload.streamId) return;
-    if (!calls) store.setStreaming(false);
-    store.setActiveStream(null);
-
-    const activeId = stream.sessionId;
-    if (calls) attachToolCalls(activeId, stream, calls);
-    const session = useChatStore.getState().sessions.find((s) => s.id === activeId);
-    if (!session) return;
+    const session = store.sessions.find((s) => s.id === activeId);
+    if (!session) return null;
 
     const lastMsg = session.messages[session.messages.length - 1];
-    if (!lastMsg) return;
+    if (!lastMsg) return null;
 
     // Stats for this response. The prompt is the user message that triggered it.
-    const totalTime = Date.now() - store.lastSendTime;
+    const totalTime = Date.now() - lastSendTime;
     const timeToFirstToken = firstTokenTimeRef.current
-      ? firstTokenTimeRef.current - store.lastSendTime
+      ? firstTokenTimeRef.current - lastSendTime
       : totalTime;
     const tokenCount = tokenCountRef.current;
     firstTokenTimeRef.current = 0;
@@ -204,18 +202,47 @@ export function useChatStream() {
 
     // A reply with no text but with calls is still stored, so its calls survive a reload.
     const hasCalls = (lastMsg.toolCalls?.length ?? 0) > 0;
-    if (reply && (lastMsg.content || hasCalls)) {
-      const stats: GenerationStats = { timeToFirstToken, totalTime, tokenCount, promptChars };
-      store.updateMessageStats(activeId, lastMsg.id, stats);
-      // `lastMsg` was read before the finish reason and stats were set, so build the saved copy
-      // after both are known. Saving the stale copy would drop them from the database.
-      const finalMsg: Message = {
-        ...lastMsg,
-        ...(payload.finishReason ? { finishReason: payload.finishReason } : {}),
-        ...(usage ? { usage } : {}),
-        stats,
-      };
-      db.saveMessage(activeId, finalMsg).catch(() => undefined);
+    if (!reply || !(lastMsg.content || hasCalls)) return null;
+
+    const stats: GenerationStats = { timeToFirstToken, totalTime, tokenCount, promptChars };
+    store.updateMessageStats(activeId, lastMsg.id, stats);
+    // `lastMsg` was read before the finish reason and stats were set, so build the saved copy
+    // after both are known. Saving the stale copy would drop them from the database.
+    const finalMsg: Message = {
+      ...lastMsg,
+      ...(payload.finishReason ? { finishReason: payload.finishReason } : {}),
+      ...(usage ? { usage } : {}),
+      stats,
+    };
+    return db.saveMessage(activeId, finalMsg).catch(() => undefined);
+  };
+
+  useTauriEvent<ChatDonePayload>("chat-done", (payload) => {
+    // Write everything received so far, so the final message holds the whole reply.
+    flush();
+    const calls = takeToolCalls(payload.streamId);
+
+    const store = useChatStore.getState();
+    const stream = store.activeStream;
+    if (!stream || stream.streamId !== payload.streamId) return;
+
+    const activeId = stream.sessionId;
+    if (calls) {
+      // The run keeps `isStreaming`: the tool loop clears it when the whole run ends.
+      store.setActiveStream(null);
+      attachToolCalls(activeId, stream, calls);
+      void saveFinalReply(activeId, payload, store.lastSendTime);
+      return;
     }
+    // No calls: the reply is stored before the stream ends and the flag drops, so a read of the stored replies
+    // made when `isStreaming` turns false includes it. With nothing to store, the stream ends at once.
+    clearAfterSave(saveFinalReply(activeId, payload, store.lastSendTime), endStream);
   });
+}
+
+/** Clears the streaming flag and the active stream. */
+function endStream(): void {
+  const store = useChatStore.getState();
+  store.setStreaming(false);
+  store.setActiveStream(null);
 }

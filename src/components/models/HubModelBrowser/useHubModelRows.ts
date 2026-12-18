@@ -7,7 +7,7 @@ import { useModelStore } from "../../../stores/modelStore";
 import {
   hubRowData,
   isLoadedModel,
-  isSameModel,
+  isSameInstalledName,
   type ModelListRowData,
 } from "../../../utils/modelListRow";
 
@@ -29,7 +29,7 @@ export function useHubModelRows(): (model: HubModel) => ModelListRowData {
   return useCallback(
     (model: HubModel) =>
       hubRowData(model, systemMemory, {
-        installed: installedModels.some((local) => isSameModel(local.name, model.id)),
+        installed: installedModels.some((local) => isSameInstalledName(local.name, model.id)),
         downloading: downloadingIds.has(model.id),
         loaded: isLoadedModel(loadedNames, model.id),
       }),

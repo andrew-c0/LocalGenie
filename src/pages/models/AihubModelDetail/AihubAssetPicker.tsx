@@ -10,7 +10,7 @@ import { OptionDropdown } from "../../../components/ui/OptionDropdown/OptionDrop
 import { SettingsRowCard } from "../../../components/ui/SettingsRowCard/SettingsRowCard";
 import { Body, Meta } from "../../../components/ui/Typography/Typography";
 import { useCliLock } from "../../../hooks/useCliLock";
-import type { AihubAsset, AihubModelDetail } from "../../../services/aihub";
+import type { AihubAsset, AihubModelWithAssets } from "../../../services/aihub";
 import { isDownloadActive, useDownloadStore } from "../../../stores/downloadStore";
 import { useModelStore } from "../../../stores/modelStore";
 import {
@@ -28,7 +28,7 @@ import { useDownloadedPrecisions } from "../useHubModelDetail";
 import "./AihubAssetPicker.css";
 
 interface Props {
-  model: AihubModelDetail;
+  model: AihubModelWithAssets;
   assets: AihubAsset[];
 }
 

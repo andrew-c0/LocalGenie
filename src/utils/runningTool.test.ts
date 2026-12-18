@@ -7,7 +7,12 @@ import {
   TRANSCRIBE_AUDIO_TOOL,
   UPSCALE_IMAGE_TOOL,
 } from "./appTools";
-import { formatElapsed, imageRunSummary, initialRunSummary, shortText } from "./runningTool";
+import {
+  formatElapsedPaddedClock,
+  imageRunSummary,
+  initialRunSummary,
+  shortText,
+} from "./runningTool";
 
 describe("shortText", () => {
   it("keeps a short text as one line", () => {
@@ -76,11 +81,11 @@ describe("imageRunSummary", () => {
   });
 });
 
-describe("formatElapsed", () => {
+describe("formatElapsedPaddedClock", () => {
   it("reads minutes and seconds as mm:ss", () => {
-    expect(formatElapsed(0)).toBe("00:00");
-    expect(formatElapsed(9_999)).toBe("00:09");
-    expect(formatElapsed(64_000)).toBe("01:04");
-    expect(formatElapsed(-5)).toBe("00:00");
+    expect(formatElapsedPaddedClock(0)).toBe("00:00");
+    expect(formatElapsedPaddedClock(9_999)).toBe("00:09");
+    expect(formatElapsedPaddedClock(64_000)).toBe("01:04");
+    expect(formatElapsedPaddedClock(-5)).toBe("00:00");
   });
 });

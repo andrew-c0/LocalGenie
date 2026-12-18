@@ -13,7 +13,7 @@ import {
   CONVERSATION_PICTURE_NOTICE,
   cancelledOutcome,
   deniedOutcome,
-  failedOutcome,
+  failedCallOutcome,
   folderNotice,
   MAX_CALLS_PER_ROUND,
   MAX_ROUNDS,
@@ -24,7 +24,7 @@ import {
   offOutcome,
   pendingToolCalls,
   resultOutcome,
-  skippedOutcome,
+  skippedCallOutcome,
   splitCalls,
   TOOL_TEXT,
   toolCallsRefused,
@@ -198,7 +198,7 @@ describe("tool rows", () => {
       content: "This tool is turned off.",
       approval: "once",
     });
-    expect(skippedOutcome().content).toBe(
+    expect(skippedCallOutcome().content).toBe(
       "Skipped: too many tool calls in one step (the limit is 4).",
     );
     expect(unknownToolOutcome("nope")).toEqual({
@@ -209,7 +209,7 @@ describe("tool rows", () => {
   });
 
   it("turns a thrown error into an error outcome with its message", () => {
-    expect(failedOutcome("disk gone", "chat")).toEqual({
+    expect(failedCallOutcome("disk gone", "chat")).toEqual({
       status: "error",
       content: "disk gone",
       approval: "chat",

@@ -1,6 +1,6 @@
 import { Button, Spinner } from "@fluentui/react-components";
 import { ChatRegular } from "@fluentui/react-icons";
-import { isSameModel } from "../../../utils/setupModels";
+import { isSameRepoModel } from "../../../utils/setupModels";
 import { Flex } from "../../ui/Flex/Flex";
 import { LockedTooltip } from "../../ui/LockedTooltip/LockedTooltip";
 import { SurfaceCard } from "../../ui/SurfaceCard/SurfaceCard";
@@ -33,7 +33,7 @@ export function SetupInstalledModels({
     <SurfaceCard title="Already installed">
       <Flex direction="column" gap="s">
         {names.map((name) => {
-          const loaded = activeModelId !== null && isSameModel(name, activeModelId);
+          const loaded = activeModelId !== null && isSameRepoModel(name, activeModelId);
           const loading = loadingName === name;
           return (
             <Flex key={name} align="center" justify="between" gap="s">

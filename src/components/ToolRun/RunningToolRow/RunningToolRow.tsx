@@ -1,7 +1,7 @@
 import { Spinner } from "@fluentui/react-components";
 import { useNow } from "../../../hooks/useNow";
 import type { RunningToolCall } from "../../../stores/toolJobStore";
-import { formatElapsed } from "../../../utils/runningTool";
+import { formatElapsedPaddedClock } from "../../../utils/runningTool";
 import { toolSettingsName } from "../../../utils/toolSettingsNames";
 import { Flex } from "../../ui/Flex/Flex";
 import { BodyStrong, Meta, Secondary } from "../../ui/Typography/Typography";
@@ -32,7 +32,7 @@ export function RunningToolRow({ call }: RunningToolRowProps) {
             </Secondary>
           )}
         </Flex>
-        <Meta>{`${phase} · ${formatElapsed(now - call.startedAt)}`}</Meta>
+        <Meta>{`${phase} · ${formatElapsedPaddedClock(now - call.startedAt)}`}</Meta>
       </Flex>
     </Flex>
   );

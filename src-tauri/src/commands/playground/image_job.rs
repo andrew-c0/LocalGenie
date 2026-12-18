@@ -113,6 +113,7 @@ impl PlaygroundJobs {
     /// running job, or the process is already gone.
     pub(super) fn request_cancel(&self, job_id: &str) -> Result<Option<u32>, String> {
         let pid = self.slot.with_job(job_id, |job| {
+            // Relaxed: a lone cancel flag; it publishes no other data.
             job.cancel.store(true, Ordering::Relaxed);
             job.pid
         })?;
@@ -184,6 +185,7 @@ async fn run_job(app: AppHandle, mut child: Child, job: ImageJob, cancel: Arc<At
 
     let exit_code = child.wait().await.ok().and_then(|status| status.code());
     app.state::<PlaygroundJobs>().forget(&job.job_id);
+    // Relaxed: a lone cancel flag read after the pipes close; it publishes no other data.
     let outcome = image_outcome(
         cancel.load(Ordering::Relaxed),
         exit_code,

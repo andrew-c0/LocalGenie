@@ -18,12 +18,12 @@ import {
 } from "../utils/dispatchSchedule";
 import { storedScheduleInput } from "../utils/dispatchScheduleForm";
 import {
-  failedOutcome,
+  failedRunOutcome,
   MISSED_OUTCOME,
   modelMissingOutcome,
   NO_MODEL_OUTCOME,
   PREVIOUS_WORKING_OUTCOME,
-  skippedOutcome,
+  skippedRunOutcome,
   startedOutcome,
 } from "../utils/dispatchScheduleOutcome";
 import { pickedSkillsOf } from "../utils/dispatchSkills";
@@ -213,12 +213,12 @@ async function startConversation(schedule: DispatchSchedule): Promise<StartResul
   try {
     task = await conversationFor(schedule, skills);
   } catch (err) {
-    return { taskId: previousId, outcome: failedOutcome(errorMessage(err)) };
+    return { taskId: previousId, outcome: failedRunOutcome(errorMessage(err)) };
   }
   try {
     await sendMessage(task.id, runPromptOf(schedule.goal, previous), []);
   } catch (err) {
-    return { taskId: task.id, outcome: failedOutcome(errorMessage(err)) };
+    return { taskId: task.id, outcome: failedRunOutcome(errorMessage(err)) };
   }
   return { taskId: task.id, outcome: startedOutcome(queued, skillsLeftOut) };
 }
@@ -288,7 +288,7 @@ function skipReasonOf(schedule: DispatchSchedule): string | null {
     return modelMissingOutcome(schedule.modelId);
   }
   const refusal = newConversationBlockReason(schedule.modelId !== null);
-  return refusal === null ? null : skippedOutcome(refusal);
+  return refusal === null ? null : skippedRunOutcome(refusal);
 }
 
 /** True when the conversation a schedule started last is still working or waiting. */
