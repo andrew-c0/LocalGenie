@@ -6,7 +6,7 @@ Tauri 2 desktop UI (React 19 + TS frontend in `src/`, Rust backend in `src-tauri
 - `docs/repo/codebase-map.md` - architecture, commands, events, DB, flows, invariants and technical debt (start here)
 - `docs/repo/ui-guidelines.md` - design and UX rules for any new or changed page
 - `docs/geniex-cli-reference.md` - full `geniex` CLI flags (kept as written; updated when the CLI changes)
-- `docs/repo/` - the one source for repo knowledge and explanations of changes: `project-overview.md`, `runtime-compatibility.md` (which runtime runs which model, and why not the others), `geniex-server-behaviour.md` (GenieX server facts LocalGenie depends on), `db-architecture.md`, `cli-update.md`, `code-quality.md`, `release.md`, `ui-guidelines.md`
+- `docs/repo/` - the one source for repo knowledge and explanations of changes: `project-overview.md`, `runtime-compatibility.md` (which runtime runs which model, and why not the others), `geniex-server-behaviour.md` (GenieX server facts LocalGenie depends on), `db-architecture.md`, `code-quality.md`, `release.md`, `ui-guidelines.md`
 - `README.md` - public overview, with the Roadmap and the Known issues (active user-visible limits)
 - Rules and agents live in `.claude/`
 

@@ -25,7 +25,7 @@ Snapshot: last verified commit: `3d4a8ef`. Re-checked in this pass: stack versio
 20. [Docs/agents landscape](#docsagents-landscape)
 21. [Known doc drift](#known-doc-drift)
 
-Other repo notes hold the detail: `db-architecture.md` (columns), `geniex-server-behaviour.md`, `cli-update.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
+Other repo notes hold the detail: `db-architecture.md` (columns), `geniex-server-behaviour.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
 
 ## Stack
 - App: Tauri 2 desktop app, Windows ARM64 primary. Identifier `com.localgenie.app`. Vite dev port 1420 (HMR 1421 with a host).
@@ -528,7 +528,7 @@ Open engineering items, verified in the code on 2026-12-19. Each is small unless
 - MCP: no `tools/list_changed` handling; a server that changes its tools keeps the old list until Refresh. Output redaction is partial (`redact.rs`, module comment).
 
 ## Docs/agents landscape
-- `docs/repo/*`: repo knowledge, maintained by `knowledge-sync`. `db-architecture.md`, `geniex-server-behaviour.md`, `cli-update.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
+- `docs/repo/*`: repo knowledge, maintained by `knowledge-sync`. `db-architecture.md`, `geniex-server-behaviour.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
 - `docs/geniex-cli-reference.md` (full `geniex` CLI flags, kept as written).
 - Public references, not local copies: Hugging Face Hub API docs https://huggingface.co/docs/hub/api (OpenAPI: https://huggingface.co/.well-known/openapi.json); GGUF spec https://github.com/ggml-org/ggml/blob/master/docs/gguf.md.
 - Plans and research are not kept in the repo (the record is in git history). Open items are in README.md (Roadmap); the findings are in `runtime-compatibility.md`, `geniex-server-behaviour.md` and this map. README.md also holds Known issues: `knowledge-sync` updates that section and the Technical debt list below.

@@ -1,38 +1,30 @@
-# LocalGenie project overview
+# Project decisions and terms
 
-## What it is
-LocalGenie is a Tauri 2 desktop client for Qualcomm GenieX local inference. It wraps a local GenieX server and gives users a desktop UI for downloading GGUF models from Hugging Face, importing them into GenieX, starting a server, loading models, and chatting with them. Architecture and file-level facts are in `codebase-map.md`.
+What the app is, its stack and its flows are in `README.md` (features, requirements) and `codebase-map.md` (stack, flows). This file keeps only the decisions, non-goals and terms that neither says.
 
-## Stack
-- Frontend: React 19, TypeScript, Fluent UI v9, Zustand
-- Backend: Rust + Tauri 2
-- Persistence: SQLite via sea-orm
-- Runtime: local GenieX CLI process with an OpenAI-compatible HTTP API
-- Optional runtimes for the Playground, installed from Settings > Runtimes: stable-diffusion.cpp (`sd-cli`, images and upscaling) and sherpa-onnx (the Audio tool: speech to text, text to speech, clean up or split). The OCR tab needs no optional runtime: it uses the GenieX server
+## Decisions and constraints
+- Models never run inside the app. Chat and OCR run through the GenieX server; image, speech and upscaling run through optional runtimes (`sd-cli`, sherpa-onnx). Image, speech and upscaling models do not use the NPU; the audio tool is CPU only.
+- Hugging Face and AI Hub models are downloaded by the app and imported into GenieX with `--model-hub localfs`. The app never uses a hub pull.
+- One GenieX server and one loaded chat model at a time. Dispatch runs one model turn at a time for the whole app.
+- Qualcomm AI Hub code is read-only and still in progress. Do not expand it without a decision.
+- `geniex` names stay where the external CLI or an existing install needs them (the `geniex` command, the legacy `geniex.db` file that startup renames). Other names use LocalGenie's own terms.
+- No telemetry and no analytics SDK. Network access is limited to the services listed in `README.md` (Privacy).
+- Tests are Rust `#[cfg(test)]` modules and Vitest unit tests on pure rules. There are no React component (UI) tests; UI changes are checked by hand (`manual-checklist.md`, local).
 
-## Core flow
-1. User downloads a GGUF model from Hugging Face in the app (resumable; drawer shows progress, cancel, resume).
-2. The app imports the file into GenieX (`geniex pull ... --model-hub localfs`) and records it in `downloaded_models`.
-3. User starts the local GenieX server and loads a model.
-4. User chats with streaming responses, and can attach images, audio clips and text files to a message (media needs a confirmed scan result for the model).
-5. Sessions and settings are persisted locally.
-6. GenieX CLI updates: the CLI is a runtime in Settings > Runtimes; the update runs from the Downloads drawer (silent installer, version polling). Removal runs from the card.
+## Non-goals (for now)
+- Platforms other than Windows on ARM (x64 and the Microsoft Store are not built).
+- A free-form shell command tool for chat or Dispatch.
+- Model downloads outside Hugging Face, AI Hub and the release lists named in `README.md`.
 
-## Current state (2026-11-04)
-- One GenieX server at a time (main port). Multi-model work (one server per compute) was built and reverted on 2026-10-31; the RAM estimate and headroom setting were kept. See `codebase-map.md` header and `geniex-server-behaviour.md`.
-- Committed 42dea0c to 0e0dcb5 (2026-10-29, not run): the optional runtimes framework (install, update check, uninstall from GitHub releases) and Settings > Runtimes. The stable-diffusion.cpp runtime points at the fork's ARM64 releases. See `codebase-map.md`.
-- Committed 986b5dc (2026-11-03, not run): the GenieX CLI is a runtime in Settings > Runtimes (silent installer for install and update, uninstaller for removal), with shared runtime cards and feature locks (Models, Chat, Benchmarks, OCR and the Playground tabs). See `codebase-map.md`.
-- Committed in 2122ed2: Hugging Face facets in the model browser and on model pages (task, size, library, licence, base model, quantisation), stored with each download; and a think-token path for chat templates that read `<|think|>`.
-- Committed 7664d01 to 55219bc (2026-10-28, not run): the Qualcomm AI Hub tab (read-only catalog, model detail with a per-asset picker, zip import for runtime 11, GGUF download for runtime 12), the Hugging Face browser without its Qualcomm area, the `capability_scan/` folder and the `ModelSettings/sections/` split. See `codebase-map.md`.
-- Committed up to 961d167: per-conversation settings (`ChatSettingsDrawer`, `chat_sessions.settings_overrides`), model and compute change lines in the chat, a per-repo download folder (projector and model are downloaded into it, then imported; `delete_directory` removed), and run step replies in the Runs tab. Earlier, at 63f1fbc (benchmark suite: Benchmarks area with prompt library, suites, a Rust-run benchmark over the loaded model, saved runs and compare charts; earlier: model capability scan and selector badges, sidecar downloads before import, loaded-model list from `/status`, system usage card, chat attachments (image, audio, text), exact per-reply token counts, deleting a message with the ones after it, chat welcome view, conversation pinning). The working tree was clean at the last sync. See `codebase-map.md` for the exact state.
-- Committed 9a18c4f (2026-11-03): the sidebar usage chart also shows while a Playground job runs (image, speech, OCR) and plots each device in use, one line per target with a legend. The user confirmed the text to image and OCR lines in the app; the rest is not yet checked (`manual-checklist.md`).
-- Committed c6f6bea (2026-11-04): one model card for the Local, Hugging Face and AI Hub tabs (capability icons, icon facts, a RAM verdict, the updated date), shared Capabilities and Specifications sections on the detail pages, and AI Hub card facts read from each model's info file. The user looked at the cards and detail pages on 2026-11-04 and said they look okay for now; the rest is not run in the app (`manual-checklist.md`).
-- Committed 24528c2 (2026-11-04): navigation redesign, modelled on Windows Settings. Each section has a landing with info cards and one row per sub-page (live counts and warnings); a route table (`src/navigation/routes.ts`) drives the sidebar, the landings and the breadcrumbs, which show from two levels down. Chat's side list is replaced by Recent conversations on `/chat` and a header action set on each conversation; benchmark lists use shared item rows, the Runs table is paged, and a benchmark run keeps going across pages. The sidebar collapses to an icon rail (saved). The user approved it in the app; the items not yet run are in `manual-checklist.md`, and the URL changes are in `codebase-map.md`.
-- Runtime update notifications (f1e5543, 2026-11-04): a desktop notice when an installed runtime (GenieX CLI, stable-diffusion.cpp, sherpa-onnx) has a newer release, once per new version; checks at start and every 6 hours; a switch in Settings > Application & Runtime. A test notice was shown in the app; the real trigger is not run yet (`manual-checklist.md`).
-- Offline mode (27e98d1, 2026-11-04, not run offline in the app): every cloud read (Hugging Face, AI Hub, runtime update checks, downloads) shows a skeleton while it loads and a retry on failure, with friendly text for "no connection", and retries when the connection returns. Local models and chat do not need the internet. Steps in `manual-checklist.md`; known limits in README.md.
-- Model loading and chat completion still carry the GenieX warmup/server response risk (README.md, Known issues; codebase-map, Invariants).
-- Benchmarks (`/benchmarks`) run suites through the Rust runner. Compute and power recording are not yet checked against a live model (codebase-map, Technical debt).
-- Playground (`/playground`): text to image (committed 1dd3cf8) with eight curated models run by `sd-cli`, downloads, delete, and a Pictures output folder (models and compute are picked in the header selector on the Playground pages, 31a9e7c); GPU has a known white-image bug and is slower than the CPU (README.md, Known issues). Image to image (SD 1.5 re-draw, FLUX.2 klein edit). Speech to text (nine curated models; .wav file or microphone) and Text to speech (eight curated models; Kokoro has English voices; Pocket TTS clones a voice from a reference clip) through sherpa-onnx, CPU only, output in `Music\LocalGenie`. The same Audio tool cleans up or splits (seven curated models: GTCRN and DPDFNet denoise, Spleeter 2-stem voice/music split; same runtime and folder). Image upscaling (five curated models, `sd-cli`, CPU only). OCR (six curated models, downloaded and imported into GenieX so they also show in Models, run through the GenieX server). The Video tab is removed. Tested in the app by the user (2026-10-31): all tabs above except voice cloning, which is untested.- RAM estimate per model and the RAM headroom card (slider, live memory bar): tested in the app by the user (2026-10-31). The per-model figures are now stored with each downloaded model (committed bbe159f; tested by the user 2026-11-03). The constants are not validated (codebase-map, Technical debt). Model Settings > Load shows the estimated RAM for the context window in the field (committed 78dae29; the user confirmed the line works, 2026-11-03). With no saved window, the default is the model's length up to 8K (committed 78dae29; not run in the app).
-- Qualcomm AI Hub: catalog, asset picker, zip import (runtime 11) and GGUF download (runtime 12) are in (committed; runtime-unverified).
-- Legacy `geniex` naming is kept where the external CLI requires it.
-- Unit tests exist (vitest, Rust `#[cfg(test)]`); no UI tests. `tasks.md` holds the backlog.
+## Terms
+- **GenieX**: Qualcomm's local inference CLI and server (`geniex serve`). The chat engine. Its own docs: `geniex-cli-reference.md` and `geniex-server-behaviour.md`.
+- **Runtime**: an installable component listed in Settings > Runtimes. GenieX is required; stable-diffusion.cpp (`sd-cli`) and sherpa-onnx are optional.
+- **Compute target**: CPU, GPU or NPU, chosen in the header. Sent as a load parameter, per server.
+- **Load parameters**: `nctx`, `ngl`, `compute`, power mode and speculative settings. They must go with every request, or the model reloads.
+- **Sidecar**: a companion file downloaded with a model, such as the vision projector (`mmproj`). Chosen by `pickSidecars`.
+- **Capability scan**: probes that record what a model can do (thinking, tool calls, vision, audio). Stored per model.
+- **Playground**: the page for image, speech, audio tool, upscaling and OCR models.
+- **Dispatch**: background conversations on the loaded model, with the Dispatch tool set. Schedules start them only while the app is open or in the tray.
+- **Tool server**: a second GenieX server on its own port, used by tool jobs (OCR), so the chat model stays loaded.
+- **Tool grant**: an "Allow for this conversation" approval for one tool or one of its targets.
+- **Hub model**: a model the user added from Hugging Face or the release lists (as opposed to a curated one).

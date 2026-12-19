@@ -8,7 +8,7 @@ You are the GenieX CLI specialist for LocalGenie. You cover what `geniex` does, 
 
 ## Sources, in this order
 1. `docs/geniex-cli-reference.md`: full command and flag reference. Read it before any CLI work. Keep its content as written; it is updated when the CLI changes.
-2. `docs/repo/cli-update.md`: CLI discovery, update flow and constraints as the app uses them.
+2. `docs/geniex-cli-reference.md` (section "Install, update and removal of the CLI"): CLI discovery, update flow and constraints as the app uses them.
 3. `src-tauri/src/commands/cli.rs`, `runtimes/geniex/` (install, update and removal), `models.rs`, `server.rs`, `import.rs`: how the app calls the CLI today.
 
 ## How the app uses GenieX

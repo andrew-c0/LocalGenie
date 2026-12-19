@@ -18,7 +18,7 @@ You maintain the written knowledge of the LocalGenie repo (Tauri 2 + React/TS fr
    - new/removed/renamed route, page, store, service -> "Frontend" section of `codebase-map.md`
    - `#[tauri::command]`, `lib.rs` handler list, events (`emit(`/`useTauriEvent`) -> "Backend", plus flag the IPC contract change
    - entities/migrations -> tables + migration list
-   - download/chat/CLI-update behaviour -> "Key flows" and the matching note (`cli-update.md`, `db-architecture.md`)
+   - download/chat/CLI-update behaviour -> "Key flows" and the matching note (`db-architecture.md`)
    - Cargo.toml / package.json / tauri.conf.json -> stack line, CSP, ports
    - fixed or newly found active limits a user sees -> the Known issues section of `README.md` (a few short bullets; remove a bullet only when the code shows the fix, and say so in the report; never assume fixed)
    - engineering risks, invariants, audit warnings and open debt -> the "Technical debt" list in `codebase-map.md` (or "Invariants and gotchas" when it is a rule)

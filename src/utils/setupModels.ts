@@ -46,7 +46,7 @@ export const RECOMMENDED_CHAT_MODELS: readonly RecommendedModel[] = [
   },
 ];
 
-/** The 4-bit precisions the setup downloads, best first. Q4_0 has the best NPU support (memories/repo/runtime-compatibility.md). */
+/** The 4-bit precisions the setup downloads, best first. Q4_0 has the best NPU support (docs/repo/runtime-compatibility.md). */
 const PREFERRED_PRECISIONS = ["Q4_0", "Q4_K_M"];
 
 /**
