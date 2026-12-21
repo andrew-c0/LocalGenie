@@ -10,3 +10,11 @@ export async function getStorageUsage(): Promise<StorageUsage> {
 export async function openStorageFolder(id: string): Promise<void> {
   return invoke("storage_open_folder", { id });
 }
+
+/**
+ * Store builds only: deletes the app's own data (conversations, Dispatch, settings, benchmarks, runtimes, logs).
+ * The backend closes the app right after it returns, so the caller does nothing more after a success.
+ */
+export async function deleteStoreData(): Promise<void> {
+  return invoke("store_data_delete");
+}

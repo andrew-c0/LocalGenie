@@ -20,6 +20,19 @@ export async function setStartWithWindows(enabled: boolean): Promise<void> {
   await invoke("background_start_with_windows_set", { enabled });
 }
 
+/**
+ * The Windows startup entry state on a Store build (startup_task_state). The backend answers one of the
+ * StartupTaskStatus words; the caller maps anything else to "unavailable".
+ */
+export async function getStartupTaskState(): Promise<string> {
+  return invoke("startup_task_state");
+}
+
+/** Turns starting with Windows on or off on a Store build. Resolves to the state Windows now reports. */
+export async function setStartupTask(enabled: boolean): Promise<string> {
+  return invoke("startup_task_set", { enabled });
+}
+
 /** Quits the app after cleanup. */
 export async function exitApp(): Promise<void> {
   await invoke("app_exit");

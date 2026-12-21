@@ -11,6 +11,7 @@ use tauri::{App, AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
+use super::distribution;
 use super::playground::{PlaygroundJobs, SpeechJobs};
 use super::tools::mcp::McpManager;
 use super::{database, server, tool_server, AppState};
@@ -22,6 +23,8 @@ const TRAY_HINT_KEY: &str = "tray_hint_shown";
 /// Autostart argument: the window stays hidden when Windows starts the app.
 pub const MINIMIZED_ARG: &str = "--minimized";
 const PREF_TYPE_BOOLEAN: &str = "boolean";
+/// Refusal of the registry autostart on the Store build.
+const STORE_AUTOSTART_MESSAGE: &str = "Start with Windows for the Microsoft Store version is set through its startup task (startup_task_set).";
 
 /// Settings the Background section of Settings shows.
 #[derive(Debug, Clone, Serialize)]
@@ -114,15 +117,26 @@ async fn maybe_show_tray_hint(app: &AppHandle) -> Result<(), String> {
     database::write_preference(&db, TRAY_HINT_KEY, "true", PREF_TYPE_BOOLEAN).await
 }
 
+/// The refusal for a registry autostart change on the Store build. The Store build starts with
+/// Windows through its StartupTask (`startup_task.rs`), so the registry entry is never used there.
+/// `None` when the change may go on (the direct build).
+pub fn autostart_refusal(channel: &str) -> Option<&'static str> {
+    (channel == distribution::STORE).then_some(STORE_AUTOSTART_MESSAGE)
+}
+
 #[tauri::command]
 pub fn background_settings_get(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<BackgroundSettings, String> {
-    let start_with_windows = app
-        .autolaunch()
-        .is_enabled()
-        .map_err(|e| format!("Could not read the Start with Windows setting: {e}"))?;
+    // The Store build never writes the registry autostart entry, so it reads as off there.
+    let start_with_windows = if distribution::is_store() {
+        false
+    } else {
+        app.autolaunch()
+            .is_enabled()
+            .map_err(|e| format!("Could not read the Start with Windows setting: {e}"))?
+    };
     Ok(BackgroundSettings {
         keep_running_in_tray: state.keep_running_in_tray.load(Ordering::SeqCst),
         start_with_windows,
@@ -143,6 +157,9 @@ pub async fn background_keep_running_in_tray_set(
 
 #[tauri::command]
 pub fn background_start_with_windows_set(enabled: bool, app: AppHandle) -> Result<(), String> {
+    if let Some(refusal) = autostart_refusal(distribution::current_channel()) {
+        return Err(refusal.to_string());
+    }
     let autolaunch = app.autolaunch();
     let result = if enabled {
         autolaunch.enable()
@@ -190,5 +207,18 @@ mod tests {
         assert!(!is_minimized_launch(["LocalGenie.exe"]));
         assert!(!is_minimized_launch(["LocalGenie.exe", "--minimized-x"]));
         assert!(!is_minimized_launch(Vec::<&str>::new()));
+    }
+
+    #[test]
+    fn the_store_build_refuses_the_registry_autostart() {
+        assert_eq!(
+            autostart_refusal(distribution::STORE),
+            Some(STORE_AUTOSTART_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn the_direct_build_keeps_the_registry_autostart() {
+        assert_eq!(autostart_refusal("direct"), None);
     }
 }

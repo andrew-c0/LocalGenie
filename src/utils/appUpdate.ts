@@ -1,6 +1,6 @@
-import type { AppUpdateDownloadEvent, AppUpdateProgress } from "../types";
+import type { AppUpdateDownloadEvent, AppUpdateInfo, AppUpdateProgress } from "../types";
 import { formatDateTime } from "./dateTime";
-import type { DistributionChannel } from "./distribution";
+import { checksUpdateFeed, type DistributionChannel } from "./distribution";
 import { formatBytes } from "./format";
 
 /** A check runs when the last one is this old. The app checks at start, then on this rhythm while it runs. */
@@ -23,6 +23,29 @@ export function shouldCheckNow(lastCheckedAt: number | null, now: number): boole
   if (lastCheckedAt === null) return true;
   const elapsed = now - lastCheckedAt;
   return elapsed < 0 || elapsed >= APP_UPDATE_CHECK_INTERVAL_MS;
+}
+
+/**
+ * True when the background check should run now. A Store build never runs it: it makes no request for updates,
+ * so it is false for that channel whatever the time.
+ */
+export function automaticCheckDue(
+  channel: DistributionChannel | null,
+  lastCheckedAt: number | null,
+  now: number,
+): boolean {
+  return checksUpdateFeed(channel) && shouldCheckNow(lastCheckedAt, now);
+}
+
+/**
+ * True when an update is announced to the user: the feed found a newer version on a build that installs it.
+ * A Store build never announces one (the Store offers the update, the app does not know the version).
+ */
+export function hasAnnouncedUpdate(
+  update: AppUpdateInfo | null,
+  channel: DistributionChannel | null,
+): boolean {
+  return update !== null && checksUpdateFeed(channel);
 }
 
 /** True when the version is a real one and differs from the version already notified. */
@@ -96,16 +119,14 @@ export function trimReleaseNotes(
   return `${kept.trimEnd()}...`;
 }
 
-/** The desktop notice for a new app version. A Store build points to the Store, a direct build to the in-app install. */
+/** The desktop notice for a new app version. It points to the in-app install, which only a direct build has. */
 export function appUpdateNoticeText(
   version: string,
   currentVersion: string,
-  channel: DistributionChannel | null = "direct",
 ): { title: string; body: string } {
-  const action = channel === "store" ? "open the Microsoft Store" : "download and restart";
   return {
     title: `LocalGenie ${version} is available`,
-    body: `You have ${currentVersion}. Open Settings > Application & Runtime to ${action}.`,
+    body: `You have ${currentVersion}. Open Settings > Application & Runtime to download and restart.`,
   };
 }
 

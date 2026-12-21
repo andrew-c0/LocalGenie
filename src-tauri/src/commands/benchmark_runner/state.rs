@@ -40,6 +40,26 @@ impl BenchmarkRunState {
         Ok(cancel)
     }
 
+    /// True while a benchmark run is in progress.
+    pub fn is_running(&self) -> bool {
+        self.active_run_id().is_some()
+    }
+
+    /// Ask the run in progress to stop. Returns `false` when no run is in progress.
+    pub fn cancel_active(&self) -> Result<bool, String> {
+        let guard = self
+            .active
+            .lock()
+            .map_err(|_| "benchmark state is unavailable".to_string())?;
+        match guard.as_ref() {
+            Some(run) => {
+                run.cancel.store(true, Ordering::SeqCst);
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
     pub(super) fn end(&self) {
         if let Ok(mut guard) = self.active.lock() {
             *guard = None;

@@ -6,7 +6,7 @@ import {
   APP_UPDATE_START_DELAY_MS,
   APP_UPDATE_TICK_MS,
   appUpdateNoticeText,
-  shouldCheckNow,
+  automaticCheckDue,
   shouldNotify,
 } from "../utils/appUpdate";
 import { useRetryWhenOnline } from "./useOnlineStatus";
@@ -19,13 +19,13 @@ const retryCheck = () => {
 /**
  * App update side effects: a check shortly after start and then every six hours while the app runs, a
  * retry of a failed check when the connection returns, and one desktop notice per new version. The
- * notice uses the runtime update notification switch. Background checks are silent: no toast.
+ * notice uses the runtime update notification switch. Background checks are silent: no toast. A Store
+ * build runs no check at all (see `automaticCheckDue`).
  */
 export function useAppUpdate(): void {
   const status = useAppUpdateStore((s) => s.status);
   const errorAction = useAppUpdateStore((s) => s.errorAction);
   const update = useAppUpdateStore((s) => s.update);
-  const channel = useAppUpdateStore((s) => s.channel);
   const notifiedVersion = useAppUpdateStore((s) => s.notifiedVersion);
   const notifiedLoaded = useAppUpdateStore((s) => s.notifiedLoaded);
   const recordNotified = useAppUpdateStore((s) => s.recordNotified);
@@ -34,7 +34,8 @@ export function useAppUpdate(): void {
 
   useEffect(() => {
     const checkIfDue = () => {
-      if (shouldCheckNow(useAppUpdateStore.getState().lastCheckedAt, Date.now())) retryCheck();
+      const { channel, lastCheckedAt } = useAppUpdateStore.getState();
+      if (automaticCheckDue(channel, lastCheckedAt, Date.now())) retryCheck();
     };
     const startTimer = setTimeout(checkIfDue, APP_UPDATE_START_DELAY_MS);
     const timer = setInterval(checkIfDue, APP_UPDATE_TICK_MS);
@@ -50,7 +51,7 @@ export function useAppUpdate(): void {
     if (status !== "available" || !update || !notifyEnabled || !notifiedLoaded) return;
     if (sendingRef.current || !shouldNotify(update.version, notifiedVersion)) return;
 
-    const { title, body } = appUpdateNoticeText(update.version, update.currentVersion, channel);
+    const { title, body } = appUpdateNoticeText(update.version, update.currentVersion);
     sendingRef.current = true;
     void notify(title, body)
       .then((sent) => {
@@ -59,5 +60,5 @@ export function useAppUpdate(): void {
       .finally(() => {
         sendingRef.current = false;
       });
-  }, [status, update, channel, notifyEnabled, notifiedVersion, notifiedLoaded, recordNotified]);
+  }, [status, update, notifyEnabled, notifiedVersion, notifiedLoaded, recordNotified]);
 }

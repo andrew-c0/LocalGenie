@@ -6,7 +6,7 @@ import { useAppDetails } from "../../../hooks/useAppDetails";
 import { routeById } from "../../../navigation/routeUtils";
 import { useAppUpdateStore } from "../../../stores/appUpdateStore";
 import { useRuntimeStore } from "../../../stores/runtimeStore";
-import { updateActions } from "../../../utils/distribution";
+import { hasAnnouncedUpdate } from "../../../utils/appUpdate";
 import { Flex } from "../../ui/Flex/Flex";
 import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 import { SettingsSection } from "../../ui/SettingsSection/SettingsSection";
@@ -21,13 +21,14 @@ const APP_SETTINGS_PATH = routeById("settings-app")?.path ?? "/settings/app";
 /**
  * Settings > About: a row of summary tiles, then the app and runtime details (each with a Copy button), then the
  * Data section. The "Version X is available" row links to Application & Runtime, where the update is installed.
+ * A Store build announces no version, so it shows no such row.
  */
 export default function AboutSettings() {
   const details = useAppDetails();
   const storage = useStorageView();
-  const update = useAppUpdateStore((s) => s.update);
-  const channel = useAppUpdateStore((s) => s.channel);
-  const offersStore = updateActions(channel).openStore;
+  const announcedUpdate = useAppUpdateStore((s) =>
+    hasAnnouncedUpdate(s.update, s.channel) ? s.update : null,
+  );
   const navigate = useNavigate();
 
   // The runtime list is loaded at startup; read it here only when the store is still empty.
@@ -39,16 +40,10 @@ export default function AboutSettings() {
     <Flex direction="column" gap="xl">
       <AboutSummaryTiles details={details} storage={storage} />
 
-      {update && (
+      {announcedUpdate && (
         <SettingsRowCard
-          title={
-            offersStore ? "A new version is available" : `Version ${update.version} is available`
-          }
-          description={
-            offersStore
-              ? "Get it from the Microsoft Store under Application & Runtime."
-              : "Install it under Application & Runtime."
-          }
+          title={`Version ${announcedUpdate.version} is available`}
+          description="Install it under Application & Runtime."
           icon={<ArrowDownloadRegular />}
         >
           <Button appearance="primary" onClick={() => navigate(APP_SETTINGS_PATH)}>

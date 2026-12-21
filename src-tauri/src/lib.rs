@@ -37,6 +37,8 @@ use commands::models;
 use commands::playground;
 use commands::runtimes;
 use commands::server;
+use commands::startup_task;
+use commands::store_data;
 use commands::system;
 use commands::tool_grants;
 use commands::tool_server;
@@ -190,6 +192,10 @@ pub fn run() {
             background::app_exit,
             // Distribution channel (Microsoft Store package or direct installer)
             distribution::distribution_channel,
+            // Store build only: Start with Windows through the StartupTask, and delete the app data
+            startup_task::startup_task_state,
+            startup_task::startup_task_set,
+            store_data::store_data_delete,
             // Tray status (tooltip text) and notifications while the window is hidden
             tray::tray_set_tooltip,
             tray::notify_if_hidden,

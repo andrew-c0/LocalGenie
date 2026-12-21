@@ -2,6 +2,7 @@ import { ArrowDownloadRegular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { useAppDetails } from "../../../hooks/useAppDetails";
 import { useAppUpdateStore } from "../../../stores/appUpdateStore";
+import { hasAnnouncedUpdate } from "../../../utils/appUpdate";
 import { SettingsExpander } from "../../ui/SettingsExpander/SettingsExpander";
 import AppUpdateRows from "../AppUpdateRows/AppUpdateRows";
 import RuntimeUpdateNoticeRow from "../RuntimeUpdateNoticeRow/RuntimeUpdateNoticeRow";
@@ -13,9 +14,9 @@ import RuntimeUpdateNoticeRow from "../RuntimeUpdateNoticeRow/RuntimeUpdateNotic
  */
 export default function UpdatesExpander() {
   const details = useAppDetails();
-  const update = useAppUpdateStore((s) => s.update);
+  const announced = useAppUpdateStore((s) => hasAnnouncedUpdate(s.update, s.channel));
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const open = userOpen ?? update !== null;
+  const open = userOpen ?? announced;
   const version = details.data?.versions.version ?? (details.status === "loading" ? "..." : "—");
 
   return (

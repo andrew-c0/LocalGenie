@@ -7,7 +7,9 @@ mod install;
 mod setup_files;
 mod uninstall;
 pub(super) use install::install;
-pub(crate) use setup_files::{sweep_setup_files, sweep_stale_setup_files, SetupLeftovers};
+pub(crate) use setup_files::{
+    setup_leftover_paths, sweep_setup_files, sweep_stale_setup_files, SetupLeftovers,
+};
 pub(crate) use uninstall::uninstall_cli;
 pub(super) use uninstall::uninstall;
 

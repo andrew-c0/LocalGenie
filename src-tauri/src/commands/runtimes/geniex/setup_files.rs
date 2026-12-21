@@ -79,29 +79,41 @@ fn is_setup_leftover(name: &str, leftovers: SetupLeftovers) -> bool {
             || (leftovers == SetupLeftovers::WithPartials && name.ends_with(SETUP_PARTIAL_SUFFIX)))
 }
 
-/// Delete the GenieX setup leftovers directly in `dir`, except `keep`. Subfolders, links and other
-/// names are left alone; nothing is searched recursively. Best effort: a file that cannot be deleted
-/// (Windows keeps a running program locked) is listed in `failed`, and the sweep goes on.
+/// The GenieX setup leftovers directly in `dir`, except `keep`. Subfolders, links and other names are
+/// not listed; nothing is searched recursively. Nothing is deleted here.
+pub(crate) fn setup_leftover_paths(
+    dir: &Path,
+    keep: Option<&Path>,
+    leftovers: SetupLeftovers,
+) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            let name_matches = entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| is_setup_leftover(name, leftovers));
+            // `file_type` does not follow links, so a link named like a setup file is skipped.
+            let is_plain_file = entry.file_type().is_ok_and(|kind| kind.is_file());
+            let kept = keep == Some(path.as_path());
+            (name_matches && is_plain_file && !kept).then_some(path)
+        })
+        .collect()
+}
+
+/// Delete the GenieX setup leftovers directly in `dir`, except `keep`. Best effort: a file that cannot
+/// be deleted (Windows keeps a running program locked) is listed in `failed`, and the sweep goes on.
 pub(crate) fn sweep_setup_files(
     dir: &Path,
     keep: Option<&Path>,
     leftovers: SetupLeftovers,
 ) -> SweepReport {
     let mut report = SweepReport::default();
-    let Ok(entries) = fs::read_dir(dir) else {
-        return report;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let name_matches = entry
-            .file_name()
-            .to_str()
-            .is_some_and(|name| is_setup_leftover(name, leftovers));
-        // `file_type` does not follow links, so a link named like a setup file is skipped.
-        let is_plain_file = entry.file_type().is_ok_and(|kind| kind.is_file());
-        if !name_matches || !is_plain_file || keep == Some(path.as_path()) {
-            continue;
-        }
+    for path in setup_leftover_paths(dir, keep, leftovers) {
         match fs::remove_file(&path) {
             Ok(()) => report.removed.push(path),
             Err(e) => report.failed.push((path, e.to_string())),

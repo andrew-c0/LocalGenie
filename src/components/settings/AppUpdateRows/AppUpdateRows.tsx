@@ -1,6 +1,7 @@
 import { Button, Spinner } from "@fluentui/react-components";
 import { ArrowSyncRegular } from "@fluentui/react-icons";
 import { useState } from "react";
+import { useDistributionChannel } from "../../../hooks/useDistributionChannel";
 import { useRunningWork } from "../../../hooks/useRunningWork";
 import { type AppUpdateStatus, useAppUpdateStore } from "../../../stores/appUpdateStore";
 import { lastCheckedLabel } from "../../../utils/appUpdate";
@@ -12,6 +13,7 @@ import { RetryBlock } from "../../ui/RetryBlock/RetryBlock";
 import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 import { Body } from "../../ui/Typography/Typography";
 import { AppUpdateAvailable } from "./AppUpdateAvailable";
+import StoreUpdateRow from "./StoreUpdateRow";
 
 /** The line under "Check now": the check in progress, the result, or when it last ran. */
 function checkingCaption(status: AppUpdateStatus, lastCheckedAt: number | null): string {
@@ -22,12 +24,13 @@ function checkingCaption(status: AppUpdateStatus, lastCheckedAt: number | null):
 
 /**
  * The manual check, the announced update with its install button and the failures. Installing asks first when
- * something would be cut off. Rows for the LocalGenie updates expander, which shows the version.
+ * something would be cut off. Rows for the LocalGenie updates expander, which shows the version. A Store build
+ * gets one calm row instead: the Store delivers its updates.
  */
 export default function AppUpdateRows() {
   const status = useAppUpdateStore((s) => s.status);
   const update = useAppUpdateStore((s) => s.update);
-  const channel = useAppUpdateStore((s) => s.channel);
+  const channel = useDistributionChannel();
   const progress = useAppUpdateStore((s) => s.progress);
   const lastCheckedAt = useAppUpdateStore((s) => s.lastCheckedAt);
   const error = useAppUpdateStore((s) => s.error);
@@ -48,6 +51,8 @@ export default function AppUpdateRows() {
     if (blockers.length > 0) setConfirming(true);
     else void installUpdate();
   };
+
+  if (channel === "store") return <StoreUpdateRow />;
 
   return (
     <>
@@ -78,7 +83,6 @@ export default function AppUpdateRows() {
       {update && (
         <AppUpdateAvailable
           update={update}
-          channel={channel}
           status={status}
           progress={progress}
           installFailed={installFailed}

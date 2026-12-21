@@ -1,0 +1,7 @@
+/*
+ * The destructive button takes the danger text colour. Fluent v9 has no danger appearance for a secondary
+ * button, so the colour is set here on this one button only.
+ */
+.store-data-delete__button.fui-Button {
+  color: var(--colorPaletteRedForeground1);
+}

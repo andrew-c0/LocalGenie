@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MICROSOFT_STORE_URL, parseDistributionChannel, updateActions } from "./distribution";
+import { checksUpdateFeed, MICROSOFT_STORE_URL, parseDistributionChannel } from "./distribution";
 
 describe("parseDistributionChannel", () => {
   it("reads store as the Store channel", () => {
@@ -14,17 +14,17 @@ describe("parseDistributionChannel", () => {
   });
 });
 
-describe("updateActions", () => {
-  it("a direct build installs in the app and never opens the Store", () => {
-    expect(updateActions("direct")).toEqual({ installInApp: true, openStore: false });
+describe("checksUpdateFeed", () => {
+  it("a direct build checks the feed and installs in the app", () => {
+    expect(checksUpdateFeed("direct")).toBe(true);
   });
 
-  it("a Store build only opens the Store and never installs in the app", () => {
-    expect(updateActions("store")).toEqual({ installInApp: false, openStore: true });
+  it("a Store build never checks the feed", () => {
+    expect(checksUpdateFeed("store")).toBe(false);
   });
 
-  it("offers nothing before the channel is known", () => {
-    expect(updateActions(null)).toEqual({ installInApp: false, openStore: false });
+  it("checks nothing before the channel is known", () => {
+    expect(checksUpdateFeed(null)).toBe(false);
   });
 });
 

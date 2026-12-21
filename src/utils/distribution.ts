@@ -12,21 +12,10 @@ export function parseDistributionChannel(value: unknown): DistributionChannel {
   return value === "store" ? "store" : "direct";
 }
 
-/** What an announced update offers on this channel. Both are false while the channel is not read yet. */
-export interface UpdateActions {
-  /** Download and install inside the app (the Tauri updater, then restart). Direct builds only. */
-  installInApp: boolean;
-  /** Open the Microsoft Store listing. Store builds only. */
-  openStore: boolean;
-}
-
 /**
- * The update actions per channel. A Store build never downloads or installs an update itself: the Store does
- * that, so it only links to the listing. An unknown channel (not read yet) offers nothing.
+ * True when the app asks the GitHub update feed and installs updates itself. Only a direct build does: a Store
+ * build makes no request for updates and never downloads or installs one. An unknown channel (not read yet) is false.
  */
-export function updateActions(channel: DistributionChannel | null): UpdateActions {
-  return {
-    installInApp: channel === "direct",
-    openStore: channel === "store",
-  };
+export function checksUpdateFeed(channel: DistributionChannel | null): boolean {
+  return channel === "direct";
 }

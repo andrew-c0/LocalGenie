@@ -2,6 +2,7 @@ import { Button } from "@fluentui/react-components";
 import { ArrowClockwiseRegular, DatabaseRegular } from "@fluentui/react-icons";
 import { useState } from "react";
 import type { AsyncData } from "../../../hooks/useAsyncData";
+import { useDistributionChannel } from "../../../hooks/useDistributionChannel";
 import { openStorageFolder } from "../../../services/storage";
 import { errorMessage } from "../../../utils/errorMessage";
 import {
@@ -19,6 +20,7 @@ import { SkeletonBlock } from "../../ui/Skeletons/SkeletonBlock";
 import { SkeletonRows } from "../../ui/Skeletons/SkeletonRows";
 import { StorageDonut } from "./StorageDonut/StorageDonut";
 import { StorageLegend } from "./StorageLegend";
+import { StoreDataDeleteRow } from "./StoreDataDeleteRow";
 import "./StorageGroup.css";
 
 interface StorageGroupProps {
@@ -29,13 +31,15 @@ interface StorageGroupProps {
 /**
  * Settings > About > Data: what LocalGenie keeps on this device. A ring shows each location's share of the total,
  * and the legend lists each location with its size and a button that opens its folder. Hovering a slice or a row
- * highlights the other. The skeleton and the retry keep the section usable while the read runs or fails.
+ * highlights the other. The skeleton and the retry keep the section usable while the read runs or fails. A Store
+ * build also gets the "Delete app data" row.
  */
 export default function StorageGroup({ storage }: StorageGroupProps) {
   const view = storage.data;
   const rows = view ? storageLegendRows(view) : [];
   const note = view ? uninstallNote(uninstallNames(view)) : "";
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const channel = useDistributionChannel();
 
   const handleOpen = (row: StorageLegendRow) => {
     openStorageFolder(row.id).catch((err: unknown) => {
@@ -101,6 +105,7 @@ export default function StorageGroup({ storage }: StorageGroupProps) {
           </div>
         </Flex>
       )}
+      {channel === "store" && <StoreDataDeleteRow />}
     </SettingsSection>
   );
 }

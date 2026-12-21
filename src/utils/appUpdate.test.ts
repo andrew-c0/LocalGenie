@@ -3,8 +3,10 @@ import {
   APP_UPDATE_CHECK_INTERVAL_MS,
   applyDownloadEvent,
   appUpdateNoticeText,
+  automaticCheckDue,
   downloadFraction,
   EMPTY_DOWNLOAD_PROGRESS,
+  hasAnnouncedUpdate,
   lastCheckedLabel,
   progressLabel,
   resolveNotifiedAppVersion,
@@ -163,11 +165,40 @@ describe("appUpdateNoticeText", () => {
       body: "You have 1.1.0. Open Settings > Application & Runtime to download and restart.",
     });
   });
+});
 
-  it("points a Store build to the Microsoft Store", () => {
-    expect(appUpdateNoticeText("1.2.0", "1.1.0", "store").body).toBe(
-      "You have 1.1.0. Open Settings > Application & Runtime to open the Microsoft Store.",
-    );
+describe("automaticCheckDue", () => {
+  const now = 1_000_000_000_000;
+
+  it("runs on a direct build when the last check is old enough", () => {
+    expect(automaticCheckDue("direct", null, now)).toBe(true);
+    expect(automaticCheckDue("direct", now - APP_UPDATE_CHECK_INTERVAL_MS, now)).toBe(true);
+    expect(automaticCheckDue("direct", now, now)).toBe(false);
+  });
+
+  it("never runs on a Store build, whatever the time of the last check", () => {
+    expect(automaticCheckDue("store", null, now)).toBe(false);
+    expect(automaticCheckDue("store", now - 10 * APP_UPDATE_CHECK_INTERVAL_MS, now)).toBe(false);
+  });
+
+  it("waits until the channel is known", () => {
+    expect(automaticCheckDue(null, null, now)).toBe(false);
+  });
+});
+
+describe("hasAnnouncedUpdate", () => {
+  const found = { version: "1.2.0", currentVersion: "1.1.0", notes: null, date: null };
+
+  it("announces a found update on a direct build", () => {
+    expect(hasAnnouncedUpdate(found, "direct")).toBe(true);
+  });
+
+  it("never announces an update on a Store build", () => {
+    expect(hasAnnouncedUpdate(found, "store")).toBe(false);
+  });
+
+  it("announces nothing without an update", () => {
+    expect(hasAnnouncedUpdate(null, "direct")).toBe(false);
   });
 });
 

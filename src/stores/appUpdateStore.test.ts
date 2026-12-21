@@ -167,23 +167,35 @@ describe("appUpdateStore", () => {
     expect(saveNotifiedAppVersion).toHaveBeenCalledWith("1.2.0");
   });
 
-  it("records the channel with the check result", async () => {
-    getDistributionChannel.mockResolvedValue("store");
+  it("records the channel with the check result on a direct build", async () => {
     checkForAppUpdate.mockResolvedValue(found);
     await useAppUpdateStore.getState().checkNow();
-    expect(useAppUpdateStore.getState()).toMatchObject({ status: "available", channel: "store" });
+    expect(useAppUpdateStore.getState()).toMatchObject({ status: "available", channel: "direct" });
     expect(checkForAppUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it("a Store build still checks the feed but never downloads or installs", async () => {
+  it("a Store build never asks the GitHub feed, even when a check is asked for", async () => {
     getDistributionChannel.mockResolvedValue("store");
     checkForAppUpdate.mockResolvedValue(found);
     await useAppUpdateStore.getState().checkNow();
+    await useAppUpdateStore.getState().checkNow();
+    expect(checkForAppUpdate).not.toHaveBeenCalled();
+    expect(useAppUpdateStore.getState()).toMatchObject({
+      status: "idle",
+      update: null,
+      channel: "store",
+      error: null,
+    });
+  });
+
+  it("a Store build never downloads, installs or restarts", async () => {
+    getDistributionChannel.mockResolvedValue("store");
+    useAppUpdateStore.setState({ status: "available", update: found, channel: "store" });
+    await useAppUpdateStore.getState().checkNow();
     await useAppUpdateStore.getState().installUpdate();
-    expect(checkForAppUpdate).toHaveBeenCalledTimes(1);
+    expect(checkForAppUpdate).not.toHaveBeenCalled();
     expect(downloadAndInstallAppUpdate).not.toHaveBeenCalled();
     expect(relaunchApp).not.toHaveBeenCalled();
-    expect(useAppUpdateStore.getState()).toMatchObject({ status: "available", update: found });
   });
 
   it("a Store build refuses an install even when the state says an update is ready", async () => {

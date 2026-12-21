@@ -13,7 +13,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::cli::cli_installed;
 use super::playground::paths::legacy_images_root;
-use super::runtimes::geniex::{sweep_setup_files, uninstall_cli, SetupLeftovers};
+use super::runtimes::geniex::{
+    setup_leftover_paths, sweep_setup_files, uninstall_cli, SetupLeftovers,
+};
 use super::storage::{self, is_link, plan, Locations, PlannedItem, Uninstall};
 
 /// Process argument that selects the headless cleanup.
@@ -99,6 +101,41 @@ pub fn plan_cleanup(loc: &Locations, delete_data: bool) -> Vec<CleanupTarget> {
         });
     }
     targets
+}
+
+/// The targets of the Microsoft Store "delete app data": the GenieX setup leftovers first (as the
+/// direct uninstaller sweeps them), then every target `--delete-data` removes, except the GenieX model
+/// cache, which is shared with the GenieX CLI and kept. The CLI is never a target.
+pub fn plan_store_data(loc: &Locations) -> Vec<CleanupTarget> {
+    let mut targets = setup_leftover_targets(&loc.data_dir);
+    targets.extend(
+        plan_cleanup(loc, true)
+            .into_iter()
+            .filter(|target| target.id != GENIEX_MODELS_ID),
+    );
+    targets
+}
+
+/// The targets of the GenieX setup programs and partial downloads directly in `data_dir`. Each one is
+/// removed as a file under the data folder, through the same checks as every other target.
+fn setup_leftover_targets(data_dir: &Path) -> Vec<CleanupTarget> {
+    setup_leftover_paths(data_dir, None, SetupLeftovers::WithPartials)
+        .into_iter()
+        .map(|path| CleanupTarget {
+            id: SETUP_STEP_ID,
+            path,
+            root: data_dir.to_path_buf(),
+            removal: Removal::Whole,
+        })
+        .collect()
+}
+
+/// Remove the targets in order and return the failure messages. An absent target is not a failure.
+pub(crate) fn remove_targets(targets: &[CleanupTarget], home: Option<&Path>) -> Vec<String> {
+    targets
+        .iter()
+        .filter_map(|target| remove_target(target, home).err())
+        .collect()
 }
 
 /// The cleanup targets of one planned item. The database also removes its side files, under both
@@ -715,6 +752,53 @@ mod tests {
         assert!(!setup.exists());
         assert!(!partial.exists());
         assert!(db.exists(), "user data is kept without --delete-data");
+    }
+
+    #[test]
+    fn the_store_plan_removes_the_setup_leftovers_and_keeps_the_cli_and_model_cache() {
+        let root = Scratch::new("cleanup-store-plan");
+        let loc = locations_under(root.path());
+        let setup = root.touch("data/geniex-cli-setup-windows-arm64-v0.5.0.exe");
+        let partial = root.touch("data/geniex-cli-setup-windows-arm64-v0.5.0.exe.part");
+        let db = root.touch("data/localGenie.db");
+        let cli = root.touch("cli/geniex.exe");
+        let model = root.touch("cache/models/org/model/weights.gguf");
+        let download = root.touch("home/Downloads/keep.gguf");
+        let mut log = null_log();
+        let failures = remove_all(&plan_store_data(&loc), loc.home.as_deref(), &mut log);
+        assert_eq!(failures, 0);
+        assert!(!setup.exists(), "the finished setup program is removed");
+        assert!(!partial.exists(), "the partial download is removed");
+        assert!(!db.exists(), "the app database is removed");
+        assert!(cli.exists(), "the GenieX CLI is kept");
+        assert!(model.exists(), "the GenieX model cache is kept");
+        assert!(download.exists(), "the user's folders are kept");
+    }
+
+    #[test]
+    fn the_store_plan_never_names_the_cli_or_the_model_cache() {
+        let root = Scratch::new("cleanup-store-never");
+        let loc = locations_under(root.path());
+        root.touch("data/geniex-cli-setup-windows-arm64-v0.5.0.exe");
+        let targets = plan_store_data(&loc);
+        assert!(targets
+            .iter()
+            .all(|target| target.id != "geniex-cli" && target.id != GENIEX_MODELS_ID));
+        assert!(targets.iter().all(|target| {
+            !target.path.starts_with(root.path().join("cli"))
+                && !target.path.starts_with(root.path().join("cache"))
+        }));
+    }
+
+    #[test]
+    fn a_setup_named_folder_is_not_planned_for_the_store() {
+        let root = Scratch::new("cleanup-store-folder");
+        let loc = locations_under(root.path());
+        let folder = root.path().join("data").join("geniex-cli-setup-x.exe");
+        fs::create_dir_all(&folder).expect("folder");
+        assert!(plan_store_data(&loc)
+            .iter()
+            .all(|target| target.path != folder));
     }
 
     #[test]

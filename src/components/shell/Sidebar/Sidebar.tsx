@@ -8,6 +8,7 @@ import { useAppUpdateStore } from "../../../stores/appUpdateStore";
 import { useDispatchStore } from "../../../stores/dispatchStore";
 import { useModelStore } from "../../../stores/modelStore";
 import { useSidebarStore } from "../../../stores/sidebarStore";
+import { hasAnnouncedUpdate } from "../../../utils/appUpdate";
 import { dispatchBadgeOf } from "../../../utils/dispatchBadge";
 import { AppLogo } from "../../ui/AppLogo/AppLogo";
 import { Flex } from "../../ui/Flex/Flex";
@@ -30,7 +31,8 @@ export default function Sidebar() {
   const lockedReason = useRuntimeLocks();
   const collapsed = useSidebarStore((s) => s.collapsed);
   const setCollapsed = useSidebarStore((s) => s.setCollapsed);
-  const appUpdateAvailable = useAppUpdateStore((s) => s.update !== null);
+  // A Store build never shows the dot: it announces no version.
+  const appUpdateAvailable = useAppUpdateStore((s) => hasAnnouncedUpdate(s.update, s.channel));
 
   const handleTabSelect = (_event: SelectTabEvent, data: SelectTabData) => {
     navigate(String(data.value));

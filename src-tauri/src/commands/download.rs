@@ -120,6 +120,22 @@ impl DownloadRegistry {
     pub(super) fn client(&self) -> &reqwest::Client {
         &self.client
     }
+
+    /// Ask every running download to stop, runtime installs included (they use this registry).
+    /// Returns how many were asked. The runs end on their own; `running_count` says when they have.
+    pub(super) fn cancel_all(&self) -> Result<usize, String> {
+        let state = self.lock_state()?;
+        for flag in state.running.values() {
+            // Relaxed: a lone cancel flag polled by the transfer loop; it publishes no other data.
+            flag.store(true, Ordering::Relaxed);
+        }
+        Ok(state.running.len())
+    }
+
+    /// How many downloads and runtime installs are running now.
+    pub(super) fn running_count(&self) -> Result<usize, String> {
+        Ok(self.lock_state()?.running.len())
+    }
 }
 
 /// Take the planned files of `download_id` when it was discarded while it ran. Empty otherwise.

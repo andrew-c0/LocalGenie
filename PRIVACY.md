@@ -8,7 +8,7 @@ LocalGenie is a Windows desktop app that runs AI models on your own computer. Yo
 
 LocalGenie is published in two builds. They run the same features and handle your data the same way, except where this policy marks a difference as "Store version" or "Direct installer".
 
-- **Direct installer (.exe)**: downloaded from the project's GitHub releases page. The app checks GitHub for new releases and can install them after you agree.
+- **Direct installer (.exe)**: downloaded from the project's GitHub releases page. The app checks GitHub for new releases and can install them after you agree. This is the only build that does so.
 - **Microsoft Store (MSIX package)**: installed from the Microsoft Store. Package family name `AndreiCoroeanu.LocalGenie_vqyt5vxmxwwj0`, publisher display name Andrei Coroeanu. The Microsoft Store installs and updates this build. Microsoft's own privacy statement applies to the Store, to installing the app and to Store updates.
 
 Anything in this policy that is not marked applies to both builds.
@@ -61,15 +61,14 @@ Blocked or unreachable networks: the app shows an error and keeps your data on y
 
 Store version notes for the app update check:
 
-- The Store version does not download or install updates from GitHub. Updates come only from the Microsoft Store.
-- The app may still read the latest version number from GitHub, only to tell you that a newer version exists. It then shows a button that opens the Microsoft Store page for LocalGenie.
-- The version check sends standard request information only, the same as the direct installer.
+- The Store version never contacts GitHub to look for, download or install updates to the app itself (runtime and model downloads in section 3 are separate). Updates come only from the Microsoft Store.
+- The app only shows a button that opens the Microsoft Store page for LocalGenie.
 
 ## 4. No account, no telemetry, no analytics
 
 - LocalGenie has no account and no sign-in. It has no server that receives your data.
 - LocalGenie sends no telemetry, usage statistics or crash reports, in either build. Its direct dependencies and its Rust crates include no analytics or crash-reporting package.
-- The only address that receives requests from the app and is operated by the project is the GitHub release location in section 3, which is used for update checks and downloads.
+- The only address that receives requests from the app and is operated by the project is the GitHub release location in section 3, which the direct installer uses for update checks and downloads. The Store version does not use it for updates.
 - Microsoft Store only: Microsoft collects acquisition data and crash and usage data for Store apps under its own privacy statement. LocalGenie does not add to that data and cannot see it.
 
 ## 5. Models and AI output
@@ -101,6 +100,7 @@ Uninstalling the direct installer:
 
 Uninstalling the Store version:
 
+- Settings > About > Data has a "Delete app data" action. It deletes the app's own data (conversations, Dispatch tasks and schedules, settings, benchmark results, downloaded runtimes and logs) and closes the app. It does not delete the GenieX CLI, downloaded models, Pictures, Music or Downloads.
 - Removing LocalGenie from Windows removes the app's package data, which includes the app data folder described in section 2.
 - Files the app saved outside the package are not removed automatically: Pictures\LocalGenie, Music\LocalGenie, any Downloads folder left by a failed import, any folder you chose for models, and the GenieX model cache. Delete them in File Explorer if you want them gone.
 

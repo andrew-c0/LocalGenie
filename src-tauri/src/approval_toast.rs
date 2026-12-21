@@ -4,6 +4,7 @@
 
 use tauri::{AppHandle, Manager};
 
+use crate::commands::distribution;
 use crate::tray::{notice_body, notice_title, should_show_approval_toast, MAIN_WINDOW_LABEL};
 
 #[cfg(windows)]
@@ -107,7 +108,7 @@ fn show_toast(
     use tauri_winrt_notification::Toast;
 
     let click_app = app.clone();
-    Toast::new(toast_app_id(app))
+    Toast::new(&toast_app_id(app))
         .title(&title)
         .text1(&body)
         .add_button(APPROVE_BUTTON_LABEL, ApprovalChoice::Allow.action())
@@ -136,15 +137,21 @@ fn show_toast(
         .map_err(|e| format!("Could not show the notification: {e}"))
 }
 
-/// The app id the toast is shown under. A release build uses the bundle identifier. A dev build
-/// uses the PowerShell app id, because an unregistered app id may not show a toast.
-/// The buttons' click-back is only dependable in an installed build.
+/// The app id the toast is shown under. The Store build uses its package's app user model id (the
+/// id the packaged app registers under), and falls back to the bundle identifier when that is not
+/// available. A dev build uses the PowerShell app id, because an unregistered app id may not show a
+/// toast. The buttons' click-back is only dependable in an installed build.
 #[cfg(windows)]
-fn toast_app_id(app: &AppHandle) -> &str {
+fn toast_app_id(app: &AppHandle) -> String {
+    if distribution::is_store() {
+        if let Some(package_id) = distribution::package_app_user_model_id() {
+            return package_id;
+        }
+    }
     if cfg!(debug_assertions) {
-        tauri_winrt_notification::Toast::POWERSHELL_APP_ID
+        tauri_winrt_notification::Toast::POWERSHELL_APP_ID.to_string()
     } else {
-        app.config().identifier.as_str()
+        app.config().identifier.clone()
     }
 }
 
