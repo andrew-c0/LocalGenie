@@ -19,7 +19,8 @@
     "version:check": "node scripts/check-version.mjs",
     "release": "node scripts/release.mjs",
     "release:notes": "node scripts/release-notes.mjs",
-    "tauri:windows:build": "tauri-windows-bundle build"
+    "tauri:windows:build": "tauri-windows-bundle build",
+    "msix:build": "node scripts/build-msix.mjs"
   },
   "dependencies": {
     "@fluentui/react-charts": "^9.3.29",

@@ -83,4 +83,16 @@ The local feed is the test path. Configs are passed with `--config`; no repo fil
 
 ## Skipped for now
 - Authenticode code signing: SmartScreen warns. The disabled placeholder step is in `release.yml`; when a certificate exists, sign through `bundle.windows.signCommand` so the updater signature covers the signed installer.
-- Microsoft Store builds (the updater would need to be off; no switch exists), x64 builds, and an automatic changelog (notes are written by hand in the draft).
+- x64 builds, and an automatic changelog (notes are written by hand in the draft).
+- The Microsoft Store package is built locally, not by a workflow: see "Microsoft Store package".
+
+## Microsoft Store package
+- Build on Windows with `npm run msix:build` (`scripts/build-msix.mjs`). It runs the frontend build, the cargo release build for `aarch64-pc-windows-msvc` (through the Tauri CLI, so the frontend is embedded), and the MSIX packing by `@choochmeque/tauri-windows-bundle`. It needs the Rust target (`rustup target add aarch64-pc-windows-msvc`).
+- Identity and manifest: `src-tauri/gen/windows/` (`bundle.config.json`, `AppxManifest.xml.template`, `Assets/`). The Store identity lives there. The version is read from `src-tauri/tauri.conf.json` and written as `X.Y.Z.0`, the four-part form the Store requires.
+- Output (gitignored): `src-tauri/target/msix/LocalGenie_<x.y.z>.0_arm64.msix` (the single-arch package the script reports; the tool also writes a `.msixbundle` beside it), and the unpacked layout `src-tauri/target/appx/arm64/` (`AppxManifest.xml`, the exe, `Assets/`). The script prints the path, size and SHA-256.
+- Packing uses MakeAppx from the Windows SDK. The script does not install it: if it is missing, the build stops at the packing step.
+- Unsigned by default. The Store signs the package on upload; Windows will not install an unsigned `.msix` on a PC. `npm run msix:build -- --sign <pfx>` signs with signtool (Windows SDK) for a certificate kept outside the repo. The password is read from `MSIX_PFX_PASSWORD` only. The certificate subject must equal the package Publisher.
+- Local test without a certificate (developer route): turn on Developer Mode (Settings > System > For developers), then in PowerShell run `Add-AppxPackage -Register "<repo>\src-tauri\target\appx\arm64\AppxManifest.xml"`. Start LocalGenie from the Start menu.
+- Uninstall: `Get-AppxPackage AndreiCoroeanu.LocalGenie | Remove-AppxPackage`. Uninstall before a rebuild: the build deletes and rewrites the layout folder.
+- Partner Center: upload the `.msix` from `src-tauri/target/msix/` (the unsigned one is what the Store expects). The package version must be higher than every earlier submission.
+- Not verified yet: the loose-layout registration above (the developer route) on this machine; the startup task in an installed package.
