@@ -10,7 +10,12 @@
   "extensions": {
     "shareTarget": false,
     "fileAssociations": [],
-    "protocolHandlers": []
+    "protocolHandlers": [],
+    "startupTask": {
+      "enabled": true,
+      "taskId": "LocalGenieStartup",
+      "enabledByDefault": false
+    }
   },
   "signing": {
     "pfx": null,

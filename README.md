@@ -98,8 +98,8 @@ These items are planned, not promised:
 - **Load-time settings scan:** an opt-in scan of settings that only apply when a model loads. It reloads the model, so it is kept separate from the sampling scan.
 - **Documents and audio in chat:** reading Word documents and audio files as text.
 - **More speech and upscaling models:** 2x upscalers and streaming speech recognition (see `docs/repo/runtime-compatibility.md`).
-- **Installer signing:** a code-signed installer, so Windows does not show a warning. Not decided.
-- **Dispatch channels and agents:** a chat-app channel for Dispatch, and an external agent runner. Not decided.
+- **Installer signing:** a code-signed installer, so Windows does not show a warning (the Microsoft Store package is signed by the Store).
+- **Dispatch channels and agents:** a chat-app channel for Dispatch, and an external agent runner.
 
 ## Known issues
 
