@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BenchmarkRunSummary, RuntimeInfo } from "../types";
 import type { ConversationEntry } from "./conversationEntries";
+import { formatMonthDay } from "./dateTime";
 import {
   ACTIVITY_MAX,
   type ActivityItem,
@@ -178,9 +179,7 @@ describe("dayHeadingOf and activityGroupsOf", () => {
   it("names today and yesterday, and dates the rest", () => {
     expect(dayHeadingOf(NOW - 3_600_000, NOW)).toBe("Today");
     expect(dayHeadingOf(NOW - DAY, NOW)).toBe("Yesterday");
-    expect(dayHeadingOf(NOW - 3 * DAY, NOW)).toBe(
-      new Date(NOW - 3 * DAY).toLocaleDateString([], { month: "short", day: "numeric" }),
-    );
+    expect(dayHeadingOf(NOW - 3 * DAY, NOW)).toBe(formatMonthDay(NOW - 3 * DAY));
   });
 
   it("groups items under their headings in the order the days first appear", () => {

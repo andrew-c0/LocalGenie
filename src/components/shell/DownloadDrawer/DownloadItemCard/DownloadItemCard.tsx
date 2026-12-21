@@ -7,13 +7,14 @@ import {
   Spinner,
   Text,
 } from "@fluentui/react-components";
-import { DeleteRegular, PauseRegular, PlayRegular } from "@fluentui/react-icons";
+import { DeleteRegular, DismissRegular, PauseRegular, PlayRegular } from "@fluentui/react-icons";
 import {
   type DownloadItem,
   downloadSourceName,
   progressFractionOf,
 } from "../../../../stores/downloadStore";
 import { autoRetryNoticeOf } from "../../../../utils/downloadAutoRetry";
+import { hasFilesToDiscard } from "../../../../utils/downloadDiscard";
 import { formatBytes, rateLabel } from "../../../../utils/format";
 import { networkErrorMessage } from "../../../../utils/networkError";
 import { downloadProgressLabel } from "../../../../utils/playground";
@@ -61,8 +62,12 @@ interface DownloadItemCardProps {
   /** The browser's connection state, which decides whether a failed download's retry is waiting for it. */
   online: boolean;
   busy: boolean;
+  /** Pause a running download; its partial files stay. */
+  onPause: (id: string) => void;
+  /** Cancel an active download: stop it and delete its files. */
   onCancel: (id: string) => void;
   onResume: (id: string) => void;
+  /** Remove a past entry from the list. An entry with files deletes them too. */
   onRemove: (id: string) => void;
 }
 
@@ -72,6 +77,7 @@ export function DownloadItemCard({
   active,
   online,
   busy,
+  onPause,
   onCancel,
   onResume,
   onRemove,
@@ -91,6 +97,9 @@ export function DownloadItemCard({
   // A model's import step has no cancel; a runtime install can be cancelled at any step (the backend
   // honours it during the download and while it waits for the GenieX setup).
   const showsCancel = !isImporting || isRuntime;
+  // A queued entry has no run to pause, so it only offers Cancel.
+  const showsPause = showsCancel && d.status !== "queued";
+  const removeDeletesFiles = hasFilesToDiscard(d);
   // A runtime with no size, a Playground download before its first event, and any import step show an
   // indeterminate bar.
   const indeterminate =
@@ -130,7 +139,9 @@ export function DownloadItemCard({
             <Button
               appearance="secondary"
               icon={<DeleteRegular />}
-              title="Remove from list"
+              title={
+                removeDeletesFiles ? "Remove from list and delete its files" : "Remove from list"
+              }
               aria-label={`Remove ${d.label} from list`}
               onClick={() => onRemove(d.id)}
             />
@@ -168,14 +179,26 @@ export function DownloadItemCard({
         header={<Text className="download-card__label">{d.label}</Text>}
         action={
           showsCancel ? (
-            <Button
-              appearance="secondary"
-              icon={busy ? <Spinner size="tiny" /> : <PauseRegular />}
-              title="Cancel download"
-              aria-label={`Cancel ${d.label}`}
-              disabled={busy}
-              onClick={() => onCancel(d.id)}
-            />
+            <div className="download-card__actions">
+              {showsPause && (
+                <Button
+                  appearance="secondary"
+                  icon={busy ? <Spinner size="tiny" /> : <PauseRegular />}
+                  title="Pause download"
+                  aria-label={`Pause ${d.label}`}
+                  disabled={busy}
+                  onClick={() => onPause(d.id)}
+                />
+              )}
+              <Button
+                appearance="secondary"
+                icon={<DismissRegular />}
+                title="Cancel download and delete its files"
+                aria-label={`Cancel ${d.label} and delete its files`}
+                disabled={busy}
+                onClick={() => onCancel(d.id)}
+              />
+            </div>
           ) : (
             <Spinner size="tiny" aria-label={`${workingLabel(d)} ${d.label}`} />
           )

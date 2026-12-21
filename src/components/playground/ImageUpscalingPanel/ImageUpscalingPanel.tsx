@@ -36,6 +36,7 @@ import { InfoTooltip } from "../../ui/InfoTooltip/InfoTooltip";
 import { Body } from "../../ui/Typography/Typography";
 import { CompareToggle } from "../CompareToggle/CompareToggle";
 import { newImageJobId, useImageGeneration } from "../ImageGeneration/useImageGeneration";
+import { ImagePowerNotice } from "../ImagePowerNotice/ImagePowerNotice";
 import { useInputImagePicker } from "../ImageToImagePanel/InputImagePicker/useInputImagePicker";
 import { InputChip } from "../InputChip/InputChip";
 import { PictureStage } from "../PictureStage/PictureStage";
@@ -105,7 +106,7 @@ export default function ImageUpscalingPanel() {
 
   const start = () => {
     if (!selected || !input) return;
-    upscale(buildUpscaleRequest(newImageJobId(), selected, input.path));
+    upscale(buildUpscaleRequest(newImageJobId(), selected, input.path), selected);
   };
 
   return (
@@ -134,56 +135,59 @@ export default function ImageUpscalingPanel() {
       notices={notices}
       drop={{ enabled: !busy, label: INPUT_DROP_LABEL, onDrop: picker.dropFiles }}
       composer={
-        <ToolComposer
-          files={
-            input && (
-              <InputChip
-                input={input}
-                dataUrl={inputPicture.dataUrl}
-                canRemove={!busy}
-                onRemove={clearInput}
-              />
-            )
-          }
-          attach={
-            !busy && (
-              <Button
-                appearance="secondary"
-                icon={<AttachRegular />}
-                aria-label={INPUT_PICK_LABEL}
-                title={INPUT_PICK_LABEL}
-                onClick={picker.chooseFile}
-              />
-            )
-          }
-          quick={
-            <>
-              <Body>Scale {UPSCALE_FACTOR}x</Body>
-              <InfoTooltip label={INPUT_HINT_LABEL} help={UPSCALE_INPUT_HINT} />
-              {shownResult && <UpscaleResultBar result={shownResult} />}
-            </>
-          }
-          actions={
-            <>
-              {compareBlockedReason === null && (
-                <CompareToggle checked={stage.comparing} onToggle={stage.toggleCompare} />
-              )}
-              <ResultButtons disabled={busy} savedPath={shownResult?.path ?? null} seed={null} />
-              {canClear && (
-                <Button appearance="secondary" onClick={clearInput}>
-                  {UPSCALE_CLEAR_LABEL}
-                </Button>
-              )}
-              <RunButton
-                label={UPSCALE_ACTION_LABEL}
-                blockedReason={blockedReason}
-                running={busy}
-                onRun={start}
-                onCancel={cancel}
-              />
-            </>
-          }
-        />
+        <>
+          <ImagePowerNotice />
+          <ToolComposer
+            files={
+              input && (
+                <InputChip
+                  input={input}
+                  dataUrl={inputPicture.dataUrl}
+                  canRemove={!busy}
+                  onRemove={clearInput}
+                />
+              )
+            }
+            attach={
+              !busy && (
+                <Button
+                  appearance="secondary"
+                  icon={<AttachRegular />}
+                  aria-label={INPUT_PICK_LABEL}
+                  title={INPUT_PICK_LABEL}
+                  onClick={picker.chooseFile}
+                />
+              )
+            }
+            quick={
+              <>
+                <Body>Scale {UPSCALE_FACTOR}x</Body>
+                <InfoTooltip label={INPUT_HINT_LABEL} help={UPSCALE_INPUT_HINT} />
+                {shownResult && <UpscaleResultBar result={shownResult} />}
+              </>
+            }
+            actions={
+              <>
+                {compareBlockedReason === null && (
+                  <CompareToggle checked={stage.comparing} onToggle={stage.toggleCompare} />
+                )}
+                <ResultButtons disabled={busy} savedPath={shownResult?.path ?? null} seed={null} />
+                {canClear && (
+                  <Button appearance="secondary" onClick={clearInput}>
+                    {UPSCALE_CLEAR_LABEL}
+                  </Button>
+                )}
+                <RunButton
+                  label={UPSCALE_ACTION_LABEL}
+                  blockedReason={blockedReason}
+                  running={busy}
+                  onRun={start}
+                  onCancel={cancel}
+                />
+              </>
+            }
+          />
+        </>
       }
     />
   );

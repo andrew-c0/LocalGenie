@@ -255,7 +255,7 @@ export function buildSynthesizeRequest(
 
 /**
  * The result of a job that never started. It is stored so the job's state ends, and its reason is raised as a toast
- * (`useSpeechStartFailure`), the same as a job that fails once running. The stage does not show it.
+ * (`runSpeechPageJob`), the same as a job that fails once running. The stage does not show it.
  */
 export function failedSpeechResult(jobId: string, kind: SpeechKind, error: string): SpeechResult {
   return {
@@ -268,6 +268,21 @@ export function failedSpeechResult(jobId: string, kind: SpeechKind, error: strin
     audioSeconds: null,
     elapsedSeconds: null,
     error,
+  };
+}
+
+/** The result of a job the user stopped before it reported (it never started). The Audio stage shows it as cancelled. */
+export function cancelledSpeechResult(jobId: string, kind: SpeechKind): SpeechResult {
+  return {
+    jobId,
+    kind,
+    status: "cancelled",
+    text: null,
+    outputPath: null,
+    outputs: [],
+    audioSeconds: null,
+    elapsedSeconds: null,
+    error: null,
   };
 }
 

@@ -9,6 +9,7 @@ import type {
   DispatchTask,
   ModelInfo,
 } from "../types";
+import { formatDateTime } from "../utils/dateTime";
 import { serialiseRecurrence } from "../utils/dispatchSchedule";
 import {
   MISSED_OUTCOME,
@@ -700,7 +701,7 @@ describe("the previous run's result", () => {
   });
   /** The prompt a run sends when the previous run finished at `finishedAt` with the report above. */
   const withPrevious = (goal: string) =>
-    `${goal}\n\nResult of the previous run (${new Date(finishedAt).toLocaleString()}), for comparison only. Check again; do not assume it still holds:\nPrices fell.`;
+    `${goal}\n\nResult of the previous run (${formatDateTime(finishedAt)}), for comparison only. Check again; do not assume it still holds:\nPrices fell.`;
 
   it("gives a kept conversation's run the previous result after the goal, when the earlier runs are not used", async () => {
     dispatchState.tasks = [done];

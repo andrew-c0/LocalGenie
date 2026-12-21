@@ -5,6 +5,10 @@ const downloadAndInstallAppUpdate = vi.fn();
 const getNotifiedAppVersion = vi.fn();
 const relaunchApp = vi.fn();
 const saveNotifiedAppVersion = vi.fn();
+const getDistributionChannel = vi.fn();
+vi.mock("../services/distribution", () => ({
+  getDistributionChannel: () => getDistributionChannel(),
+}));
 vi.mock("../services/appUpdate", () => ({
   checkForAppUpdate: () => checkForAppUpdate(),
   downloadAndInstallAppUpdate: (onProgress: unknown) => downloadAndInstallAppUpdate(onProgress),
@@ -26,6 +30,7 @@ const found = {
 const initialState = {
   status: "idle" as const,
   update: null,
+  channel: null,
   progress: EMPTY_DOWNLOAD_PROGRESS,
   lastCheckedAt: null,
   error: null,
@@ -50,6 +55,7 @@ describe("appUpdateStore", () => {
     vi.clearAllMocks();
     relaunchApp.mockResolvedValue(undefined);
     saveNotifiedAppVersion.mockResolvedValue(undefined);
+    getDistributionChannel.mockResolvedValue("direct");
     useAppUpdateStore.setState(initialState);
   });
 
@@ -101,7 +107,7 @@ describe("appUpdateStore", () => {
   });
 
   it("follows the download to installing, then restarts", async () => {
-    useAppUpdateStore.setState({ status: "available", update: found });
+    useAppUpdateStore.setState({ status: "available", update: found, channel: "direct" });
     downloadAndInstallAppUpdate.mockImplementation(async (onProgress: (event: unknown) => void) => {
       onProgress({ kind: "started", contentLength: 100 });
       onProgress({ kind: "progress", chunkLength: 40 });
@@ -121,7 +127,7 @@ describe("appUpdateStore", () => {
   });
 
   it("records an install error that can be retried", async () => {
-    useAppUpdateStore.setState({ status: "available", update: found });
+    useAppUpdateStore.setState({ status: "available", update: found, channel: "direct" });
     const failure = new Error("disk full");
     downloadAndInstallAppUpdate.mockRejectedValue(failure);
     await useAppUpdateStore.getState().installUpdate();
@@ -133,7 +139,7 @@ describe("appUpdateStore", () => {
   });
 
   it("keeps the installing state when the restart fails", async () => {
-    useAppUpdateStore.setState({ status: "available", update: found });
+    useAppUpdateStore.setState({ status: "available", update: found, channel: "direct" });
     downloadAndInstallAppUpdate.mockResolvedValue(undefined);
     relaunchApp.mockRejectedValue(new Error("no restart"));
     await useAppUpdateStore.getState().installUpdate();
@@ -159,5 +165,47 @@ describe("appUpdateStore", () => {
     useAppUpdateStore.getState().recordNotified("1.2.0");
     expect(useAppUpdateStore.getState().notifiedVersion).toBe("1.2.0");
     expect(saveNotifiedAppVersion).toHaveBeenCalledWith("1.2.0");
+  });
+
+  it("records the channel with the check result", async () => {
+    getDistributionChannel.mockResolvedValue("store");
+    checkForAppUpdate.mockResolvedValue(found);
+    await useAppUpdateStore.getState().checkNow();
+    expect(useAppUpdateStore.getState()).toMatchObject({ status: "available", channel: "store" });
+    expect(checkForAppUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("a Store build still checks the feed but never downloads or installs", async () => {
+    getDistributionChannel.mockResolvedValue("store");
+    checkForAppUpdate.mockResolvedValue(found);
+    await useAppUpdateStore.getState().checkNow();
+    await useAppUpdateStore.getState().installUpdate();
+    expect(checkForAppUpdate).toHaveBeenCalledTimes(1);
+    expect(downloadAndInstallAppUpdate).not.toHaveBeenCalled();
+    expect(relaunchApp).not.toHaveBeenCalled();
+    expect(useAppUpdateStore.getState()).toMatchObject({ status: "available", update: found });
+  });
+
+  it("a Store build refuses an install even when the state says an update is ready", async () => {
+    useAppUpdateStore.setState({ status: "available", update: found, channel: "store" });
+    await useAppUpdateStore.getState().installUpdate();
+    expect(downloadAndInstallAppUpdate).not.toHaveBeenCalled();
+    expect(relaunchApp).not.toHaveBeenCalled();
+  });
+
+  it("does not install before the channel is known", async () => {
+    useAppUpdateStore.setState({ status: "available", update: found, channel: null });
+    await useAppUpdateStore.getState().installUpdate();
+    expect(downloadAndInstallAppUpdate).not.toHaveBeenCalled();
+  });
+
+  it("a direct build installs as before", async () => {
+    checkForAppUpdate.mockResolvedValue(found);
+    downloadAndInstallAppUpdate.mockResolvedValue(undefined);
+    await useAppUpdateStore.getState().checkNow();
+    await useAppUpdateStore.getState().installUpdate();
+    expect(useAppUpdateStore.getState().channel).toBe("direct");
+    expect(downloadAndInstallAppUpdate).toHaveBeenCalledTimes(1);
+    expect(relaunchApp).toHaveBeenCalledTimes(1);
   });
 });

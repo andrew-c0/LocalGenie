@@ -25,6 +25,7 @@ export function useAppUpdate(): void {
   const status = useAppUpdateStore((s) => s.status);
   const errorAction = useAppUpdateStore((s) => s.errorAction);
   const update = useAppUpdateStore((s) => s.update);
+  const channel = useAppUpdateStore((s) => s.channel);
   const notifiedVersion = useAppUpdateStore((s) => s.notifiedVersion);
   const notifiedLoaded = useAppUpdateStore((s) => s.notifiedLoaded);
   const recordNotified = useAppUpdateStore((s) => s.recordNotified);
@@ -49,7 +50,7 @@ export function useAppUpdate(): void {
     if (status !== "available" || !update || !notifyEnabled || !notifiedLoaded) return;
     if (sendingRef.current || !shouldNotify(update.version, notifiedVersion)) return;
 
-    const { title, body } = appUpdateNoticeText(update.version, update.currentVersion);
+    const { title, body } = appUpdateNoticeText(update.version, update.currentVersion, channel);
     sendingRef.current = true;
     void notify(title, body)
       .then((sent) => {
@@ -58,5 +59,5 @@ export function useAppUpdate(): void {
       .finally(() => {
         sendingRef.current = false;
       });
-  }, [status, update, notifyEnabled, notifiedVersion, notifiedLoaded, recordNotified]);
+  }, [status, update, channel, notifyEnabled, notifiedVersion, notifiedLoaded, recordNotified]);
 }

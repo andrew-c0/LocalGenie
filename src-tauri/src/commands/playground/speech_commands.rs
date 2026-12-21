@@ -14,7 +14,7 @@ use super::model_download;
 use super::paths;
 use super::recordings;
 use super::speech_args::{self, SynthesizeRequest, TranscribeRequest, VoiceChoice, WAV_EXTENSION};
-use super::speech_catalog::{self, Engine, SpeechKind, SpeechModel};
+use super::speech_catalog::{self, Engine, SpeechKind, SpeechModel, SpeechRecipe};
 use super::speech_delete;
 use super::speech_download;
 use super::speech_hub;
@@ -74,6 +74,19 @@ pub async fn playground_add_speech_hub_model(
     speech_hub::add(&db, &asset_name, size_bytes, kind).await
 }
 
+/// The files a speech model's download may write: its archive or single file, its companion file and
+/// its shared lexicon. A discard removes the ones it created. The unpacked model is not listed here.
+fn planned_speech_files(models_root: &Path, recipe: &SpeechRecipe) -> Vec<PathBuf> {
+    let mut files = vec![speech_catalog::download_target(models_root, recipe)];
+    if let Some(companion) = recipe.companion() {
+        files.push(speech_catalog::model_dir(models_root, recipe).join(companion.file_name));
+    }
+    if let Some(lexicon) = recipe.shared_lexicon() {
+        files.push(speech_catalog::shared_file_path(models_root, lexicon));
+    }
+    files
+}
+
 /// Download and unpack a speech model. Progress arrives as `playground-download-progress` and the
 /// end as `playground-download-done`. Cancel with `cancel_download("playground:<model id>")`.
 /// Resolves when the run ends; an error rejects too.
@@ -87,6 +100,11 @@ pub async fn playground_download_speech_model(
     let recipe = speech_hub::resolve(&db, &model_id).await?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
     let download_id = model_download::download_id(&recipe.id);
+    registry.plan(
+        &download_id,
+        &models_root,
+        &planned_speech_files(&models_root, &recipe),
+    )?;
     let cancel = registry.register(&download_id)?;
     let outcome = speech_download::download_speech_model(
         &app,

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import type { Message } from "../../types";
 import { isSummaryMessage } from "../../utils/compaction";
+import { formatClockTime } from "../../utils/dateTime";
 import { shortName } from "../../utils/format";
 import { isScheduledRunLine, MODEL_CHANGED, parseSystemContent } from "../../utils/systemEvents";
 import { MarkdownContent } from "../ui/MarkdownContent/MarkdownContent";
@@ -31,7 +32,7 @@ function modelChangedText(fields: Record<string, unknown>): string | null {
 export default function SystemEventLine({ message }: SystemEventLineProps) {
   const [expanded, setExpanded] = useState(false);
   const detailId = useId();
-  const time = new Date(message.timestamp).toLocaleTimeString();
+  const time = formatClockTime(message.timestamp);
 
   if (isSummaryMessage(message)) {
     return (

@@ -2,17 +2,19 @@ import { transcribeSpeech } from "../../../services/playground";
 import { useSpeechStore } from "../../../stores/speechStore";
 import type { SpeechAudioInput, SpeechModel } from "../../../types";
 import { buildTranscribeRequest } from "../../../utils/speech";
-import { useSpeechStartFailure } from "./useSpeechStartFailure";
+import { runSpeechPageJob } from "./speechJobRun";
+
+/** The job as the requests that wait for it name it. */
+const TRANSCRIPTION_JOB_LABEL = "transcription";
 
 /**
- * Start a transcription. Progress and the transcript come from the `PlaygroundRuntime` listeners. A
- * failed start is reported by `useSpeechStartFailure`.
+ * Start a transcription. It waits its turn and frees the chat model when it needs the memory. Progress and the
+ * transcript come from the `PlaygroundRuntime` listeners; a job that never starts is reported by `runSpeechPageJob`.
  */
 export function useTranscription(): {
   transcribe: (model: SpeechModel, audio: SpeechAudioInput) => void;
 } {
   const startJob = useSpeechStore((s) => s.startJob);
-  const startFailed = useSpeechStartFailure();
 
   const transcribe = (model: SpeechModel, audio: SpeechAudioInput) => {
     const request = buildTranscribeRequest(crypto.randomUUID(), model, audio);
@@ -23,8 +25,13 @@ export function useTranscription(): {
       startedAt: Date.now(),
       phase: "loading",
     });
-    transcribeSpeech(request).catch((err: unknown) => {
-      startFailed(request.jobId, "stt", err, "The transcription could not start.");
+    runSpeechPageJob({
+      jobId: request.jobId,
+      kind: "stt",
+      label: TRANSCRIPTION_JOB_LABEL,
+      modelName: model.name,
+      modelBytes: model.sizeBytes,
+      start: () => transcribeSpeech(request),
     });
   };
 

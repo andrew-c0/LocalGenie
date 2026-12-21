@@ -25,6 +25,7 @@ import { AdvancedSettings } from "../ImageGeneration/AdvancedSettings/AdvancedSe
 import { GenerationResultBar } from "../ImageGeneration/GenerationResultBar/GenerationResultBar";
 import { ImageJobProgress } from "../ImageGeneration/ImageJobProgress/ImageJobProgress";
 import { newImageJobId, useImageGeneration } from "../ImageGeneration/useImageGeneration";
+import { ImagePowerNotice } from "../ImagePowerNotice/ImagePowerNotice";
 import { PictureStage } from "../PictureStage/PictureStage";
 import { ResolutionPopover } from "../ResolutionPopover/ResolutionPopover";
 import { ResultButtons } from "../ResultButtons/ResultButtons";
@@ -87,7 +88,8 @@ export default function TextToImagePanel({ onOpenImageToImage }: TextToImagePane
   });
 
   const startGenerate = () => {
-    if (selected) generate(buildImageRequest(newImageJobId(), selected, form), form, null);
+    if (selected)
+      generate(buildImageRequest(newImageJobId(), selected, form), form, null, selected);
   };
 
   const takeResultAsInput = (path: string) => {
@@ -114,51 +116,54 @@ export default function TextToImagePanel({ onOpenImageToImage }: TextToImagePane
       }}
       notices={notices}
       composer={
-        <ToolComposer
-          prompt={{
-            label: GENERATE_PROMPT_LABEL,
-            value: form.prompt,
-            placeholder: GENERATE_PROMPT_PLACEHOLDER,
-            disabled: busy,
-            onChange: (prompt) => setForm({ prompt }),
-          }}
-          quick={
-            <>
-              <ResolutionPopover
-                width={form.width}
-                height={form.height}
-                nativeSize={selected?.defaults ?? null}
-                onChange={setForm}
-                disabled={busy}
-              />
-              {shownResult && (
-                <GenerationResultBar
-                  result={shownResult}
-                  devices={devices}
-                  copy={GENERATE_RESULT_BAR_COPY}
+        <>
+          <ImagePowerNotice />
+          <ToolComposer
+            prompt={{
+              label: GENERATE_PROMPT_LABEL,
+              value: form.prompt,
+              placeholder: GENERATE_PROMPT_PLACEHOLDER,
+              disabled: busy,
+              onChange: (prompt) => setForm({ prompt }),
+            }}
+            quick={
+              <>
+                <ResolutionPopover
+                  width={form.width}
+                  height={form.height}
+                  nativeSize={selected?.defaults ?? null}
+                  onChange={setForm}
+                  disabled={busy}
                 />
-              )}
-            </>
-          }
-          actions={
-            <>
-              <ResultButtons
-                disabled={busy}
-                savedPath={shownResult?.path ?? null}
-                seed={shownResult?.seed ?? null}
-                onUseAsInput={takeResultAsInput}
-                onUseSeed={applySeed}
-              />
-              <RunButton
-                label={GENERATE_LABEL}
-                blockedReason={blockedReason}
-                running={busy}
-                onRun={startGenerate}
-                onCancel={cancelJob}
-              />
-            </>
-          }
-        />
+                {shownResult && (
+                  <GenerationResultBar
+                    result={shownResult}
+                    devices={devices}
+                    copy={GENERATE_RESULT_BAR_COPY}
+                  />
+                )}
+              </>
+            }
+            actions={
+              <>
+                <ResultButtons
+                  disabled={busy}
+                  savedPath={shownResult?.path ?? null}
+                  seed={shownResult?.seed ?? null}
+                  onUseAsInput={takeResultAsInput}
+                  onUseSeed={applySeed}
+                />
+                <RunButton
+                  label={GENERATE_LABEL}
+                  blockedReason={blockedReason}
+                  running={busy}
+                  onRun={startGenerate}
+                  onCancel={cancelJob}
+                />
+              </>
+            }
+          />
+        </>
       }
     />
   );

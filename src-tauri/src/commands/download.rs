@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -7,6 +7,7 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, State};
 use tokio::io::AsyncWriteExt;
 
+use super::download_leftovers::{remove_planned, Planned};
 use super::http_client::APP_USER_AGENT;
 
 /// Downloads may only be requested from these prefixes: Hugging Face (GGUF files) and the public
@@ -14,9 +15,19 @@ use super::http_client::APP_USER_AGENT;
 const HF_DOWNLOAD_PREFIX: &str = "https://huggingface.co/";
 const AIHUB_DOWNLOAD_PREFIX: &str = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/";
 
-/// In-flight downloads, keyed by download id (the Hugging Face repo id).
+/// Everything the registry tracks, under one lock so a discard and the end of a run cannot cross.
+#[derive(Default)]
+struct RegistryState {
+    /// Cancel flags of the running downloads, keyed by download id (the Hugging Face repo id).
+    running: HashMap<String, Arc<AtomicBool>>,
+    /// Running downloads asked to discard: their planned files are removed when the run ends.
+    discards: HashSet<String>,
+    /// The files each download id planned. Kept across a pause, so a later discard can remove them.
+    planned: HashMap<String, Vec<Planned>>,
+}
+
 pub struct DownloadRegistry {
-    cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    state: Mutex<RegistryState>,
     /// No overall timeout: GGUF files are multi-gigabyte.
     client: reqwest::Client,
 }
@@ -24,7 +35,7 @@ pub struct DownloadRegistry {
 impl Default for DownloadRegistry {
     fn default() -> Self {
         Self {
-            cancels: Mutex::new(HashMap::new()),
+            state: Mutex::new(RegistryState::default()),
             client: reqwest::Client::builder()
                 .user_agent(APP_USER_AGENT)
                 .build()
@@ -34,32 +45,89 @@ impl Default for DownloadRegistry {
 }
 
 impl DownloadRegistry {
-    fn lock_cancels(&self) -> Result<MutexGuard<'_, HashMap<String, Arc<AtomicBool>>>, String> {
-        self.cancels
+    fn lock_state(&self) -> Result<MutexGuard<'_, RegistryState>, String> {
+        self.state
             .lock()
             .map_err(|_| "download registry is unavailable".to_string())
     }
 
     /// Register a download. Fails if the same id is already downloading.
     pub(super) fn register(&self, download_id: &str) -> Result<Arc<AtomicBool>, String> {
-        let mut map = self.lock_cancels()?;
-        if map.contains_key(download_id) {
+        let mut state = self.lock_state()?;
+        if state.running.contains_key(download_id) {
             return Err(format!("{download_id} is already downloading"));
         }
         let flag = Arc::new(AtomicBool::new(false));
-        map.insert(download_id.to_string(), flag.clone());
+        state.running.insert(download_id.to_string(), flag.clone());
         Ok(flag)
     }
 
+    /// End a run. When the download was discarded while it ran, its planned files are removed now,
+    /// after the transfer has closed them. A paused run keeps its files for a resume.
     pub(super) fn release(&self, download_id: &str) {
-        if let Ok(mut map) = self.lock_cancels() {
-            map.remove(download_id);
+        let doomed = match self.lock_state() {
+            Ok(mut state) => {
+                state.running.remove(download_id);
+                take_discarded(&mut state, download_id)
+            }
+            Err(_) => Vec::new(),
+        };
+        remove_planned(&doomed);
+    }
+
+    /// Remember the files `download_id` may write under `root`, before its run starts. Files that are
+    /// not inside a folder under `root` are not remembered. A file already planned keeps its record.
+    pub(super) fn plan(
+        &self,
+        download_id: &str,
+        root: &Path,
+        targets: &[PathBuf],
+    ) -> Result<(), String> {
+        let found: Vec<Planned> = targets
+            .iter()
+            .filter_map(|target| Planned::new(root, target))
+            .collect();
+        let mut state = self.lock_state()?;
+        let known = state.planned.entry(download_id.to_string()).or_default();
+        for plan in found {
+            if !known.iter().any(|old| old.target == plan.target) {
+                known.push(plan);
+            }
         }
+        Ok(())
+    }
+
+    /// Discard a download. A running one is stopped, and its planned files go when its run ends. A
+    /// paused one (not running) has its planned files removed now. An unknown id does nothing.
+    pub(super) fn discard(&self, download_id: &str) -> Result<(), String> {
+        let doomed = {
+            let mut state = self.lock_state()?;
+            match state.running.get(download_id).cloned() {
+                Some(flag) => {
+                    // Relaxed: a lone cancel flag polled by the transfer loop; it publishes no other data.
+                    flag.store(true, Ordering::Relaxed);
+                    state.discards.insert(download_id.to_string());
+                    Vec::new()
+                }
+                None => state.planned.remove(download_id).unwrap_or_default(),
+            }
+        };
+        remove_planned(&doomed);
+        Ok(())
     }
 
     /// The shared download client (no total timeout).
     pub(super) fn client(&self) -> &reqwest::Client {
         &self.client
+    }
+}
+
+/// Take the planned files of `download_id` when it was discarded while it ran. Empty otherwise.
+fn take_discarded(state: &mut RegistryState, download_id: &str) -> Vec<Planned> {
+    if state.discards.remove(download_id) {
+        state.planned.remove(download_id).unwrap_or_default()
+    } else {
+        Vec::new()
     }
 }
 
@@ -77,18 +145,29 @@ pub(super) fn validate_file_name(name: &str) -> Result<(), String> {
     }
 }
 
-/// Request cancellation of an in-flight download. The partial file is kept for resume.
+/// Pause an in-flight download. The partial file is kept so the download resumes later.
 #[tauri::command]
 pub fn cancel_download(
     registry: State<'_, DownloadRegistry>,
     download_id: String,
 ) -> Result<(), String> {
-    let map = registry.lock_cancels()?;
-    if let Some(flag) = map.get(&download_id) {
+    let state = registry.lock_state()?;
+    if let Some(flag) = state.running.get(&download_id) {
         // Relaxed: a lone cancel flag polled by the transfer loop; it publishes no other data.
         flag.store(true, Ordering::Relaxed);
     }
     Ok(())
+}
+
+/// Cancel a download for good: stop it if it runs, then remove the `.part` file, the finished files
+/// it planned and the folders they leave empty. Files that were on disk before the download stay.
+/// Unlike `cancel_download`, nothing is kept for a resume.
+#[tauri::command]
+pub fn discard_download(
+    registry: State<'_, DownloadRegistry>,
+    download_id: String,
+) -> Result<(), String> {
+    registry.discard(&download_id)
 }
 
 /// Download `url` into `folder` inside the Downloads folder, as `file_name`.
@@ -118,9 +197,8 @@ pub async fn download_file(
     if url.starts_with(AIHUB_DOWNLOAD_PREFIX) {
         super::aihub::check_asset_download(&aihub, &url).await?;
     }
-    let dir = download_dir()
-        .ok_or("Could not resolve a downloads directory")?
-        .join(&folder);
+    let root = download_dir().ok_or("Could not resolve a downloads directory")?;
+    let dir = root.join(&folder);
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| format!("Failed to create {}: {e}", dir.display()))?;
@@ -130,6 +208,8 @@ pub async fn download_file(
         return Ok(target.to_string_lossy().into_owned());
     }
 
+    // Planned before the run starts, so a discard can remove what the run leaves behind.
+    registry.plan(&download_id, &root, std::slice::from_ref(&target))?;
     let cancel = registry.register(&download_id)?;
     let result = run_download(
         &app,
@@ -375,7 +455,9 @@ pub(crate) fn download_dir() -> Option<PathBuf> {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{finish_transfer, validate_file_name, TransferProgress};
+    use std::sync::atomic::Ordering;
+
+    use super::{finish_transfer, validate_file_name, DownloadRegistry, TransferProgress};
 
     /// A fresh folder under the system temp dir, removed when dropped.
     struct TempDir(PathBuf);
@@ -485,5 +567,121 @@ mod tests {
         for bad in ["", "..", "../x.gguf", "sub/x.gguf", "/abs.gguf", "."] {
             assert!(validate_file_name(bad).is_err(), "{bad} should be rejected");
         }
+    }
+
+    /// A download area with one folder for a repo, as the GGUF pipeline lays it out.
+    fn planned_area(dir: &TempDir) -> (PathBuf, PathBuf, PathBuf) {
+        let root = dir.path().join("Downloads");
+        let folder = root.join("owner--repo");
+        let target = folder.join("model-Q4_0.gguf");
+        std::fs::create_dir_all(&folder).expect("folder");
+        (root, folder, target)
+    }
+
+    #[test]
+    fn discarding_a_paused_download_removes_its_partial_file_and_empty_folder() {
+        let dir = TempDir::new("discard-paused");
+        let (root, folder, target) = planned_area(&dir);
+        let registry = DownloadRegistry::default();
+        registry
+            .plan("owner/repo", &root, std::slice::from_ref(&target))
+            .expect("plan");
+        std::fs::write(folder.join("model-Q4_0.gguf.part"), b"partial").expect("partial");
+
+        registry.discard("owner/repo").expect("discard");
+
+        assert!(!folder.join("model-Q4_0.gguf.part").exists());
+        assert!(!folder.exists());
+        assert!(root.is_dir(), "the Downloads root itself is never removed");
+    }
+
+    #[test]
+    fn a_pause_keeps_the_partial_file_for_a_resume() {
+        let dir = TempDir::new("pause-keeps");
+        let (root, folder, target) = planned_area(&dir);
+        let registry = DownloadRegistry::default();
+        registry
+            .plan("owner/repo", &root, std::slice::from_ref(&target))
+            .expect("plan");
+        registry.register("owner/repo").expect("register");
+        std::fs::write(folder.join("model-Q4_0.gguf.part"), b"partial").expect("partial");
+
+        // A pause only sets the cancel flag; the run ends and releases the id.
+        registry.release("owner/repo");
+
+        assert!(folder.join("model-Q4_0.gguf.part").is_file());
+    }
+
+    #[test]
+    fn discarding_a_running_download_removes_its_files_when_the_run_ends() {
+        let dir = TempDir::new("discard-running");
+        let (root, folder, target) = planned_area(&dir);
+        let registry = DownloadRegistry::default();
+        registry
+            .plan("owner/repo", &root, std::slice::from_ref(&target))
+            .expect("plan");
+        let cancel = registry.register("owner/repo").expect("register");
+        std::fs::write(folder.join("model-Q4_0.gguf.part"), b"partial").expect("partial");
+
+        registry.discard("owner/repo").expect("discard");
+        assert!(cancel.load(Ordering::Relaxed), "the run is stopped");
+        assert!(
+            folder.join("model-Q4_0.gguf.part").is_file(),
+            "the transfer still holds the file until its run ends"
+        );
+
+        registry.release("owner/repo");
+        assert!(!folder.join("model-Q4_0.gguf.part").exists());
+        assert!(!folder.exists());
+    }
+
+    #[test]
+    fn discarding_keeps_a_file_that_was_on_disk_when_planned_and_other_files_in_the_folder() {
+        let dir = TempDir::new("discard-keeps");
+        let (root, folder, target) = planned_area(&dir);
+        let projector = folder.join("mmproj-F16.gguf");
+        std::fs::write(&projector, b"shared").expect("existing projector");
+        std::fs::write(folder.join("other-Q8_0.gguf.part"), b"other").expect("other variant");
+        let registry = DownloadRegistry::default();
+        registry
+            .plan(
+                "owner/repo",
+                &root,
+                &[target.clone(), projector.clone()],
+            )
+            .expect("plan");
+        std::fs::write(folder.join("model-Q4_0.gguf.part"), b"partial").expect("partial");
+
+        registry.discard("owner/repo").expect("discard");
+
+        assert!(projector.is_file(), "a file on disk before the plan is kept");
+        assert!(folder.join("other-Q8_0.gguf.part").is_file());
+        assert!(folder.is_dir(), "a folder with other files is kept");
+        assert!(!folder.join("model-Q4_0.gguf.part").exists());
+    }
+
+    #[test]
+    fn a_file_outside_a_folder_under_the_root_is_never_planned() {
+        let dir = TempDir::new("discard-outside");
+        let root = dir.path().join("Downloads");
+        std::fs::create_dir_all(&root).expect("root");
+        let loose = root.join("keep-me.gguf");
+        std::fs::write(&loose, b"mine").expect("loose file");
+        let outside = dir.path().join("elsewhere").join("x.gguf");
+        let registry = DownloadRegistry::default();
+        registry
+            .plan("id", &root, &[loose.clone(), outside.clone(), root.clone()])
+            .expect("plan");
+
+        registry.discard("id").expect("discard");
+
+        assert!(loose.is_file(), "a file directly in the root is not planned");
+        assert!(root.is_dir());
+    }
+
+    #[test]
+    fn discarding_an_unknown_download_does_nothing() {
+        let registry = DownloadRegistry::default();
+        assert!(registry.discard("nobody").is_ok());
     }
 }

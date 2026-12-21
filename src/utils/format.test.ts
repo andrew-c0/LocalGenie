@@ -3,7 +3,6 @@ import {
   countLabel,
   formatBytes,
   formatContextLength,
-  formatDay,
   formatEta,
   formatGigabytes,
   formatRelativeDate,
@@ -36,20 +35,6 @@ describe("formatWhole", () => {
   it("shows a dash when the number is unknown", () => {
     expect(formatWhole(null)).toBe("—");
     expect(formatWhole(undefined)).toBe("—");
-  });
-});
-
-describe("formatDay", () => {
-  it("shows the day of an ISO date, without a time", () => {
-    const text = formatDay("2025-04-28T10:24:13.000Z");
-    expect(text).toContain("2025");
-    expect(text).not.toMatch(/:\d\d/);
-  });
-
-  it("returns null for a missing or invalid date", () => {
-    expect(formatDay(null)).toBeNull();
-    expect(formatDay(undefined)).toBeNull();
-    expect(formatDay("not a date")).toBeNull();
   });
 });
 

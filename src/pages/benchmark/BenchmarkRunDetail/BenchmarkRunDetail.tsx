@@ -8,6 +8,7 @@ import { StateBlock } from "../../../components/ui/StateBlock/StateBlock";
 import { routeById } from "../../../navigation/routeUtils";
 import { useBreadcrumbLabel } from "../../../navigation/useBreadcrumbLabel";
 import type { BenchmarkRunSummary } from "../../../types";
+import { formatDateTime } from "../../../utils/dateTime";
 import { useBenchmarkRuns } from "../BenchmarkRuns/useBenchmarkRuns";
 
 /** The facts under the title: model, compute target, start time and outcome. */
@@ -15,7 +16,7 @@ function factsOf(run: BenchmarkRunSummary): string {
   return [
     run.modelName,
     run.compute.toUpperCase(),
-    new Date(run.startedAt).toLocaleString(),
+    formatDateTime(run.startedAt) ?? "",
     run.status,
   ].join(" · ");
 }

@@ -4,6 +4,7 @@
 //! user adds are remembered by `ocr_hub`.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use sea_orm::DatabaseConnection;
 use tauri::{AppHandle, State};
@@ -85,6 +86,14 @@ pub async fn playground_download_ocr_model(
 ) -> Result<(), String> {
     let recipe = ocr_catalog::find_recipe(&model_id)?;
     let download_id = model_download::download_id(recipe.id);
+    let root = download_dir().ok_or("Could not resolve a downloads directory")?;
+    let folder = root.join(recipe.folder());
+    let planned: Vec<PathBuf> = recipe
+        .files_in_order()
+        .iter()
+        .map(|file| folder.join(file.name))
+        .collect();
+    registry.plan(&download_id, &root, &planned)?;
     let cancel = registry.register(&download_id)?;
     let outcome = OcrDownload {
         app: &app,

@@ -74,6 +74,11 @@ pub async fn playground_download_upscale_model(
     let models_root = paths::models_root(&app_data_dir(&app)?);
     let id = upscaler.id();
     let download_id = model_download::download_id(&id);
+    registry.plan(
+        &download_id,
+        &models_root,
+        &[upscaler.local_path(&models_root)],
+    )?;
     let cancel = registry.register(&download_id)?;
     let outcome = upscale_files::download_upscale_model(
         &app,

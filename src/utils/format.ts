@@ -78,11 +78,6 @@ function plural(n: number, unit: string): string {
  * `5 months ago`, `2 years ago`. Takes an ISO string or epoch milliseconds. A future date counts as
  * today. Null when the date is missing or invalid.
  */
-/** A clock time of day, for example "14:05", in the user's locale. */
-export function formatTimeOfDay(timestamp: number): string {
-  return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
 export function formatRelativeDate(
   value: string | number | null | undefined,
   now: number = Date.now(),
@@ -96,14 +91,6 @@ export function formatRelativeDate(
   const months = Math.floor(days / 30);
   if (months < 12) return plural(months, "month");
   return plural(Math.max(1, Math.floor(days / 365)), "year");
-}
-
-/** An ISO date as a day in the user's locale, for example `Apr 28, 2025`. Null when missing or invalid. */
-export function formatDay(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const then = new Date(iso);
-  if (Number.isNaN(then.getTime())) return null;
-  return then.toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
 /** Duration as `850ms` or `1.4s`. */

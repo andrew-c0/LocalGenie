@@ -4,6 +4,7 @@ import type {
   ModelCapabilities,
   ModelLoadSettings,
 } from "../types";
+import { formatDate } from "./dateTime";
 import { formatGigabytes, formatWhole } from "./format";
 import type { CapabilityBadgeId } from "./modelCapabilities";
 import { estimatedRamBytes, type StoredRam } from "./modelRam";
@@ -136,7 +137,7 @@ export function engineLabel(engine: ModelEngine): string {
 export function scanLine(entries: CapabilityEntry[]): string {
   if (entries.length === 0) return "not scanned";
   const latest = Math.max(...entries.map((entry) => entry.probedAt));
-  const line = `scanned ${new Date(latest).toLocaleDateString()}`;
+  const line = `scanned ${formatDate(latest) ?? ""}`;
   return entries.some((entry) => entry.stale) ? `${line} (some results are out of date)` : line;
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CapabilityEntry, ModelCapabilities } from "../types";
+import { formatDate } from "./dateTime";
 import {
   capabilityState,
   contextLimit,
@@ -112,7 +113,7 @@ describe("profileFactsLine", () => {
       entries: [entry("works")],
     });
     expect(line).toBe(
-      `Q4_K_M · llama.cpp · 4.0 GB · scanned ${new Date(entry("works").probedAt).toLocaleDateString()}`,
+      `Q4_K_M · llama.cpp · 4.0 GB · scanned ${formatDate(entry("works").probedAt)}`,
     );
   });
 
@@ -128,7 +129,7 @@ describe("scanLine", () => {
     const day = new Date(2026, 11, 4).getTime();
     const later = day + 3_600_000;
     expect(scanLine([entry("works", { probedAt: day }), entry("works", { probedAt: later })])).toBe(
-      `scanned ${new Date(later).toLocaleDateString()}`,
+      `scanned ${formatDate(later)}`,
     );
   });
 

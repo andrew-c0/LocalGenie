@@ -1,4 +1,6 @@
 import type { AppUpdateDownloadEvent, AppUpdateProgress } from "../types";
+import { formatDateTime } from "./dateTime";
+import type { DistributionChannel } from "./distribution";
 import { formatBytes } from "./format";
 
 /** A check runs when the last one is this old. The app checks at start, then on this rhythm while it runs. */
@@ -94,19 +96,21 @@ export function trimReleaseNotes(
   return `${kept.trimEnd()}...`;
 }
 
-/** The desktop notice for a new app version. */
+/** The desktop notice for a new app version. A Store build points to the Store, a direct build to the in-app install. */
 export function appUpdateNoticeText(
   version: string,
   currentVersion: string,
+  channel: DistributionChannel | null = "direct",
 ): { title: string; body: string } {
+  const action = channel === "store" ? "open the Microsoft Store" : "download and restart";
   return {
     title: `LocalGenie ${version} is available`,
-    body: `You have ${currentVersion}. Open Settings > Application & Runtime to download and restart.`,
+    body: `You have ${currentVersion}. Open Settings > Application & Runtime to ${action}.`,
   };
 }
 
 /** The line under the Check for updates button: when the last check ran. */
 export function lastCheckedLabel(lastCheckedAt: number | null): string {
   if (lastCheckedAt === null) return "Not checked yet";
-  return `Last checked ${new Date(lastCheckedAt).toLocaleString()}`;
+  return `Last checked ${formatDateTime(lastCheckedAt) ?? ""}`;
 }

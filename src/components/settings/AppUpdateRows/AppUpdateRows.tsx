@@ -27,6 +27,7 @@ function checkingCaption(status: AppUpdateStatus, lastCheckedAt: number | null):
 export default function AppUpdateRows() {
   const status = useAppUpdateStore((s) => s.status);
   const update = useAppUpdateStore((s) => s.update);
+  const channel = useAppUpdateStore((s) => s.channel);
   const progress = useAppUpdateStore((s) => s.progress);
   const lastCheckedAt = useAppUpdateStore((s) => s.lastCheckedAt);
   const error = useAppUpdateStore((s) => s.error);
@@ -77,6 +78,7 @@ export default function AppUpdateRows() {
       {update && (
         <AppUpdateAvailable
           update={update}
+          channel={channel}
           status={status}
           progress={progress}
           installFailed={installFailed}

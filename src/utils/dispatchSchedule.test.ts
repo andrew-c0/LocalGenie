@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatClockTime, formatHourMinute } from "./dateTime";
 import {
   describeRecurrence,
   describeScheduleTime,
@@ -98,9 +99,11 @@ describe("recurrenceProblem", () => {
 
 describe("describeRecurrence", () => {
   it("describes daily, weekly and interval recurrences in words", () => {
-    expect(describeRecurrence({ kind: "daily", time: "08:00" })).toBe("Every day at 08:00");
+    expect(describeRecurrence({ kind: "daily", time: "08:00" })).toBe(
+      `Every day at ${formatHourMinute("08:00")}`,
+    );
     expect(describeRecurrence({ kind: "weekly", days: [3, 1], time: "18:30" })).toBe(
-      "Mon, Wed at 18:30",
+      `Mon, Wed at ${formatHourMinute("18:30")}`,
     );
     expect(describeRecurrence({ kind: "interval", everyMinutes: 360 })).toBe("Every 6 hours");
     expect(describeRecurrence({ kind: "interval", everyMinutes: 60 })).toBe("Every hour");
@@ -109,7 +112,7 @@ describe("describeRecurrence", () => {
 
   it("lists a weekday once, in week order", () => {
     expect(describeRecurrence({ kind: "weekly", days: [5, 1, 5], time: "09:00" })).toBe(
-      "Mon, Fri at 09:00",
+      `Mon, Fri at ${formatHourMinute("09:00")}`,
     );
   });
 });
@@ -190,23 +193,28 @@ describe("runDisposition", () => {
   });
 });
 
+/** The clock time as the device shows it, for example `6:30 PM`. */
+function clock(hours: number, minutes: number): string {
+  return formatClockTime(local(2026, 5, 1, hours, minutes)) ?? "";
+}
+
 describe("describeScheduleTime", () => {
   const now = WED_1200.getTime();
 
   it("says today, tomorrow and yesterday with the clock time", () => {
-    expect(describeScheduleTime(local(2026, 5, 10, 18, 30), now)).toBe("Today 18:30");
-    expect(describeScheduleTime(local(2026, 5, 11, 8, 0), now)).toBe("Tomorrow 08:00");
-    expect(describeScheduleTime(local(2026, 5, 9, 20, 15), now)).toBe("Yesterday 20:15");
+    expect(describeScheduleTime(local(2026, 5, 10, 18, 30), now)).toBe(`Today ${clock(18, 30)}`);
+    expect(describeScheduleTime(local(2026, 5, 11, 8, 0), now)).toBe(`Tomorrow ${clock(8, 0)}`);
+    expect(describeScheduleTime(local(2026, 5, 9, 20, 15), now)).toBe(`Yesterday ${clock(20, 15)}`);
   });
 
   it("names a weekday within the week", () => {
     // Saturday 13 June, three days on.
-    expect(describeScheduleTime(local(2026, 5, 13, 8, 0), now)).toBe("Sat 08:00");
+    expect(describeScheduleTime(local(2026, 5, 13, 8, 0), now)).toBe(`Sat ${clock(8, 0)}`);
   });
 
   it("gives a date further away, with the clock time", () => {
     const text = describeScheduleTime(local(2026, 5, 25, 8, 0), now);
-    expect(text.endsWith(" 08:00")).toBe(true);
+    expect(text.endsWith(` ${clock(8, 0)}`)).toBe(true);
     expect(text.startsWith("Today")).toBe(false);
     expect(text.startsWith("Tomorrow")).toBe(false);
   });

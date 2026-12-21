@@ -6,8 +6,10 @@ import {
   relaunchApp,
   saveNotifiedAppVersion,
 } from "../services/appUpdate";
+import { getDistributionChannel } from "../services/distribution";
 import type { AppUpdateInfo, AppUpdateProgress } from "../types";
 import { applyDownloadEvent, EMPTY_DOWNLOAD_PROGRESS } from "../utils/appUpdate";
+import { type DistributionChannel, updateActions } from "../utils/distribution";
 
 export type AppUpdateStatus =
   "idle" | "checking" | "available" | "downloading" | "installing" | "error" | "upToDate";
@@ -19,6 +21,8 @@ interface AppUpdateState {
   status: AppUpdateStatus;
   /** The newest version the feed announced. Kept after a failed check; cleared when a check finds none. */
   update: AppUpdateInfo | null;
+  /** How this build was installed. Null until the first check reads it. A Store build never installs in the app. */
+  channel: DistributionChannel | null;
   progress: AppUpdateProgress;
   /** When the last check attempt ended, success or failure. Null before the first one. */
   lastCheckedAt: number | null;
@@ -33,7 +37,10 @@ interface AppUpdateState {
   loadNotifiedVersion: () => Promise<void>;
   /** Checks the feed for a newer version. Does nothing while a check, download or install is running. */
   checkNow: () => Promise<void>;
-  /** Downloads and installs the announced update, then restarts. Does nothing while busy or without an update. */
+  /**
+   * Downloads and installs the announced update, then restarts. Does nothing while busy, without an update, or on
+   * a Store build (the Store installs there).
+   */
   installUpdate: () => Promise<void>;
   /** Records the version a notification was sent for, so the same version is not announced again. */
   recordNotified: (version: string) => void;
@@ -45,6 +52,7 @@ const BUSY_STATUSES: AppUpdateStatus[] = ["checking", "downloading", "installing
 export const useAppUpdateStore = create<AppUpdateState>((set, get) => ({
   status: "idle",
   update: null,
+  channel: null,
   progress: EMPTY_DOWNLOAD_PROGRESS,
   lastCheckedAt: null,
   error: null,
@@ -65,10 +73,13 @@ export const useAppUpdateStore = create<AppUpdateState>((set, get) => ({
     if (BUSY_STATUSES.includes(get().status)) return;
     set({ status: "checking" });
     try {
+      // Both channels check the feed for a newer version; only the channel decides what is offered.
+      const channel = await getDistributionChannel();
       const found = await checkForAppUpdate();
       set({
         status: found ? "available" : "upToDate",
         update: found,
+        channel,
         lastCheckedAt: Date.now(),
         error: null,
         errorAction: null,
@@ -81,6 +92,8 @@ export const useAppUpdateStore = create<AppUpdateState>((set, get) => ({
 
   installUpdate: async () => {
     if (!get().update || BUSY_STATUSES.includes(get().status)) return;
+    // The Store installs updates on Store builds. Only the direct build downloads and installs here.
+    if (!updateActions(get().channel).installInApp) return;
     set({
       status: "downloading",
       progress: EMPTY_DOWNLOAD_PROGRESS,

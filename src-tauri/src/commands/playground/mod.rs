@@ -128,6 +128,12 @@ pub async fn playground_download_model(
     let model = image_hub::resolve(&db, &model_id).await?;
     let models_root = paths::models_root(&app_data_dir(&app)?);
     let download_id = model_download::download_id(&model.id);
+    let planned: Vec<PathBuf> = model
+        .files
+        .iter()
+        .map(|file| catalog::local_path(&models_root, file))
+        .collect();
+    registry.plan(&download_id, &models_root, &planned)?;
     let cancel = registry.register(&download_id)?;
     let outcome = model_download::RecipeDownload {
         app: &app,

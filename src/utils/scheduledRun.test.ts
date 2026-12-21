@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Message } from "../types";
+import { formatDateTime } from "./dateTime";
 import {
   conversationKeepLabel,
   HISTORY_OFF_HELP,
@@ -47,7 +48,7 @@ describe("scheduledRunLine", () => {
 
   it("reads as the run's label with its local date and time", () => {
     expect(scheduledRunLine(SCHEDULED_RUN_CONTINUES, at).content).toBe(scheduledRunText(at));
-    expect(scheduledRunText(at)).toBe(`Scheduled run · ${new Date(at).toLocaleString()}`);
+    expect(scheduledRunText(at)).toBe(`Scheduled run · ${formatDateTime(at)}`);
   });
 
   it("is recognised as a scheduled run line, of either type, and as a fresh one only for the fresh type", () => {

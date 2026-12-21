@@ -2,11 +2,14 @@ import { synthesizeSpeech } from "../../../services/playground";
 import { useSpeechStore } from "../../../stores/speechStore";
 import type { SpeechForm, SpeechModel } from "../../../types";
 import { buildSynthesizeRequest } from "../../../utils/speech";
-import { useSpeechStartFailure } from "./useSpeechStartFailure";
+import { runSpeechPageJob } from "./speechJobRun";
+
+/** The job as the requests that wait for it name it. */
+const SPEECH_JOB_LABEL = "speech";
 
 /**
- * Start a speech synthesis. Progress and the saved file come from the `PlaygroundRuntime` listeners.
- * A failed start is reported by `useSpeechStartFailure`.
+ * Start a speech synthesis. It waits its turn and frees the chat model when it needs the memory. Progress and the saved
+ * file come from the `PlaygroundRuntime` listeners; a job that never starts is reported by `runSpeechPageJob`.
  */
 export function useSynthesis(): {
   synthesize: (
@@ -17,7 +20,6 @@ export function useSynthesis(): {
   ) => void;
 } {
   const startJob = useSpeechStore((s) => s.startJob);
-  const startFailed = useSpeechStartFailure();
 
   const synthesize = (
     model: SpeechModel,
@@ -39,8 +41,13 @@ export function useSynthesis(): {
       startedAt: Date.now(),
       phase: "loading",
     });
-    synthesizeSpeech(request).catch((err: unknown) => {
-      startFailed(request.jobId, "tts", err, "The speech could not start.");
+    runSpeechPageJob({
+      jobId: request.jobId,
+      kind: "tts",
+      label: SPEECH_JOB_LABEL,
+      modelName: model.name,
+      modelBytes: model.sizeBytes,
+      start: () => synthesizeSpeech(request),
     });
   };
 

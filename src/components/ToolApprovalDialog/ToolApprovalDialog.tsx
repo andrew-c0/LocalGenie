@@ -11,7 +11,7 @@ import { useChatStore } from "../../stores/chatStore";
 import type { ApprovalDecision } from "../../stores/toolApprovalStore";
 import { useToolApprovalStore } from "../../stores/toolApprovalStore";
 import { useToolStore } from "../../stores/toolStore";
-import { grantLabel, grantTargetOf } from "../../utils/toolGrants";
+import { grantButtonLabel, grantTargetOf } from "../../utils/toolGrants";
 import {
   approvalNote,
   externalToolNote,
@@ -60,8 +60,7 @@ export function ToolApprovalDialog() {
   const decide = (decision: ApprovalDecision) => resolveApproval(id, decision);
   // The grant button names what it allows (a host, a folder or the tool). A call that cannot be scoped has no grant button.
   const grantTarget = grantTargetOf(toolName, args);
-  const grantButtonText =
-    grantTarget === null ? null : grantLabel(toolName, grantTarget, label, inDispatch);
+  const grantButtonText = grantTarget === null ? null : grantButtonLabel(inDispatch);
 
   return (
     <Dialog
@@ -88,7 +87,7 @@ export function ToolApprovalDialog() {
               )}
             </Flex>
           </DialogContent>
-          <DialogActions>
+          <DialogActions className="tool-approval__actions">
             <Button appearance="secondary" autoFocus onClick={() => decide("deny")}>
               Deny
             </Button>

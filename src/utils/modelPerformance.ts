@@ -1,4 +1,5 @@
 import type { BenchmarkRunSummary, ReplyStat } from "../types";
+import { formatDate } from "./dateTime";
 import { shortName } from "./format";
 import { modelSettingsKey } from "./modelSettings";
 
@@ -101,7 +102,7 @@ export function computeLabel(compute: string | null): string | null {
 /** Where and when a figure was measured, for example "NPU · Benchmark, 12/3/2026". */
 function sourceLine(figure: PerformanceFigure): string {
   const source = figure.source === "benchmark" ? "Benchmark" : "From chat";
-  const when = new Date(figure.measuredAt).toLocaleDateString();
+  const when = formatDate(figure.measuredAt) ?? "";
   return [computeLabel(figure.compute), `${source}, ${when}`].filter(Boolean).join(" · ");
 }
 

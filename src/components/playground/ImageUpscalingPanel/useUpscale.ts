@@ -1,19 +1,18 @@
 import * as playground from "../../../services/playground";
 import { usePlaygroundStore } from "../../../stores/playgroundStore";
-import type { UpscaleRequest } from "../../../types";
-import { errorMessage } from "../../../utils/errorMessage";
+import type { UpscaleModel, UpscaleRequest } from "../../../types";
 import { DEVICE_AUTO } from "../../../utils/playground";
-import { UPSCALE_FAILED_MESSAGE } from "../../../utils/upscaleText";
+import { runImagePageJob } from "../ImageGeneration/useImageGeneration";
 
 /**
- * Start an upscale job. Progress and the result come from the `PlaygroundRuntime` listeners, and
- * cancel is the image cancel (`useImageGeneration`). A failed start is recorded as the job's result.
+ * Start an upscale job. It waits its turn and frees the chat model when it needs the memory (see `runImagePageJob`).
+ * Progress and the result come from the `PlaygroundRuntime` listeners, and cancel is the image cancel
+ * (`useImageGeneration`).
  */
 export function useUpscale() {
   const startJob = usePlaygroundStore((s) => s.startJob);
-  const finishJob = usePlaygroundStore((s) => s.finishJob);
 
-  return (request: UpscaleRequest) => {
+  return (request: UpscaleRequest, model: UpscaleModel) => {
     startJob({
       jobId: request.jobId,
       kind: "upscale",
@@ -26,15 +25,12 @@ export function useUpscale() {
       steps: 0,
       secondsPerStep: null,
     });
-    playground.upscaleImage(request).catch((err: unknown) => {
-      finishJob({
-        jobId: request.jobId,
-        status: "error",
-        path: null,
-        error: errorMessage(err, UPSCALE_FAILED_MESSAGE),
-        seed: null,
-        seconds: null,
-      });
+    runImagePageJob({
+      jobId: request.jobId,
+      label: "upscaling",
+      modelName: model.name,
+      modelBytes: model.sizeBytes,
+      start: () => playground.upscaleImage(request),
     });
   };
 }

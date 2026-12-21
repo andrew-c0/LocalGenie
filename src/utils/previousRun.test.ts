@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DispatchTask } from "../types";
+import { formatDateTime } from "./dateTime";
 import {
   PREVIOUS_RESULT_MAX_CHARS,
   previousResultOf,
@@ -69,7 +70,7 @@ describe("runPromptOf", () => {
     const at = new Date(2026, 5, 10, 8, 0, 0).getTime();
     const prompt = runPromptOf("Summarise my notes.", { report: "Prices fell.", at });
     expect(prompt).toBe(
-      `Summarise my notes.\n\nResult of the previous run (${new Date(at).toLocaleString()}), for comparison only. Check again; do not assume it still holds:\nPrices fell.`,
+      `Summarise my notes.\n\nResult of the previous run (${formatDateTime(at)}), for comparison only. Check again; do not assume it still holds:\nPrices fell.`,
     );
   });
 });

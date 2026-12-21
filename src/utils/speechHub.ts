@@ -1,5 +1,6 @@
 import type { SpeechHubKind, SpeechHubRelease, SpeechModel } from "../types";
-import { formatBytes, formatCount, formatDay, formatWhole } from "./format";
+import { formatDate } from "./dateTime";
+import { formatBytes, formatCount, formatWhole } from "./format";
 import { HUB_PAGE_SIZE } from "./hubList";
 import { type ModelListRowData, modelStates } from "./modelListRow";
 import { recommendationDetail } from "./modelRecommendations";
@@ -230,7 +231,7 @@ export function speechHubFactsOf(release: SpeechHubRelease): SpeechHubFact[] {
   return [
     { label: "Engine", value: speechHubEngineLabel(release) },
     { label: "Size", value: formatBytes(release.sizeBytes) },
-    { label: "Updated", value: formatDay(release.updatedAt) ?? "Unknown" },
+    { label: "Updated", value: formatDate(release.updatedAt) ?? "Unknown" },
     { label: "Downloads", value: formatWhole(release.downloadCount) },
   ];
 }

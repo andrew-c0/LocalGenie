@@ -1,8 +1,8 @@
 import { Button, Tooltip } from "@fluentui/react-components";
 import { OpenRegular } from "@fluentui/react-icons";
+import { formatClockTime } from "../../../utils/dateTime";
 import type { ToolActivityEntry } from "../../../utils/dispatchToolActivity";
 import { ACTIVITY_OUTCOME_LABEL, isWarningOutcome } from "../../../utils/dispatchToolActivity";
-import { formatTimeOfDay } from "../../../utils/format";
 import { openWrittenFileOrToast } from "../../ToolRun/WrittenFileActions/openWrittenFileOrToast";
 import { Flex } from "../../ui/Flex/Flex";
 import { Body, Meta } from "../../ui/Typography/Typography";
@@ -52,7 +52,7 @@ export function ToolActivityRow({ entry, onShown }: ToolActivityRowProps) {
           {ACTIVITY_OUTCOME_LABEL[entry.outcome]}
         </Meta>
         <Meta as="span" className="tool-activity__time">
-          {formatTimeOfDay(entry.timestamp)}
+          {formatClockTime(entry.timestamp)}
         </Meta>
       </button>
       {writtenPath && (

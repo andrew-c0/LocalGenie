@@ -1,4 +1,5 @@
 import type { DispatchTask } from "../types";
+import { formatDateTime } from "./dateTime";
 import { cutChars } from "./dispatchTask";
 import { parseThinking } from "./thinking";
 
@@ -39,7 +40,7 @@ export function previousResultOf(
  */
 export function runPromptOf(goal: string, previous: PreviousResult | null): string {
   if (previous === null) return goal;
-  const when = new Date(previous.at).toLocaleString();
+  const when = formatDateTime(previous.at) ?? "";
   const lead = `${PREVIOUS_RESULT_LEAD}${when}), for comparison only. Check again; do not assume it still holds:`;
   return `${goal}\n\n${lead}\n${previous.report}`;
 }

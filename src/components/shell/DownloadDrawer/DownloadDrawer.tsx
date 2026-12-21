@@ -9,10 +9,16 @@ import {
 } from "@fluentui/react-components";
 import { DismissRegular } from "@fluentui/react-icons";
 import { useOnlineStatus } from "../../../hooks/useOnlineStatus";
-import { isDownloadActive, useDownloadStore } from "../../../stores/downloadStore";
+import {
+  type DownloadItem,
+  isDownloadActive,
+  useDownloadStore,
+} from "../../../stores/downloadStore";
+import { discardConfirmText } from "../../../utils/downloadDiscard";
+import { ConfirmDialog } from "../../ui/ConfirmDialog/ConfirmDialog";
 import { DownloadItemCard } from "./DownloadItemCard/DownloadItemCard";
 import { resumeDownload } from "./resumeDownload";
-import { useDownloadCancel } from "./useDownloadCancel";
+import { useDownloadActions } from "./useDownloadActions";
 import "./DownloadDrawer.css";
 
 interface Props {
@@ -26,22 +32,21 @@ interface Props {
  */
 export default function DownloadDrawer({ open, onClose }: Props) {
   const downloads = useDownloadStore((s) => s.downloads);
-  const remove = useDownloadStore((s) => s.remove);
   const clearFinished = useDownloadStore((s) => s.clearFinished);
   const online = useOnlineStatus();
-  const { cancelling, cancel } = useDownloadCancel();
-
-  /** A queued entry has no backend download yet, so cancelling it just removes it. */
-  const handleCancel = (id: string) => {
-    const entry = downloads.find((d) => d.id === id);
-    if (entry?.status === "queued") remove(id);
-    else void cancel(id);
-  };
+  const { busy, pendingDiscard, pause, discard, remove, confirmDiscard, dismissDiscard } =
+    useDownloadActions();
 
   /** Resume or retry a cancelled or failed download by hand. The same path as the automatic retry. */
   const handleResume = (id: string) => {
     const entry = downloads.find((d) => d.id === id);
     if (entry) resumeDownload(entry);
+  };
+
+  /** Look up an entry by id and run an action on it; a card of a removed entry does nothing. */
+  const withEntry = (id: string, action: (entry: DownloadItem) => void) => {
+    const entry = downloads.find((d) => d.id === id);
+    if (entry) action(entry);
   };
 
   const active = downloads.filter((d) => isDownloadActive(d.status));
@@ -93,10 +98,11 @@ export default function DownloadDrawer({ open, onClose }: Props) {
                 download={d}
                 active
                 online={online}
-                busy={cancelling.has(d.id)}
-                onCancel={handleCancel}
+                busy={busy.has(d.id)}
+                onPause={(id) => withEntry(id, pause)}
+                onCancel={(id) => withEntry(id, discard)}
                 onResume={handleResume}
-                onRemove={remove}
+                onRemove={(id) => withEntry(id, remove)}
               />
             ))}
           </section>
@@ -111,15 +117,26 @@ export default function DownloadDrawer({ open, onClose }: Props) {
                 download={d}
                 active={false}
                 online={online}
-                busy={cancelling.has(d.id)}
-                onCancel={handleCancel}
+                busy={busy.has(d.id)}
+                onPause={(id) => withEntry(id, pause)}
+                onCancel={(id) => withEntry(id, discard)}
                 onResume={handleResume}
-                onRemove={remove}
+                onRemove={(id) => withEntry(id, remove)}
               />
             ))}
           </section>
         )}
       </DrawerBody>
+
+      {pendingDiscard && (
+        <ConfirmDialog
+          {...discardConfirmText(pendingDiscard)}
+          confirmLabel="Delete files"
+          cancelLabel="Keep"
+          onConfirm={confirmDiscard}
+          onCancel={dismissDiscard}
+        />
+      )}
     </Drawer>
   );
 }

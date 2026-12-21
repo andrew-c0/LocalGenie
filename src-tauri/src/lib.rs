@@ -29,6 +29,7 @@ use commands::dispatch_history;
 use commands::dispatch_memories;
 use commands::dispatch_schedules;
 use commands::dispatch_skills;
+use commands::distribution;
 use commands::files;
 use commands::import;
 use commands::logs;
@@ -169,6 +170,7 @@ pub fn run() {
             cli::get_runtime_versions,
             commands::download::download_file,
             commands::download::cancel_download,
+            commands::download::discard_download,
             import::import_gguf,
             import::import_aihub_zip,
             cli::config_get,
@@ -186,6 +188,8 @@ pub fn run() {
             background::background_keep_running_in_tray_set,
             background::background_start_with_windows_set,
             background::app_exit,
+            // Distribution channel (Microsoft Store package or direct installer)
+            distribution::distribution_channel,
             // Tray status (tooltip text) and notifications while the window is hidden
             tray::tray_set_tooltip,
             tray::notify_if_hidden,

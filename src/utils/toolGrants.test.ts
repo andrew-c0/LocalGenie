@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ToolGrant } from "../types";
 import {
   addGrantTo,
+  grantButtonLabel,
   grantCovers,
   grantLabel,
   grantTargetOf,
@@ -241,6 +242,13 @@ describe("grantCovers", () => {
       expect(grantCovers(listed, "list_directory", "C:\\Work\\docs\\sub")).toBe(true);
       expect(grantCovers(listed, "read_text_file", "C:\\Work\\docs")).toBe(false);
     });
+  });
+});
+
+describe("grantButtonLabel", () => {
+  it("is short for a chat and for a Dispatch conversation", () => {
+    expect(grantButtonLabel(false)).toBe("Allow for this chat");
+    expect(grantButtonLabel(true)).toBe("Allow for this conversation");
   });
 });
 

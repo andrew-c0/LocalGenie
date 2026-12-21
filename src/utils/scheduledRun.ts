@@ -1,4 +1,5 @@
 import type { DispatchTask, Message, WatchRun } from "../types";
+import { formatDateTime } from "./dateTime";
 import { isScheduledRunLine, SCHEDULED_RUN_CONTINUES, SCHEDULED_RUN_FRESH } from "./systemEvents";
 
 /** The help under the "Use earlier runs as context" switch when it is off. */
@@ -19,7 +20,7 @@ export function runDividerTypeOf(useHistory: boolean): string {
 
 /** The text of a run's divider: "Scheduled run · <local date and time>". */
 export function scheduledRunText(at: number): string {
-  return `Scheduled run · ${new Date(at).toLocaleString()}`;
+  return `Scheduled run · ${formatDateTime(at) ?? ""}`;
 }
 
 /** A run's divider, a system line dated `at` (epoch ms). Stored like the app's other system lines, never sent. */

@@ -13,6 +13,20 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * The buttons size to their labels and stay on one row. Fluent's grid column would otherwise wrap a long label
+ * onto two lines and make the button tall. Scoped to this dialog: Fluent's own classes set the width.
+ */
+.tool-approval__actions.fui-DialogActions {
+  flex-wrap: nowrap;
+}
+
+.tool-approval__actions .fui-Button {
+  width: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* A long URL or path breaks onto the next line instead of pushing the buttons out of the dialog. */
 .tool-approval__target {
   overflow-wrap: anywhere;

@@ -40,6 +40,7 @@ import {
   sortRuns,
 } from "../../../utils/benchmarkRunSort";
 import { runsCsv } from "../../../utils/benchmarkRunsCsv";
+import { formatDateTime } from "../../../utils/dateTime";
 import { errorMessage } from "../../../utils/errorMessage";
 import { fileStamp } from "../../../utils/fileStamp";
 import { clampPage, pageOf } from "../../../utils/pagination";
@@ -66,7 +67,7 @@ function gigabytes(bytes: number | null): string {
 }
 
 function when(ms: number): string {
-  return new Date(ms).toLocaleString();
+  return formatDateTime(ms) ?? "";
 }
 
 /** Keyword result as "passed / checked", or a dash when no keyword check was made. */

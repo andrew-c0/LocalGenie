@@ -1,6 +1,7 @@
 import type { BenchmarkRunSummary } from "../types";
 import type { CompareMetric } from "./compare";
 import { metricValue } from "./compare";
+import { formatDateTime } from "./dateTime";
 import {
   formatFigure,
   type MeasureInfo,
@@ -240,7 +241,7 @@ export function historyTooltip(cell: HistoryCell, info: MeasureInfo): HistoryToo
       : runCountText(points.length);
   const lines = shown.map((point) => ({
     runId: point.runId,
-    text: `${new Date(point.startedAt).toLocaleString()}: ${formatFigure(info, point.value)}`,
+    text: `${formatDateTime(point.startedAt) ?? ""}: ${formatFigure(info, point.value)}`,
   }));
   return { heading, lines };
 }

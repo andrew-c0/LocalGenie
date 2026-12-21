@@ -2,6 +2,7 @@ import { Tooltip } from "@fluentui/react-components";
 import { DataUsageRegular, TimerRegular, TopSpeedRegular } from "@fluentui/react-icons";
 import type { ReactElement } from "react";
 import type { LandingMetric, Leader } from "../../../utils/benchmarkLanding";
+import { formatDateTime } from "../../../utils/dateTime";
 import { formatFigure, SCORECARD_MEASURES } from "../../../utils/scorecard";
 import { Flex } from "../../ui/Flex/Flex";
 import { BodyStrong, Meta } from "../../ui/Typography/Typography";
@@ -23,7 +24,7 @@ interface LeaderTileProps {
 export function LeaderTile({ leader }: LeaderTileProps) {
   const info = SCORECARD_MEASURES[leader.metric];
   const figure = formatFigure(info, leader.value);
-  const source = `Suite ${leader.suiteName}, ${new Date(leader.startedAt).toLocaleString()}`;
+  const source = `Suite ${leader.suiteName}, ${formatDateTime(leader.startedAt) ?? ""}`;
 
   return (
     <Tooltip content={source} relationship="description" withArrow>

@@ -6,6 +6,7 @@ import type {
 } from "../types";
 import { dayDistance } from "./conversationDates";
 import type { ConversationEntry } from "./conversationEntries";
+import { formatMonthDay } from "./dateTime";
 import { shortName } from "./format";
 import { computeLabel } from "./modelPerformance";
 
@@ -177,13 +178,8 @@ export function dayHeadingOf(at: number, now: number): string {
   const days = dayDistance(at, now);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
-  const date = new Date(at);
-  const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return date.toLocaleDateString([], {
-    month: "short",
-    day: "numeric",
-    ...(sameYear ? {} : { year: "numeric" }),
-  });
+  const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
+  return formatMonthDay(at, !sameYear) ?? "";
 }
 
 /** The items split under their day headings, in the order the days first appear. Items keep their order. */

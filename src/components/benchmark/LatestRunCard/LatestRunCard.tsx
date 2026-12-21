@@ -2,6 +2,7 @@ import { Button } from "@fluentui/react-components";
 import { OpenRegular } from "@fluentui/react-icons";
 import { useNavigate } from "react-router-dom";
 import { type LatestRun, unfinishedNote } from "../../../utils/benchmarkLanding";
+import { formatDateTime } from "../../../utils/dateTime";
 import { formatRelativeDate } from "../../../utils/format";
 import { Flex } from "../../ui/Flex/Flex";
 import { CardTitle, Meta } from "../../ui/Typography/Typography";
@@ -35,7 +36,7 @@ export function LatestRunCard({ latest }: LatestRunCardProps) {
               {heading}
             </CardTitle>
           </Flex>
-          <Meta truncate title={new Date(run.startedAt).toLocaleString()}>
+          <Meta truncate title={formatDateTime(run.startedAt) ?? undefined}>
             {`${run.suiteName}, ${when}`}
           </Meta>
           {note && <Meta>{note}</Meta>}

@@ -6,6 +6,7 @@ import { useAppDetails } from "../../../hooks/useAppDetails";
 import { routeById } from "../../../navigation/routeUtils";
 import { useAppUpdateStore } from "../../../stores/appUpdateStore";
 import { useRuntimeStore } from "../../../stores/runtimeStore";
+import { updateActions } from "../../../utils/distribution";
 import { Flex } from "../../ui/Flex/Flex";
 import { SettingsRowCard } from "../../ui/SettingsRowCard/SettingsRowCard";
 import { SettingsSection } from "../../ui/SettingsSection/SettingsSection";
@@ -25,6 +26,8 @@ export default function AboutSettings() {
   const details = useAppDetails();
   const storage = useStorageView();
   const update = useAppUpdateStore((s) => s.update);
+  const channel = useAppUpdateStore((s) => s.channel);
+  const offersStore = updateActions(channel).openStore;
   const navigate = useNavigate();
 
   // The runtime list is loaded at startup; read it here only when the store is still empty.
@@ -38,8 +41,14 @@ export default function AboutSettings() {
 
       {update && (
         <SettingsRowCard
-          title={`Version ${update.version} is available`}
-          description="Install it under Application & Runtime."
+          title={
+            offersStore ? "A new version is available" : `Version ${update.version} is available`
+          }
+          description={
+            offersStore
+              ? "Get it from the Microsoft Store under Application & Runtime."
+              : "Install it under Application & Runtime."
+          }
           icon={<ArrowDownloadRegular />}
         >
           <Button appearance="primary" onClick={() => navigate(APP_SETTINGS_PATH)}>

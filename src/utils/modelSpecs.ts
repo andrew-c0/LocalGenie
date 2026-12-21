@@ -9,7 +9,8 @@ import type { DbDownloadedModel } from "../services/database";
 import { type HubModel, hubModelPageUrl, precisionInfo } from "../services/hubApi";
 import { humanLabel } from "./aihub";
 import type { CardRamVerdict } from "./cardRam";
-import { formatBytes, formatDay, formatWhole } from "./format";
+import { formatDate } from "./dateTime";
+import { formatBytes, formatWhole } from "./format";
 import { formatParamCount, type HubFacetSummary, sizeLabelOf } from "./hubModelInfo";
 import type { CapabilityBadge, CapabilityBadgeId } from "./modelCapabilities";
 import { storedRamOfRow } from "./modelRam";
@@ -138,8 +139,8 @@ export function hubSpecCells(
     { label: "Context length", value: tokensText(model.gguf?.context_length) },
     { label: "Parameters", value: sizeLabelOf(facets) },
     { label: "Quantisation range", value: quantisationRangeOf(precisions)?.text ?? null },
-    { label: "Created", value: formatDay(model.createdAt) },
-    { label: "Updated", value: formatDay(model.lastModified) },
+    { label: "Created", value: formatDate(model.createdAt) },
+    { label: "Updated", value: formatDate(model.lastModified) },
     { label: "Downloads, last 30 days", value: countText(model.downloads) },
     { label: "Downloads, all time", value: countText(model.downloadsAllTime) },
     { label: "Likes", value: countText(model.likes) },

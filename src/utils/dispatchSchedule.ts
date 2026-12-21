@@ -1,3 +1,5 @@
+import { formatClockTime, formatHourMinute, formatMonthDay } from "./dateTime";
+
 /**
  * The recurrence of a Dispatch schedule: when it runs, in the user's local time. Pure functions only. The
  * scheduler, the list and the form all read the same rules, so a schedule that a form saved is read the same way
@@ -89,10 +91,10 @@ function recurrenceFromValue(value: unknown): Recurrence | null {
 
 /** A recurrence in words for a row or the form, for example "Every day at 08:00" or "Mon, Wed at 18:30". */
 export function describeRecurrence(recurrence: Recurrence): string {
-  if (recurrence.kind === "daily") return `Every day at ${recurrence.time}`;
+  if (recurrence.kind === "daily") return `Every day at ${formatHourMinute(recurrence.time)}`;
   if (recurrence.kind === "weekly") {
     const names = sortedDays(recurrence.days).map((day) => DAY_NAMES[day]);
-    return `${names.join(", ")} at ${recurrence.time}`;
+    return `${names.join(", ")} at ${formatHourMinute(recurrence.time)}`;
   }
   return describeInterval(recurrence.everyMinutes);
 }
@@ -159,22 +161,17 @@ export function runDisposition(
 export function describeScheduleTime(timestamp: number, now: number): string {
   const target = new Date(timestamp);
   const dayOffset = Math.round((startOfLocalDay(target) - startOfLocalDay(new Date(now))) / DAY_MS);
-  const clock = `${pad(target.getHours())}:${pad(target.getMinutes())}`;
+  const clock = formatClockTime(target) ?? "";
   if (dayOffset === 0) return `Today ${clock}`;
   if (dayOffset === 1) return `Tomorrow ${clock}`;
   if (dayOffset === -1) return `Yesterday ${clock}`;
   if (dayOffset > 1 && dayOffset < 7) {
     return `${DAY_NAMES[target.getDay()]} ${clock}`;
   }
-  const date = target.toLocaleDateString([], { month: "short", day: "numeric" });
-  return `${date} ${clock}`;
+  return `${formatMonthDay(target) ?? ""} ${clock}`;
 }
 
 /** Midnight of the local day of `date`, in epoch ms. */
 function startOfLocalDay(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
-function pad(value: number): string {
-  return value.toString().padStart(2, "0");
 }

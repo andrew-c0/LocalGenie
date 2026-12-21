@@ -7,7 +7,7 @@ import {
   DismissCircleRegular,
 } from "@fluentui/react-icons";
 import type { ReactElement } from "react";
-import { formatTimeOfDay } from "../../../utils/format";
+import { formatClockTime } from "../../../utils/dateTime";
 import { plainTextOf } from "../../../utils/markdownPlain";
 import type { ActivityItem, ActivityKind } from "../../../utils/overviewActivity";
 import { BodyStrong, Meta } from "../../ui/Typography/Typography";
@@ -42,7 +42,7 @@ export function ActivityRow({ item, onOpen }: ActivityRowProps) {
         {item.detail}
       </Meta>
       <Meta as="span" className="activity-row__time">
-        {formatTimeOfDay(item.at)}
+        {formatClockTime(item.at)}
       </Meta>
       <span className="activity-row__chevron" aria-hidden="true">
         <ChevronRightRegular />

@@ -12,6 +12,7 @@ import {
   shouldNotify,
   trimReleaseNotes,
 } from "./appUpdate";
+import { formatDateTime } from "./dateTime";
 import { formatBytes } from "./format";
 
 describe("shouldCheckNow", () => {
@@ -162,6 +163,12 @@ describe("appUpdateNoticeText", () => {
       body: "You have 1.1.0. Open Settings > Application & Runtime to download and restart.",
     });
   });
+
+  it("points a Store build to the Microsoft Store", () => {
+    expect(appUpdateNoticeText("1.2.0", "1.1.0", "store").body).toBe(
+      "You have 1.1.0. Open Settings > Application & Runtime to open the Microsoft Store.",
+    );
+  });
 });
 
 describe("lastCheckedLabel", () => {
@@ -171,6 +178,6 @@ describe("lastCheckedLabel", () => {
 
   it("gives the time of the last check", () => {
     const at = Date.UTC(2026, 10, 8, 12, 0, 0);
-    expect(lastCheckedLabel(at)).toBe(`Last checked ${new Date(at).toLocaleString()}`);
+    expect(lastCheckedLabel(at)).toBe(`Last checked ${formatDateTime(at)}`);
   });
 });

@@ -42,6 +42,7 @@ import { AdvancedSettings } from "../ImageGeneration/AdvancedSettings/AdvancedSe
 import { GenerationResultBar } from "../ImageGeneration/GenerationResultBar/GenerationResultBar";
 import { ImageJobProgress } from "../ImageGeneration/ImageJobProgress/ImageJobProgress";
 import { newImageJobId, useImageGeneration } from "../ImageGeneration/useImageGeneration";
+import { ImagePowerNotice } from "../ImagePowerNotice/ImagePowerNotice";
 import { InputChip } from "../InputChip/InputChip";
 import { PictureStage } from "../PictureStage/PictureStage";
 import { ResolutionPopover } from "../ResolutionPopover/ResolutionPopover";
@@ -118,7 +119,7 @@ export default function ImageToImagePanel() {
   const startEdit = () => {
     if (!selected || !inputImage) return;
     const request = buildEditRequest(newImageJobId(), selected, form, inputImage.path, strength);
-    generate(request, form, inputImage.path);
+    generate(request, form, inputImage.path, selected);
   };
 
   const takeResultAsInput = (path: string) => {
@@ -163,80 +164,87 @@ export default function ImageToImagePanel() {
       notices={notices}
       drop={{ enabled: !busy, label: INPUT_DROP_LABEL, onDrop: inputPicker.dropFiles }}
       composer={
-        <ToolComposer
-          files={
-            inputImage && (
-              <InputChip
-                input={inputImage}
-                dataUrl={inputPicture.dataUrl}
-                canRemove={!busy}
-                onRemove={clearInputImage}
-              />
-            )
-          }
-          attach={
-            !busy && (
-              <Button
-                appearance="secondary"
-                icon={<AttachRegular />}
-                aria-label={INPUT_PICK_LABEL}
-                title={INPUT_PICK_LABEL}
-                onClick={inputPicker.chooseFile}
-              />
-            )
-          }
-          prompt={{
-            label: editPromptLabel(kind),
-            value: form.prompt,
-            placeholder:
-              kind === "reference" ? PROMPT_PLACEHOLDER_REFERENCE : PROMPT_PLACEHOLDER_INIT,
-            disabled: busy,
-            onChange: (prompt) => setForm({ prompt }),
-          }}
-          quick={
-            <>
-              <ResolutionPopover
-                width={form.width}
-                height={form.height}
-                nativeSize={selected?.defaults ?? null}
-                onChange={setForm}
-                step={EDIT_SIZE_STEP}
-                hint={EDIT_SIZE_HINT}
-                disabled={busy}
-              />
-              <InfoTooltip label={EDIT_TIME_INFO_LABEL} help={EDIT_TIME_NOTE} />
-              {shownResult && (
-                <GenerationResultBar result={shownResult} devices={devices} copy={EDIT_BAR_COPY} />
-              )}
-            </>
-          }
-          actions={
-            <>
-              {compareBlockedReason === null && (
-                <CompareToggle checked={stage.comparing} onToggle={stage.toggleCompare} />
-              )}
-              <ResultButtons
-                disabled={busy}
-                savedPath={shownResult?.path ?? null}
-                seed={shownResult?.seed ?? null}
-                onUseAsInput={takeResultAsInput}
-                onUseSeed={applySeed}
-              />
-              {canClear && (
-                <Button appearance="secondary" onClick={clearInputImage}>
-                  {CLEAR_INPUT_LABEL}
-                </Button>
-              )}
-              <RunButton
-                label={GENERATE_LABEL}
-                blockedReason={blockedReason}
-                running={busy}
-                onRun={startEdit}
-                onCancel={cancelJob}
-              />
-            </>
-          }
-        />
+        <>
+          <ImagePowerNotice />
+          <ToolComposer
+            files={
+              inputImage && (
+                <InputChip
+                  input={inputImage}
+                  dataUrl={inputPicture.dataUrl}
+                  canRemove={!busy}
+                  onRemove={clearInputImage}
+                />
+              )
+            }
+            attach={
+              !busy && (
+                <Button
+                  appearance="secondary"
+                  icon={<AttachRegular />}
+                  aria-label={INPUT_PICK_LABEL}
+                  title={INPUT_PICK_LABEL}
+                  onClick={inputPicker.chooseFile}
+                />
+              )
+            }
+            prompt={{
+              label: editPromptLabel(kind),
+              value: form.prompt,
+              placeholder:
+                kind === "reference" ? PROMPT_PLACEHOLDER_REFERENCE : PROMPT_PLACEHOLDER_INIT,
+              disabled: busy,
+              onChange: (prompt) => setForm({ prompt }),
+            }}
+            quick={
+              <>
+                <ResolutionPopover
+                  width={form.width}
+                  height={form.height}
+                  nativeSize={selected?.defaults ?? null}
+                  onChange={setForm}
+                  step={EDIT_SIZE_STEP}
+                  hint={EDIT_SIZE_HINT}
+                  disabled={busy}
+                />
+                <InfoTooltip label={EDIT_TIME_INFO_LABEL} help={EDIT_TIME_NOTE} />
+                {shownResult && (
+                  <GenerationResultBar
+                    result={shownResult}
+                    devices={devices}
+                    copy={EDIT_BAR_COPY}
+                  />
+                )}
+              </>
+            }
+            actions={
+              <>
+                {compareBlockedReason === null && (
+                  <CompareToggle checked={stage.comparing} onToggle={stage.toggleCompare} />
+                )}
+                <ResultButtons
+                  disabled={busy}
+                  savedPath={shownResult?.path ?? null}
+                  seed={shownResult?.seed ?? null}
+                  onUseAsInput={takeResultAsInput}
+                  onUseSeed={applySeed}
+                />
+                {canClear && (
+                  <Button appearance="secondary" onClick={clearInputImage}>
+                    {CLEAR_INPUT_LABEL}
+                  </Button>
+                )}
+                <RunButton
+                  label={GENERATE_LABEL}
+                  blockedReason={blockedReason}
+                  running={busy}
+                  onRun={startEdit}
+                  onCancel={cancelJob}
+                />
+              </>
+            }
+          />
+        </>
       }
     />
   );

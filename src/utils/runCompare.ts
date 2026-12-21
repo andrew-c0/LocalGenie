@@ -1,4 +1,5 @@
 import type { BenchmarkRunSummary, BenchmarkSuiteMode } from "../types";
+import { formatDateTime } from "./dateTime";
 import { formatGigabytes } from "./format";
 import { cellsOf, compareRows, SCORECARD_METRICS, type ScorecardRow } from "./scorecard";
 
@@ -46,7 +47,7 @@ export interface RunCompareData {
 export function runHeading(run: BenchmarkRunSummary): RunHeading {
   return {
     model: run.modelName,
-    detail: `${run.compute.toUpperCase()} · ${new Date(run.startedAt).toLocaleString()}`,
+    detail: `${run.compute.toUpperCase()} · ${formatDateTime(run.startedAt) ?? ""}`,
   };
 }
 

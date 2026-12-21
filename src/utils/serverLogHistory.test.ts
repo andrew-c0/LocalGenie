@@ -157,8 +157,15 @@ describe("formatLogDay", () => {
 });
 
 describe("formatLogTime", () => {
-  it("writes local HH:MM:SS with leading zeros", () => {
-    expect(formatLogTime(new Date(2026, 11, 14, 9, 5, 7).getTime())).toBe("09:05:07");
+  it("writes the local time with seconds, in the device's clock format", () => {
+    const at = new Date(2026, 11, 14, 9, 5, 7).getTime();
+    expect(formatLogTime(at)).toBe(
+      new Intl.DateTimeFormat(undefined, {
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+      }).format(at),
+    );
   });
 
   it("does not show a broken value for a bad timestamp", () => {

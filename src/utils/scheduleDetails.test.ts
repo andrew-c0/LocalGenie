@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatClockTime, formatHourMinute } from "./dateTime";
 import { scheduleDetailRowsOf, scheduleModelOf, skillNamesOf } from "./scheduleDetails";
 import { scheduleFixture } from "./testFixtures";
 
@@ -51,7 +52,7 @@ describe("scheduleDetailRowsOf", () => {
 
   it("reads the repeat, the memory and the conversation setting in words", () => {
     const rows = scheduleDetailRowsOf(scheduleFixture({ id: "s", useMemory: false }), [], now);
-    expect(rowValue(rows, "Repeats")).toBe("Every day at 08:00");
+    expect(rowValue(rows, "Repeats")).toBe(`Every day at ${formatHourMinute("08:00")}`);
     expect(rowValue(rows, "Memory")).toBe("Not used");
     expect(rowValue(rows, "Conversations")).toBe("New conversation each run");
   });
@@ -69,6 +70,8 @@ describe("scheduleDetailRowsOf", () => {
       [],
       now,
     );
-    expect(rowValue(rows, "Last run")).toBe("Today 08:05. Started a conversation.");
+    expect(rowValue(rows, "Last run")).toBe(
+      `Today ${formatClockTime(lastRunAt)}. Started a conversation.`,
+    );
   });
 });

@@ -13,9 +13,16 @@ export async function downloadFile(
   return invoke("download_file", { downloadId, url, folder, fileName });
 }
 
-/** Stop an in-flight download. The partial file is kept so it can be resumed. */
+/** Pause an in-flight download. The partial file is kept so it can be resumed. */
 export async function cancelDownload(downloadId: string): Promise<void> {
   return invoke("cancel_download", { downloadId });
+}
+
+/** Stop a download for good and delete its partial and finished files, plus the folders they leave empty.
+ *  A running download is stopped first; its files go when its run ends. Nothing is kept for a resume.
+ *  Playground and OCR downloads use the id `playground:<model id>`. */
+export async function discardDownload(downloadId: string): Promise<void> {
+  return invoke("discard_download", { downloadId });
 }
 
 /** Import a downloaded GGUF into the GenieX model cache. `folder` is the repo's download folder

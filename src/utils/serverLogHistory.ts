@@ -1,3 +1,5 @@
+import { formatClockTimeWithSeconds, formatDate } from "./dateTime";
+
 /**
  * Pure rules for choosing the day of the server log view. Days are local calendar days written
  * `YYYY-MM-DD`; parsing and formatting never go through UTC, so a day is the one the user sees.
@@ -95,12 +97,12 @@ export function formatLogDay(day: string, today: string): string {
   if (day === today) return "Today";
   if (day === shiftDay(today, -1)) return "Yesterday";
   const start = dayStart(day);
-  return start ? start.toLocaleDateString(undefined, { dateStyle: "medium" }) : day;
+  return formatDate(start) ?? day;
 }
 
 /** The time of a line as local `HH:MM:SS`. Always the same shape, whatever the locale. */
 export function formatLogTime(timestamp: number): string {
   if (!Number.isFinite(timestamp)) return "--:--:--";
   const date = new Date(timestamp);
-  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+  return formatClockTimeWithSeconds(date) ?? "--:--:--";
 }

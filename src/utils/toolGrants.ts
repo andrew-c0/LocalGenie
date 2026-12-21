@@ -83,6 +83,11 @@ export function grantCovers(
  * C:\Users\me\docs for this conversation", or "Allow <tool> for this chat" for the whole tool. `toolTitle` is the
  * tool's name as the app shows it.
  */
+/** The approval dialog's button that keeps the grant for the chat. The call's target is shown above it, so the label stays short. */
+export function grantButtonLabel(inDispatch: boolean): string {
+  return inDispatch ? "Allow for this conversation" : "Allow for this chat";
+}
+
 export function grantLabel(
   toolName: string,
   target: string,
