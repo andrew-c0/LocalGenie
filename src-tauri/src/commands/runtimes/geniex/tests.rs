@@ -38,12 +38,63 @@ fn the_install_log_is_in_the_data_folder_beside_the_setup_program() {
 }
 
 #[test]
-fn the_installer_logs_to_the_quoted_log_path_after_the_silent_flags() {
+fn the_log_argument_is_quoted_and_its_backslashes_are_kept_as_written() {
+    let log = Path::new(r"C:\Data Folder\geniex-cli-install.log");
+    assert_eq!(
+        installer_log_argument(log),
+        r#"/LOG="C:\Data Folder\geniex-cli-install.log""#
+    );
+}
+
+#[test]
+fn the_log_argument_is_a_single_piece_with_no_escaped_quotes() {
+    let log = Path::new(r"C:\Users\me\AppData\LocalState\geniex-cli-install.log");
+    let piece = installer_log_argument(log);
+    assert!(piece.starts_with("/LOG=\"") && piece.ends_with('"'));
+    assert!(!piece.contains("\\\""), "no Rust-style escaped quote");
+}
+
+#[test]
+fn exit_codes_show_decimal_and_hex() {
+    assert_eq!(exit_code_text(Some(1)), "exit code 1 (0x00000001)");
+    assert_eq!(
+        exit_code_text(Some(-1_073_741_819)),
+        "exit code -1073741819 (0xC0000005)"
+    );
+    assert_eq!(exit_code_text(None), "no exit code");
+}
+
+#[test]
+fn a_setup_that_exits_early_names_the_code_and_the_log_state() {
     let log = Path::new("data-folder").join("geniex-cli-install.log");
-    let args = installer_args(&log);
-    assert_eq!(&args[..SILENT_SETUP_ARGS.len()], SILENT_SETUP_ARGS);
-    let last = args.last().expect("the log argument is last");
-    assert_eq!(last, &format!("/LOG=\"{}\"", log.display()));
+    let page = "https://example.invalid/release";
+    let with_log = setup_exited_message(Some(5), &log, true, page);
+    assert!(with_log.contains("exit code 5 (0x00000005)"), "{with_log}");
+    assert!(with_log.contains(&log.display().to_string()), "{with_log}");
+    assert!(with_log.contains("the log file exists"), "{with_log}");
+    assert!(with_log.contains(page), "{with_log}");
+
+    let without_log = setup_exited_message(Some(5), &log, false, page);
+    assert!(without_log.contains("does not exist"), "{without_log}");
+}
+
+#[test]
+fn a_timeout_says_whether_the_setup_was_gone_or_still_running() {
+    let log = Path::new("data-folder").join("geniex-cli-install.log");
+    let page = "https://example.invalid/release";
+    let running = install_timeout_message("was still running", &log, false, page);
+    assert!(running.contains("was still running"), "{running}");
+    assert!(running.contains("does not exist"), "{running}");
+    assert!(running.starts_with("The install did not complete within 5 minutes"));
+
+    let gone = install_timeout_message(
+        &format!("had already exited with {}", exit_code_text(Some(0))),
+        &log,
+        true,
+        page,
+    );
+    assert!(gone.contains("exit code 0 (0x00000000)"), "{gone}");
+    assert!(gone.contains("the log file exists"), "{gone}");
 }
 
 /// Run a future to completion on a fresh current-thread runtime.

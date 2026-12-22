@@ -26,7 +26,7 @@ export const SETTINGS_ROUTE: RouteMeta = {
       path: "/settings/app",
       title: "Application & Runtime",
       icon: createElement(DesktopRegular),
-      description: "Startup and tray, updates and the GenieX server.",
+      description: "Startup and tray, notifications, updates and the GenieX server.",
     },
     {
       id: "settings-runtimes",

@@ -57,7 +57,7 @@
   },
   "plugins": {
     "shell": {
-      "open": "^((mailto:\\w+)|(tel:\\w+)|(https?://\\w+)|(ms-windows-store://pdp/)).+"
+      "open": "^(((mailto:\\w+)|(tel:\\w+)|(https?://\\w+)|(ms-windows-store://pdp/)).+|ms-settings:notifications$)"
     },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ0NTI2NTRGQjRBNEEyNzEKUldSeG9xUzBUMlZTUkN1d29taEFRNDRRcGEyaFpJcVdzQ3l1Nm56ZUZXWXhsdEtIa1RZOU9ncnUK",

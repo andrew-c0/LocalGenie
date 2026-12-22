@@ -67,7 +67,7 @@ export async function fileExists(path: string): Promise<boolean> {
   return invoke("file_exists", { path });
 }
 
-/** Open an http(s) link in the system browser. */
+/** Open an http(s) link in the system browser, or a Windows settings page such as `ms-settings:notifications`. */
 export async function openExternal(url: string): Promise<void> {
   await open(url);
 }
