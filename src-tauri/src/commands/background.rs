@@ -9,7 +9,6 @@ use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use tauri::{App, AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
-use tauri_plugin_notification::NotificationExt;
 
 use super::distribution;
 use super::playground::{PlaygroundJobs, SpeechJobs};
@@ -108,12 +107,11 @@ async fn maybe_show_tray_hint(app: &AppHandle) -> Result<(), String> {
     {
         return Ok(());
     }
-    app.notification()
-        .builder()
-        .title("LocalGenie is still running")
-        .body("It keeps running in the tray. Use Exit in the tray menu to close it.")
-        .show()
-        .map_err(|e| format!("Could not show the notification: {e}"))?;
+    crate::toast::show_notice(
+        app,
+        "LocalGenie is still running",
+        "It keeps running in the tray. Use Exit in the tray menu to close it.",
+    )?;
     database::write_preference(&db, TRAY_HINT_KEY, "true", PREF_TYPE_BOOLEAN).await
 }
 

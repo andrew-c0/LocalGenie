@@ -13,6 +13,7 @@ pub mod chat_helpers;
 pub mod cli;
 pub mod compaction;
 pub mod constants;
+pub mod data_root;
 pub mod database;
 pub mod dispatch;
 pub mod dispatch_history;

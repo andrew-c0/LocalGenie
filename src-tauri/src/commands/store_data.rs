@@ -7,10 +7,11 @@
 use std::time::{Duration, Instant};
 
 use sea_orm::DatabaseConnection;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 use super::background::cleanup_children;
 use super::benchmark_runner::BenchmarkRunState;
+use super::data_root;
 use super::distribution;
 use super::download::DownloadRegistry;
 use super::storage::{locations, Locations};
@@ -38,9 +39,7 @@ pub async fn store_data_delete(
     if !distribution::is_store() {
         return Err(STORE_ONLY_MESSAGE.to_string());
     }
-    let data_dir = app
-        .path()
-        .app_data_dir()
+    let data_dir = data_root::app_data_root(&app)
         .map_err(|e| format!("Could not find the app data folder: {e}"))?;
     let loc = locations(data_dir);
 

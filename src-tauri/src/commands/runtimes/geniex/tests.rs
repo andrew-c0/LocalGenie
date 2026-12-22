@@ -31,6 +31,21 @@ fn setup_programs_run_fully_silent_without_a_reboot() {
     );
 }
 
+#[test]
+fn the_install_log_is_in_the_data_folder_beside_the_setup_program() {
+    let data = Path::new("data-folder");
+    assert_eq!(install_log_path(data), data.join("geniex-cli-install.log"));
+}
+
+#[test]
+fn the_installer_logs_to_the_quoted_log_path_after_the_silent_flags() {
+    let log = Path::new("data-folder").join("geniex-cli-install.log");
+    let args = installer_args(&log);
+    assert_eq!(&args[..SILENT_SETUP_ARGS.len()], SILENT_SETUP_ARGS);
+    let last = args.last().expect("the log argument is last");
+    assert_eq!(last, &format!("/LOG=\"{}\"", log.display()));
+}
+
 /// Run a future to completion on a fresh current-thread runtime.
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
     tokio::runtime::Builder::new_current_thread()

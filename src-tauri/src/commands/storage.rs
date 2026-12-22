@@ -7,11 +7,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use super::benchmark_files::STORE_DIR as BENCHMARK_STORE_DIR;
 use super::capabilities::models_root as geniex_models_root;
 use super::cli::resolve_geniex_executable;
+use super::data_root;
 use super::logs::history::LOGS_DIR as SERVER_LOGS_DIR;
 use super::playground::paths as playground_paths;
 use super::runtimes::RUNTIMES_DIR;
@@ -302,11 +303,7 @@ pub(crate) fn home_dir() -> Option<PathBuf> {
 
 /// The folders of the running app, resolved from the app handle.
 fn app_locations(app: &AppHandle) -> Result<Locations, String> {
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("app data folder unavailable: {e}"))?;
-    Ok(locations(data_dir))
+    Ok(locations(data_root::app_data_root(app)?))
 }
 
 /// Sizes of the app's folders and files, for the Settings Storage card.

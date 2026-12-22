@@ -1,7 +1,6 @@
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Emitter, Manager, State};
-use tauri_plugin_notification::NotificationExt;
 
 /// Sent to the frontend (no payload) when Exit is chosen. The frontend confirms, then calls `app_exit`.
 const EXIT_REQUESTED_EVENT: &str = "exit-requested";
@@ -149,12 +148,7 @@ pub fn notify_if_hidden(title: String, body: String, app: AppHandle) -> Result<b
     if !should_notify(visible, minimized) {
         return Ok(false);
     }
-    app.notification()
-        .builder()
-        .title(notice_title(&title))
-        .body(notice_body(&body))
-        .show()
-        .map_err(|e| format!("Could not show the notification: {e}"))?;
+    crate::toast::show_notice(&app, &notice_title(&title), &notice_body(&body))?;
     Ok(true)
 }
 

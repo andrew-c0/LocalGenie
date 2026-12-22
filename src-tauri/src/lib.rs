@@ -5,6 +5,7 @@ mod gguf;
 pub mod model_capabilities;
 pub mod model_settings;
 mod ram_estimate;
+mod toast;
 mod tray;
 
 pub mod entities;
@@ -75,7 +76,7 @@ pub fn run() {
     builder
         .setup(|app| {
             // Resolve DB path in the app data directory. A database under its legacy name is renamed first.
-            let db_dir = app.path().app_data_dir()?;
+            let db_dir = commands::data_root::app_data_root(app.handle())?;
             std::fs::create_dir_all(&db_dir)?;
             // Server output history: one file per day in <app data>/logs, written in the background.
             app.manage(std::sync::Arc::new(logs::LogStore::start(
@@ -199,6 +200,7 @@ pub fn run() {
             // Tray status (tooltip text) and notifications while the window is hidden
             tray::tray_set_tooltip,
             tray::notify_if_hidden,
+            toast::notification_show,
             approval_toast::approval_toast_show,
             // Settings Storage card (folder sizes, open a folder in Explorer)
             commands::storage::storage_usage,

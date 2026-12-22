@@ -11,7 +11,7 @@ use crate::commands::runtimes::install::{
 };
 use crate::commands::runtimes::release::{Release, ReleaseAsset, ReleaseCache};
 use crate::commands::runtimes::spec::GENIEX;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -24,6 +24,10 @@ const INSTALLING_MESSAGE: &str = "Installing the GenieX CLI. Waiting for the ver
 /// Flags for the Inno Setup setup program and its uninstaller: no windows, no message boxes, no
 /// reboot.
 pub(super) const SILENT_SETUP_ARGS: &[&str] = &["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"];
+
+/// Name of the Inno Setup log of an install, in the data folder beside the setup program. A failed
+/// install is diagnosed from it (the install and data folders the setup used are written there).
+pub(super) const INSTALL_LOG_FILE_NAME: &str = "geniex-cli-install.log";
 
 /// How long to wait for the setup program to exit once the version matches, in seconds. Windows
 /// will not delete a running program, so the setup file is removed only after it has exited.
@@ -60,8 +64,9 @@ pub(in crate::commands::runtimes) async fn install(
         InstallStage::Installing,
         INSTALLING_MESSAGE,
     );
-    let mut setup_process = launch_installer(&setup)?;
-    wait_for_version(&release, cancel).await?;
+    let log = install_log_path(data_dir);
+    let mut setup_process = launch_installer(&setup, &log)?;
+    wait_for_version(&release, cancel, &log).await?;
     wait_for_setup_exit(&mut setup_process).await;
     remove_setup_files(data_dir, &setup).await;
     Ok(release.tag)
@@ -86,17 +91,42 @@ pub(super) fn silent_command(program: &Path, args: &[&str]) -> Command {
     command
 }
 
-/// Start the setup program silently. It is not waited for here: the version poll ends the install,
-/// and a cancel leaves the setup running. Dropping the returned handle does not stop it.
-fn launch_installer(setup: &Path) -> Result<Child, String> {
-    silent_command(setup, SILENT_SETUP_ARGS)
+/// The Inno Setup log of an install, in `data_dir`.
+pub(super) fn install_log_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(INSTALL_LOG_FILE_NAME)
+}
+
+/// The silent flags plus `/LOG` for the setup program. The path is quoted for Inno Setup; Rust escapes
+/// the quotes when it builds the command line.
+pub(super) fn installer_args(log: &Path) -> Vec<String> {
+    SILENT_SETUP_ARGS
+        .iter()
+        .map(|arg| arg.to_string())
+        .chain(std::iter::once(format!("/LOG=\"{}\"", log.display())))
+        .collect()
+}
+
+/// Start the setup program silently, logging to `log`. It is not waited for here: the version poll
+/// ends the install, and a cancel leaves the setup running. Dropping the returned handle does not stop
+/// it. A log from an earlier run is removed first, so the log is this run's only.
+fn launch_installer(setup: &Path, log: &Path) -> Result<Child, String> {
+    // A log that cannot be removed is overwritten by the setup program; nothing else depends on it.
+    let _ = std::fs::remove_file(log);
+    let args = installer_args(log);
+    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    silent_command(setup, &arg_refs)
         .spawn()
         .map_err(|e| format!("Failed to launch installer: {e}"))
 }
 
 /// Poll the installed version until it matches `release`. The setup program keeps running if the
-/// user cancels here; only the wait stops.
-async fn wait_for_version(release: &Release, cancel: &AtomicBool) -> Result<(), String> {
+/// user cancels here; only the wait stops. A timeout names the setup log, which shows where the setup
+/// program put the CLI and why it did not finish.
+async fn wait_for_version(
+    release: &Release,
+    cancel: &AtomicBool,
+    log: &Path,
+) -> Result<(), String> {
     for _ in 0..UPDATE_POLL_ATTEMPTS {
         tokio::time::sleep(Duration::from_secs(UPDATE_POLL_INTERVAL_SECS)).await;
         if cancel.load(Ordering::SeqCst) {
@@ -107,7 +137,8 @@ async fn wait_for_version(release: &Release, cancel: &AtomicBool) -> Result<(), 
         }
     }
     Err(format!(
-        "The install did not complete within 5 minutes. Please run the installer manually from {}",
+        "The install did not complete within 5 minutes. Setup log: {}. Please run the installer manually from {}",
+        log.display(),
         release.page_url
     ))
 }

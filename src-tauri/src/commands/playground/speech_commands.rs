@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use sea_orm::DatabaseConnection;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 use super::download_history::{self, DownloadKind};
 use super::model_delete::ModelDeletion;
@@ -23,6 +23,7 @@ use super::speech_hub_release::{self, AssetSource, SpeechRelease, SpeechReleaseC
 use super::speech_job::{self, SpeechJob, SpeechJobs};
 use super::{app_data_dir, file_timestamp, music_dir};
 use crate::commands::attachments;
+use crate::commands::data_root;
 use crate::commands::download::DownloadRegistry;
 use crate::commands::runtimes::sherpa_cli;
 
@@ -363,9 +364,7 @@ fn audio_roots(app: &AppHandle) -> Result<Vec<PathBuf>, String> {
 }
 
 fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_cache_dir()
-        .map_err(|e| format!("app cache folder unavailable: {e}"))
+    data_root::app_cache_root(app)
 }
 
 #[cfg(test)]

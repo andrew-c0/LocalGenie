@@ -4,9 +4,10 @@
 
 use tauri::{AppHandle, Manager};
 
-use crate::commands::distribution;
 use crate::tray::{notice_body, notice_title, should_show_approval_toast, MAIN_WINDOW_LABEL};
 
+#[cfg(windows)]
+use crate::toast;
 #[cfg(windows)]
 use crate::tray::show_main_window;
 #[cfg(windows)]
@@ -143,10 +144,8 @@ fn show_toast(
 /// toast. The buttons' click-back is only dependable in an installed build.
 #[cfg(windows)]
 fn toast_app_id(app: &AppHandle) -> String {
-    if distribution::is_store() {
-        if let Some(package_id) = distribution::package_app_user_model_id() {
-            return package_id;
-        }
+    if let Some(package_id) = toast::store_app_id() {
+        return package_id;
     }
     if cfg!(debug_assertions) {
         tauri_winrt_notification::Toast::POWERSHELL_APP_ID.to_string()

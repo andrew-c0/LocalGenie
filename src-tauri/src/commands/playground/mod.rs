@@ -58,6 +58,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use super::attachments;
+use super::data_root;
 use super::download::DownloadRegistry;
 use super::runtimes;
 use args::ImageRequest;
@@ -330,9 +331,7 @@ async fn installed_program(db: &DatabaseConnection) -> Result<PathBuf, String> {
 }
 
 fn app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_data_dir()
-        .map_err(|e| format!("app data folder unavailable: {e}"))
+    data_root::app_data_root(app)
 }
 
 fn pictures_dir(app: &AppHandle) -> Result<PathBuf, String> {

@@ -54,7 +54,19 @@ extern "system" {
         application_user_model_id_length: *mut u32,
         application_user_model_id: *mut u16,
     ) -> i32;
+
+    /// The package family name of this process (kernel32), e.g. `<Name>_<publisher hash>`. Same
+    /// two-call pattern as the full name.
+    fn GetCurrentPackageFamilyName(
+        package_family_name_length: *mut u32,
+        package_family_name: *mut u16,
+    ) -> i32;
 }
+
+/// A kernel32 query that returns a wide string through the two-call pattern (`GetCurrentPackageFullName`
+/// and the like).
+#[cfg(windows)]
+type WideNameQuery = unsafe extern "system" fn(*mut u32, *mut u16) -> i32;
 
 /// Win32 `ERROR_SUCCESS`.
 #[cfg(windows)]
@@ -80,28 +92,20 @@ fn current_package_query_code() -> i32 {
 /// `<PackageFamilyName>!App`). `None` when the process has no package or the call fails; the caller
 /// then keeps its own id.
 pub fn package_app_user_model_id() -> Option<String> {
-    app_user_model_id_from_wide(&current_app_user_model_id_wide()?)
+    wide_text(&current_app_user_model_id_wide()?)
+}
+
+/// The package family name of this process (for a Store build `AndreiCoroeanu.LocalGenie_vqyt5vxmxwwj0`),
+/// which names the package's folders under `%LOCALAPPDATA%\Packages`. `None` outside a package or on
+/// any failure.
+pub fn package_family_name() -> Option<String> {
+    wide_text(&current_package_family_wide()?)
 }
 
 /// The raw UTF-16 id from `GetCurrentApplicationUserModelId`, or `None` when it is not available.
 #[cfg(windows)]
 fn current_app_user_model_id_wide() -> Option<Vec<u16>> {
-    let mut length: u32 = 0;
-    // SAFETY: a null buffer with a valid length pointer is the documented size query. Windows only
-    // writes to `length`, which lives on this stack frame for the duration of the call.
-    let code = unsafe { GetCurrentApplicationUserModelId(&mut length, std::ptr::null_mut()) };
-    if code != ERROR_INSUFFICIENT_BUFFER || length == 0 {
-        return None;
-    }
-    let mut buffer = vec![0u16; length as usize];
-    let mut capacity = length;
-    // SAFETY: `buffer` has `capacity` writable u16 slots, and `capacity` is passed in as its size.
-    let code = unsafe { GetCurrentApplicationUserModelId(&mut capacity, buffer.as_mut_ptr()) };
-    if code != ERROR_SUCCESS {
-        return None;
-    }
-    buffer.truncate((capacity as usize).min(buffer.len()));
-    Some(buffer)
+    current_wide_name(GetCurrentApplicationUserModelId)
 }
 
 /// Not Windows: there is no app user model id.
@@ -110,8 +114,43 @@ fn current_app_user_model_id_wide() -> Option<Vec<u16>> {
     None
 }
 
-/// The id held in `wide`: the text up to the first null. `None` when it is empty or not valid UTF-16.
-fn app_user_model_id_from_wide(wide: &[u16]) -> Option<String> {
+/// The raw UTF-16 package family name, or `None` when it is not available.
+#[cfg(windows)]
+fn current_package_family_wide() -> Option<Vec<u16>> {
+    current_wide_name(GetCurrentPackageFamilyName)
+}
+
+/// Not Windows: there are no MSIX package families.
+#[cfg(not(windows))]
+fn current_package_family_wide() -> Option<Vec<u16>> {
+    None
+}
+
+/// Read a kernel32 wide string with the two-call pattern: a call with no buffer returns
+/// `ERROR_INSUFFICIENT_BUFFER` and the length (in characters, including the terminating null), then a
+/// second call fills a buffer of that size. `None` when the process has no package, or on any failure.
+#[cfg(windows)]
+fn current_wide_name(query: WideNameQuery) -> Option<Vec<u16>> {
+    let mut length: u32 = 0;
+    // SAFETY: a null buffer with a valid length pointer is the documented size query. Windows only
+    // writes to `length`, which lives on this stack frame for the duration of the call.
+    let code = unsafe { query(&mut length, std::ptr::null_mut()) };
+    if code != ERROR_INSUFFICIENT_BUFFER || length == 0 {
+        return None;
+    }
+    let mut buffer = vec![0u16; length as usize];
+    let mut capacity = length;
+    // SAFETY: `buffer` has `capacity` writable u16 slots, and `capacity` is passed in as its size.
+    let code = unsafe { query(&mut capacity, buffer.as_mut_ptr()) };
+    if code != ERROR_SUCCESS {
+        return None;
+    }
+    buffer.truncate((capacity as usize).min(buffer.len()));
+    Some(buffer)
+}
+
+/// The text held in `wide`: up to the first null. `None` when it is empty or not valid UTF-16.
+fn wide_text(wide: &[u16]) -> Option<String> {
     let end = wide
         .iter()
         .position(|unit| *unit == 0)
@@ -130,25 +169,25 @@ mod tests {
             .encode_utf16()
             .collect();
         assert_eq!(
-            app_user_model_id_from_wide(&wide).as_deref(),
+            wide_text(&wide).as_deref(),
             Some("AndreiCoroeanu.LocalGenie_vqyt5vxmxwwj0!App")
         );
     }
 
     #[test]
     fn empty_or_unterminated_app_user_model_id_rules() {
-        assert_eq!(app_user_model_id_from_wide(&[]), None);
-        assert_eq!(app_user_model_id_from_wide(&[0, 0x41]), None);
+        assert_eq!(wide_text(&[]), None);
+        assert_eq!(wide_text(&[0, 0x41]), None);
         let unterminated: Vec<u16> = "com.localgenie.app".encode_utf16().collect();
         assert_eq!(
-            app_user_model_id_from_wide(&unterminated).as_deref(),
+            wide_text(&unterminated).as_deref(),
             Some("com.localgenie.app")
         );
     }
 
     #[test]
     fn invalid_utf16_is_not_an_id() {
-        assert_eq!(app_user_model_id_from_wide(&[0xD800, 0x41]), None);
+        assert_eq!(wide_text(&[0xD800, 0x41]), None);
     }
 
     #[test]

@@ -8,9 +8,10 @@ use sea_orm::{
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 use super::attachments::{kind_of_extension, AttachmentKind, MAX_MEDIA_FILE_BYTES};
+use super::data_root;
 use super::files::read_checked;
 use crate::entities::{benchmark_file, benchmark_prompt_file, benchmark_step_file};
 
@@ -48,10 +49,7 @@ impl From<benchmark_file::Model> for BenchmarkFileDto {
 
 /// Where benchmark files are copied to, under the app data directory.
 pub(super) fn store_root(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_data_dir()
-        .map(|dir| dir.join(STORE_DIR))
-        .map_err(|e| format!("app data folder unavailable: {e}"))
+    data_root::app_data_root(app).map(|dir| dir.join(STORE_DIR))
 }
 
 /// Copy a file into the library, as `<id>/<name>` under the store root. The copy is what the

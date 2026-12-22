@@ -21,8 +21,9 @@ use std::sync::Arc;
 
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
+use super::data_root;
 use super::download::DownloadRegistry;
 use super::AppState;
 use crate::entities::installed_runtime;
@@ -361,9 +362,7 @@ fn operation_key(spec: &RuntimeSpec) -> String {
 }
 
 fn app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_data_dir()
-        .map_err(|e| format!("app data folder unavailable: {e}"))
+    data_root::app_data_root(app)
 }
 
 fn runtimes_root(app: &AppHandle) -> Result<PathBuf, String> {
