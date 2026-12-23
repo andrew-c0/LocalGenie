@@ -1,6 +1,6 @@
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::process::Command;
@@ -23,38 +23,67 @@ pub(super) fn platform_unsupported_err() -> String {
     "GenieX CLI is only supported on Windows on ARM64 (aarch64).".to_string()
 }
 
-fn find_local_geniex_binary() -> Option<PathBuf> {
-    if cfg!(target_os = "windows") {
-        if let Some(appdata) = env::var_os("APPDATA") {
-            let root = PathBuf::from(appdata).join("geniex-cli");
-            if root.exists() {
-                let candidates = [
-                    root.join("geniex.exe"),
-                    root.join("bin").join("geniex.exe"),
-                    root.join("GenieX").join("geniex.exe"),
-                ];
-                for c in &candidates {
-                    if c.exists() {
-                        return Some(c.to_path_buf());
-                    }
-                }
-                // Shallow scan of the install root only; no recursive walk.
-                if let Ok(entries) = fs::read_dir(&root) {
-                    for e in entries.flatten() {
-                        let p = e.path();
-                        let is_geniex = p
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .is_some_and(|s| s.eq_ignore_ascii_case("geniex.exe"));
-                        if p.is_file() && is_geniex {
-                            return Some(p);
-                        }
-                    }
-                }
-            }
-        }
+/// Folder under `%APPDATA%` that older GenieX CLI installs use.
+const OLD_CLI_FOLDER: &str = "geniex-cli";
+/// Folder under `%LOCALAPPDATA%` that the GenieX Inno Setup installer uses (GenieX v0.14.0 on).
+const INNO_CLI_FOLDER: &str = "GenieX CLI";
+
+/// The GenieX binary in the local install folders, checked in order: `%APPDATA%\geniex-cli` (older
+/// installs), then `%LOCALAPPDATA%\GenieX CLI`. Each folder uses the same candidate shapes. The two
+/// environment roots are parameters, so this runs on any folder and tests can use temp folders.
+pub(crate) fn find_local_binary_in(
+    appdata: Option<&Path>,
+    local_appdata: Option<&Path>,
+) -> Option<PathBuf> {
+    let roots = [
+        appdata.map(|dir| dir.join(OLD_CLI_FOLDER)),
+        local_appdata.map(|dir| dir.join(INNO_CLI_FOLDER)),
+    ];
+    roots
+        .into_iter()
+        .flatten()
+        .find_map(|root| binary_in_install_root(&root))
+}
+
+/// The GenieX binary inside one install folder: the known shapes first, then a shallow scan.
+fn binary_in_install_root(root: &Path) -> Option<PathBuf> {
+    let candidates = [
+        root.join("geniex.exe"),
+        root.join("bin").join("geniex.exe"),
+        root.join("GenieX").join("geniex.exe"),
+    ];
+    if let Some(found) = candidates.into_iter().find(|c| c.exists()) {
+        return Some(found);
     }
-    None
+    // Shallow scan of the install root only; no recursive walk.
+    fs::read_dir(root)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|p| p.is_file() && is_geniex_file(p))
+}
+
+/// True when the path's file name is `geniex.exe`, in any letter case.
+fn is_geniex_file(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|s| s.eq_ignore_ascii_case("geniex.exe"))
+}
+
+/// A non-empty environment variable as a folder path.
+fn env_folder(name: &str) -> Option<PathBuf> {
+    env::var_os(name)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+}
+
+fn find_local_geniex_binary() -> Option<PathBuf> {
+    if !cfg!(target_os = "windows") {
+        return None;
+    }
+    let appdata = env_folder("APPDATA");
+    let local_appdata = env_folder("LOCALAPPDATA");
+    find_local_binary_in(appdata.as_deref(), local_appdata.as_deref())
 }
 
 /// Search PATH for geniex.exe on Windows or geniex elsewhere.
@@ -282,6 +311,63 @@ pub async fn get_runtime_versions() -> Result<RuntimeVersions, String> {
         llama_cpp: reported.llama_cpp.resolve(fallback.llama_cpp),
         qairt: reported.qairt.resolve(fallback.qairt),
     })
+}
+
+#[cfg(test)]
+mod binary_resolution_tests {
+    use super::find_local_binary_in;
+    use crate::commands::runtimes::test_support::Scratch;
+
+    #[test]
+    fn old_appdata_install_wins_when_both_exist() {
+        let root = Scratch::new("cli-both");
+        let old = root.touch("roaming/geniex-cli/geniex.exe");
+        root.touch("local/GenieX CLI/geniex.exe");
+        let found = find_local_binary_in(
+            Some(&root.path().join("roaming")),
+            Some(&root.path().join("local")),
+        );
+        assert_eq!(found, Some(old));
+    }
+
+    #[test]
+    fn finds_the_localappdata_install_alone() {
+        let root = Scratch::new("cli-new-only");
+        let new = root.touch("local/GenieX CLI/geniex.exe");
+        let found = find_local_binary_in(
+            Some(&root.path().join("roaming")),
+            Some(&root.path().join("local")),
+        );
+        assert_eq!(found, Some(new));
+    }
+
+    #[test]
+    fn finds_the_old_appdata_install_alone() {
+        let root = Scratch::new("cli-old-only");
+        let old = root.touch("roaming/geniex-cli/bin/geniex.exe");
+        let found = find_local_binary_in(
+            Some(&root.path().join("roaming")),
+            Some(&root.path().join("local")),
+        );
+        assert_eq!(found, Some(old));
+    }
+
+    #[test]
+    fn no_install_means_none() {
+        let root = Scratch::new("cli-neither");
+        root.touch("roaming/other/geniex.exe");
+        root.touch("local/GenieX CLI/unins000.exe");
+        let found = find_local_binary_in(
+            Some(&root.path().join("roaming")),
+            Some(&root.path().join("local")),
+        );
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn missing_environment_roots_mean_none() {
+        assert_eq!(find_local_binary_in(None, None), None);
+    }
 }
 
 #[cfg(test)]

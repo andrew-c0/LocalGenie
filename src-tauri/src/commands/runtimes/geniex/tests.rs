@@ -2,6 +2,7 @@ use super::super::test_support::Scratch;
 use super::install::*;
 use super::setup_files::*;
 use super::uninstall::*;
+use crate::commands::cli::find_local_binary_in;
 use crate::commands::runtimes::release::ReleaseAsset;
 use std::fs;
 use std::path::Path;
@@ -259,6 +260,17 @@ fn finds_uninstaller_beside_the_binary() {
     let root = Scratch::new("uninstall-beside");
     let binary = root.touch("geniex.exe");
     let uninstaller = root.touch(UNINSTALLER_FILE_NAME);
+    assert_eq!(find_uninstaller(&binary), Some(uninstaller));
+}
+
+#[test]
+fn inno_layout_resolves_the_binary_and_its_uninstaller() {
+    // GenieX v0.14.0 installs geniex.exe and unins000.exe side by side in %LOCALAPPDATA%\GenieX CLI.
+    let root = Scratch::new("uninstall-inno-layout");
+    let uninstaller = root.touch("local/GenieX CLI/unins000.exe");
+    root.touch("local/GenieX CLI/geniex.exe");
+    let binary = find_local_binary_in(None, Some(&root.path().join("local")))
+        .expect("the binary in the LocalAppData install is found");
     assert_eq!(find_uninstaller(&binary), Some(uninstaller));
 }
 

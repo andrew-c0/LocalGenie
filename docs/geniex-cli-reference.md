@@ -320,6 +320,7 @@ Hold constant: context size (`-c`), generated tokens (`-n`), temperature, seed, 
 
 ### Install, update and removal of the CLI (as LocalGenie runs it)
 - The CLI is the `geniex` runtime in the registry (`src-tauri/src/commands/runtimes/spec.rs`, `RUNTIME_SPECS`: repo `qualcomm/GenieX`, installer kind). The shared runtime commands serve it; `runtimes/geniex/` holds its installer steps. Install and uninstall run only on Windows ARM64 (`cli::platform_supported`); listing and update checks run everywhere.
+- Where it is found (`cli::find_local_binary_in`): `%APPDATA%\geniex-cli` (older installs), then `%LOCALAPPDATA%\GenieX CLI` (the v0.14.0 Inno installer puts `geniex.exe` and `unins000.exe` there), then PATH. Setup waits, version probes, uninstall and the headless cleanup all use the same resolution.
 - Detection: `runtime_list` reads `installedVersion` from `geniex version` (null when missing). No database row.
 - Update check: `runtime_check_update("geniex")` reads the latest stable release (cached one hour). It works without the CLI installed.
 - Install: `runtime_install("geniex", _)` ignores the version argument. Stages on `runtime-install-progress`: `checking`, `downloading` (`<app data>/<name>.part`, resumable, byte counts), `verifying` (GitHub digest, when GitHub gives one; passes when it gives none), `installing`, then `done` or `error`.
