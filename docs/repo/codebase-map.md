@@ -1,6 +1,6 @@
 # Codebase map
 
-Snapshot: last verified commit: `3d4a8ef`. Re-checked in this pass: stack versions, the Tauri handler list, event names, route paths, migration list, module and folder layout, key constants. Other facts come from earlier code reads; items not re-checked are marked (unverified). Sync cursor: `.claude/knowledge-sync.state`. Known limits: README.md (Known issues). App checks still to do: `manual-checklist.md` (local, gitignored).
+Snapshot: last verified commit: `c56ad03`. The 2026-12-23 pass re-read the Store channel, data root, notifications, startup status, download discard, CLI discovery and install diagnostics. Earlier facts were checked at `3d4a8ef`; items not re-checked are marked (unverified). Sync cursor: `.claude/knowledge-sync.state`. Known limits: README.md (Known issues). App checks still to do: `manual-checklist.md` (local, gitignored).
 
 ## Contents
 1. [Stack](#stack)
@@ -16,29 +16,31 @@ Snapshot: last verified commit: `3d4a8ef`. Re-checked in this pass: stack versio
 11. [MCP servers](#mcp-servers)
 12. [Background running](#background-running)
 13. [Exit prompt](#exit-prompt)
-14. [App updater and release](#app-updater-and-release)
-15. [Setup guide](#setup-guide)
-16. [Invariants and gotchas](#invariants-and-gotchas)
-17. [Limits and constants](#limits-and-constants)
-18. [Tests](#tests)
-19. [Technical debt](#technical-debt)
-20. [Docs/agents landscape](#docsagents-landscape)
-21. [Known doc drift](#known-doc-drift)
+14. [Notifications](#notifications)
+15. [App updater and release](#app-updater-and-release)
+16. [Setup guide](#setup-guide)
+17. [Invariants and gotchas](#invariants-and-gotchas)
+18. [Limits and constants](#limits-and-constants)
+19. [Tests](#tests)
+20. [Technical debt](#technical-debt)
+21. [Docs/agents landscape](#docsagents-landscape)
+22. [Known doc drift](#known-doc-drift)
 
 Other repo notes hold the detail: `db-architecture.md` (columns), `geniex-server-behaviour.md`, `ui-guidelines.md`, `code-quality.md`, `release.md`, `runtime-compatibility.md`, `project-overview.md`.
 
 ## Stack
-- App: Tauri 2 desktop app, Windows ARM64 primary. Identifier `com.localgenie.app`. Vite dev port 1420 (HMR 1421 with a host).
+- App: Tauri 2 desktop app, Windows ARM64 primary. Identifier `com.localgenie.app`. Version 1.0.0 in `package.json`, `src-tauri/Cargo.toml` and `tauri.conf.json`. Vite dev port 1420 (HMR 1421 with a host).
+- Two builds, one code base: the direct NSIS installer (GitHub release, self-updating) and the Microsoft Store MSIX package (`channel` `store`). See "Distribution channel" under App updater and release.
 - Frontend: React 19; TypeScript 7.1 (`npm run check`); Vite 8 + `@vitejs/plugin-react` 6; Fluent UI v9 (`@fluentui/react-components` ^9.62, `@fluentui/react-charts`); zustand 5; react-router-dom 7 (MemoryRouter); react-markdown 10 + rehype-highlight 7; vitest 5; Biome 2.
 - Tauri pins: crate `tauri` 2 (lock 2.13.1); npm `@tauri-apps/api` and `@tauri-apps/cli` `~2.13.0`; plugin npm pins must match the crate plugins (`plugin-notification` `~2.8.0`, `plugin-updater` `~2.14.0`, `plugin-process` `~2.4.0`, `plugin-shell` `^2.2.2`). Tauri refuses to build when npm and crate minors differ.
 - Rust: sea-orm 2 (`sqlx-sqlite`; raw SQL via `*_raw`), reqwest 0.13 (`native-tls`), tokio 1, sysinfo 0.33, image 0.25 (jpeg, png, webp), zip 9 (`deflate` only), bzip2 0.6, prost 0.14 (protox 0.10 and prost-build 0.14 compile `src-tauri/proto/*.proto` in `build.rs`; no `protoc`), rmcp 3.9 (MCP client), pdf-extract 0.12, dom_smoothie 0.19 (Readability), dom_query 0.29 (`markdown`; htmd rejected, it would add a second html5ever), flate2, encoding_rs, url, uuid, sha2, base64.
-- Plugins: shell (`open` only), dialog, notification (`notification:default`), updater 2 (`native-tls`, `system-proxy`, `zip`; no rustls, it needs clang on Windows ARM64), process, autostart and single-instance (desktop only).
-- Windows only: `windows` 0.61 (IP Helper, performance counters: `port_owners.rs`, `system_usage.rs`); `windows-062` and `webview2-com` 0.39 used only by `commands/tools/web/render/webview.rs`; `tauri-winrt-notification` `~0.8.1` (approval toast).
+- Plugins: shell (`open` only, scoped to mailto, tel, http(s), the Store listing and `ms-settings:notifications`; see `tauri.conf.json`), dialog, notification (`notification:default`; the Rust side calls it on the direct channel, the frontend does not import it), updater 2 (`native-tls`, `system-proxy`, `zip`; no rustls, it needs clang on Windows ARM64), process, autostart and single-instance (desktop only).
+- Windows only: `windows` 0.61 (IP Helper, performance counters: `port_owners.rs`, `system_usage.rs`); `windows-062` (with `ApplicationModel`) for `startup_task.rs` and `webview2-com` 0.39 for `commands/tools/web/render/webview.rs`; `tauri-winrt-notification` `~0.8.1` (approval toast and Store notices, `toast.rs`); kernel32 package queries (`distribution.rs`, declared with `extern`).
 - Profiles: dev `opt-level = 2` for dependencies; release `panic = "unwind"` (a PDF reader panic ends one tool call).
-- Bundle: NSIS only, currentUser install, hooks `src-tauri/windows/hooks.nsh`; updater install mode `passive`.
+- Bundle: direct build NSIS only (currentUser install, hooks `src-tauri/windows/hooks.nsh`; updater install mode `passive`). Store build: MSIX from `scripts/build-msix.mjs` (`npm run msix:build`), identity and StartupTask in `src-tauri/gen/windows/bundle.config.json`; steps in `docs/repo/release.md`.
 - Window: frameless, created hidden (`background::init` shows it unless `--minimized`), custom chrome `shell/TitleBar`.
 - CSP (`tauri.conf.json`): `default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://huggingface.co http://127.0.0.1:* ws://127.0.0.1:*; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'`. Rust HTTP is outside CSP. Test: `utils/contentSecurityPolicy.test.ts`.
-- Capabilities (`capabilities/default.json`, window `main` only): window controls, `shell:allow-open`, `dialog:allow-open|save`, `notification:default`, `updater:default`, `process:allow-restart`.
+- Capabilities (`capabilities/default.json`, window `main` only): window controls, `shell:allow-open` (the scope above), `dialog:allow-open|save`, `notification:default`, `updater:default`, `process:allow-restart`.
 - Ports: GenieX main server 18181 (`DEFAULT_PORT`; setting range 1024 to 65535); tool server 18182.
 - Shipped data: `src-tauri/probe-assets/` (red-96.png, one-two-three.wav), `src-tauri/testdata/aihub/`, `shared/thinking-patterns.json` and `thinking-cases.json`.
 - No `.nvmrc` or `engines` field: no Node version is documented (unverified).
@@ -55,7 +57,7 @@ src/            App.tsx (scaffolding only), main.tsx, Navigation.tsx (the only r
   utils/        pure rules and copy; *.test.ts beside most files
   types/        one file per domain
 src-tauri/src/  lib.rs (startup, handler list), main.rs, commands/ (one domain per module or folder), entities/ (one file per table),
-                migrations/ (42), gguf/, model_settings.rs, model_capabilities.rs, ram_estimate.rs, tray.rs, approval_toast.rs, aihub_proto.rs
+                migrations/ (42), gguf/, model_settings.rs, model_capabilities.rs, ram_estimate.rs, tray.rs, approval_toast.rs, toast.rs, aihub_proto.rs
 shared/         JSON read by TypeScript and Rust; public/theme-boot.js (theme before first paint; key localgenie.theme)
 scripts/        version, release, release notes, updater test; .github/workflows/ (ci, release, release-notes)
 ```
@@ -65,7 +67,8 @@ Folder rule: a component with its own styling is a folder named after it, with `
 ### Boot and shell
 - `main.tsx`: `ThemedProvider` (Fluent `webLightTheme`|`webDarkTheme`) in `ErrorBoundary`; the provider takes the CSP nonce (`utils/cspNonce.ts`).
 - `App.tsx`: MemoryRouter > `AppBootstrap` > `Navigation` + `Toaster` (`app-toaster`) + `ToastRegistrar` + `DownloadRuntime` (download pipeline, mounted once).
-- `AppBootstrap`: one-time reads, no listeners (runtime list, sessions summaries, models, server status, chipset, sidebar, theme, setup decision, Dispatch skills, memory, schedules, then the scheduler starts, reply stats, tool settings, MCP list).
+- `AppBootstrap`: one-time reads, no listeners (runtime list, sessions summaries, models, server status, chipset, sidebar, theme, setup decision, Dispatch skills, memory, schedules, then the scheduler starts, reply stats, tool settings, MCP list). Four named startup steps (`setup`, `conversations`, `models`, `server`; `utils/startupSteps.ts`) run through `startupStore`; a failed step keeps its error and Try again.
+- `SetupGuard` shows `shell/StartupStatus/` (the step the app is on) while the first-run check is pending, instead of the shell.
 - `Navigation.tsx`: the only route declarations; every page except Overview is `lazy`; `SetupLayout` for `/setup/*`, `SetupGuard` > `MainLayout` for the rest.
 - `MainLayout`: TitleBar, Sidebar, Header, Breadcrumbs (portal actions slot), `<Outlet/>`, and runtimes that keep work going on every page: `ChatRuntime`, `PlaygroundRuntime`, `BenchmarkRuntime`, `McpRuntime`, `AppUpdateRuntime`, `RuntimeUpdateRuntime`, `TrayStatusRuntime`, `ApprovalToastRuntime`; guards `CloseGuard`, `ExitGuard`, `DispatchResumeGuard`; `ToolApprovalDialog`.
 - Sidebar: Overview, Models (count), Chat, Dispatch (running and queued badge; attention colour when one needs you), Playground, Benchmarks, Settings. 240 px or 56 px rail (`sidebar_collapsed`). Header: model selector (chat or Playground), connection badge, Downloads drawer.
@@ -106,10 +109,13 @@ Gone: `/models/browse`, `/models/:repoId`, `RuntimeGuard` (no route is guarded b
 | `runtimeStore` | installed runtimes, `updateChecks`, `removingIds` |
 | `ramEstimateStore`, `benchmarkRunStore`, `benchmarkUiStore` | stored RAM per model; active run; Runs and Compare UI |
 | `backgroundStore`, `runtimeNoticeStore`, `appUpdateStore`, `replyStatsStore`, `serverSettingsStore`, `themeStore`, `setupStore`, `sidebarStore`, breadcrumb stores | tray and autostart; notices; app update; reply stats; server; theme; first run; sidebar; breadcrumbs |
+| `notificationSettingsStore`, `startupStore`, `startupTaskStore` | the notifications master switch and runtime notice switch; the startup steps (`runStep`, `retryStep`); the Store Start with Windows entry (`unavailable` hides the row) |
 
 ### Services and helpers
 - Invoke wrappers: `geniex.ts` (CLI, server, chat, logs), `modelLoad.ts` (load, reload, unload; refuses during a tool model swap), `models.ts`, `modelRam.ts`, `ramHeadroom.ts`, `database.ts` (sessions, messages, preferences, model settings), `download.ts`, `aihub.ts`, `dispatch*.ts` and `dispatchRunner/`, `chatSend.ts`, `chatRun.ts`, `chatHistory.ts`, `chatCompaction.ts`, `compaction.ts`, `tools.ts` (the only tool wrapper), `toolGrants.ts`, `toolLoop.ts`, `toolCallRun.ts`, `appToolCalls.ts`, `playground.ts`, `runtimes.ts`, `mcp.ts`, `benchmark.ts`, `storage.ts`, `system.ts`, `background.ts`, `trayStatus.ts`, `approvalToast.ts`, `events.ts` (`listenEvent`), `window.ts`, `setup.ts`, `appUpdate.ts`.
-- Not invoke wrappers: `hubApi.ts` (Hugging Face REST through `hubFetch`, 30 s timeout), `chatEvents.ts` (system lines), `microphone.ts` (`getUserMedia`), `notifications.ts` (the only importer of the notification plugin; never throws), `appInfo.ts`, `fileDrop.ts`.
+- Not invoke wrappers: `hubApi.ts` (Hugging Face REST through `hubFetch`, 30 s timeout), `chatEvents.ts` (system lines), `microphone.ts` (`getUserMedia`), `notifications.ts` (`notifyResult` and `notify`: the master switch, then `notification_show`; never throws), `distribution.ts` (`getDistributionChannel`, read once per session; a failed read counts as `direct`), `appInfo.ts`, `fileDrop.ts`.
+- `playgroundPageJob.ts`: Playground page jobs (image, speech) run through the tool swap manager (see Playground tools).
+- `utils/dateTime.ts`: every date and time the UI shows (rules in `ui-guidelines.md`).
 - Hooks: `useTauriEvent` (one listener per event); `useAsyncData` (`loading|ready|error`, `retry`; stale results dropped); `useOnlineStatus`, `useRetryWhenOnline`; `useLiveSystemMemory` (5 s while visible); `useConversationMessages`; `useFileInput`; `useChatSend`; `useRuntimeLocks`, `useCliLock`; `useRunningWork`.
 - Settings save: `utils/autoSave.ts` `createAutoSaver` (`schedule`, `commit`, `flush` before leaving, `cancel`; one write queue). Server rows save on Enter or blur.
 - Offline classifier: `utils/networkError.ts` `classifyNetworkError` gives `offline | rate-limited | timeout | other` (offline when `navigator.onLine` is false, or by text: `Failed to fetch`, `Failed to reach`, `Could not reach`).
@@ -125,7 +131,9 @@ Gone: `/models/browse`, `/models/:repoId`, `RuntimeGuard` (no route is guarded b
 - Playground: `PlaygroundRuntime/` (`usePlaygroundEvents`: the seven events for the app's lifetime), `ToolShell/` (stage, advanced bar, `ToolNotices`, `ToolComposer`), `ImageGeneration/`, `TextToImagePanel/`, `ImageToImagePanel/`, `ImageUpscalingPanel/`, `OcrPanel/`, `AudioPanel/`; selector `PlaygroundModelSelector` (nothing preselected); tab reset `usePlaygroundTabReset` (`RESET_WHEN_LEFT` typed per tool).
 - Models: `ModelListRow/` (one row; data `utils/modelListRow.ts`), `InstalledModelRow`, `HubModelBrowser/` (`HubFacetPanel/`), `GGUFVariantList/`, `AihubBrowser/`, `PlaygroundHubList/`, `PlaygroundModelsCatalog/`, `ModelFilesSection/`, `ModelCardPanel/`, `ModelFacts/`, `ModelSpecSection/`, `CapabilitiesSection`.
 - Download drawer: `DownloadDrawer/` (`useDownloadPipeline`, `downloadPipeline.ts`, `resumeDownload.ts`, `useDownloadAutoRetry`, `playgroundDownloads.ts`, `DownloadItemCard/`).
-- Settings: `components/settings/` (`AppSettings`, `RuntimesCard/`, `ToolsSettings/` with `MediaTools/`, `McpServersCard/`, `AllowedFoldersCard/`, `SearchSourcesBlock/`; `CompactionGroup/`, `DispatchSamplingGroup/`, `DispatchContextGroup/`, `DispatchSkillsGroup/`, `DispatchMemoryGroup/`, `RamHeadroomGroup/`, `ServerLogsCard/`, `StorageGroup/`, `AboutSettings/`, `BackgroundRows/`). Pattern: `SettingsSection`, `SettingsRowCard`, `SettingsExpander`, `SettingsReset`; no save bars.
+- Settings: `components/settings/` (`AppSettings`, `RuntimesCard/`, `ToolsSettings/` with `MediaTools/`, `McpServersCard/`, `AllowedFoldersCard/`, `SearchSourcesBlock/`; `CompactionGroup/`, `DispatchSamplingGroup/`, `DispatchContextGroup/`, `DispatchSkillsGroup/`, `DispatchMemoryGroup/`, `RamHeadroomGroup/`, `ServerLogsCard/`, `StorageGroup/`, `AboutSettings/`, `BackgroundRows/`, `NotificationRows/`). Pattern: `SettingsSection`, `SettingsRowCard`, `SettingsExpander`, `SettingsReset`; no save bars.
+- Store-only rows (`channel === "store"`, `useDistributionChannel`): `AppUpdateRows/StoreUpdateRow` (links to the Store listing), `BackgroundRows/StartWithWindowsStoreRow`, `StorageGroup/StoreDataDeleteRow`. The direct build shows the updater and the registry autostart switch instead.
+- Settings > Application & Runtime > Notifications (`NotificationRows`): master switch, runtime update notice switch, test notice, link to Windows notification settings.
 - Overview: `components/overview/` (`NeedsYou/` answers a question with at most 4 options of at most 32 characters; `ContinueSection/`, `RecentActivity/`, `ThisPcCard/`, `ActiveWork/`, `ComingUp/`, `MakeSomething/`).
 - Benchmarks: `components/benchmark/` (`SuiteRun/`, `BenchmarkRuntime/`, `Compare*`, `RunResponses/`, `BenchmarkList/`, forms as drawers).
 - Setup: `components/setup/` (`RuntimeInstallCard`, `SetupFooter`, `SetupStepIndicator`).
@@ -133,7 +141,7 @@ Gone: `/models/browse`, `/models/:repoId`, `RuntimeGuard` (no route is guarded b
 
 ## Backend
 ### Startup (`lib.rs`)
-- Database `localGenie.db` (`DATABASE_FILE`); `startup_database_path` renames a legacy `geniex.db` (with `-wal`, `-shm`) and falls back on failure. Migrations run next.
+- Data root (`commands/data_root.rs`, `app_data_root`): the package's `LocalState` on the Store channel, the Tauri app data folder otherwise. The cache root (`app_cache_root`) is `cache` under `LocalState` on the Store channel, else the Tauri cache folder. `<app data>` in these notes means the data root. Database `localGenie.db` (`DATABASE_FILE`) sits in it; `startup_database_path` renames a legacy `geniex.db` (with `-wal`, `-shm`) and falls back on failure. Migrations run next.
 - Managed state: `AppState` (`server_process`, `tool_server_process`, `tool_server_port`, `keep_running_in_tray`), `DownloadRegistry`, `ReleaseCache`, `PlaygroundJobs`, `SpeechJobs`, `OcrJobs`, `SpeechReleaseCache`, `UpscaleHubCache`, `AihubCache`, `BenchmarkRunState`, `McpManager`, `LogStore`.
 - Plugins: single-instance first (a second launch shows the window and exits); autostart with `--minimized`; updater and process under `#[cfg(desktop)]`.
 - Startup work (failures logged): `interrupt_unfinished` (Dispatch tasks queued, running or needs-you become interrupted), `benchmark_files::sweep_orphans`, `sweep_stale_setup_files`, `start_enabled_servers` (MCP, background).
@@ -152,7 +160,13 @@ Gone: `/models/browse`, `/models/:repoId`, `RuntimeGuard` (no route is guarded b
 | `database/` | sessions, messages, message_delete, message_search, reply_stats, chat_errors, settings, preferences, downloaded_models, facets |
 | `files.rs`, `attachments.rs`, `system.rs`, `system_usage.rs`, `port_owners.rs`, `power.rs` | dialogs and text reads (512 KB, UTF-8); attachments; memory, platform, usage per port, listeners, power plan |
 | `process.rs`, `http_client.rs`, `constants.rs` | `CREATE_NO_WINDOW` for console programs (not `explorer`); `timed_client`; shared constants |
-| `cli.rs`, `cli/runtime_files.rs` | `config_get`, CLI resolution, `cli_installed()`, `CLI_NOT_INSTALLED`, `get_runtime_versions` |
+| `cli.rs`, `cli/runtime_files.rs` | `config_get`, CLI resolution (`find_local_binary_in`), `cli_installed()`, `CLI_NOT_INSTALLED`, `get_runtime_versions` |
+| `distribution.rs` | channel from the package identity (`GetCurrentPackageFullName`): `store` or `direct`; package family name and app user model id |
+| `data_root.rs` | data root and cache root per channel (see Startup) |
+| `startup_task.rs` | Store only: the StartupTask `LocalGenieStartup` (WinRT on its own blocking thread); other channels get `unavailable` |
+| `store_data.rs` | Store only: "Delete app data" (stop running work, close the database, remove the data targets, exit) |
+| `toast.rs` | plain notices: Store toast under the package id, direct build through the notification plugin; `notification_show` |
+| `download_leftovers.rs` | files a download plans, for discard |
 | `runtimes/`, `playground/`, `tools/`, `aihub/` | runtimes; Playground; native tools, web, MCP, file tools; AI Hub |
 | `benchmark_*.rs`, `benchmark_runner/` | benchmark library, runs, exports |
 | `dispatch/`, `dispatch_skills.rs`, `dispatch_memories.rs`, `dispatch_history.rs`, `dispatch_schedules.rs`, `tool_grants.rs` | Dispatch and grants |
@@ -164,14 +178,16 @@ Return type `Result<T, String>`. Args use the camelCase names that `services/` s
 - Logs: `get_server_logs`, `clear_server_logs`, `list_server_log_days`, `get_server_log_day(day)`.
 - Capabilities: `get_model_capabilities(modelName)`, `get_context_memory(modelName, nCtx)`, `load_model_capabilities(model)`, `scan_model_capabilities(model, baseUrl?)`, `cancel_capability_scan`.
 - Compaction: `compact_conversation(request)` -> `{ summary }`, `cancel_compaction(jobId)`.
-- Downloads and import: `download_file(downloadId, url, folder, fileName)`, `cancel_download(downloadId)`, `import_gguf(folder, repoId, filename, precision, sidecarNames, facets)`, `import_aihub_zip(folder, zipName, modelName, precision, facets)`.
+- Downloads and import: `download_file(downloadId, url, folder, fileName)`, `cancel_download(downloadId)` (pause; the `.part` file is kept), `discard_download(downloadId)` (removes the planned files), `import_gguf(folder, repoId, filename, precision, sidecarNames, facets)`, `import_aihub_zip(folder, zipName, modelName, precision, facets)`.
 - Database: `load_sessions()` (summaries), `load_session_messages(sessionId)` -> `{ messages, errors }`, `save_session`, `delete_session`, `save_message(sessionId, message)`, `delete_message(id)` (refuses summaries and covered messages), `save_chat_error`, `delete_chat_error`, `search_conversation_ids(query)`, `reply_stat_rows()`, `load_model_settings`, `save_model_settings` (all or nothing), `get_preference`, `set_preference`, `upsert_downloaded_model(...)`, `list_downloaded_models`, `delete_downloaded_model`.
 - Files: `pick_text_file`, `pick_folder`, `read_text_file(path)`, `file_exists(path)`, `pick_attachment(kind, extensions?)`, `read_attachment(path)` -> `AttachmentFile`, `reveal_attachment(path)`.
 - Tools: `tool_list()`, `tool_execute(name, arguments, allowedFolders, options)` -> `ToolResult` (`options`: `enabledSearchSources`, `resultMaxChars`, `renderPages`, `ignoreRobots`, `watchScope`, `watchRun`), `web_search_sources()`, `tool_open_written_file(path)`, `tool_reveal_written_file(path)`, `tool_check_input_file(path)`, `tool_grant_list_all()`, `tool_grant_add(sessionId, toolName, target)`, `tool_grant_remove(...)`.
 - MCP: `mcp_server_list`, `mcp_server_save(config)`, `mcp_server_remove(id)`, `mcp_server_start(id)`, `mcp_server_stop(id)`, `mcp_server_refresh(id)`, `mcp_server_test(config)` -> `{ ok, error?, tools }` (saves nothing).
 - Runtimes and CLI: `runtime_list()`, `runtime_check_update(id)`, `runtime_install(id, version?)`, `runtime_uninstall(id)`, `get_runtime_versions()` -> `{ llamaCpp, qairt }`, `config_get(key)`.
 - System: `get_system_memory`, `get_platform_info`, `get_system_usage(port)` -> `{ cpu, gpu, npu, memoryUsedBytes, memoryTotalBytes, modelMemoryBytes }`, `backfill_model_ram`, `storage_usage`, `storage_open_folder(id)`.
-- Background and tray: `background_settings_get`, `background_keep_running_in_tray_set(enabled)`, `background_start_with_windows_set(enabled)`, `app_exit`, `tray_set_tooltip(text?)`, `notify_if_hidden(title, body)`, `approval_toast_show(requestId, title, body)`.
+- Background and tray: `background_settings_get` (reads `start_with_windows` false on Store), `background_keep_running_in_tray_set(enabled)`, `background_start_with_windows_set(enabled)` (refused on Store: `startup_task_set` is used there), `app_exit`, `tray_set_tooltip(text?)`, `notify_if_hidden(title, body)` (shows only while hidden or minimized), `approval_toast_show(requestId, title, body)`.
+- Distribution and Store: `distribution_channel()` -> `store|direct`; `startup_task_state()` and `startup_task_set(enabled)` -> `enabled|disabled|disabled_by_user|disabled_by_policy|enabled_by_policy|unavailable` (`unavailable` on the direct build); `store_data_delete()` (Store only; refused on the direct build; the app exits on success).
+- Notifications: `notification_show(title, body)` (always shows; the frontend has already applied the master switch).
 - Playground image: `playground_image_models`, `playground_download_model`, `playground_generate_image(request)` (returns at job start), `playground_cancel_image`, `playground_read_image(path)` (20 MB), `playground_read_input_image(path)` (30 MB), `playground_reveal_image`, `playground_list_devices`, `playground_delete_model` -> `freedBytes`, `playground_add_image_hub_model(repo, fileName, sizeBytes, family)`, `list_playground_downloads`.
 - Playground speech: `playground_speech_models`, `playground_speech_hub_releases(kind, refresh)`, `playground_add_speech_hub_model(assetName, sizeBytes, kind)`, `playground_download_speech_model`, `playground_delete_speech_model`, `playground_transcribe`, `playground_synthesize` (`referenceAudioPath` for cloning), `playground_cancel_speech`, `playground_store_audio(bytes, extension)`, `playground_read_audio`, `playground_reveal_audio`, `playground_enhance_audio`.
 - Playground upscaling: `playground_upscale_models`, `playground_upscale_hub_models(refresh)`, `playground_add_upscale_hub_model`, `playground_download_upscale_model`, `playground_delete_upscale_model`, `playground_upscale_image`.
@@ -189,6 +205,8 @@ Return type `Result<T, String>`. Args use the camelCase names that `services/` s
 - `spec.rs`: `RUNTIME_SPECS` = `[GENIEX, SD_CPP, SHERPA_ONNX]`. GenieX is the required chat engine; `sd-cpp` (image) and `sherpa-onnx` (speech) are optional.
 - Archive runtimes: GitHub release archive into `<app data>/runtimes/<id>/<tag>/`, one `installed_runtimes` row. `sd-cpp` from `andrew-c0/stable-diffusion.cpp` (the fork publishes Windows ARM64 builds; program `sd-cli.exe`). `sherpa-onnx` from `k2-fsa/sherpa-onnx` (program `bin/sherpa-onnx-offline.exe`; `sherpa_cli.rs` also resolves the TTS, denoiser and separator programs).
 - GenieX (installer kind, no folder or row): install runs the latest GitHub `cli-setup` `.exe` silently (`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`), polls `geniex version` every 3 s (100 tries). Uninstall stops the app's server, runs `unins000.exe`, waits up to 60 s.
+- Install diagnostics: the setup writes `<data root>/geniex-cli-install.log` (`/LOG`; the old log is removed before each run). A setup that exits non-zero ends the wait at once and the error gives its exit code (decimal and hex) and the log path. A zero exit is not an error (Inno Setup may relaunch itself elevated), so polling goes on. The 5-minute timeout names whether the setup had exited or was still running, and the log path.
+- CLI discovery (`cli.rs`, `find_local_binary_in`): `%APPDATA%\geniex-cli` (older installs), then `%LOCALAPPDATA%\GenieX CLI` (GenieX v0.14.0 installer), each with the shapes `geniex.exe`, `bin\`, `GenieX\` and a shallow scan; then PATH. Same rule on both builds.
 - Install: URL must start with `https://github.com/<repo>/releases/download/`; `.part` resume; GitHub SHA-256 digest checked when given; unpacked to `.staging-<tag>`, program checked, renamed. Key `runtime:<id>` refuses a second operation. Releases: 30 read, drafts and prereleases dropped, cached one hour.
 
 ### Playground (backend)
@@ -264,7 +282,7 @@ Playground name constants are in `services/playground.ts`.
 - Commands are registered in `lib.rs` (`generate_handler!`); the grouped list is under Backend, Tauri commands (IPC).
 - Behaviour notes: `tool_execute` takes an `options` struct; Tauri-injected state (`AppHandle`, `db`) is not sent by the frontend; `scan_model_capabilities` has no `load` argument; `load_sessions` returns summaries; `chat_completion` content is a string or parts (`text`, `image_url`, `input_audio`). Listing commands carry additive fields (`links`, `repo`, `tested`, `summary`, `config`, `installedAt`).
 - Removed (do not re-add without a reason): `set_model_type`, `config_set`, `config_list`, `check_geniex_installed`, `check_for_cli_update`, `update_geniex`, `pull_model`, `install_geniex`, `get_geniex_version`, `list_servers`, `stop_all_servers`, `free_port`, `model_ram_estimates`, `list_aihub_models`, `aihub_latest_version`, `delete_directory`, `search_models`.
-- Preference-only settings (no command): `server_port`, `ram_headroom_percent`, `compaction_enabled`, `compaction_threshold_percent`, `dispatch_sampling`, `dispatch_memory_enabled`, `tool_state_<name>`, `tool_dispatch_state_<name>`, `tool_allowed_folders`, `web_search_sources`, `web_fetch_render_pages`, `theme_mode`, `show_reply_stats`, `sidebar_collapsed`, `notify_runtime_updates`, `notified_runtime_updates`, `notified_app_update`, `setup_completed`.
+- Preference-only settings (no command): `server_port`, `ram_headroom_percent`, `compaction_enabled`, `compaction_threshold_percent`, `dispatch_sampling`, `dispatch_memory_enabled`, `tool_state_<name>`, `tool_dispatch_state_<name>`, `tool_allowed_folders`, `web_search_sources`, `web_fetch_render_pages`, `theme_mode`, `show_reply_stats`, `sidebar_collapsed`, `notifications_enabled` (master switch, default on), `notify_runtime_updates`, `notified_runtime_updates`, `notified_app_update`, `setup_completed`.
 
 ## Key flows
 ### Chat send, stream and tool loop
@@ -298,6 +316,7 @@ Playground name constants are in `services/playground.ts`.
 
 ### Downloads and import
 - Entry states: queued, downloading, importing, finished, error, cancelled ("Paused"). Resume reuses `<file>.part` (HTTP Range).
+- Discard (`discard_download`, `download_leftovers.rs`, `utils/downloadDiscard.ts`): each download plans its files before its run (`DownloadRegistry::plan`). Discard removes the `.part` file and the finished files it planned, then the folders left empty, never the download root. A file already on disk when planned is kept. A paused download is cleaned at once; a running one is stopped and cleaned when its run ends. The drawer asks first from 100 MB on disk. Plans live in memory, so a restart loses them.
 - GGUF: `runGGUFDownload` downloads projectors then the main file into `<Downloads>/<owner--name>/`, then `import_gguf` runs `geniex pull <repo>:<precision> --model-hub localfs --local-path <dir>`; the folder is cleaned up; a failed import keeps its files for a retry.
 - AI Hub zip (runtime 11): `enqueueAihub` (id `qualcomm/<Name>`) -> `download_file` into `aihub--<id>/` -> `import_aihub_zip` runs `geniex pull qualcomm/<Name>:<precision> --model-hub localfs --local-path <zip>` on the zip itself (not extracted). Runtime 12 uses the GGUF flow.
 - Auto-retry (`utils/downloadAutoRetry.ts`): only offline and timeout failures; up to 3 tries at 5 s, 15 s and 45 s while online; no timer while offline; a reconnect retries all eligible entries. A manual Retry or Resume resets the budget.
@@ -306,7 +325,7 @@ Playground name constants are in `services/playground.ts`.
 - `pickSidecars` (`hubModels.ts`): one `mmproj` per variant: matching precision, else F16, else BF16, else smallest; a model-named projector beats a generic one; a standalone `UD` token is dropped from the stem; `mtp` and `dflash-*` files are never downloaded.
 
 ### Runtime install, update and removal
-- Install or update: `enqueueRuntime` (`runtime:<id>`) -> `runtime_install` -> stages on `runtime-install-progress` -> `refreshAfterRuntimeChange`. Uninstall is not a drawer entry: `uninstallRuntimeNow` marks `removingIds`, calls `runtime_uninstall`, and refreshes.
+- Install or update: `enqueueRuntime` (`runtime:<id>`) -> `runtime_install` -> stages on `runtime-install-progress` -> `refreshAfterRuntimeChange`. Failed GenieX installs show the setup log and exit code (see Backend, Optional runtimes). Uninstall is not a drawer entry: `uninstallRuntimeNow` marks `removingIds`, calls `runtime_uninstall`, and refreshes.
 - Update checks: at startup, on list change, and every 6 hours. A failed startup check is silent. Notices: one per batch; a version is recorded only after the notice is sent; `notify_runtime_updates` gates sending.
 
 ### Playground jobs
@@ -407,6 +426,7 @@ Six app tools that the chat model and Dispatch can call (off by default): `gener
 - Limits: Settings > Tools > Media (`PictureLimitRows`) caps steps and the largest picture; the result says when a size was reduced.
 - Running call row: `toolJobStore.running` per session; `RunningToolRow` shows phase and elapsed time.
 - Job runner: `playgroundToolRun.ts`; `playgroundToolJobs.ts` and `ocrToolJobs.ts` build plans; `playgroundJobWait.ts` retries a start refused because the slot is busy (every 2 s) and cancels on stop or time limit. Limits, waiting included: image 15 min, speech 5 min, transcription 10 min, OCR 10 min.
+- Page jobs (`playgroundPageJob.ts`): Playground image and speech jobs started from their pages go through the same swap, so the chat model may be unloaded and reloaded (same policy).
 - Model swap (`toolModelSwap.ts`): one tool job at a time across Chat and Dispatch. The chat model is unloaded first when memory is short (model bytes x 1.5 + 1.5 GiB against available memory) or the policy is `always`, and reloaded in a finally. An out-of-memory result retries once with the chat model unloaded.
 - Server lease (`serverLease.ts`): chat, compaction and Dispatch requests share the server; a swap takes it exclusively. A user's load, unload or stop then gets "Model busy". Dispatch waits instead.
 - OCR job: `tool_server_start`, `playground_ocr_run`, `tool_server_stop`; the main server is untouched; the tool port must differ from the main port.
@@ -432,7 +452,13 @@ Client: `rmcp`. Transports: stdio (a program in an optional working folder; stde
 - Close: with the setting on, the window is hidden, not destroyed; downloads and chats keep running. Start: the window is created hidden; `background::init` shows it unless `--minimized`.
 - Exit: `cleanup_children` runs on `main` `Destroyed` (other windows do not stop the server), `app_exit` and `RunEvent::Exit`. The tray Exit shows the window and emits `exit-requested`; `ExitGuard` quits at once when nothing runs, else asks.
 - Tray tooltip: `TrayStatusRuntime` (`useTrayTooltipSync`, `utils/trayStatus.ts`) sets it at most every 2 s; no activity resets it to "LocalGenie". Finished downloads notify through `notify_if_hidden`.
+- Start with Windows by channel: direct = the autostart plugin (registry; `background_start_with_windows_set`); Store = the StartupTask `LocalGenieStartup` (`bundle.config.json`, `startup_task_state|set`, `StartWithWindowsStoreRow`; disabled by default, Windows may refuse or a policy may block it). The Store build refuses the registry switch and reads it as off.
 - Frontend: `services/background.ts`, `services/trayStatus.ts`, `stores/backgroundStore.ts` (a switch rolls back with a toast on failure), `components/settings/BackgroundRows/`, `components/shell/ExitGuard.tsx`.
+
+## Notifications
+- Two paths, one switch. `notifications_enabled` (default on) gates every notice the frontend sends (`services/notifications.ts`: update notices, finished downloads, Dispatch notices, tray-hidden notices). A notice while the switch is off is not sent; its result carries the "off in Settings" text.
+- Backend `toast.rs` `show_notice`: Store build = a WinRT toast under the package's app user model id (`<PackageFamilyName>!App`); direct build = the notification plugin. `notify_if_hidden` shows only while the window is hidden or minimized; `notification_show` always shows. Approval toasts (`approval_toast.rs`) use the same Store id and fall back to the bundle id (PowerShell id in dev).
+- Settings > Application & Runtime > Notifications: master switch, runtime update notice switch (`notify_runtime_updates`), test notice, link to `ms-settings:notifications`.
 
 ## Exit prompt
 - One prompt for the tray's Exit and for a window close with the tray setting off: `ExitConfirmDialog` ("Exit LocalGenie?", one line per running work, Exit or Keep running). `utils/exitBlockers.ts` (`exitBlockers`, `trayExitAction`, `windowCloseAction`): a close hides with no prompt when the tray setting is on.
@@ -440,6 +466,8 @@ Client: `rmcp`. Transports: stdio (a program in an optional working folder; stde
 - Not covered: an MCP server start or stop in flight.
 
 ## App updater and release
+- Distribution channel: `distribution_channel` (`store` when the process has package identity, else `direct`; a failed query counts as direct). The Store build never asks the update feed and never installs: `checkNow` stops at the channel check and `StoreUpdateRow` links to the Store listing. The direct build keeps everything below.
+- Store package: `npm run msix:build [-- --sign <pfx>]` (`scripts/build-msix.mjs`; steps and signing in `release.md`).
 - Updater: `tauri-plugin-updater` 2 and `tauri-plugin-process` 2; no app command or event; the plugin checks and downloads in Rust.
 - Config: `createUpdaterArtifacts: true`; minisign `pubkey`; endpoint `https://github.com/andrew-c0/LocalGenie/releases/latest/download/latest.json` (latest published release; drafts are not seen); `installMode: passive`.
 - Frontend: `services/appUpdate.ts` (only plugin importer); `useAppUpdate` in `AppUpdateRuntime` checks 10 s after start, then hourly, and again once 6 h have passed. A failed check keeps the last known update and shows Try again. One notice per new version (`notified_app_update`).
@@ -472,10 +500,11 @@ Client: `rmcp`. Transports: stdio (a program in an optional working folder; stde
 - Think token: `<|think|>` only with thinking on; stripped when off.
 - Matched error texts: `Failed to reach`, `Could not reach` and `OFFLINE_PREFIX` (offline); `CLI_NOT_INSTALLED`; "Port N is already in use"; "The tool '<name>' is not running"; "Start the GenieX server first".
 - Windows-only code: render, port owners, GPU and NPU counters, power plan, IP Helper; other platforms get empty values or errors.
-- Approval toast buttons (`approval_toast.rs`) work only in an installed build; dev builds use the PowerShell app id. Clicking a notification does not open the app on desktop.
+- Approval toast buttons (`approval_toast.rs`) work only in an installed build; dev builds use the PowerShell app id, the Store build its package id. Clicking a notification does not open the app on desktop.
 - Folder paths typed by the model are checked by Rust; the webview only supplies the allowed-folder list.
 - Migrations are forward-only: an older build cannot open a database a newer build has migrated.
-- Data locations: the app data folder (`%APPDATA%\com.localgenie.app`) holds the database, `playground-models` and `runtimes`. The app never removes Downloads or Pictures. The GenieX CLI is found in `%APPDATA%\geniex-cli` (older installs) or `%LOCALAPPDATA%\GenieX CLI` (GenieX v0.14.0 installer), then on PATH (`cli.rs`, `find_local_binary_in`). Its model cache (`%USERPROFILE%\.cache\geniex\models`, or `GENIEX_DATADIR`) belongs to GenieX; the uninstaller asks about LocalGenie's data and about GenieX separately (`uninstall_cleanup.rs`).
+- Data root (`data_root.rs`): the direct build keeps the Tauri app data folder (`%APPDATA%\com.localgenie.app`). The Store build uses the package's `LocalState` (`%LOCALAPPDATA%\Packages\<family>\LocalState`), because the Store's file view redirects `%APPDATA%` and `%LOCALAPPDATA%` writes into the package, and the GenieX setup and its tools (child processes) do not see that copy. If the `LocalState` folder cannot be created, the Store build silently uses the Tauri folder instead (no message). The data root holds the database, `playground-models`, `runtimes`, `benchmark-files` and `logs`; the speech recordings sit in the cache root.
+- The app never removes Downloads or Pictures. The GenieX CLI is found by the rule under Optional runtimes. Its model cache (`%USERPROFILE%\.cache\geniex\models`, or `GENIEX_DATADIR`) belongs to GenieX and is never a LocalGenie target. The direct uninstaller asks about LocalGenie's data and about GenieX separately (`uninstall_cleanup.rs`). Store "Delete app data" removes the data root's files (GenieX setup leftovers included) and keeps the CLI, the model cache and the user's folders (`store_data.rs`, `plan_store_data`).
 - Hugging Face API quirks: `downloads` is the last 30 days (`downloadsAllTime` is the total); `siblings` gives file names without sizes (sizes come from `/api/models/{id}/tree/main`); `usedStorage` covers the whole repo, so it misleads for GGUF repos; the context length comes only from `gguf.context_length`.
 - Downloads skip MTP and DFlash draft files (`services/hubModels.ts`), which GenieX does not import with the model.
 - Dispatch tools default to On unless listed in `DISPATCH_DEFAULT_STATES` (`utils/dispatchTools.ts`): a tool with no saved setting runs without asking. File writes and long media jobs start Off.
@@ -501,12 +530,12 @@ Client: `rmcp`. Transports: stdio (a program in an optional working folder; stde
 | Hub request timeout | 30 s | `services/hubApi.ts` |
 
 ## Tests
-- Frontend: vitest (`npm test`), `*.test.ts` beside most `utils/`, `services/`, `stores/` files; `routePaths.test.ts` reads `Navigation.tsx` as text; `contentSecurityPolicy.test.ts` reads `tauri.conf.json`. No UI component tests.
-- Rust: inline `#[cfg(test)]` modules, including migrations, `database/orm_roundtrip_tests.rs`, `commands/tools/**`, `commands/dispatch/tests.rs`, `commands/aihub/*_tests.rs`, `commands/playground/**`, `runtimes/`, `capability_scan/tests.rs`, `model_settings.rs`, `model_capabilities.rs`, `chat_helpers.rs`.
+- Frontend: vitest (`npm test`), `*.test.ts` beside most `utils/`, `services/`, `stores/` files; `routePaths.test.ts` reads `Navigation.tsx` as text; `contentSecurityPolicy.test.ts` reads `tauri.conf.json`. One component test: `PlaygroundHubDetailContent.test.tsx` (static markup); no other UI component tests.
+- Rust: inline `#[cfg(test)]` modules, including migrations, `database/orm_roundtrip_tests.rs`, the Store and channel modules (`data_root`, `distribution`, `toast`, `startup_task`, `store_data`, `download_leftovers`), the GenieX install messages and CLI discovery (`cli.rs`), `commands/tools/**`, `commands/dispatch/tests.rs`, `commands/aihub/*_tests.rs`, `commands/playground/**`, `runtimes/`, `capability_scan/tests.rs`, `model_settings.rs`, `model_capabilities.rs`, `chat_helpers.rs`.
 - Commands: `npm run check`, `npm run lint`, `npm test`, `npm run build`; `cargo check`, `cargo clippy`, `cargo test` in `src-tauri/`. CI runs the same on `windows-11-arm`.
 
 ## Technical debt
-Open engineering items, verified in the code on 2026-12-19. Each is small unless noted.
+Open engineering items, verified in the code on 2026-12-19. Items dated 2026-12-23 were added with the Store channel work. Each is small unless noted.
 - Audit: `cargo audit` reports no vulnerabilities after the SeaORM 2 upgrade. Five unmaintained transitive crates remain and none can be fixed here: chrono (direct, and via sea-orm), ttf-parser (via pdf-extract), zbus_names, zvariant and zvariant_derive (via zbus 5, through tauri-plugin-notification).
 - Picture area cap `IMAGE_MAX_AREA` (1024 x 1024, `utils/imageSizeBounds.ts`) is a stopgap; remove it when large sizes work. A 2048 px CPU job ran over 9 minutes in one test.
 - OCR size gate missing: `ocrBlockedReason` (`utils/ocr.ts`) has no size check; `upscaleBlockedReason` does (the README lists this as a known issue).
@@ -525,6 +554,9 @@ Open engineering items, verified in the code on 2026-12-19. Each is small unless
 - `hasAudioEncoder` (`clip.has_audio_encoder`, from `get_model_capabilities`) is unverified against a real projector file.
 - Keepalive: a long Playground job can let the main server free the chat model (`services/toolModelSwap.ts`, kept-model path). Not checked against a real server.
 - Installer: `src-tauri/windows/English.nsh` is copied from Tauri's dev branch and may drift from the bundler's pinned version. The GenieX Inno silent flags and the uninstaller name are assumed, not tested on a clean machine.
+- Store delete: a failure after the database closed leaves the app running with no database; only a restart recovers (`store_data.rs`; the message asks for it). The step is not rolled back.
+- Store notices and the StartupTask were checked by the owner on one PC (2026-12-23); other PCs and a clean install are not checked.
+- Discard plans are in memory (`DownloadRegistry`): a discard of a partial file left by an earlier app session removes nothing (code-read; whether the UI can reach such a file is unverified).
 - MCP: no `tools/list_changed` handling; a server that changes its tools keeps the old list until Refresh. Output redaction is partial (`redact.rs`, module comment).
 
 ## Docs/agents landscape
@@ -548,3 +580,5 @@ Open engineering items, verified in the code on 2026-12-19. Each is small unless
 - `tasks.md` backlog item "graph on the sidebar showing CPU/GPU/NPU history" looks implemented by `SystemUsage/`; the collapsible menu and collapsed progress bar were not found. For the user to confirm.
 - Typography: some files still use Fluent `Text`, `Caption1`, `Body1`, `Title3` or `Subtitle1` instead of `ui/Typography` (count not redone; unverified).
 - Removed from this list in this rewrite: the `dispatchStore` comment (names `services/dispatchRunner/`, correct); the `formatContextLength` doc (matches `8K`); the orphan comments in `imageToImageText.ts` (not found).
+- `README.md` (Overview, "Your data stays on your computer") gives the data folder as `%APPDATA%\com.localgenie.app` for both builds; the Store build uses the package's `LocalState` (`data_root.rs`). Outside Known issues, so the owner updates it (2026-12-23).
+- `PRIVACY.md` section 2 (direct table) says GenieX is "installed under your user profile"; the code finds it under `%APPDATA%\geniex-cli` or `%LOCALAPPDATA%\GenieX CLI` (`cli.rs`). The install location is set by GenieX's installer, not checked here. Owner decides (2026-12-23).

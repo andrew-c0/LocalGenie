@@ -72,7 +72,7 @@ Start with `docs/repo/codebase-map.md`.
 
 ## Privacy
 
-- **Your data stays on your computer.** Chats, settings, benchmark results and the database are kept in the app data folder (`%APPDATA%\com.localgenie.app`). Chat models are stored in GenieX's model cache; Playground models are stored in the app data folder.
+- **Your data stays on your computer.** Chats, settings, benchmark results and the database are kept in the app data folder (`%APPDATA%\com.localgenie.app`; the Microsoft Store build keeps it in the package's data folder instead). Chat models are stored in GenieX's model cache; Playground models are stored in the app data folder.
 - **Network use is limited to these services:**
   - Hugging Face (`huggingface.co`), to browse and download models.
   - Qualcomm AI Hub's public asset storage, for the AI Hub catalogue and its downloads.
@@ -120,6 +120,7 @@ These are active limits that a user can see:
 - **Dispatch tool approval:** a tool with no saved setting runs without asking in Dispatch. Most Dispatch tools are On by default; file writes start Off.
 - **Dispatch timing:** schedules run only while the app is open or in the tray. A run missed while the app was closed is skipped. A queue does not survive a restart; its conversations are marked interrupted and can be resumed.
 - **Notices:** desktop notices have no click action. Windows can hide a notice (for example with Focus assist), and it is not sent again.
+- **Microsoft Store data:** the Store build keeps its app data in the package's `LocalState` folder, which Windows deletes when the app is uninstalled. Settings > Storage > Delete app data removes it on purpose.
 - **Downgrades:** the database is upgraded only forward. An older build cannot open a database that a newer build has changed, so keep a backup before you downgrade.
 - **Windows only:** web page rendering, the GPU and NPU usage counters, power readings and the port lookup for the server work on Windows only.
 - **Live testing:** not every feature has been run against a live model yet.

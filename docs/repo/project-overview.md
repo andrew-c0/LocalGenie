@@ -9,10 +9,11 @@ What the app is, its stack and its flows are in `README.md` (features, requireme
 - Qualcomm AI Hub code is read-only and still in progress. Do not expand it without a decision.
 - `geniex` names stay where the external CLI or an existing install needs them (the `geniex` command, the legacy `geniex.db` file that startup renames). Other names use LocalGenie's own terms.
 - No telemetry and no analytics SDK. Network access is limited to the services listed in `README.md` (Privacy).
-- Tests are Rust `#[cfg(test)]` modules and Vitest unit tests on pure rules. There are no React component (UI) tests; UI changes are checked by hand (`manual-checklist.md`, local).
+- Two builds from one code base: the direct NSIS installer (GitHub, self-updating) and the Microsoft Store MSIX package (the Store updates it, and the app makes no update request). Features and data handling match, except the Store data folder and Start with Windows (see `codebase-map.md`).
+- Tests are Rust `#[cfg(test)]` modules and Vitest unit tests on pure rules. There is one React component render test; UI changes are otherwise checked by hand (`manual-checklist.md`, local).
 
 ## Non-goals (for now)
-- Platforms other than Windows on ARM (x64 and the Microsoft Store are not built).
+- Platforms other than Windows on ARM (x64 is not built). The Microsoft Store package is built locally (`release.md`), not in CI.
 - A free-form shell command tool for chat or Dispatch.
 - Model downloads outside Hugging Face, AI Hub and the release lists named in `README.md`.
 

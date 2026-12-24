@@ -8,6 +8,9 @@ export const NOT_INSTALLED = "Not installed";
 
 export const SOURCE_URL = "https://github.com/andrew-c0/LocalGenie";
 
+/** The GitHub Issues page, where users report problems. */
+export const ISSUES_URL = `${SOURCE_URL}/issues`;
+
 /** The licence sentence of the About page. */
 export const LICENCE_TEXT = "MIT licence, copyright 2026 andrew-c0.";
 

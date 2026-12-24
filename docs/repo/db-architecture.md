@@ -1,6 +1,6 @@
 # Database architecture
 
-Tables and the one-line migration list: `codebase-map.md`, "Backend > Tables and migrations". This file holds columns, constraints, the FTS index and query notes. Entities are in `src-tauri/src/entities/`; migrations in `src-tauri/src/migrations/` (never edit an applied one).
+Tables and the one-line migration list: `codebase-map.md`, "Backend > Tables and migrations". This file holds columns, constraints, the FTS index and query notes. `<app data>` below is the data root (the database's folder; Store and direct builds differ, see `codebase-map.md`, Invariants). Entities are in `src-tauri/src/entities/`; migrations in `src-tauri/src/migrations/` (never edit an applied one).
 
 ## Summary
 - SQLite through sea-orm 2 (sqlx 0.9, bundled SQLite via libsqlite3-sys).

@@ -73,6 +73,7 @@ Built on `ToolShell` and `ToolComposer`, top to bottom:
 - A short question can be answered where it shows; anything else only opens the conversation.
 - Recent conversations are equal-size cards: title, latest reply, time or status, one line each.
 - Show only figures the app has stored.
+- Dates and times: format them through `utils/dateTime.ts` only. It uses the device's language and 12/24-hour setting, so do not add a fixed pattern.
 
 ## Tables and comparisons
 - A cell is one line with an ellipsis and a tooltip. Narrow columns have a fixed width.

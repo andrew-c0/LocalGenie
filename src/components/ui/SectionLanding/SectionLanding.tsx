@@ -29,6 +29,8 @@ interface SectionLandingProps {
   warnedFactIds?: string[];
   /** Optional content between the title and the info cards or rows, for example a summary of the section's data. */
   slot?: ReactNode;
+  /** Optional controls on the right of the title, in the page header's action area. */
+  actions?: ReactNode;
 }
 
 /**
@@ -43,6 +45,7 @@ export function SectionLanding({
   facts = {},
   warnedFactIds = [],
   slot,
+  actions,
 }: SectionLandingProps) {
   const navigate = useNavigate();
   const lockReasonOf = useRuntimeLocks();
@@ -51,7 +54,7 @@ export function SectionLanding({
   return (
     <div className="section-landing__page">
       <div className="section-landing__inner">
-        <PageHeader title={title} subtitle={subtitle} />
+        <PageHeader title={title} subtitle={subtitle} actions={actions} />
 
         {slot}
 

@@ -57,6 +57,7 @@ Drafts are not visible to the updater, so a broken build can be deleted before a
 - Endpoint: `https://github.com/andrew-c0/LocalGenie/releases/latest/download/latest.json` (`plugins.updater.endpoints`). It is the latest **published** release; drafts are not seen.
 - `latest.json` holds the version, the notes (what the update dialog shows), the installer URL and the minisign signature from the `.sig` file. The app checks it against the public key.
 - The updater offers only a version greater than the installed one.
+- The Store build does not read this feed (its channel check stops the update check; see `codebase-map.md`, Distribution channel).
 - The feed is read over TLS (native-tls).
 - Publishing a draft with placeholder notes or a wrong version is visible at once to every installed app.
 

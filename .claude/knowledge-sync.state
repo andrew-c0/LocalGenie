@@ -1,3 +1,3 @@
-last_synced_commit=2427b0c64b25a2a91a794dd8ccc0f49eadbe0120
-last_synced_date=2026-12-18
-note=Cursor at 2427b0c. The docs have been restructured since (README Roadmap and Known issues sections, codebase-map Technical debt list); the next sync reads git history from this commit.
+last_synced_commit=c56ad033dc4e799c368c1cd820a9de8fd5df5e6c
+last_synced_date=2026-12-23
+note=Synced through c56ad03 (Store channel, data root, notifications, startup status, download discard, CLI discovery, install diagnostics). Docs edits are not committed yet. README Known issues and PRIVACY.md Store sentence updated.

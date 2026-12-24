@@ -27,7 +27,7 @@ These items are stored locally. None of them is uploaded by the app.
 | Benchmark prompts, suites, runs and the files you attach to them | The database, and copies of files in `%APPDATA%\com.localgenie.app\benchmark-files` |
 | Server logs | `%APPDATA%\com.localgenie.app\logs`, one file per day, kept for 7 days |
 | Playground models and the speech lexicon | `%APPDATA%\com.localgenie.app\playground-models` |
-| Optional engines you install (GenieX, image and speech engines) | `%APPDATA%\com.localgenie.app\runtimes`; GenieX itself is installed under your user profile |
+| Optional engines you install (GenieX, image and speech engines) | `%APPDATA%\com.localgenie.app\runtimes`; GenieX itself is installed by its own setup under your user profile (`%LOCALAPPDATA%\GenieX CLI`) |
 | Chat models | The GenieX model cache, `%USERPROFILE%\.cache\geniex\models`, or the folder named by the `GENIEX_DATADIR` variable |
 | Model downloads in progress | A folder under your Downloads folder, named after the model. It is removed after a successful import; a failed import keeps it so you can retry |
 | Generated images | `Pictures\LocalGenie` |
@@ -35,7 +35,7 @@ These items are stored locally. None of them is uploaded by the app.
 | Chat attachments | The database stores each file's name, size and path, not its contents. The file itself stays where it is |
 | Theme choice | The browser storage of the app window (`localgenie.theme`) |
 
-Store version: the app data folder and the other items under `%APPDATA%\com.localgenie.app` are kept inside the app's package data folder instead, under `%LOCALAPPDATA%\Packages\AndreiCoroeanu.LocalGenie_vqyt5vxmxwwj0`. The exact sub-folders are not listed here. Settings > Storage shows the real location of each item and opens it. The folders outside the package (Pictures, Music, Downloads, the GenieX model cache and any folder you chose for models) are the same in both builds.
+Store version: the app data folder and the other items under `%APPDATA%\com.localgenie.app` are kept in the package's `LocalState` folder instead, `%LOCALAPPDATA%\Packages\AndreiCoroeanu.LocalGenie_vqyt5vxmxwwj0\LocalState`. The GenieX CLI is installed under `%LOCALAPPDATA%\GenieX CLI` in both builds. Windows removes the package folder when the app is uninstalled; GenieX and its model cache stay. The exact sub-folders are not listed here. Settings > Storage shows the real location of each item and opens it. The folders outside the package (Pictures, Music, Downloads, the GenieX model cache and any folder you chose for models) are the same in both builds.
 
 Chat messages are sent only to the GenieX model server on your own computer (127.0.0.1). The model runs on your device.
 
